@@ -29,15 +29,15 @@ func setup(f, n: int, v) -> void:
 
 
 ## Спрайт у кольорах формації (пурпур → колір), зі спини до глядача не повертаємо: беремо ракурс в обличчя.
-static func icon(role: String, col: Color) -> Texture2D:
-	var key := role + col.to_html()
+static func icon(role: String, col: Color, pistol := false) -> Texture2D:
+	var key := role + col.to_html() + str(pistol)
 	if _icons.has(key):
 		return _icons[key]
 	var cav := role == "cav"
 	var src: Image = (RIDERS if cav else UNITS).get_image()
 	if src.is_compressed():
 		src.decompress()
-	var r := Rect2i(0, 208 * 2, 224, 208) if cav else Rect2i(0, 160 * (10 + ROW[role]), 128, 160)
+	var r := Rect2i(0, 208 * (5 if pistol else 2), 224, 208) if cav else Rect2i(0, 160 * (10 + ROW[role]), 128, 160)
 	var im := src.get_region(r)
 	im.convert(Image.FORMAT_RGBA8)
 	for y in im.get_height():
@@ -87,7 +87,7 @@ func _draw() -> void:
 	var big := Rect2(Vector2.ZERO, BIG)
 	draw_rect(big, Color("#a89c84") if dead else Style.PAPER_D.lerp(col, 0.28))
 	var role: String = "cav" if form.is_cav() else ("gun" if form.is_guns() else "officer")
-	draw_texture_rect(icon(role, col), Rect2(BIG.x / 2 - 34, 18, 68, 68) if role == "cav" else Rect2(BIG.x / 2 - 27, 18, 54, 68), false, Color(1, 1, 1, 0.35 if dead else 1.0))
+	draw_texture_rect(icon(role, col, form.orig[0].pistol), Rect2(BIG.x / 2 - 34, 18, 68, 68) if role == "cav" else Rect2(BIG.x / 2 - 27, 18, 54, 68), false, Color(1, 1, 1, 0.35 if dead else 1.0))
 	draw_rect(Rect2(0, 0, BIG.x, 18), Color(Style.PAPER, 0.92))
 	draw_string(f, Vector2(5, 14), "%d %s" % [num, form.def.get("card", form.name) if form.name == form.def["name"] else form.name], HORIZONTAL_ALIGNMENT_LEFT, BIG.x - 8, 12, Style.INK)
 	draw_rect(Rect2(0, 84, BIG.x, BIG.y - 84), Color(Style.PAPER, 0.92))

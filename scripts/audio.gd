@@ -7,6 +7,7 @@ var on := true
 var _streams := {}
 var _pool: Array = []
 var _last := {}
+var _loops := {}            # фонові звуки: назва → плеєр
 
 
 func _ready() -> void:
@@ -16,6 +17,24 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)
+	for n in ["drums", "melee"]:
+		var st: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
+		st.loop = true
+		var l := AudioStreamPlayer.new()
+		l.stream = st
+		l.volume_db = -60.0
+		add_child(l)
+		_loops[n] = l
+
+
+## Фоновий звук плавно йде до потрібної гучності; нижче −55 дБ — мовчить.
+func loop(n: String, db: float, delta: float) -> void:
+	var l: AudioStreamPlayer = _loops[n]
+	l.volume_db = move_toward(l.volume_db, db if on else -60.0, delta * 28.0)
+	if l.volume_db > -55.0 and not l.playing:
+		l.play()
+	elif l.volume_db <= -55.0 and l.playing:
+		l.stop()
 
 
 ## gain — поправка гучності в дБ (далекі звуки тихіші).

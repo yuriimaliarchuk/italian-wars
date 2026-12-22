@@ -1,7 +1,7 @@
 """Тимчасові спрайти бійців (поки нема намальованих). Запуск: python3 tools/gen_sprites.py
 Пурпур #d010d0 і його відтінки гра перефарбовує в колір формації — у своїх малюнках роби так само.
 units.png   — 4 стовпці (стоїть, крок 1, крок 2, б'є/стріляє) × 15 рядків: 5 родів (піка, аркебуза, меч, алебарда, стрілець із мечем) збоку, ті самі 5 зі спини, ті самі 5 в обличчя, клітинка 128×160.
-riders.png  — 4 стовпці × 3 рядки (збоку, зі спини, в обличчя), клітинка 224×208. corpses.png — 4 × 1, клітинка 160×96. Збоку всі дивляться праворуч. Піки й аркебузи малює гра (3D), на спрайті їх нема."""
+riders.png  — 4 стовпці × 6 рядків (зі списом: збоку, зі спини, в обличчя; з пістолем: так само), клітинка 224×208. corpses.png — 4 × 1, клітинка 160×96. Збоку всі дивляться праворуч. Піки й аркебузи малює гра (3D), на спрайті їх нема."""
 import cairocffi as cairo, math, os
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets/battle")
 INK = (.13, .09, .07); SKIN = (.87, .68, .52); STEEL = (.70, .73, .77); STEEL_D = (.48, .51, .56)
@@ -170,7 +170,10 @@ def foot_fb(c, row, f, back):
 		path(c, [(43, 32), (44, 16, 84, 16, 85, 32), (74, 36, 54, 36, 43, 32)]); fs(c, CL)
 		for d in (6, 13): path(c, [(X(l, d), 22), (X(l, d + 6), 2, X(l, d + 18), 4, X(l, d + 20), 18), (X(l, d + 12), 13, X(l, d + 6), 18, X(l, d), 26)]); fs(c, CREAM, 2)
 
-def rider_fb(c, f, back):
+def pistol(c, h, tip):
+	line(c, h, tip, WOOD, 4.5); line(c, ((h[0] + tip[0]) / 2, (h[1] + tip[1]) / 2), tip, STEEL_D, 3)
+
+def rider_fb(c, f, back, pis=False):
 	HO = (.36, .24, .16); HD = (.24, .16, .11); up = {0: (0, 0), 1: (14, 0), 2: (0, 14), 3: (6, 0)}[f]; r = 1 if back else -1
 	for i, x in enumerate((92, 132)): line(c, (x, 140), (x, 196 - up[i]), HO if i else HD, 10)
 	path(c, [(78, 100), (74, 160, 88, 166, 112, 166), (136, 166, 150, 160, 146, 100), (134, 84, 90, 84, 78, 100)]); fs(c, CL, 3)
@@ -183,14 +186,15 @@ def rider_fb(c, f, back):
 	if not back: c.set_source_rgb(*INK); c.rectangle(102, 35, 20, 3.4); c.fill()
 	path(c, [(110, 25), (104, 2, 80, 6, 82, 28), (92, 16, 104, 20, 116, 28)]); fs(c, CL, 2.4)
 	x = 112 + r * 34
-	if f == 3: line(c, (x, 86), (x - r * 8, 40), CREAM, 5)
+	if pis: pistol(c, (x, 86), (x + r * 3, 50) if f == 3 else (x - r * 2, 64))
+	elif f == 3: line(c, (x, 86), (x - r * 8, 40), CREAM, 5)
 	else: line(c, (x, 100), (x + r * 4, 0), CREAM, 4.6)
 	arm(c, 112 + r * 20, 64, 112 + r * 32, 82, x, 86, STEEL); arm(c, 112 - r * 20, 64, 112 - r * 28, 84, 112 - r * 12, 96, STEEL)
 	if not back:
 		poly(c, [(98, 86), (126, 86), (124, 126), (118, 144), (106, 144), (100, 126)], HO, 3); poly(c, [(103, 88), (121, 88), (117, 132), (107, 132)], STEEL, 2.2)
 		for d in (-10, 10): poly(c, [(112 + d - 4, 88), (112 + d + 4, 88), (112 + d * 1.3, 74)], HD, 2)
 
-def rider(c, f):
+def rider(c, f, pis=False):
 	g = [((62, 74), (150, 160)), ((36, 92), (128, 192)), ((82, 66), (146, 170)), ((44, 84), (170, 192))][f]
 	yb = 198 if f in (0,) else 192
 	HO = (.36, .24, .16); HD = (.24, .16, .11)
@@ -209,7 +213,10 @@ def rider(c, f):
 	poly(c, [(86, 98), (120, 98), (126, 114), (82, 114)], STEEL_D)
 	oval(c, 105, 40, 13, 14, STEEL, 3); c.set_source_rgb(*INK); c.rectangle(108, 36, 11, 3.4); c.fill()
 	path(c, [(100, 27), (92, 4, 70, 6, 66, 26), (78, 16, 90, 22, 104, 30)]); fs(c, CL, 2.4)
-	if f == 3: line(c, (70, 82), (223, 70), CREAM, 4.6); arm(c, 112, 64, 104, 82, 124, 78, STEEL)
+	if pis:
+		h = (142, 70) if f == 3 else (124, 90)
+		pistol(c, h, (182, 62) if f == 3 else (140, 62)); arm(c, 112, 64, (h[0] + 104) / 2 - 4, 82, h[0], h[1], STEEL)
+	elif f == 3: line(c, (70, 82), (223, 70), CREAM, 4.6); arm(c, 112, 64, 104, 82, 124, 78, STEEL)
 	else: line(c, (118, 100), (128, 0), CREAM, 4.6); arm(c, 112, 64, 104, 84, 120, 92, STEEL)
 
 def corpse(c, k):
@@ -234,7 +241,7 @@ def sheet(name, cw, ch, cols, rows, draw):
 	s.write_to_png(os.path.join(OUT, name))
 
 sheet("units.png", 128, 160, 4, 15, lambda c, r, f: foot(c, r, f) if r < 5 else foot_fb(c, r % 5, f, r < 10))
-sheet("riders.png", 224, 208, 4, 3, lambda c, r, f: rider(c, f) if r == 0 else rider_fb(c, f, r == 1))
+sheet("riders.png", 224, 208, 4, 6, lambda c, r, f: rider(c, f, r > 2) if r % 3 == 0 else rider_fb(c, f, r % 3 == 1, r > 2))
 sheet("corpses.png", 160, 96, 4, 1, lambda c, r, f: corpse(c, f))
 # клуб диму
 import numpy as np

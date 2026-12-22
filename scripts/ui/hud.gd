@@ -43,11 +43,16 @@ func _ready() -> void:
 	%Fire.pressed.connect(func(): view.toggle_fire())
 	%HelpBtn.pressed.connect(func(): %Help.visible = not %Help.visible)
 	%Help.hide()
+	%Start.pressed.connect(func(): view.begin(); refresh())
 
 
 func bind(v) -> void:
 	view = v
 	%Overlay.view = v
+	%Mini.view = v
+	%Power.view = v
+	%Mini.pings = []
+	view.alert.connect(func(p, side, kind): %Mini.ping(p, Color("#ffd24a") if kind == "clash" else (Color("#7fe07a") if (kind == "rally") == (side == view.player_side) else Color("#ff4a38"))))
 	view.changed.connect(refresh)
 	view.ended.connect(_show_result)
 	result.hide()
@@ -158,6 +163,8 @@ func _process(_d: float) -> void:
 	var s = view.sim
 	info.text = "FPS %d   ·   бійців %d   ·   %d:%02d%s" % [Engine.get_frames_per_second(), s.forms.reduce(func(a, f): return a + f.men(), 0),
 		int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""]
+	%Deploy.visible = s.deploying
+	%Pause.disabled = s.deploying
 	%Pause.text = "Далі" if view.paused else "Пауза"
 	for i in SPEEDS.size():
 		%Speeds.get_child(i).button_pressed = view.speed == SPEEDS[i]

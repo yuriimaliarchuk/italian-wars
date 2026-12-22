@@ -180,6 +180,9 @@ func _gun(b) -> void:
 	var d := from.distance_to(aim)
 	aim += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * d * (0.02 + 0.05 * smoke_between(from, aim))
 	var dir := (aim - from).normalized()
+	if d < float(B["CANISTER_LIGHT"] if light else B["CANISTER"]):
+		_canister(b, tg, from, dir, d, light)
+		return
 	var reach := d + (12.0 if light else 40.0)
 	events.append({"k": "cannon", "p": from + dir * 2.5, "to": from + dir * reach, "light": light})
 	b.last_fire = t
@@ -207,6 +210,20 @@ func _gun(b) -> void:
 				i -= 1
 			if hits > 0:
 				e.shake = minf(0.7, e.shake + 0.05 + hits * 0.012)
+
+
+## Картеч: зблизька гармата сипле кулями по всьому фронту. Тонкий стрій страждає не менше за глибокий.
+func _canister(b, tg, from: Vector2, dir: Vector2, d: float, light: bool) -> void:
+	events.append({"k": "canister", "p": from + dir * 2.5, "dir": dir, "light": light, "d": d})
+	b.last_fire = t
+	add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
+	var hits := 0
+	for i in (9 if light else 16):
+		if tg.n > 0 and randf() < 0.62 - d * 0.005:
+			_kill(tg, _pick(tg, from), "cannon", 1.5, b.f, Vector3(dir.x, 0, dir.y) * randf_range(2, 5) + Vector3.UP * randf_range(0.5, 2.5))
+			hits += 1
+	if hits > 0:
+		tg.shake = minf(0.8, tg.shake + 0.08 + hits * 0.02)
 
 
 ## Чериньйола: в іспанців злетів у повітря порох.

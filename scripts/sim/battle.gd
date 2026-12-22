@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_command.gd"
+extends "res://scripts/sim/battle_phase.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -35,6 +35,7 @@ func tick() -> void:
 					_shoot(b, TICK)
 			_morale(f, TICK)
 	_blast()
+	_phase(TICK)
 	_men_step()
 	_hunt(TICK)
 	_smoke_step(TICK)

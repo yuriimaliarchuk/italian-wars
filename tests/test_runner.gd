@@ -167,6 +167,19 @@ func _rules() -> void:
 			vol += 1
 	ok(vol >= 5 and not cr.forms[2].engaged and int(cr.forms[0].losses.get("shot", 0)) > 8, "караколь: %d залпів, терція втратила %d, до рукопашної не дійшло" % [vol, int(cr.forms[0].losses.get("shot", 0))])
 	ok(cr.forms[2].cohesion() > 0.4, "караколь не розвалює лад рейтарів (%.2f)" % cr.forms[2].cohesion())
+	# картеч, збір утікачів
+	var cn = duel({"type": "battery", "x": 0, "y": 20}, {"type": "battaglia", "x": 0, "y": 22}, 9.0)
+	ok(int(cn.forms[2].losses.get("cannon", 0)) > 15, "картеч зблизька косить (%d за 9 с)" % int(cn.forms[2].losses.get("cannon", 0)))
+	var ra = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "gendarmes", "x": 250, "y": 270}, 1.0)
+	ra.rout(ra.forms[0])
+	for i in 60: ra.tick()
+	ok(ra.forms[0].routed, "утікачі спершу біжать")
+	for i in 260: ra.tick()
+	var fr = ra.forms[0]
+	ok(fr.active() and fr.rallied and fr.cohesion() > 0.9 and fr.blocks[0].c.distance_to(fr.c) < 1.0, "кого не женуть — збираються (лад %.2f)" % fr.cohesion())
+	ra.rout(fr)
+	for i in 300: ra.tick()
+	ok(fr.routed, "вдруге вже не збираються")
 	# поєдинки
 	var du = duel({"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, {"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, 1.0, func(q):
 		q.order_attack(q.forms[0], q.forms[2], true)
@@ -230,6 +243,8 @@ func _initiative(pike: Dictionary) -> void:
 	for how in ["free", "stay", "hedgehog"]:
 		var s = duel(pike, swiss, 18.0, func(q):
 			q.forms[0].free = how != "stay"
+			q.forms[0].rallied = true
+			q.forms[2].rallied = true
 			if how == "hedgehog":
 				q.forms[0].set_mode("hedgehog")
 				for x in q.forms[0].blocks: x.snap()
@@ -334,6 +349,20 @@ func _view() -> void:
 	await get_tree().process_frame
 	var v = m.view
 	var me = v.sim.forms[0]
+	# розстановка
+	ok(v.sim.deploying and m.get_node("%Hud").get_node("%Deploy") != null, "бій починається з розстановки")
+	v.selected = [me]
+	v.order_at(Vector2(-300, -200), false)
+	var zn: Rect2 = v.sim.deploy_zone(0)
+	ok(me.c.distance_to(me.blocks[0].c) < 1.0 and me.blocks.all(func(b): return zn.grow(1.0).has_point(b.c + Vector2(b.hw, b.hd)) and zn.grow(1.0).has_point(b.c - Vector2(b.hw, b.hd))), "загін стає миттєво й не виходить за зону")
+	v.order_at(Vector2(0, 90), false)
+	_key(v, KEY_X)
+	ok(me.mode == "front" and me.blocks[1].dev < 0.1, "шикування на розстановці — одразу на місцях")
+	_key(v, KEY_Z)
+	for i in 20: v._process(0.1)
+	ok(v.sim.t == 0.0, "час на розстановці стоїть")
+	_key(v, KEY_ENTER)
+	ok(not v.sim.deploying, "Enter починає бій")
 	var foe = v.sim.forms[1]
 	v.set_process(false)
 	_key(v, KEY_X)
@@ -370,6 +399,7 @@ func _view() -> void:
 		v._process(0.05)
 	m.start("breitenfeld", 0)
 	v = m.view
+	v.begin()
 	v.set_process(false)
 	var br = v.my_forms()[0]
 	var men0: int = br.men()
@@ -394,6 +424,7 @@ func _view() -> void:
 	_loners()
 	m.start("stress", 1)
 	v = m.view
+	v.begin()
 	v.set_process(false)
 	var t0 := Time.get_ticks_usec()
 	for i in 200:

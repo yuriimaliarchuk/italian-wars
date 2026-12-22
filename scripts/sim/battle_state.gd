@@ -1,6 +1,6 @@
 extends RefCounted
 ## Стан бою: баланс із data/balance.json, поле, рельєф, рів, дим, події для показу.
-## Ланцюжок: battle_state → battle_combat → battle_fire → battle_ai → battle_react → battle_men → battle_parts → battle_command → battle (його й створюють).
+## Ланцюжок: battle_state → battle_combat → battle_fire → battle_ai → battle_react → battle_men → battle_parts → battle_command → battle_phase → battle (його й створюють).
 
 const U := preload("res://scripts/data_util.gd")
 const Formation := preload("res://scripts/sim/formation.gd")

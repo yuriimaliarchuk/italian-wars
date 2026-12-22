@@ -9,7 +9,13 @@ func _ready() -> void:
 		if a.begins_with("--n="):
 			n = int(a.trim_prefix("--n="))
 	Battle.load_data()
+	var only := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--battle="):
+			only = a.trim_prefix("--battle=")
 	for k in Battle.BATTLES:
+		if only != "" and k != only:
+			continue
 		if k.begins_with("_") or k == "stress":
 			continue
 		var w := {0: 0, 1: 0, -1: 0}

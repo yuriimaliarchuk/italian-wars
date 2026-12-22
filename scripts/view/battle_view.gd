@@ -1,8 +1,9 @@
-extends "res://scripts/view/battle_camera.gd"
+extends "res://scripts/view/battle_ground.gd"
 ## Показ бою: крутить симуляцію, розбирає її події (залпи, ядра, вибухи) на картинку й звук, приймає накази мишею.
 
 signal changed          # змінився вибір
 signal ended
+signal alert(p, side, kind)   # тривога на мінікарті
 
 const Battle := preload("res://scripts/sim/battle.gd")
 const DRAG := 12.0
@@ -39,6 +40,29 @@ func start(key: String, side: int) -> void:
 	_upload()
 	var mine: Array = my_forms()
 	selected = [mine[0]]
+
+
+## Розстановка: час стоїть, накази переставляють загони миттєво.
+func deploy() -> void:
+	sim.deploying = true
+	sim.settle(player_side)
+	_upload()
+	show_zone(sim.deploy_zone(player_side))
+	changed.connect(_resettle)
+
+
+func _resettle() -> void:
+	if sim != null and sim.deploying:
+		sim.settle(player_side)
+		_upload()
+
+
+func begin() -> void:
+	if sim.deploying:
+		sim.begin()
+		hide_zone()
+		Snd.play("built")
+		changed.emit()
 
 
 ## Формації, з якими вийшли на поле (без відокремлених загонів): картки й клавіші 1–9.
@@ -131,7 +155,9 @@ func _process(delta: float) -> void:
 	if sim == null:
 		return
 	delta = minf(delta, 0.1)
-	if not paused:
+	if sim.deploying:
+		clock += delta
+	elif not paused:
 		var d := delta * speed
 		clock += d
 		_acc += d * float(sim.B["PACE"])
@@ -150,6 +176,8 @@ func _process(delta: float) -> void:
 	_frame_units(clampf(_acc / sim.TICK, 0.0, 1.0))
 	_frame_camera(delta)
 	_frame_marks(delta)
+	_frame_ground(delta, selected)
+	_ambience(delta)
 	for m in marks:
 		m["t"] += delta
 	marks = marks.filter(func(m): return m["t"] < 0.9)
@@ -179,12 +207,21 @@ func _consume() -> void:
 			"cannon":
 				_fx_cannon(e)
 			"clash":
+				alert.emit(e["p"], player_side, "clash")
 				Snd.play("clash", _gain(e["p"]))
 				Snd.play("battle", _gain(e["p"]) - 6.0)
 				for i in 6:
 					puff(to3(e["p"] + Vector2(randf_range(-9, 9), randf_range(-5, 5)), 0.5), 4.0, 3.0, 2)
 			"rout":
 				Snd.play("sad" if e["side"] == player_side else "built")
+				alert.emit(e["p"], e["side"], "rout")
+			"rally":
+				Snd.play("built")
+				alert.emit(e["p"], e["side"], "rally")
+			"ping":
+				alert.emit(e["p"], e["side"], e["why"])
+			"canister":
+				_fx_canister(e)
 			"blast":
 				_fx_blast(e["p"])
 	sim.events.clear()
@@ -241,6 +278,44 @@ func _fx_cannon(e: Dictionary) -> void:
 	tw.tween_callback(ball.queue_free)
 	for i in 3:
 		puff(to3(p.lerp(to, 0.7 + i * 0.13), 0.4), 2.6 * k, 2.2, 2, L / 260.0 * (0.7 + i * 0.13))
+
+
+func _fx_canister(e: Dictionary) -> void:
+	var p: Vector2 = e["p"]
+	var dir: Vector2 = e["dir"]
+	var k := 0.55 if e["light"] else 1.0
+	Snd.play("cannon", _gain(p) - (5.0 if e["light"] else 0.0), 1.2)
+	puff(to3(p + dir * 1.5, 1.6), 5.5 * k, 0.12, 1)
+	for i in int(12 * k) + 3:
+		puff(to3(p + dir.rotated(randf_range(-0.35, 0.35)) * randf_range(1.0, 13.0), 1.2 + randf()), randf_range(4.0, 7.0) * k, randf_range(9, 17), 0, i * 0.015)
+	for i in 14:
+		# кулі збивають пил перед ворогом
+		puff(to3(p + dir.rotated(randf_range(-0.16, 0.16)) * float(e["d"]) * randf_range(0.6, 1.05), 0.3), 1.7, 1.5, 2, 0.12 + randf() * 0.12)
+
+
+## Фон: барабани на марші, гул натовпу поблизу рукопашної.
+func _ambience(delta: float) -> void:
+	var quiet: bool = paused or sim.done
+	var drums := -60.0
+	var roar := -60.0
+	if not quiet:
+		for f in sim.forms:
+			if not f.active():
+				continue
+			var g := _gain(f.c)
+			if f.moved > 0.4 and not f.is_cav() and not f.engaged and f.blocks.size() > 1:
+				drums = maxf(drums, -13.0 + g * 0.8)
+			if f.engaged:
+				roar = maxf(roar, -11.0 + g)
+		if sim.deploying:
+			drums = maxf(drums, -21.0)
+	Snd.loop("drums", drums, delta)
+	Snd.loop("melee", roar, delta)
+
+
+func _exit_tree() -> void:
+	Snd.loop("drums", -80.0, 100.0)
+	Snd.loop("melee", -80.0, 100.0)
 
 
 func _fx_blast(p: Vector2) -> void:
@@ -403,6 +478,8 @@ func _key(ev: InputEventKey) -> void:
 	var kc := ev.physical_keycode if ev.physical_keycode != 0 else ev.keycode
 	if kc == KEY_A and (ev.meta_pressed or ev.ctrl_pressed):
 		select(sim.side_forms(player_side))
+	elif sim.deploying and kc in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+		begin()
 	elif kc == KEY_SPACE:
 		paused = not paused
 	elif kc >= KEY_1 and kc <= KEY_9:
@@ -467,6 +544,8 @@ func toggle_fire() -> void:
 
 ## «В рукопашну»: найближчий ворог або вже обрана ціль, бігом.
 func order_charge() -> void:
+	if sim.deploying:
+		return
 	commit()
 	for f in selected:
 		if not f.is_guns():
@@ -478,7 +557,7 @@ func order_at(w: Vector2, dbl: bool) -> void:
 	commit()
 	if selected.is_empty():
 		return
-	var foe = form_at(w, 1 - player_side)
+	var foe = form_at(w, 1 - player_side) if not sim.deploying else null
 	if foe != null:
 		for f in selected:
 			sim.order_attack(f, foe, dbl, part_at(w, foe))
@@ -488,7 +567,7 @@ func order_at(w: Vector2, dbl: bool) -> void:
 		for f in selected:
 			mid += f.c / selected.size()
 		for f in selected:
-			sim.order_move(f, w + f.c - mid, f.face if w.distance_to(mid) < 32.0 else Vector2.ZERO, dbl)
+			sim.order_move(f, w + f.c - mid, f.face if w.distance_to(mid) < 32.0 or sim.deploying else Vector2.ZERO, dbl)
 		marks.append({"p": w, "t": 0.0, "foe": false})
 	changed.emit()
 

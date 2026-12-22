@@ -13,6 +13,8 @@ func _ready():
 	var v = m.view
 	v.sim.ai_sides = [true, true]
 	v.set_process(false)
+	if not "--deploy" in OS.get_cmdline_user_args():
+		v.begin()
 	if "--charge" in OS.get_cmdline_user_args():
 		v.sim.ai_sides = [false, false]
 		var cavf = v.sim.forms.filter(func(f): return f.is_cav() and f.side == 1)[0]

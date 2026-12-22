@@ -30,6 +30,7 @@ func start(key: String, side: int) -> void:
 	view.start(key, side)
 	%Menu.hide()
 	%Hud.show()
+	view.deploy()
 	%Hud.bind(view)
 
 

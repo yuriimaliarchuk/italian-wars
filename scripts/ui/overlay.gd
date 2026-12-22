@@ -38,9 +38,11 @@ func _draw() -> void:
 		var mine: bool = f.side == view.player_side
 		var w := 108.0 if f.parent == null else 82.0
 		var r := Rect2(s - Vector2(w / 2, 26), Vector2(w, 26))
-		draw_rect(r, Color(Style.PAPER if mine else Color("#4a2620"), 0.88))
+		# хитаються — табличка блимає білим, як прапор у Total War
+		var blink: bool = f.shaky and int(Time.get_ticks_msec() / 260) % 2 == 0
+		draw_rect(r, Color.WHITE if blink else Color(Style.PAPER if mine else Color("#4a2620"), 0.88))
 		draw_rect(r, Style.GOLD if f in view.selected else Style.INK, false, 2.0 if f in view.selected else 1.0)
-		draw_string(font, r.position + Vector2(5, 14), "%s  %d" % [f.def["short"], f.men()], HORIZONTAL_ALIGNMENT_LEFT, w - 8, 12, Style.INK if mine else Style.PAPER)
+		draw_string(font, r.position + Vector2(5, 14), "%s  %d" % [f.def["short"], f.men()], HORIZONTAL_ALIGNMENT_LEFT, w - 8, 12, Style.INK if mine or blink else Style.PAPER)
 		var v := clampf(f.morale / f.morale0, 0.0, 1.0)
 		draw_rect(Rect2(r.position + Vector2(5, 18), Vector2((w - 10) * v, 4)), Style.bar_color(v))
 	if view.hover != null and view.hover.n > 0:

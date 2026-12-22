@@ -47,6 +47,9 @@ var wide := 1.0                 # ширина строю відносно зв�
 var free := true                # частини діють самі (battle_react.gd)
 var routed := false
 var gone := false
+var shaky := false              # хитаються
+var rallied := false            # уже раз збирались після втечі
+var rout_t := -1.0
 var radius := 20.0
 
 var ai_t := 0.0
@@ -293,8 +296,10 @@ func state_label() -> String:
 		return "утекли"
 	if routed:
 		return "тікають!"
+	if shaky:
+		return "хитаються!"
 	if engaged:
-		return "у рукопашній"
+		return "рукопашна"
 	match order:
 		"move": return "марш"
 		"attack": return "атака" if close_in else "наступ"

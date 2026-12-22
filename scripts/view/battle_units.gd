@@ -62,10 +62,10 @@ func _build_units() -> void:
 			var cav: bool = b.role == "cav"
 			var um := _shader_mat("unit")
 			um.set_shader_parameter("atlas", RIDERS if cav else UNITS)
-			um.set_shader_parameter("grid", Vector2(4, 3) if cav else Vector2(4, 15))
+			um.set_shader_parameter("grid", Vector2(4, 6) if cav else Vector2(4, 15))
 			um.set_shader_parameter("kinds", 1.0 if cav else 5.0)
 			um.set_shader_parameter("quad", Vector2(4.3, 4.0) if cav else Vector2(2.1, 2.65))
-			um.set_shader_parameter("row", 0.0 if cav else float(ROW[b.role]))
+			um.set_shader_parameter("row", (3.0 if b.pistol else 0.0) if cav else float(ROW[b.role]))
 			um.set_shader_parameter("tint", col)
 			um.set_shader_parameter("gait", 2.3 if cav else 2.3)
 			var sm := _shader_mat("shadow")
@@ -253,6 +253,7 @@ func _frame_units(alpha: float) -> void:
 			# корогва падає на землю
 			fl.rotation.x = move_toward(fl.rotation.x, 1.45, 0.03)
 			continue
+		fl.rotation.x = move_toward(fl.rotation.x, 0.0, 0.05)       # зібрались — корогву підняли
 		var tp := to3(pb.c - f.face * pb.hd * 0.3)
 		fl.position = fl.position.lerp(tp, 0.15) if fl.position != Vector3.ZERO else tp
 		fl.visible = f.men() > 0

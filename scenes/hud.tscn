@@ -1,10 +1,12 @@
-[gd_scene load_steps=7 format=3]
+[gd_scene load_steps=9 format=3]
 
 [ext_resource type="Theme" path="res://scenes/theme.tres" id="theme"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="hud"]
 [ext_resource type="Script" path="res://scripts/ui/overlay.gd" id="overlay"]
 [ext_resource type="Script" path="res://scripts/ui/diagram.gd" id="diagram"]
 [ext_resource type="Script" path="res://scripts/ui/icon_button.gd" id="icon"]
+[ext_resource type="Script" path="res://scripts/ui/minimap.gd" id="mini"]
+[ext_resource type="Script" path="res://scripts/ui/power.gd" id="power"]
 
 [sub_resource type="StyleBoxFlat" id="logbg"]
 content_margin_left = 10.0
@@ -55,6 +57,17 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+
+[node name="Power" type="Control" parent="Top/H"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(230, 0)
+tooltip_text = "Перевага сил: ліворуч твої, праворуч ворог. Рахує людей разом із духом."
+script = ExtResource("power")
+
+[node name="Gap" type="Control" parent="Top/H"]
+layout_mode = 2
+custom_minimum_size = Vector2(110, 0)
 
 [node name="Pause" type="Button" parent="Top/H"]
 unique_name_in_owner = true
@@ -131,6 +144,52 @@ fit_content = true
 scroll_active = false
 theme_override_styles/normal = SubResource("logbg")
 theme_override_font_sizes/normal_font_size = 14
+
+[node name="Mini" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 1.0
+anchor_right = 1.0
+offset_left = -184.0
+offset_top = 54.0
+offset_right = -12.0
+offset_bottom = 226.0
+tooltip_text = "Клік — перенести камеру"
+script = ExtResource("mini")
+
+[node name="Deploy" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_right = 0.5
+offset_left = -270.0
+offset_top = 56.0
+offset_right = 270.0
+offset_bottom = 60.0
+grow_horizontal = 2
+
+[node name="H" type="HBoxContainer" parent="Deploy"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="T" type="Label" parent="Deploy/H"]
+layout_mode = 2
+size_flags_horizontal = 3
+custom_minimum_size = Vector2(340, 0)
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 14
+text = "Розстановка. Права кнопка — поставити загін у межах жовтої зони, протягнути — задати ширину й напрям. Шикування та роз'єднання теж діють."
+
+[node name="Start" type="Button" parent="Deploy/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(150, 48)
+theme_override_font_sizes/font_size = 20
+tooltip_text = "Enter або пробіл"
+text = "До бою!"
 
 [node name="Bottom" type="PanelContainer" parent="."]
 layout_mode = 1
