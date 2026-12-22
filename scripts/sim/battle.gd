@@ -206,6 +206,11 @@ func _friends_apart() -> void:
 			var r: float = a.radius + b.radius
 			if a.c.distance_squared_to(b.c) > r * r:
 				continue
+			# хто йде — проходить крізь своїх, хто стоїть — не заважає (як у Total War)
+			var ma: bool = a.order in ["move", "attack"] and a.moved > 0.0 and not a.engaged
+			var mb: bool = b.order in ["move", "attack"] and b.moved > 0.0 and not b.engaged
+			if ma != mb:
+				continue
 			for x in a.blocks:
 				for y in b.blocks:
 					var o := overlap(x, y, 1.0)
@@ -215,6 +220,11 @@ func _friends_apart() -> void:
 						var wa := 0.5 if ga == gb else (0.9 if ga else 0.1)
 						if a.engaged != b.engaged:
 							wa = 0.0 if a.engaged else 1.0
+						# місце поступає відокремлений загін, а не його формація
+						if a.parent == b:
+							wa = 1.0
+						elif b.parent == a:
+							wa = 0.0
 						var s: float = minf(float(o[1]), 0.12)
 						a.c -= Vector2(o[0]) * s * wa
 						b.c += Vector2(o[0]) * s * (1.0 - wa)

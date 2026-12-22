@@ -3,13 +3,9 @@ extends "res://scripts/sim/battle_men.gd"
 ## Загін — така сама Formation, лише з однією частиною й посиланням parent.
 
 
-## Відокремити частину. Повертає новий загін (або саму формацію, якщо ділити нічого).
-func split_part(b):
-	var f = b.f
-	if not f.active() or b.n == 0 or f.blocks.size() < 2:
-		return f
-	var tpl: Dictionary = FORMS["_parts"][b.role]
-	var d := tpl.duplicate(true)
+## Опис самостійного загону з однієї частини: шикування з "_parts", місце — рівно в центрі.
+func _solo_def(b) -> Dictionary:
+	var d: Dictionary = FORMS["_parts"][b.role].duplicate(true)
 	for m in d["modes"]:
 		var at: Dictionary = d["modes"][m]["at"]
 		at["x"] = 0
@@ -17,6 +13,33 @@ func split_part(b):
 		if not at.has("cols") and not at.has("hollow"):
 			at["cols"] = b.cols if not b.layout.has("hollow") else ceili(sqrt(b.n) * 1.3)
 		d["modes"][m]["at"] = {b.id: at}
+	return d
+
+
+## У строю поменшало частин. Лишилась одна — вона теж воює як окремий загін, але під корогвою формації.
+func _shrink(f) -> void:
+	if f.blocks.size() == 1 and f.full.is_empty() and f.orig.size() > 1:
+		var b = f.blocks[0]
+		f.recenter()
+		f.full = f.def
+		f.full_wide = f.wide
+		f.def = f.def.duplicate()
+		f.def["modes"] = _solo_def(b)["modes"]
+		f.wide = 1.0
+		f.mode = "battle"
+		f.pivot = Vector2.ZERO
+		f.set_mode("battle")
+	else:
+		f.recenter()
+
+
+## Відокремити частину. Повертає новий загін (або саму формацію, якщо ділити нічого).
+func split_part(b):
+	var f = b.f
+	if not f.active() or b.n == 0 or f.blocks.size() < 2:
+		return f
+	var d := _solo_def(b)
+	var keep := float(d["morale"])
 	d["color"] = f.def["color"]
 	d["flag"] = f.def["flag"]
 	d["nation"] = f.name
@@ -33,8 +56,8 @@ func split_part(b):
 	g.quality = f.quality
 	g.fatigue = f.fatigue
 	g.fire = f.fire
-	g.morale0 = f.morale0 * float(tpl["morale"])
-	g.morale = f.morale * float(tpl["morale"])
+	g.morale0 = f.morale0 * keep
+	g.morale = f.morale * keep
 	f.blocks.erase(b)
 	f.n0 -= b.n0
 	g.n0 = b.n0
@@ -45,7 +68,7 @@ func split_part(b):
 	g.dest = b.c
 	b.f = g
 	g.set_mode("battle")
-	f.refresh_radius()
+	_shrink(f)
 	forms.append(g)
 	by_id[g.id] = g
 	return g
@@ -83,7 +106,13 @@ func rejoin(g):
 	for o in forms:
 		if o.target == g:
 			o.target = f
-	f.set_mode(f.mode)
+	if not f.full.is_empty():
+		f.def = f.full
+		f.full = {}
+		f.wide = f.full_wide
+		if not f.def["modes"].has(f.mode):
+			f.mode = "battle"
+	f.recenter()
 	return f
 
 

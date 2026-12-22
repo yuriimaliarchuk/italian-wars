@@ -11,6 +11,9 @@ var name := ""
 var blocks: Array = []
 var orig: Array = []           # усі частини, з якими вийшли на поле
 var parent                      # для відокремленого загону — його формація
+var pivot := Vector2.ZERO        # середина решти частин у координатах повної формації
+var full := {}                   # повний опис, поки в строю лишилась одна частина
+var full_wide := 1.0
 var home := 0                   # котрою частиною він був
 var c := Vector2.ZERO
 var face := Vector2(0, -1)
@@ -97,7 +100,32 @@ func set_mode(m: String) -> void:
 		b.foe = null
 		b.flank = 0.0
 		b.fire_t = maxf(b.fire_t, 2.0)
+	pivot = pivot_at(shape())
+	for b in blocks:
+		b.off -= pivot
 	refresh_radius()
+
+
+## Коли частини йдуть чи вертаються, центр переїжджає до середини решти, а люди лишаються, де стояли.
+func recenter() -> void:
+	var old := pivot
+	set_mode(mode)
+	var d := right() * (pivot.x - old.x) + face * (pivot.y - old.y)
+	c += d
+	if order == "move":
+		dest += d
+
+
+## Середина частин, що лишились у строю (у повній формації — нуль).
+func pivot_at(w: float) -> Vector2:
+	if blocks.size() >= orig.size() or blocks.is_empty():
+		return Vector2.ZERO
+	var lo := Vector2(INF, INF)
+	var hi := Vector2(-INF, -INF)
+	for r in _raw_rects(w):
+		lo = lo.min(r[0] - Vector2(r[1], r[2]))
+		hi = hi.max(r[0] + Vector2(r[1], r[2]))
+	return (lo + hi) / 2.0 if lo.x < INF else Vector2.ZERO
 
 
 func refresh_radius() -> void:
@@ -131,13 +159,21 @@ func wide_limits() -> Vector2:
 
 ## Місця частин за ширини w: [зсув, пів ширини, пів глибини] — для примари й для розрахунку ширини.
 func rects(w: float) -> Array:
+	var p := pivot_at(w)
+	var out := _raw_rects(w)
+	for r in out:
+		r[0] -= p
+	return out
+
+
+func _raw_rects(w: float) -> Array:
 	var out: Array = []
 	for b in blocks:
 		if b.n == 0:
 			continue
 		var a: Dictionary = md()["at"][b.id]
 		if not a.has("cols"):
-			out.append([b.off, b.hw, b.hd])
+			out.append([Vector2(float(a["x"]), float(a["y"])), b.hw, b.hd])
 			continue
 		var cl := clampi(int(round(float(a["cols"]) * w)), 1, b.n)
 		out.append([Vector2(float(a["x"]) * w, float(a["y"]) / w), cl * b.sp / 2.0, ceili(float(b.n) / cl) * b.sp / 2.0])
@@ -147,6 +183,7 @@ func rects(w: float) -> Array:
 ## Місце кожного бійця відносно центру формації за ширини w (для крапок на землі).
 func spots(w: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
+	var pv := pivot_at(w)
 	for b in blocks:
 		if b.n == 0:
 			continue
@@ -157,7 +194,7 @@ func spots(w: float) -> PackedVector2Array:
 			continue
 		var cl := clampi(int(round(float(a["cols"]) * w)), 1, b.n)
 		var rk := ceili(float(b.n) / cl)
-		var o := Vector2(float(a["x"]) * w, float(a["y"]) / w)
+		var o := Vector2(float(a["x"]) * w, float(a["y"]) / w) - pv
 		for i in int(b.n):
 			var r: int = i / cl
 			var row: int = mini(cl, b.n - r * cl)

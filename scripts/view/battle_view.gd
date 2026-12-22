@@ -116,7 +116,9 @@ func do_split() -> void:
 		"all":
 			var out2: Array = []
 			for f in selected.duplicate():
-				for b in f.blocks.duplicate():
+				# ядро з корогвою лишається формацією, решта розходиться
+				out2.append(f)
+				for b in f.blocks.slice(1):
 					out2.append(sim.split_part(b))
 			selected = []
 			for g in out2:

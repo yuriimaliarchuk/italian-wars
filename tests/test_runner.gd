@@ -258,6 +258,45 @@ func _battles() -> void:
 			ok(b.blast_done, "cerignola: порох вибухнув")
 
 
+## Після роз'єднання центр загону — там, де його люди, і йде він рівно туди, куди послали.
+func _loners() -> void:
+	for ty in ["tercio", "brigade", "colunela", "battaglia"]:
+		for left in Battle.FORMS[ty]["blocks"].size():
+			seed(3)
+			var s = duel({"type": ty, "x": 0, "y": 60}, {"type": "gendarmes", "x": -270, "y": 280}, 0.5)
+			var f = s.forms[0]
+			var before := {}
+			for b in f.orig: before[b] = b.c
+			for b in f.orig:
+				if b != f.orig[left]: s.split_part(b)
+			var jump := 0.0
+			s.tick()
+			for b in f.orig: jump = maxf(jump, b.c.distance_to(before[b]))
+			var b0 = f.blocks[0]
+			var off0: float = b0.c.distance_to(f.c)
+			s.order_move(f, f.c + Vector2(60, -25), Vector2(1, 0))
+			var worst := 0.0
+			for i in 1100:
+				s.tick()
+				worst = maxf(worst, b0.c.distance_to(f.c))
+			var sp: PackedVector2Array = f.spots(f.shape())
+			var mid := Vector2.ZERO
+			for q in sp: mid += q / sp.size()
+			ok(jump < 1.0 and off0 < 0.5 and worst < 1.0 and b0.c.distance_to(f.dest) < 1.5 and mid.length() < 1.5, "%s, лишився %s: центр на місці (стрибок %.1f, відхил %.1f, до цілі %.1f)" % [ty, b0.id, jump, worst, b0.c.distance_to(f.dest)])
+		# одну частину відпустили й вернули — решта не зсунулась
+		var r = duel({"type": ty, "x": 0, "y": 60}, {"type": "gendarmes", "x": -270, "y": 280}, 0.5)
+		var g = r.forms[0]
+		var at: Array = g.orig.map(func(b): return b.c)
+		var last = g.orig[-1]
+		r.order_hold(g)
+		var kid = r.split_part(last)
+		for i in 60: r.tick()
+		var c1: Vector2 = g.orig[0].c
+		r.rejoin(kid)
+		for i in 300: r.tick()
+		ok(c1.distance_to(at[0]) < 0.6 and g.orig[-1].c.distance_to(at[-1]) < 1.0 and g.blocks.size() == g.orig.size(), "%s: частина пішла й вернулась, решта стояла на місці" % ty)
+
+
 func _key(v, k: Key) -> void:
 	var e := InputEventKey.new()
 	e.physical_keycode = k
@@ -338,6 +377,7 @@ func _view() -> void:
 	v.select([br])
 	_key(v, KEY_B)
 	ok(br.blocks.size() + v.sim.children(br).size() == 8, "зібрати всіх")
+	_loners()
 	m.start("stress", 1)
 	v = m.view
 	v.set_process(false)
