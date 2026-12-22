@@ -29,7 +29,10 @@ var fatigue := 0.0
 var moved := 0.0                # секунди безперервного розгону
 var charge_t := 0.0
 var engaged := false
-var flanked := false
+var flanked := 0.0             # наскільки боляче б'ють у бік чи тил: 0…1
+var engage_t := 0.0
+var think_t := 0.0
+var free := true                # частини діють самі (battle_react.gd)
 var routed := false
 var gone := false
 var radius := 20.0
@@ -81,6 +84,9 @@ func set_mode(m: String) -> void:
 	radius = 8.0
 	for b in blocks:
 		b.set_layout(at[b.id])
+		b.react = ""
+		b.foe = null
+		b.flank = 0.0
 		b.fire_t = maxf(b.fire_t, 2.0)
 		radius = maxf(radius, b.off.length() + Vector2(b.hw, b.hd).length())
 

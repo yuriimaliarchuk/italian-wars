@@ -21,7 +21,7 @@ func _find_contacts() -> void:
 	contacts = []
 	for f in forms:
 		f.engaged = false
-		f.flanked = false
+		f.flanked = 0.0
 		for b in f.blocks:
 			b.contact = false
 			b.front_contact = false
@@ -119,6 +119,18 @@ func _fight(dt: float) -> void:
 		if a.f.is_cav() or b.f.is_cav():
 			_separate(a, b, ct[2], ct[3])
 			continue
+		if a.react != "" or b.react != "":
+			# рукави б'ються самі, всієї формації не тягнуть
+			var pa := _force(a, sa)
+			var pb := _force(b, sb)
+			var weak = b if pa > pb else a
+			weak.shake = minf(0.9, weak.shake + absf(pa - pb) / maxf(0.01, pa + pb) * 0.12 * dt)
+			# кого рубають збоку, той не втримає ряду, хоч би як тиснув спереду
+			if sa != "front" and a.role == "pike":
+				a.shake += float(B["SIDE_SHAKE"]) * (1.0 - a.shake) * dt
+			if sb != "front" and b.role == "pike":
+				b.shake += float(B["SIDE_SHAKE"]) * (1.0 - b.shake) * dt
+			continue
 		_push(a, b, ct[2], ct[3], sa, sb, dt)
 
 
@@ -142,15 +154,17 @@ func _strike(att, vict, sa: String, sv: String, dt: float) -> void:
 	elif att.role in ["sword", "halberd"] and vict.role == "pike":
 		if vict.lock_t > float(B["LOCK_TIME"]) or vict.order < 0.45 or sv != "front":
 			m *= float(B["LOCK_BONUS"])    # пірнули під піки
+	elif att.is_shooter() and vict.role == "pike" and sv != "front":
+		m *= float(B["SWORD_FLANK"])       # меч проти піки, яку не розвернеш
 	elif att.role == "cav" and vict.role == "pike" and (sv != "front" or vict.order < 0.45):
 		m *= 4.0
 	if sv == "flank":
 		m *= float(B["FLANK"])
 		if vict.role == "pike":
-			fv.flanked = true
+			fv.flanked = maxf(fv.flanked, 0.35 if att.is_shooter() else 1.0)
 	elif sv == "rear":
 		m *= float(B["REAR"])
-		fv.flanked = true
+		fv.flanked = 1.0
 	if fa.charge_t > 0.0:
 		m *= (float(B["CHARGE_MULT"]) if fa.is_cav() else 1.4) * float(fa.md()["push"])
 	if vict.in_ditch:
@@ -161,7 +175,6 @@ func _strike(att, vict, sa: String, sv: String, dt: float) -> void:
 	m *= clampf(1.0 + (height(att.c) - height(vict.c)) * 0.05, 0.75, 1.3)
 	var defence: float = 0.45 + 0.95 * vict.order
 	vict.kill_acc += _front(att, vict, sa, sv) * m * float(B["KILL"]) / defence * dt
-	fa.fatigue = minf(100.0, fa.fatigue + dt * 0.35)
 	while vict.kill_acc >= 1.0 and vict.n > 0:
 		vict.kill_acc -= 1.0
 		_kill(vict, _pick(vict, att.c), CAUSE[att.role], 1.0, fa)
@@ -248,8 +261,10 @@ func _morale(f, dt: float) -> void:
 			b.lock_t = maxf(0.0, b.lock_t - dt * 2.0)
 		if b.contact and b.role in ["pike", "cav"] and b.order < 0.6:
 			f.morale -= (0.6 - b.order) / 0.6 * float(B["DISORDER"]) * float(b.n) / f.men() * dt * 3.0
-	if f.flanked:
-		f.morale -= float(B["FLANKED"]) * dt
+	if f.engaged:
+		f.fatigue = minf(100.0, f.fatigue + dt * 0.5)
+	if f.flanked > 0.0:
+		f.morale -= float(B["FLANKED"]) * f.flanked * dt
 	elif f.engaged and f.fatigue > 50.0:
 		f.morale -= (f.fatigue - 50.0) * 0.012 * dt
 	if not f.engaged:

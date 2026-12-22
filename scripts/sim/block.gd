@@ -14,6 +14,10 @@ var n := 0
 var sp := 1.05
 var c := Vector2.ZERO      # справжній центр частини
 var off := Vector2.ZERO    # місце у формації: x праворуч, y вперед
+var face := Vector2(0, -1)  # зазвичай як у формації; частина, що діє сама, дивиться на свого ворога
+var react := ""            # "", melee, shelter — див. battle_react.gd
+var foe                    # ворожа частина (melee) або кіннота (shelter)
+var flank := 0.0           # з якого боку ворога заходимо
 var layout := {}           # опис із formations.json → modes → at
 var allround := false
 var cols := 1
@@ -146,7 +150,8 @@ func _slots_wedge() -> void:
 
 ## Поставити всіх на місця одразу (розстановка).
 func snap() -> void:
-	var fw: Vector2 = f.face
+	face = f.face
+	var fw := face
 	var rt := Vector2(-fw.y, fw.x)
 	c = f.c + rt * off.x + fw * off.y
 	for i in n:
@@ -181,7 +186,7 @@ func countermarch() -> void:
 
 ## Крок усіх бійців. Викликається з потоків: чіпає лише дані цієї частини.
 func tick_men(dt: float, routed: bool, away: Vector2, speed: float, ditch: Array) -> void:
-	var fw: Vector2 = f.face
+	var fw := face
 	var rt := Vector2(-fw.y, fw.x)
 	var base := atan2(fw.y, fw.x)
 	var stepv := speed * dt

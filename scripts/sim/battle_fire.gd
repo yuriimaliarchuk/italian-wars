@@ -15,7 +15,7 @@ func find_target(b):
 	var best = null
 	var bs := INF
 	var rng := _range(b)
-	var fw: Vector2 = b.f.face
+	var fw: Vector2 = b.face
 	for o in forms:
 		if o.side == b.f.side or not o.active():
 			continue
@@ -60,6 +60,9 @@ func _shoot(b, dt: float) -> void:
 	if b.fire_t > 0.0:
 		return
 	var f = b.f
+	if b.react != "":
+		b.fire_t = maxf(b.fire_t, 1.5)    # меч у руці або біжить ховатись
+		return
 	var how: String = f.md()["fire"]
 	if not f.fire or how == "hold":
 		b.fire_t = 0.3

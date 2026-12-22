@@ -58,7 +58,7 @@ func _build_units() -> void:
 			var cav: bool = b.role == "cav"
 			var um := _shader_mat("unit")
 			um.set_shader_parameter("atlas", RIDERS if cav else UNITS)
-			um.set_shader_parameter("grid", Vector2(4, 1) if cav else Vector2(4, 4))
+			um.set_shader_parameter("grid", Vector2(4, 1) if cav else Vector2(4, 5))
 			um.set_shader_parameter("quad", Vector2(4.3, 4.0) if cav else Vector2(2.1, 2.65))
 			um.set_shader_parameter("row", 0.0 if cav else float(ROW[b.role]))
 			um.set_shader_parameter("tint", col)
@@ -174,6 +174,9 @@ func _frame_units(alpha: float) -> void:
 			m.set_shader_parameter("alpha", alpha)
 			m.set_shader_parameter("now", clock)
 		var um: ShaderMaterial = mats[1]
+		if b.role in ["shot", "musket"]:
+			# у рукопашній — мечі замість аркебуз
+			um.set_shader_parameter("row", 4.0 if b.f.active() and (b.react == "melee" or b.contact) else 1.0)
 		var live: bool = b.f.active()
 		var acts := 0.0
 		if live and b.contact:
@@ -183,7 +186,7 @@ func _frame_units(alpha: float) -> void:
 		if live and b.role == "cav" and b.f.moved > 1.0 and b.f.run:
 			acts = 0.0
 		um.set_shader_parameter("act_ranks", acts)
-		um.set_shader_parameter("aim", 1.0 if live and b.is_shooter() and sim.t - b.last_fire < 12.0 and b.f.md()["fire"] != "hold" and b.role != "gun" else 0.0)
+		um.set_shader_parameter("aim", 1.0 if live and b.is_shooter() and b.react == "" and sim.t - b.last_fire < 12.0 and b.f.md()["fire"] != "hold" and b.role != "gun" else 0.0)
 		if b.role == "pike":
 			mats[2].set_shader_parameter("lowered", b.lowered if live else 0.0)
 		if guns.has(b):

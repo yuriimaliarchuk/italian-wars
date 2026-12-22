@@ -1,6 +1,6 @@
 """Тимчасові спрайти бійців (поки нема намальованих). Запуск: python3 tools/gen_sprites.py
 Пурпур #d010d0 і його відтінки гра перефарбовує в колір формації — у своїх малюнках роби так само.
-units.png   — 4 стовпці (стоїть, крок 1, крок 2, б'є/стріляє) × 4 рядки (піка, аркебуза, меч, алебарда), клітинка 128×160.
+units.png   — 4 стовпці (стоїть, крок 1, крок 2, б'є/стріляє) × 5 рядків (піка, аркебуза, меч, алебарда, стрілець із мечем), клітинка 128×160.
 riders.png  — 4 стовпці × 1 рядок, клітинка 224×208. corpses.png — 4 × 1, клітинка 160×96. Усі дивляться праворуч."""
 import cairocffi as cairo, math, os
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets/battle")
@@ -99,6 +99,10 @@ def foot(c, row, f):
 		else:
 			line(c, (84, 88), (76, 66), WOOD, 6); line(c, (77, 70), (58, 14), STEEL_D, 3.6)
 			arm(c, 70, 62, 84, 74, 82, 88)
+	elif row == 4:    # стрілець із мечем, аркебуза за спиною
+		line(c, (40, 96), (72, 50), WOOD, 5); torso(c, False); head(c, "hat")
+		if act: line(c, (90, 62), (126, 40), (.9, .92, .95), 3.4); arm(c, 70, 62, 80, 74, 90, 64)
+		else: line(c, (84, 78), (100, 44), (.9, .92, .95), 3.4); arm(c, 70, 62, 80, 80, 84, 78)
 	elif row == 2:
 		torso(c, True); head(c, "morion")
 		if act: line(c, (92, 60), (126, 44), (.9, .92, .95), 3.4); arm(c, 54, 60, 74, 56, 90, 61)
@@ -157,7 +161,7 @@ def sheet(name, cw, ch, cols, rows, draw):
 			c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_line_cap(cairo.LINE_CAP_ROUND); draw(c, r, f)
 	s.write_to_png(os.path.join(OUT, name))
 
-sheet("units.png", 128, 160, 4, 4, foot)
+sheet("units.png", 128, 160, 4, 5, foot)
 sheet("riders.png", 224, 208, 4, 1, lambda c, r, f: rider(c, f))
 sheet("corpses.png", 160, 96, 4, 1, lambda c, r, f: corpse(c, f))
 # клуб диму

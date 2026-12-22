@@ -1,6 +1,6 @@
 extends RefCounted
 ## Стан бою: баланс із data/balance.json, поле, рельєф, рів, дим, події для показу.
-## Ланцюжок: battle_state → battle_combat → battle_fire → battle_ai → battle (його й створюють).
+## Ланцюжок: battle_state → battle_combat → battle_fire → battle_ai → battle_react → battle (його й створюють).
 
 const U := preload("res://scripts/data_util.gd")
 const Formation := preload("res://scripts/sim/formation.gd")
@@ -138,8 +138,8 @@ func _smoke_step(dt: float) -> void:
 ## Перетин двох повернутих прямокутників. Порожній масив — не торкаються, інакше [вісь a→b, глибина].
 func overlap(a, b, margin: float) -> Array:
 	var d: Vector2 = b.c - a.c
-	var fa: Vector2 = a.f.face
-	var fb: Vector2 = b.f.face
+	var fa: Vector2 = a.face
+	var fb: Vector2 = b.face
 	var ra := Vector2(-fa.y, fa.x)
 	var rb := Vector2(-fb.y, fb.x)
 	var reach: float = a.hw + a.hd + b.hw + b.hd + margin
@@ -163,7 +163,7 @@ func side_hit(v, a) -> String:
 	if v.allround:
 		return "front"
 	var d: Vector2 = a.c - v.c
-	var fw: Vector2 = v.f.face
+	var fw: Vector2 = v.face
 	var y: float = d.dot(fw) / (v.hd + a.hd)
 	var x: float = absf(d.dot(Vector2(-fw.y, fw.x))) / (v.hw + minf(a.hw, a.hd))
 	if y >= x * 0.8:
@@ -173,7 +173,7 @@ func side_hit(v, a) -> String:
 
 ## Чи перекриває відрізок a→b прямокутник частини (трохи зменшений).
 func blocks_line(bl, a: Vector2, b: Vector2) -> bool:
-	var fw: Vector2 = bl.f.face
+	var fw: Vector2 = bl.face
 	var rt := Vector2(-fw.y, fw.x)
 	var la := Vector2((a - bl.c).dot(rt), (a - bl.c).dot(fw))
 	var lb := Vector2((b - bl.c).dot(rt), (b - bl.c).dot(fw))

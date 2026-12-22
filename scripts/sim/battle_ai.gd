@@ -100,10 +100,8 @@ func _ai_foot(f, foe) -> void:
 	match f.type:
 		"battaglia":
 			if f.engaged:
-				# тиснемо; загрузли — алебарди на крило
-				if f.blocks[0].lock_t > 16.0 and f.mode != "halberds":
-					_ai_mode(f, "halberds", 20.0)
-				elif f.mode == "hedgehog":
+				# тиснемо; алебарди з-за пік самі заходять у бік
+				if f.mode == "hedgehog":
 					_ai_mode(f, "battle")
 				_hit(f, foe)
 			else:

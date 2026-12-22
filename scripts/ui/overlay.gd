@@ -27,7 +27,7 @@ func _draw() -> void:
 	for f in view.selected:
 		for b in f.blocks:
 			if b.n > 0:
-				_poly(b.c, f.face, b, Vector2.ZERO, Color(1.0, 0.93, 0.62, clampf(view.dist / 90.0, 0.25, 0.8)), 1.6)
+				_poly(b.c, b.face, b, Vector2.ZERO, Color(1.0, 0.93, 0.62, clampf(view.dist / 90.0, 0.25, 0.8)), 1.6)
 		if f.order == "move" or (f.order == "attack" and f.target != null and not f.engaged):
 			var to: Vector2 = f.dest if f.order == "move" else f.target.c
 			var a: Vector2 = view.on_screen(f.c, 0.5)

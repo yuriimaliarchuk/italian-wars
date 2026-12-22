@@ -117,7 +117,7 @@ func _fx_volley(e: Dictionary) -> void:
 	Snd.play("shot", _gain(b.c) + (5.0 if salvo else 0.0), 0.75 if salvo else 1.0)
 	if salvo:
 		Snd.play("cannon", _gain(b.c) - 9.0, 1.7)
-	var fw: Vector2 = b.f.face
+	var fw: Vector2 = b.face
 	var rt := Vector2(-fw.y, fw.x)
 	var cnt := mini(int(e["count"]), 40)
 	for i in cnt:
@@ -186,7 +186,7 @@ func form_at(w: Vector2, side := -1):
 			if b.n == 0:
 				continue
 			var d: Vector2 = w - b.c
-			var o: float = maxf(absf(d.dot(f.face)) - b.hd, absf(d.dot(f.right())) - b.hw)
+			var o: float = maxf(absf(d.dot(b.face)) - b.hd, absf(d.cross(b.face)) - b.hw)
 			if o < bd:
 				bd = o
 				best = f
@@ -284,12 +284,22 @@ func _key(ev: InputEventKey) -> void:
 		for f in selected: sim.order_hold(f)
 	elif kc == KEY_R:
 		order_charge()
+	elif kc == KEY_G:
+		toggle_free()
 	elif kc == KEY_F:
 		toggle_fire()
 	else:
 		return
 	changed.emit()
 	get_viewport().set_input_as_handled()
+
+
+## Ініціатива: чи йдуть рукави й резерв у бій самі.
+func toggle_free() -> void:
+	var on: bool = not selected.all(func(f): return f.free)
+	for f in selected:
+		f.free = on
+	changed.emit()
 
 
 func toggle_fire() -> void:

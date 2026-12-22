@@ -1,0 +1,171 @@
+extends "res://scripts/sim/battle_ai.gd"
+## Ініціатива частин: коли формація зчепилась, рукави, мечники й вільні піки діють самі.
+##   melee   — іти в рукопашну: пікам у бік, решті — в лоб;
+##   shelter — сховатись за свої піки (стрільці від кінноти, легка гармата від будь-кого).
+## Хто схований у строї (шикування з "closed": true), той лишається на місці.
+## Гравець може вимкнути це для формації: f.free = false.
+
+const THINK := 0.4
+
+
+func _react_all(dt: float) -> void:
+	for f in forms:
+		if not f.active():
+			continue
+		f.engage_t = f.engage_t + dt if f.engaged else 0.0
+		f.think_t -= dt
+		if f.think_t > 0.0:
+			continue
+		f.think_t = THINK
+		if f.blocks.size() < 2:
+			continue
+		if not f.free or f.md().get("closed", false) or f.order == "move":
+			for b in f.blocks:
+				_calm(b)
+			continue
+		var cav = _cav_close(f)
+		for b in f.blocks:
+			if b.n > 0:
+				_react(f, b, cav)
+
+
+func _calm(b) -> void:
+	b.react = ""
+	b.foe = null
+
+
+func _react(f, b, cav) -> void:
+	if b.role == "lightgun":
+		b.react = "shelter" if f.engaged or cav != null else ""
+		b.foe = cav
+		return
+	var shooter: bool = b.is_shooter()
+	if shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or _gap(cav.blocks[0], b.c) < float(B["SHELTER"])):
+		b.react = "shelter"
+		b.foe = cav
+		return
+	# перший удар приймає стрій; за мить решта бачить, куди бити
+	if f.engage_t < float(B["JOIN_TIME"]) or (b.role == "pike" and (b == f.blocks[0] or (b.contact and b.react == ""))):
+		_calm(b)
+		return
+	var foe = _pick_foe(f, b)
+	if foe == null:
+		_calm(b)
+		return
+	if b.react != "melee":
+		b.react = "melee"
+		if shooter:
+			_last_shot(b, foe)
+		say(f.side, "%s: %s" % [f.name, {"shot": "аркебузири взялись за мечі", "musket": "мушкетери пішли врукопаш", "sword": "мечники пірнають під піки",
+			"halberd": "алебарди б'ють у бік", "pike": "вільні піки йдуть на поміч"}.get(b.role, "резерв іде в бій")])
+	b.foe = foe
+
+
+## Останній постріл упритул, далі — мечі.
+func _last_shot(b, foe) -> void:
+	if b.f.fire and b.ammo > 0 and t - b.last_fire > 3.0 and _clear(b, foe):
+		_volley(b, foe, mini(b.cols, b.n), _edge(b, foe), 1.0)
+
+
+## Відстань від точки до краю частини.
+func _gap(x, p: Vector2) -> float:
+	var d: Vector2 = p - x.c
+	return Vector2(maxf(0.0, absf(d.cross(x.face)) - x.hw), maxf(0.0, absf(d.dot(x.face)) - x.hd)).length()
+
+
+func _cav_close(f):
+	for o in forms:
+		if o.side == f.side or not o.active() or not o.is_cav():
+			continue
+		var d: Vector2 = f.c - o.c
+		if d.length() < f.radius + 60.0 and (o.engaged or d.normalized().dot(o.face) > 0.5):
+			return o
+	return null
+
+
+## Ворожа частина, до якої є сенс іти: та, що вже б'ється з нами, або та, що сама вийшла вперед.
+func _pick_foe(f, b):
+	var best = null
+	var bs := INF
+	for o in forms:
+		if o.side == f.side or not o.active() or f.c.distance_to(o.c) > f.radius + o.radius + 8.0:
+			continue
+		for e in o.blocks:
+			if e.n == 0 or not (e.contact or e.react == "melee"):
+				continue
+			if b.is_shooter() and (e.role == "cav" or e.allround):
+				continue
+			var s: float = b.c.distance_to(e.c)
+			if s > 55.0:
+				continue
+			if e == b.foe:
+				s -= 12.0
+			if e.role == "pike":
+				if _flank_side(b, e) == 0.0:
+					continue
+				if b.role in ["sword", "halberd"]:
+					s -= 15.0
+			if s < bs:
+				bs = s
+				best = e
+	return best
+
+
+## Довжина ворожого боку, яку вже зайняли наші (крім b).
+func _taken(b, e, sd: float) -> float:
+	var w := 0.0
+	for x in b.f.blocks:
+		if x != b and x.foe == e and x.flank == sd and x.n > 0:
+			w += x.hw * 2.0 + 0.8
+	return w
+
+
+## З якого боку заходити: −1 ліворуч, 1 праворуч, 0 — місця нема.
+func _flank_side(b, e) -> float:
+	var room: float = e.hd * 2.0 + 14.0
+	var near := 1.0 if (b.c - e.c).dot(Vector2(-e.face.y, e.face.x)) >= 0.0 else -1.0
+	if b.foe == e and b.flank != 0.0:
+		near = b.flank
+	for sd in [near, -near]:
+		if _taken(b, e, sd) + b.hw * 2.0 <= room or _taken(b, e, sd) == 0.0:
+			return sd
+	return 0.0
+
+
+## Куди стати й куди дивитись частині, що діє сама: [місце, обличчя].
+func react_goal(b) -> Array:
+	var f = b.f
+	if b.react == "shelter":
+		var pike = null
+		for x in f.blocks:
+			if x.role == "pike" and x.n > 0 and (pike == null or b.c.distance_squared_to(x.c) < b.c.distance_squared_to(pike.c)):
+				pike = x
+		if pike == null:
+			return []
+		var away: Vector2 = (pike.c - b.foe.c).normalized() if b.foe != null else -f.face
+		# по обидва боки від осі, щоб рукави не лізли один на одного
+		var side: Vector2 = away.orthogonal() * signf((b.off.x + 0.01)) * (b.hw + 0.5 if b.role != "lightgun" else 0.0)
+		if side.dot(f.right() * b.off.x) < 0.0:
+			side = -side
+		var back: float = 0.0 if b.off.y >= -1.0 else b.hd * 2.0 + 0.5
+		return [pike.c + away * (maxf(pike.hd, pike.hw * 0.8) + b.hd + 1.5 + back) + side, f.face]
+	var e = b.foe
+	if e == null or e.n == 0:
+		return []
+	if e.role == "pike":
+		var rt := Vector2(-e.face.y, e.face.x)
+		var sd := _flank_side(b, e)
+		if sd == 0.0:
+			return []
+		b.flank = sd
+		var used := 0.0
+		for x in f.blocks:
+			if x == b:
+				break
+			if x.foe == e and x.flank == sd and x.n > 0:
+				used += x.hw * 2.0 + 0.8
+		return [e.c + rt * sd * (e.hw + b.hd + 0.8) + e.face * (e.hd - b.hw - used), -rt * sd]
+	b.flank = 0.0
+	var u: Vector2 = (b.c - e.c).normalized()
+	var ext: float = e.hw * absf(u.dot(Vector2(-e.face.y, e.face.x))) + e.hd * absf(u.dot(e.face))
+	return [e.c + u * (minf(ext, e.hw + e.hd) + b.hd + 0.8), -u]

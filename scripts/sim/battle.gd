@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_ai.gd"
+extends "res://scripts/sim/battle_react.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 var threads := true
@@ -19,6 +19,7 @@ func tick() -> void:
 					f.order = "idle"
 			if ai_sides[f.side]:
 				_ai(f, TICK)
+	_react_all(TICK)
 	for f in forms:
 		if f.active():
 			_move(f, TICK)
@@ -108,6 +109,18 @@ func _move(f, dt: float) -> void:
 	var bs := base_speed(f) * 1.7 + 1.0
 	for b in f.blocks:
 		var g: Vector2 = f.c + rt * b.off.x + f.face * b.off.y
+		var look2: Vector2 = f.face
+		if b.react != "":
+			var rg := react_goal(b)
+			if rg.is_empty():
+				_calm(b)
+			else:
+				g = rg[0]
+				look2 = rg[1]
+		else:
+			b.flank = 0.0
+		var ba: float = b.face.angle_to(look2)
+		b.face = b.face.rotated(clampf(ba, -2.2 * dt, 2.2 * dt)).normalized()
 		var v: Vector2 = g - b.c
 		var vl := v.length()
 		b.c = g if vl < bs * dt else b.c + v / vl * bs * dt

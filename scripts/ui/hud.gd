@@ -36,6 +36,7 @@ func _ready() -> void:
 		b.pressed.connect(func(): view.speed = SPEEDS[i]; view.paused = false)
 	%Hold.pressed.connect(func(): _each(func(f): view.sim.order_hold(f)))
 	%Charge.pressed.connect(func(): view.order_charge())
+	%Free.pressed.connect(func(): view.toggle_free())
 	%Fire.pressed.connect(func(): view.toggle_fire())
 	%HelpBtn.pressed.connect(func(): %Help.visible = not %Help.visible)
 	%Help.hide()
@@ -118,6 +119,8 @@ func refresh() -> void:
 	desc.text = f.md()["desc"]
 	%Fire.text = "Вогонь: %s  [F]" % ("так" if f.fire else "ні")
 	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter())
+	%Free.text = "Ініціатива: %s  [G]" % ("так" if f.free else "ні")
+	%Free.disabled = f.blocks.size() < 2
 	%Charge.disabled = f.is_guns()
 
 

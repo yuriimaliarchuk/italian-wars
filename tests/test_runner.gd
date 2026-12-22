@@ -98,6 +98,7 @@ func _rules() -> void:
 		for x in s.forms[0].blocks: x.snap()
 		charge.call(s))
 	ok(int(h.forms[0].losses.get("cav", 0)) < int(b.forms[0].losses.get("cav", 0)) / 3, "їжак рятує від кінноти (%d)" % int(h.forms[0].losses.get("cav", 0)))
+	_initiative(pike)
 	# ядра: глибокий стрій утрачає більше за тонкий
 	var gun := {"type": "battery", "x": 0, "y": 120}
 	var deep = duel(gun, {"type": "battaglia", "x": 0, "y": 60, "mode": "ram"}, 60.0)
@@ -112,6 +113,36 @@ func _rules() -> void:
 	ok(mid < 0.75 and s.forms[0].cohesion() > 0.95, "перешикування розладнує стрій, потім він відновлюється (%.2f → %.2f)" % [mid, s.forms[0].cohesion()])
 	s.add_smoke(Vector2.ZERO, 1.0)
 	ok(s.smoke_between(Vector2(0, 20), Vector2(0, -20)) > 0.2, "дим заступає ціль")
+
+
+## Рукави самі йдуть у рукопашну; у їжаку й без ініціативи стоять; від кінноти ховаються.
+func _initiative(pike: Dictionary) -> void:
+	var swiss := {"type": "battaglia", "x": 0, "y": -20, "mode": "ram"}
+	var res := {}
+	for how in ["free", "stay", "hedgehog"]:
+		var s = duel(pike, swiss, 18.0, func(q):
+			q.forms[0].free = how != "stay"
+			if how == "hedgehog":
+				q.forms[0].set_mode("hedgehog")
+				for x in q.forms[0].blocks: x.snap()
+			q.order_attack(q.forms[2], q.forms[0], true))
+		res[how] = s.forms[0].blocks.filter(func(b): return b.react == "melee").size()
+		if how == "free":
+			var hit: int = s.forms[0].blocks.filter(func(b): return b.react == "melee" and b.contact).size()
+			ok(hit >= 2, "рукави терції дійшли до ворога й б'ються (%d)" % hit)
+			ok(s.forms[2].blocks[1].react == "melee", "алебарди баталії самі вийшли з-за пік")
+			while s.t < 400.0 and s.forms[0].active() and s.forms[2].active():
+				s.tick()
+			for i in 200: s.tick()
+			var win = s.forms[0] if s.forms[0].active() else s.forms[2]
+			ok(win.blocks.all(func(b): return b.react == "" and b.c.distance_to(win.c + win.right() * b.off.x + win.face * b.off.y) < 1.0), "після бою всі вернулись на місця")
+	ok(res["stay"] == 0 and res["hedgehog"] == 0, "без ініціативи і в їжаку стрільці стоять")
+	var c = duel(pike, {"type": "gendarmes", "x": 0, "y": 40}, 9.0, func(q): q.order_attack(q.forms[2], q.forms[0], true))
+	var hid := 0
+	for i in 100:
+		c.tick()
+		hid = maxi(hid, c.forms[0].blocks.filter(func(b): return b.react == "shelter").size())
+	ok(hid >= 2, "від кінноти стрільці тікають за піки (%d)" % hid)
 
 
 func _battles() -> void:
