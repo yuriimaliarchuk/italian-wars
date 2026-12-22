@@ -248,6 +248,12 @@ func order_hold(f) -> void:
 		f.run = false
 
 
+## Змінити глибину строю: w — ширина відносно звичайної.
+func order_wide(f, w: float) -> void:
+	if f.active():
+		f.set_wide(w)
+
+
 func order_mode(f, m: String) -> void:
 	if f.active() and f.mode != m:
 		f.set_mode(m)

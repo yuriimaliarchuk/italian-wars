@@ -29,6 +29,8 @@ var pos := PackedVector2Array()
 var prev := PackedVector2Array()
 var vel := PackedVector2Array()        # швидкість кожного: інерція й поштовхи
 var cd := PackedFloat32Array()         # за скільки боєць ударить знову
+var uid := PackedInt32Array()          # незмінний номер бійця на весь бій
+var duel := PackedInt32Array()         # номер супротивника в поєдинку або −1
 var hot := PackedByteArray()           # 1 — бачить ворога поруч
 var seeds := PackedFloat32Array()
 var slots := PackedVector2Array()
@@ -47,6 +49,8 @@ var mean := Vector2.ZERO
 var rag := 0.0             # наскільки на бігу рветься лінія, м
 var hits: Array = []       # [кого, поштовх] — убиті цього тику (кого < 0 — сам себе)
 var shoves: Array = []
+var asks: Array = []       # [я, кого викликаю] — пари складає battle_men
+var wide := 1.0            # розтягнення строю вшир (глибина — навпаки)
 var rng := RandomNumberGenerator.new()
 var lock_t := 0.0          # скільки піки вже впираються в піки
 var contact := false
@@ -73,19 +77,32 @@ func setup(owner, d: Dictionary) -> void:
 	vel.resize(n)
 	cd.resize(n)
 	hot.resize(n)
+	uid.resize(n)
+	duel.resize(n)
+	duel.fill(-1)
 	rng.seed = randi()
 	buf.resize(n * STRIDE)
 	for i in n:
 		seeds[i] = randf()
 
 
+## Б'ється поєдинками: усі, крім пікінерів і гармашів.
+func is_single() -> bool:
+	return role in ["sword", "halberd", "shot", "musket", "cav"]
+
+
+func cav_role() -> bool:
+	return role == "cav"
+
+
 func is_shooter() -> bool:
 	return role in ["shot", "musket", "gun", "lightgun"]
 
 
-func set_layout(d: Dictionary) -> void:
+func set_layout(d: Dictionary, w := 1.0) -> void:
 	layout = d
-	off = Vector2(float(d["x"]), float(d["y"]))
+	wide = w
+	off = Vector2(float(d["x"]) * w, float(d["y"]) / w)
 	allround = bool(d.get("allround", false))
 	rebuild()
 
@@ -103,7 +120,7 @@ func rebuild() -> void:
 	elif layout.has("wedge"):
 		_slots_wedge()
 	else:
-		cols = clampi(int(layout["cols"]), 1, n)
+		cols = clampi(int(round(float(layout["cols"]) * wide)), 1, n)
 		var rk := ceili(float(n) / cols)
 		for i in n:
 			var r := i / cols
@@ -188,6 +205,8 @@ func kill_at(i: int) -> Vector2:
 	vel[i] = vel[n]
 	cd[i] = cd[n]
 	hot[i] = hot[n]
+	uid[i] = uid[n]
+	duel[i] = duel[n]
 	if _slots_n - n > maxi(4, _slots_n / 20):
 		rebuild()
 	return p
@@ -285,6 +304,7 @@ func tick_men(dt: float, routed: bool, away: Vector2, speed: float, ditch: Array
 	dev = sum / maxf(1.0, n)
 
 
+const DUEL := 1.8       # у парі б'ється лише один на одного, тож удари важать більше
 const REACH := {"pike": 3.0, "halberd": 1.9, "sword": 1.5, "shot": 1.4, "musket": 1.4, "cav": 2.3, "gun": 1.3, "lightgun": 1.3}
 const LEASH := {"pike": 0.9, "halberd": 4.5, "sword": 5.0, "shot": 3.0, "musket": 3.0, "cav": 11.0, "gun": 0.5, "lightgun": 0.5}
 
@@ -293,6 +313,7 @@ const LEASH := {"pike": 0.9, "halberd": 4.5, "sword": 5.0, "shot": 3.0, "musket"
 ## Працює в потоці. Спільні масиви (sim.gp…) лише читає; убитих і поштовхи складає в hits і shoves.
 func tick_fight(dt: float, sim, speed: float) -> void:
 	hits.clear()
+	asks.clear()
 	shoves.clear()
 	var fw := face
 	var rt := Vector2(-fw.y, fw.x)
@@ -305,6 +326,10 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 	var fh: PackedInt32Array = sim.fhead
 	var fnx: PackedInt32Array = sim.fnext
 	var blist: Array = sim.glist
+	var gduel: PackedInt32Array = sim.gduel
+	var where: PackedInt32Array = sim.where
+	var single := is_single()
+	var arm := 2.3 if cav_role() else 1.45     # відстань поєдинку
 	var tick: int = sim.tick_no
 	var cav := role == "cav"
 	var reach: float = REACH[role]
@@ -329,7 +354,19 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 		# --- найближчий ворог ---
 		var e := -1
 		var el := 36.0
-		if hot[i] == 1 or ((i + tick) & 3) == 0:
+		var paired := false
+		if duel[i] >= 0:
+			var j := where[duel[i]]
+			if j >= 0 and gduel[j] == uid[i] and p.distance_squared_to(gp[j]) < 49.0 and not charging:
+				e = j
+				el = p.distance_squared_to(gp[j])
+				paired = true
+			else:
+				duel[i] = -1
+		if paired:
+			hot[i] = 1
+		elif hot[i] == 1 or ((i + tick) & 3) == 0:
+			var best := 36.0 if not single else 70.0
 			var gx := clampi(int((p.x + 300.0) / 3.0), 1, 198)
 			var gy := clampi(int((p.y + 300.0) / 3.0), 1, 198)
 			for yy in range(gy - 1, gy + 2):
@@ -337,7 +374,10 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 					var j := eh[yy * 200 + xx]
 					while j >= 0:
 						var q2 := p.distance_squared_to(gp[j])
-						if q2 < el:
+						# вільний супротивник кращий за зайнятого
+						var score := q2 if not single or gduel[j] < 0 else q2 + 30.0
+						if q2 < 36.0 and score < best:
+							best = score
 							el = q2
 							e = j
 						j = en[j]
@@ -353,7 +393,15 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 			var facing := -dir.dot(Vector2(cos(va), sin(va)))      # 1 — дивиться на мене, −1 — спиною
 			var sp := u0.length()
 			ang = dir.angle()
-			act = 1.0 if el < reach + 0.8 else 0.0
+			if el < reach + 0.8:
+				act = 4.0 if role == "pike" else (3.0 if cd[i] < 0.22 else 2.0)
+			# один на один: вільний викликає вільного; зайнятого чекають осторонь
+			var busy := false
+			if single and not paired and vb.is_single() and not charging:
+				if gduel[e] >= 0:
+					busy = true
+				elif el < 4.5:
+					asks.append([gbase + i, e])
 			if cav and sp > 4.0 and el < 2.1 and u0.dot(dir) > 0.0:
 				# кінь на повному ходу
 				if vb.role in ["pike", "halberd"] and facing > 0.3 and vb.order > 0.3 + rng.randf() * 0.25:
@@ -369,8 +417,10 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 						shoves.append([e, u0 * 0.9 + Vector2(-dir.y, dir.x) * rng.randf_range(-5, 5)])
 					u0 *= 0.45 if vb.role == "cav" else 0.78
 			elif el <= reach:
-				if cd[i] <= 0.0:
-					cd[i] = rng.randf_range(1.1, 2.5)
+				if cd[i] <= 0.0 and busy:
+					cd[i] = rng.randf_range(1.0, 2.0)
+				elif cd[i] <= 0.0:
+					cd[i] = rng.randf_range(0.6, 1.3)
 					var sv := 0 if facing > 0.25 else (2 if facing < -0.45 else 1)
 					var key: int = vb.gid * 3 + sv
 					var pw: float
@@ -379,14 +429,20 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 					else:
 						pw = sim.strike_power(self, vb, sv)
 						power[key] = pw
-					if rng.randf() < pw:
+					if rng.randf() < pw * (DUEL if paired else 1.0):
 						hits.append([e, Vector3(dir.x, 0, dir.y) * rng.randf_range(0.5, 2.0)])
 					else:
 						shoves.append([e, dir * rng.randf_range(0.4, 1.8)])
 					u0 += dir * rng.randf_range(0.8, 2.2)          # випад
 				if not charging:
 					want = drift + d * (1.6 if l < leash else 3.2)
-			if charging:
+			if paired:
+				# кружляють один довкола одного, тримаючи відстань меча
+				var turn := 0.55 if (mini(uid[i], duel[i]) & 1) == 0 else -0.55
+				want = dir * (el - arm) * 2.6 + Vector2(-dir.y, dir.x) * turn + d * 0.08
+			elif busy and el < 5.0:
+				want = drift + dir * (el - 2.8) * 1.5
+			elif charging:
 				want = (fw * 0.75 + dir * 0.5) * lim0
 				grip *= 0.5
 			elif el > reach * 0.8 and l < leash:
@@ -407,6 +463,8 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 								r = 1.7 if cav else 1.35
 							elif cav:
 								r = 1.2
+							elif paired and j != e:
+								r = 1.2          # парі треба місце
 							var a2 := a.length_squared()
 							if a2 < r * r:
 								a2 = sqrt(a2) + 0.001
@@ -436,7 +494,7 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 		buf[k + 8] = p.y
 		buf[k + 11] = q.y
 		buf[k + 12] = ang
-		buf[k + 13] = 1.0 if ul > (2.6 if act > 0.0 else 0.6) else act * 2.0
+		buf[k + 13] = 1.0 if ul > (2.6 if act > 0.0 else 0.6) else act
 		buf[k + 14] = slot_dep[i]
 		buf[k + 15] = seeds[i]
 		k += STRIDE

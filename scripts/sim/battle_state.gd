@@ -53,6 +53,12 @@ func setup(k: String) -> void:
 				b.ammo = int(B["SHOTS"]) * (2 if b.role in ["gun", "lightgun"] else 1)
 				b.fire_t = randf_range(1.0, 4.0)
 			forms.append(f)
+	number_men()
+
+
+## Перевизначає battle_men: роздає бійцям номери.
+func number_men() -> void:
+	pass
 
 
 func side_forms(s: int, only_active := true) -> Array:

@@ -103,6 +103,42 @@ func _rules() -> void:
 	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
 	for i in 100: gal.tick()
 	ok(gal.forms[0].cohesion() > 0.6, "кіннота чвалом тримає лаву (%.2f)" % gal.forms[0].cohesion())
+	# глибина строю
+	for ty in ["gendarmes", "tercio", "brigade", "colunela"]:
+		var g := F.new()
+		g.setup(0, 0, {"type": ty, "x": 0, "y": 0}, Battle.FORMS[ty])
+		var r0 := g.ranks()
+		g.set_wide(0.5)
+		var r1 := g.ranks()
+		g.set_wide(1.6 if g.blocks.size() > 1 else 2.0)
+		var hit := false
+		for i in g.blocks.size():
+			for j in range(i + 1, g.blocks.size()):
+				var x = g.blocks[i]
+				var y = g.blocks[j]
+				if maxf(absf(x.off.x - y.off.x) - x.hw - y.hw, absf(x.off.y - y.off.y) - x.hd - y.hd) < -1.3:
+					hit = true
+		ok(r1 > r0 and g.ranks() < r0 and not hit, "%s: глибина міняється %d → %d → %d рядів, частини не налазять" % [ty, r0, r1, g.ranks()])
+	# поєдинки
+	var du = duel({"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, {"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, 1.0, func(q):
+		q.order_attack(q.forms[0], q.forms[2], true)
+		q.order_attack(q.forms[2], q.forms[0], true))
+	var most := 0
+	var fair := true
+	for i in 300:
+		du.tick()
+		var who := {}
+		for f in [du.forms[0], du.forms[2]]:
+			for bl in f.blocks:
+				for m in bl.n:
+					if bl.duel[m] >= 0:
+						who[bl.uid[m]] = bl.duel[m]
+		var seen := {}
+		for u in who:
+			fair = fair and not seen.has(who[u])
+			seen[who[u]] = true
+		most = maxi(most, who.size() / 2)
+	ok(most >= 10 and fair, "мечники б'ються парами, і ніхто не в двох парах (%d пар)" % most)
 	# лава не йде стіною: хто глибше, хто загруз
 	var ch = duel({"type": "brigade", "x": 0, "y": 40}, {"type": "gendarmes", "x": 0, "y": 40}, 1.0, func(q):
 		q.forms[0].free = false
@@ -234,6 +270,13 @@ func _view() -> void:
 	_btn(v, MOUSE_BUTTON_RIGHT, a, true)
 	_btn(v, MOUSE_BUTTON_RIGHT, z, false)
 	ok(me.order == "move" and me.dest_face.y < -0.9, "протягнута лінія ставить обличчям до ворога")
+	var wide0: float = me.blocks[0].hw
+	_btn(v, MOUSE_BUTTON_RIGHT, v.on_screen(Vector2(-60, 70)), true)
+	_btn(v, MOUSE_BUTTON_RIGHT, v.on_screen(Vector2(60, 70)), false)
+	ok(me.blocks[0].hw > wide0 * 1.15, "довша лінія — ширший стрій (%.0f → %.0f м)" % [wide0 * 2.0, me.blocks[0].hw * 2.0])
+	var rk: int = me.ranks()
+	_key(v, KEY_BRACKETLEFT)
+	ok(me.ranks() > rk, "клавіша [ робить стрій глибшим")
 	_key(v, KEY_H)
 	ok(me.order == "hold", "клавіша H — стояти")
 	for i in 60:

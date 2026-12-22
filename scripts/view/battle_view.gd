@@ -49,7 +49,7 @@ func _process(delta: float) -> void:
 	if not paused:
 		var d := delta * speed
 		clock += d
-		_acc += d
+		_acc += d * float(sim.B["PACE"])
 		var k := 0
 		while _acc >= sim.TICK and k < 8:
 			_acc -= sim.TICK
@@ -285,6 +285,10 @@ func _key(ev: InputEventKey) -> void:
 		for f in selected: sim.order_hold(f)
 	elif kc == KEY_R:
 		order_charge()
+	elif kc == KEY_BRACKETLEFT:
+		reshape(-1)
+	elif kc == KEY_BRACKETRIGHT:
+		reshape(1)
 	elif kc == KEY_G:
 		toggle_free()
 	elif kc == KEY_F:
@@ -293,6 +297,13 @@ func _key(ev: InputEventKey) -> void:
 		return
 	changed.emit()
 	get_viewport().set_input_as_handled()
+
+
+## −1 — вужче й глибше, 1 — ширше й тонше.
+func reshape(dir: int) -> void:
+	for f in selected:
+		sim.order_wide(f, f.wide * (1.25 if dir > 0 else 0.8))
+	changed.emit()
 
 
 ## Ініціатива: чи йдуть рукави й резерв у бій самі.
@@ -350,12 +361,24 @@ func line_plan(a: Vector2, b: Vector2) -> Array:
 	var list := selected.duplicate()
 	list.sort_custom(func(p, q): return p.c.dot(ax) < q.c.dot(ax))
 	var out: Array = []
-	for i in list.size():
-		out.append([list[i], a.lerp(b, (i + 0.5) / list.size()), look])
+	# як у Total War: довжина лінії — це ширина строю; кілька загонів ділять її за своєю звичайною шириною
+	var gap := 6.0
+	var total := 0.0
+	for f in list:
+		total += f.width(1.0)
+	var room := maxf(6.0, a.distance_to(b) - gap * (list.size() - 1))
+	var x := 0.0
+	for f in list:
+		var share: float = room * f.width(1.0) / total
+		var lim: Vector2 = f.wide_limits()
+		var w := clampf(share / f.width(1.0), lim.x, lim.y)
+		out.append([f, a + ax * (x + share / 2.0), look, w])
+		x += share + gap
 	return out
 
 
 func order_line(a: Vector2, b: Vector2) -> void:
 	for p in line_plan(a, b):
+		sim.order_wide(p[0], p[3])
 		sim.order_move(p[0], p[1], p[2])
 	changed.emit()

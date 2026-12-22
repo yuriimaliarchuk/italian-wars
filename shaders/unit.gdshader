@@ -27,9 +27,13 @@ void vertex() {
 	float ph = now * gait + cd.w * 17.0;
 	frame = 0.0;
 	float bob = 0.0;
-	if (cd.y > 1.5) {
+	if (cd.y > 2.5 && cd.y < 3.5) {
+		frame = 3.0;            // замах і удар
+	} else if (cd.y > 1.5 && cd.y < 2.5) {
+		frame = 0.0;            // стійка
+	} else if (cd.y > 3.5) {
 		// б'ється: замах і удар, кожен у своєму ритмі
-		frame = sin(now * 4.5 + cd.w * 40.0) > -0.1 ? 3.0 : 0.0;
+		frame = sin(now * 3.0 + cd.w * 40.0) > -0.1 ? 3.0 : 0.0;
 	} else if (cd.y > 0.5) {
 		frame = mod(floor(ph), 2.0) + 1.0;
 		bob = abs(sin(ph * 3.1416)) * 0.07;

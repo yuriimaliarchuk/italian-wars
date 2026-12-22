@@ -37,6 +37,8 @@ func _ready() -> void:
 	%Hold.pressed.connect(func(): _each(func(f): view.sim.order_hold(f)))
 	%Charge.pressed.connect(func(): view.order_charge())
 	%Free.pressed.connect(func(): view.toggle_free())
+	%Deeper.pressed.connect(func(): view.reshape(-1))
+	%Wider.pressed.connect(func(): view.reshape(1))
 	%Fire.pressed.connect(func(): view.toggle_fire())
 	%HelpBtn.pressed.connect(func(): %Help.visible = not %Help.visible)
 	%Help.hide()
@@ -121,7 +123,15 @@ func refresh() -> void:
 	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter())
 	%Free.text = "Ініціатива: %s  [G]" % ("так" if f.free else "ні")
 	%Free.disabled = f.blocks.size() < 2
+	var lim: Vector2 = f.wide_limits()
+	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
+	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
 	%Charge.disabled = f.is_guns()
+
+
+## Час бою так, як його бачить гравець.
+func _sec(t: float) -> float:
+	return t / float(view.sim.B["PACE"])
 
 
 func _process(_d: float) -> void:
@@ -129,16 +139,17 @@ func _process(_d: float) -> void:
 		return
 	var s = view.sim
 	info.text = "FPS %d   ·   бійців %d   ·   %d:%02d%s" % [Engine.get_frames_per_second(), s.forms.reduce(func(a, f): return a + f.men(), 0),
-		int(s.t) / 60, int(s.t) % 60, "   ·   ПАУЗА" if view.paused else ""]
+		int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""]
 	%Pause.text = "Далі" if view.paused else "Пауза"
 	for i in SPEEDS.size():
 		%Speeds.get_child(i).button_pressed = view.speed == SPEEDS[i]
 	while _seen_log < s.log.size():
 		var l: Dictionary = s.log[_seen_log]
-		_say("%d:%02d  %s" % [int(l["t"]) / 60, int(l["t"]) % 60, l["text"]], "#a9d08a" if l["side"] == view.player_side else "#f0a08a")
+		_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, l["text"]], "#a9d08a" if l["side"] == view.player_side else "#f0a08a")
 		_seen_log += 1
 	if not view.selected.is_empty():
 		var f = view.selected[0]
+		%Ranks.text = "рядів углиб: %d" % f.ranks() if not f.rigid() else "форма стала"
 		%Stats.text = "дух %d   ·   стрій %d%%   ·   втома %d   ·   %s" % [maxf(0, f.morale), f.cohesion() * 100.0, f.fatigue, f.state_label()]
 
 

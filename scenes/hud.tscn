@@ -157,7 +157,7 @@ anchor_top = 1
 anchor_right = 1
 anchor_bottom = 1
 offset_left = -780
-offset_top = -296
+offset_top = -308
 offset_right = -8
 offset_bottom = -98
 grow_horizontal = 0
@@ -179,10 +179,36 @@ layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 6
 
-[node name="FormName" type="Label" parent="Panel/H/V"]
+[node name="Head" type="HBoxContainer" parent="Panel/H/V"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="FormName" type="Label" parent="Panel/H/V/Head"]
 unique_name_in_owner = true
 layout_mode = 2
+size_flags_horizontal = 3
 theme_override_font_sizes/font_size = 20
+
+[node name="Ranks" type="Label" parent="Panel/H/V/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="Deeper" type="Button" parent="Panel/H/V/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Клавіша [. Вужчий і глибший стрій: сильніший тиск пік, але ядра страшніші."
+theme_override_font_sizes/font_size = 13
+text = "Глибше"
+
+[node name="Wider" type="Button" parent="Panel/H/V/Head"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Клавіша ]. Ширший і тонший стрій: більше людей дістає до ворога чи стріляє, але його легше прорвати."
+theme_override_font_sizes/font_size = 13
+text = "Ширше"
 
 [node name="Stats" type="Label" parent="Panel/H/V"]
 unique_name_in_owner = true
@@ -250,7 +276,7 @@ mouse_filter = 2
 text = "[b]Керування[/b]
 Ліва кнопка — вибрати формацію чи обвести рамкою. Shift — додати. Клавіші 1–9 — за номером.
 Права по землі — іти, подвійний клік — бігом. Права по ворогу — наступати з вогнем, подвійний — у рукопашну.
-Протягнути правою — поставити формацію лінією, обличчям до ворога.
+Протягнути правою — поставити формацію лінією: довша лінія — ширший і тонший стрій. Також клавіші [lb] і [rb].
 Z X C V — перешикування. H — стояти, R — у рукопашну, F — вогонь, G — ініціатива частин. Пробіл — пауза.
 Камера: WASD, колесо чи щипок — наближення, Q/E або середня кнопка — обертати.
 

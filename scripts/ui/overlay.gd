@@ -9,12 +9,12 @@ func _process(_d: float) -> void:
 	queue_redraw()
 
 
-func _poly(center: Vector2, face: Vector2, b, off: Vector2, col: Color, w := 2.0) -> void:
+func _poly(center: Vector2, face: Vector2, hw: float, hd: float, off: Vector2, col: Color, w := 2.0) -> void:
 	var rt := Vector2(-face.y, face.x)
 	var c := center + rt * off.x + face * off.y
 	var pts := PackedVector2Array()
 	for k in [[-1, -1], [1, -1], [1, 1], [-1, 1], [-1, -1]]:
-		var s: Vector2 = view.on_screen(c + rt * b.hw * k[0] + face * b.hd * k[1], 0.3)
+		var s: Vector2 = view.on_screen(c + rt * hw * k[0] + face * hd * k[1], 0.3)
 		if s.x < -5000:
 			return
 		pts.append(s)
@@ -27,7 +27,7 @@ func _draw() -> void:
 	for f in view.selected:
 		for b in f.blocks:
 			if b.n > 0:
-				_poly(b.c, b.face, b, Vector2.ZERO, Color(1.0, 0.93, 0.62, clampf(view.dist / 90.0, 0.25, 0.8)), 1.6)
+				_poly(b.c, b.face, b.hw, b.hd, Vector2.ZERO, Color(1.0, 0.93, 0.62, clampf(view.dist / 90.0, 0.25, 0.8)), 1.6)
 		if f.order == "move" or (f.order == "attack" and f.target != null and not f.engaged):
 			var to: Vector2 = f.dest if f.order == "move" else f.target.c
 			var a: Vector2 = view.on_screen(f.c, 0.5)
@@ -38,9 +38,8 @@ func _draw() -> void:
 				draw_circle(z, 5.0, col)
 	if view.drag_from != Vector2.INF and view.drag_from.distance_to(view.drag_to) > view.DRAG:
 		for p in view.line_plan(view.pick(view.drag_from), view.pick(view.drag_to)):
-			for b in p[0].blocks:
-				if b.n > 0:
-					_poly(p[1], p[2], b, b.off, Color(0.75, 0.95, 0.6, 0.9), 2.5)
+			for r in p[0].rects(p[3] if not p[0].rigid() else 1.0):
+				_poly(p[1], p[2], r[1], r[2], r[0], Color(0.75, 0.95, 0.6, 0.9), 2.5)
 	for m in view.marks:
 		var s: Vector2 = view.on_screen(m["p"], 0.3)
 		draw_arc(s, 8.0 + m["t"] * 26.0, 0, TAU, 28, Color(Style.RED if m["foe"] else Style.PAPER, 1.0 - m["t"] / 0.9), 3.0, true)

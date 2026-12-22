@@ -11,6 +11,8 @@ var gcav := PackedByteArray()
 var glist: Array = []
 var ehead: Array = [PackedInt32Array(), PackedInt32Array()]     # клітинки 3 м, окремо кожна сторона
 var enext := PackedInt32Array()
+var gduel := PackedInt32Array()    # з ким б'ється кожен (номер бійця) або −1
+var where := PackedInt32Array()    # номер бійця → індекс у спільних масивах або −1
 var fhead := PackedInt32Array()    # клітинки 1,5 м, усі разом
 var fnext := PackedInt32Array()
 
@@ -30,6 +32,7 @@ func _men_step() -> void:
 					glist.append(b)
 				else:
 					b.near = false
+					b.duel.fill(-1)
 	if not glist.is_empty():
 		_grids()
 	if threads and jobs.size() > 3:
@@ -38,6 +41,7 @@ func _men_step() -> void:
 	else:
 		for b in jobs:
 			_men_job(b)
+	_pair_up()
 	_apply_hits()
 
 
@@ -48,6 +52,8 @@ func _grids() -> void:
 		gp.append_array(b.pos.slice(0, b.n))
 	var m := gp.size()
 	gb.resize(m)
+	gduel.resize(m)
+	where.fill(-1)
 	gcav.resize(m)
 	enext.resize(m)
 	fnext.resize(m)
@@ -64,6 +70,8 @@ func _grids() -> void:
 			var p := gp[i]
 			gb[i] = gi
 			gcav[i] = cv
+			gduel[i] = b.duel[i - b.gbase]
+			where[b.uid[i - b.gbase]] = i
 			var x := p.x + 300.0
 			var y := p.y + 300.0
 			var ec := clampi(int(y / 3.0), 0, 199) * 200 + clampi(int(x / 3.0), 0, 199)
@@ -84,6 +92,33 @@ func _men_job(b) -> void:
 	var away := Vector2(0, 1.0 if f.side == 0 else -1.0)
 	var nd: bool = not ditch.is_empty() and seg_dist(b.c, ditch[0], ditch[1]) < b.hw + b.hd + 12.0
 	b.tick_men(TICK, f.routed, away, spd * (1.15 if f.routed else 1.0), ditch if nd and not f.routed else [])
+
+
+## Хто кого викликав і чи той іще вільний. Пара тримається, доки обидва живі й поруч.
+func _pair_up() -> void:
+	for b in glist:
+		for a in b.asks:
+			var me: int = a[0]
+			var he: int = a[1]
+			if gduel[me] >= 0 or gduel[he] >= 0:
+				continue
+			var v = glist[gb[he]]
+			var um: int = b.uid[me - b.gbase]
+			var uh: int = v.uid[he - v.gbase]
+			gduel[me] = uh
+			gduel[he] = um
+			b.duel[me - b.gbase] = uh
+			v.duel[he - v.gbase] = um
+
+
+func number_men() -> void:
+	var k := 0
+	for f in forms:
+		for b in f.blocks:
+			for i in b.n:
+				b.uid[i] = k
+				k += 1
+	where.resize(k)
 
 
 ## Убиті й відкинуті за цей тик. Індекси дійсні лише зараз, тож у кожній частині йдемо з кінця.

@@ -63,7 +63,7 @@ func _build_units() -> void:
 			um.set_shader_parameter("quad", Vector2(4.3, 4.0) if cav else Vector2(2.1, 2.65))
 			um.set_shader_parameter("row", 0.0 if cav else float(ROW[b.role]))
 			um.set_shader_parameter("tint", col)
-			um.set_shader_parameter("gait", 3.4 if cav else 4.2)
+			um.set_shader_parameter("gait", 2.3 if cav else 2.3)
 			var sm := _shader_mat("shadow")
 			sm.set_shader_parameter("quad", Vector2(3.6, 1.8) if cav else Vector2(1.5, 1.0))
 			mms.append(_mm(QuadMesh.new(), sm, b.n0, false, -20))

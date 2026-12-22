@@ -32,6 +32,7 @@ var engaged := false
 var flanked := 0.0             # наскільки боляче б'ють у бік чи тил: 0…1
 var engage_t := 0.0
 var think_t := 0.0
+var wide := 1.0                 # ширина строю відносно звичайної; глибина міняється навпаки
 var free := true                # частини діють самі (battle_react.gd)
 var routed := false
 var gone := false
@@ -83,12 +84,71 @@ func set_mode(m: String) -> void:
 	var at: Dictionary = def["modes"][m]["at"]
 	radius = 8.0
 	for b in blocks:
-		b.set_layout(at[b.id])
+		b.set_layout(at[b.id], shape())
 		b.react = ""
 		b.foe = null
 		b.flank = 0.0
 		b.fire_t = maxf(b.fire_t, 2.0)
 		radius = maxf(radius, b.off.length() + Vector2(b.hw, b.hd).length())
+
+
+## Чи можна міняти глибину: порожнисті квадрати й клин мають сталу форму.
+func rigid() -> bool:
+	for a in md()["at"].values():
+		if a.has("hollow") or a.has("wedge"):
+			return true
+	return false
+
+
+func shape() -> float:
+	return 1.0 if rigid() else wide
+
+
+## Межі ширини: простий загін — від 8 рядів до одного-двох, складна формація — доки частини ще прикривають одна одну.
+func wide_limits() -> Vector2:
+	if rigid():
+		return Vector2.ONE
+	if blocks.size() > 1:
+		return Vector2(0.6, 1.7)
+	var col := float(md()["at"][blocks[0].id]["cols"])
+	var m := maxf(1.0, blocks[0].n)
+	return Vector2(m / 8.0 / col, m / col)
+
+
+## Місця частин за ширини w: [зсув, пів ширини, пів глибини] — для примари й для розрахунку ширини.
+func rects(w: float) -> Array:
+	var out: Array = []
+	for b in blocks:
+		if b.n == 0:
+			continue
+		var a: Dictionary = md()["at"][b.id]
+		if not a.has("cols"):
+			out.append([b.off, b.hw, b.hd])
+			continue
+		var cl := clampi(int(round(float(a["cols"]) * w)), 1, b.n)
+		out.append([Vector2(float(a["x"]) * w, float(a["y"]) / w), cl * b.sp / 2.0, ceili(float(b.n) / cl) * b.sp / 2.0])
+	return out
+
+
+func width(w: float) -> float:
+	var m := 1.0
+	for r in rects(w):
+		m = maxf(m, absf(r[0].x) + r[1])
+	return m * 2.0
+
+
+func set_wide(w: float) -> void:
+	var lim := wide_limits()
+	w = clampf(w, lim.x, lim.y)
+	if rigid() or absf(w - wide) < 0.02:
+		return
+	wide = w
+	set_mode(mode)
+
+
+## Скільки рядів углиб у головної частини.
+func ranks() -> int:
+	return ceili(float(blocks[0].n) / maxf(1.0, blocks[0].cols))
 
 
 func md() -> Dictionary:
