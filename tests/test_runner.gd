@@ -99,11 +99,22 @@ func _rules() -> void:
 		charge.call(s))
 	ok(int(h.forms[0].losses.get("cav", 0)) < int(b.forms[0].losses.get("cav", 0)) / 3, "їжак рятує від кінноти (%d)" % int(h.forms[0].losses.get("cav", 0)))
 	_initiative(pike)
+	var gal = duel({"type": "gendarmes", "x": 0, "y": 200}, {"type": "gendarmes", "x": 0, "y": 200}, 1.0)
+	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
+	for i in 100: gal.tick()
+	ok(gal.forms[0].cohesion() > 0.6, "кіннота чвалом тримає лаву (%.2f)" % gal.forms[0].cohesion())
 	# ядра: глибокий стрій утрачає більше за тонкий
 	var gun := {"type": "battery", "x": 0, "y": 120}
 	var deep = duel(gun, {"type": "battaglia", "x": 0, "y": 60, "mode": "ram"}, 60.0)
 	var thin = duel(gun, {"type": "brigade", "x": 0, "y": 60, "mode": "salvo"}, 60.0)
 	ok(int(deep.forms[2].losses.get("cannon", 0)) > int(thin.forms[2].losses.get("cannon", 0)), "ядра страшніші глибокому строю (%d проти %d)" % [int(deep.forms[2].losses.get("cannon", 0)), int(thin.forms[2].losses.get("cannon", 0))])
+	var kn = duel(pike, {"type": "gendarmes", "x": 200, "y": 270}, 1.0)
+	var pk = kn.forms[0].blocks[0]
+	pk.knock(pk.c, 6.0, Vector2(0, 1), 14.0)
+	for i in 8: kn.tick()
+	var d1: float = pk.dev
+	for i in 120: kn.tick()
+	ok(d1 > 0.08 and pk.dev < 0.1, "поштовх розкидає людей, і вони вертаються (%.2f → %.2f)" % [d1, pk.dev])
 	# перешикування псує стрій на час
 	var s = duel(pike, {"type": "battery", "x": 200, "y": 270}, 1.0)
 	s.order_mode(s.forms[0], "hedgehog")

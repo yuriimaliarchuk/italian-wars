@@ -14,16 +14,24 @@ func _ready() -> void:
 			continue
 		var w := {0: 0, 1: 0, -1: 0}
 		var tm := 0.0
+		var cost := 0.0
 		for r in n:
 			seed(r + 1)
 			var b := Battle.new()
 			b.ai_sides = [true, true]
 			b.setup(k)
+			var down := 0
 			while not b.done:
 				b.tick()
+				if k == "push" and not b.forms[1].engaged and b.forms[1].engage_t == 0.0 and b.t < 40.0:
+					down = b.forms[1].n0 - b.forms[1].men()
 				b.events.clear()
 			w[b.winner] += 1
 			tm += b.t / n
+			if k == "push":
+				cost += down / float(n)
 		var sd: Array = Battle.BATTLES[k]["sides"]
 		print("%-24s %s %d : %d %s, нічиїх %d, у середньому %d с" % [Battle.BATTLES[k]["name"], sd[0], w[0], w[1], sd[1], w[-1], tm])
+		if k == "push":
+			print("   : баталія втрачає на підході %d" % cost)
 	get_tree().quit()

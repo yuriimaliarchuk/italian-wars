@@ -18,6 +18,7 @@ var _puff_mat: ShaderMaterial
 var _puff_i := 0
 var _dead: MultiMesh
 var _dead_i := 0
+var _dead_mat: ShaderMaterial
 
 
 func _shader_mat(path: String) -> ShaderMaterial:
@@ -89,10 +90,10 @@ func _build_units() -> void:
 	for i in PUFFS:
 		_puffs.set_instance_transform(i, Transform3D(Basis(Vector3(-999, 0, 0), Vector3.UP, Vector3.BACK), Vector3.ZERO))
 	var pl := PlaneMesh.new()
-	pl.size = Vector2(2.3, 1.4)
-	var cm := _shader_mat("corpse")
-	cm.set_shader_parameter("atlas", CORPSES)
-	_dead = _mm(pl, cm, DEAD, true)
+	pl.size = Vector2.ONE
+	_dead_mat = _shader_mat("corpse")
+	_dead_mat.set_shader_parameter("atlas", CORPSES)
+	_dead = _mm(pl, _dead_mat, DEAD, true)
 	_dead.visible_instance_count = 0
 
 
@@ -219,13 +220,16 @@ func puff(p: Vector3, size: float, life: float, kind := 0, delay := 0.0) -> void
 	_puff_i = (_puff_i + 1) % PUFFS
 
 
-func corpse(p: Vector2, role: String, fid: int) -> void:
+## v — швидкість, з якою відкидає тіло (y — вгору).
+func corpse(p: Vector2, role: String, fid: int, v := Vector3.ZERO) -> void:
 	var i := _dead_i % DEAD
 	_dead_i += 1
 	_dead.visible_instance_count = mini(_dead_i, DEAD)
 	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 0, "cav": 3}.get(role, 1)
 	var s := 1.7 if role == "cav" else 1.0
-	var b := Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * s)
-	_dead.set_instance_transform(i, Transform3D(b, to3(p + Vector2(randf() - 0.5, randf() - 0.5), 0.10 + randf() * 0.05)))
+	var fall := maxf(0.5, 2.0 * v.y / 9.8)
+	var land := p + Vector2(v.x, v.z) * fall
+	var yaw := atan2(v.z, v.x) if v.length_squared() > 0.1 else randf() * TAU
+	yaw += randf_range(-0.7, 0.7)
+	_dead.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, s), Vector3(k, 0, 0)), to3(land, 0.10 + randf() * 0.05)))
 	_dead.set_instance_color(i, form_color(sim.forms[fid]))
-	_dead.set_instance_custom_data(i, Color(k, 0, 0, 0))

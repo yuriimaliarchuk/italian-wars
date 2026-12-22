@@ -135,8 +135,8 @@ func _volley(b, tg, shooters: int, d: float, fear: float) -> void:
 	for i in hits:
 		if tg.n == 0:
 			break
-		_kill(tg, _pick(tg, b.c), "shot", fear, b.f)
-	tg.shake = minf(0.75, tg.shake + float(hits) / maxf(20.0, tg.n) * 0.9 * fear)
+		_kill(tg, _pick(tg, b.c), "shot", fear, b.f, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 1.8))
+	tg.shake = minf(0.75, tg.shake + float(hits) / maxf(20.0, tg.n) * float(B["SHOT_SHAKE"]) * fear)
 
 
 ## Гармата: ядро оре все на своїй лінії. У глибокому строю воно проходить крізь десятки людей.
@@ -175,9 +175,12 @@ func _gun(b) -> void:
 					var v: Vector2 = e.pos[i] - from
 					var al := v.dot(dir)
 					if al > 0.0 and al < reach and absf(v.cross(dir)) < (1.1 if light else 0.6) and randf() < float(B["PLOUGH"]):
-						_kill(e, i, "cannon", 1.6, b.f)
+						_kill(e, i, "cannon", 1.6, b.f, Vector3(dir.x, 0, dir.y) * randf_range(3, 8) + Vector3(randf_range(-2, 2), randf_range(2, 6.5), randf_range(-2, 2)))
 						hits += 1
 						left -= 1
+					elif al > 0.0 and al < reach and absf(v.cross(dir)) < 2.4:
+						# хто поруч — того відкидає вбік
+						e.vel[i] += dir.orthogonal() * signf(v.dot(dir.orthogonal())) * float(B["JOLT_BALL"]) * randf()
 				i -= 1
 			if hits > 0:
 				e.shake = minf(0.7, e.shake + 0.05 + hits * 0.012)
@@ -195,7 +198,11 @@ func _blast() -> void:
 				b.ammo = 0
 				for i in 10:
 					if b.n > 4:
-						_kill(b, randi() % int(b.n), "cannon", 0.5, null)
+						_kill(b, randi() % int(b.n), "cannon", 0.5, null, Vector3(randf_range(-7, 7), randf_range(5, 11), randf_range(-7, 7)))
+			for o in forms:
+				for x in o.blocks:
+					if x.n > 0 and x.c.distance_to(f.c) < 45.0:
+						x.knock(f.c, 38.0, Vector2.ZERO, 22.0)
 			events.append({"k": "blast", "p": f.c})
 			add_smoke(f.c, 1.5)
 			say(f.side, "Порох злетів у повітря! Гармат більше нема.")

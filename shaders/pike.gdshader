@@ -19,6 +19,8 @@ void vertex() {
 	float pitch = mix(up, low, k);
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x));
 	vec3 d = f * cos(pitch) + vec3(0.0, 1.0, 0.0) * sin(pitch);
+	vec2 mvd = vec2(MODEL_MATRIX[3].x - MODEL_MATRIX[0].x, MODEL_MATRIX[3].z - MODEL_MATRIX[0].z);
+	d = normalize(d - vec3(mvd.x, 0.0, mvd.y) * 0.35);     // древко відстає від руки
 	along = VERTEX.y + 0.5;
 	vec3 b = vec3(p.x, h, p.y) + f * 0.35 + vec3(0.0, mix(0.15, 1.45, k), 0.0) + d * (jab - 1.3 * k);
 	vec3 w = b + d * along * len;

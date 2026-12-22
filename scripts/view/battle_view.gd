@@ -61,6 +61,7 @@ func _process(delta: float) -> void:
 		if k > 0:
 			_upload()
 	_puff_mat.set_shader_parameter("now", clock)
+	_dead_mat.set_shader_parameter("now", clock)
 	_frame_units(clampf(_acc / sim.TICK, 0.0, 1.0))
 	_frame_camera(delta)
 	for m in marks:
@@ -85,7 +86,7 @@ func _consume() -> void:
 	for e in sim.events:
 		match e["k"]:
 			"dead":
-				corpse(e["p"], e["role"], e["f"])
+				corpse(e["p"], e["role"], e["f"], e["v"])
 			"volley":
 				_fx_volley(e)
 			"cannon":

@@ -13,6 +13,7 @@ var n0 := 0
 var n := 0
 var sp := 1.05
 var c := Vector2.ZERO      # справжній центр частини
+var drift := Vector2.ZERO  # швидкість самої частини
 var off := Vector2.ZERO    # місце у формації: x праворуч, y вперед
 var face := Vector2(0, -1)  # зазвичай як у формації; частина, що діє сама, дивиться на свого ворога
 var react := ""            # "", melee, shelter — див. battle_react.gd
@@ -26,6 +27,7 @@ var hd := 1.0              # пів глибини
 
 var pos := PackedVector2Array()
 var prev := PackedVector2Array()
+var vel := PackedVector2Array()        # швидкість кожного: інерція й поштовхи
 var seeds := PackedFloat32Array()
 var slots := PackedVector2Array()
 var slot_ang := PackedFloat32Array()     # куди дивиться боєць відносно формації
@@ -59,6 +61,7 @@ func setup(owner, d: Dictionary) -> void:
 	pos.resize(n)
 	prev.resize(n)
 	seeds.resize(n)
+	vel.resize(n)
 	buf.resize(n * STRIDE)
 	for i in n:
 		seeds[i] = randf()
@@ -170,6 +173,7 @@ func kill_at(i: int) -> Vector2:
 	pos[i] = pos[n]
 	prev[i] = prev[n]
 	seeds[i] = seeds[n]
+	vel[i] = vel[n]
 	if _slots_n - n > maxi(4, _slots_n / 20):
 		rebuild()
 	return p
@@ -182,6 +186,18 @@ func countermarch() -> void:
 		return
 	pos = pos.slice(k, n) + pos.slice(0, k) + pos.slice(n)
 	prev = prev.slice(k, n) + prev.slice(0, k) + prev.slice(n)
+	vel = vel.slice(k, n) + vel.slice(0, k) + vel.slice(n)
+
+
+## Поштовх довкола точки: ядро, кінь, вибух. Людей відкидає, і стрій розходиться сам собою.
+func knock(p: Vector2, r: float, dir: Vector2, power: float) -> void:
+	var r2 := r * r
+	for i in n:
+		var d := pos[i] - p
+		var l2 := d.length_squared()
+		if l2 < r2:
+			var k := 1.0 - sqrt(l2) / r
+			vel[i] += (dir + d.normalized() * 0.8) * power * k
 
 
 ## Крок усіх бійців. Викликається з потоків: чіпає лише дані цієї частини.
@@ -208,11 +224,13 @@ func tick_men(dt: float, routed: bool, away: Vector2, speed: float, ditch: Array
 		var p := pos[i]
 		var q := p
 		var mv := 0.0
+		var u0 := vel[i]
 		var ang := base
 		if routed:
 			var s := seeds[i]
 			var dir := away.rotated((s - 0.5) * 1.6)
-			q = p + dir * stepv * (0.7 + s * 0.6)
+			u0 = u0.lerp(dir * speed * (0.7 + s * 0.6), 0.18)
+			q = p + u0 * dt
 			mv = 1.0
 			ang = dir.angle()
 		else:
@@ -221,18 +239,23 @@ func tick_men(dt: float, routed: bool, away: Vector2, speed: float, ditch: Array
 			var d := goal - p
 			var l := d.length()
 			sum += minf(l, 8.0)
-			var st := stepv
+			var lim := speed
 			if near_ditch:
 				var u := clampf((p - da).dot(dab) / dl2, 0.0, 1.0)
 				if (da + dab * u).distance_squared_to(p) < dw:
-					st *= 0.3 + seeds[i] * 0.35
-			if l > st:
-				q = p + d * (st / l)
-				mv = 1.0
-			else:
-				q = goal
-				mv = 1.0 if l > 0.04 else 0.0
+					lim *= 0.3 + seeds[i] * 0.35
+			# тримається свого місця, але важить: розганяється й спиняється не вмить, кожен по-своєму
+			var want := drift + d * 3.2
+			var wl := want.length()
+			if wl > lim:
+				want *= lim / wl
+			u0 += (want - u0) * (0.2 + seeds[i] * 0.22)
+			if l < 0.05 and u0.length_squared() < 0.04:
+				u0 = Vector2.ZERO
+			q = p + u0 * dt
+			mv = 1.0 if u0.length_squared() > 0.35 else 0.0
 			ang = base + slot_ang[i]
+		vel[i] = u0
 		prev[i] = p
 		pos[i] = q
 		buf[k] = p.x

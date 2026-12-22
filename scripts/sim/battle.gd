@@ -79,6 +79,10 @@ func _move(f, dt: float) -> void:
 		if f.run and f.fatigue < 85.0:
 			spd *= float(B["RUN"])
 			f.fatigue = minf(100.0, f.fatigue + dt * 1.6)
+			# бігом щільного ряду не втримаєш
+			for b in f.blocks:
+				if b.role == "pike":
+					b.shake += float(B["RUN_SHAKE"]) * (1.0 - b.shake) * dt
 		else:
 			f.fatigue = minf(100.0, f.fatigue + dt * 0.25)
 		# не тікати від власних бійців: розладнаний стрій іде повільніше
@@ -123,7 +127,9 @@ func _move(f, dt: float) -> void:
 		b.face = b.face.rotated(clampf(ba, -2.2 * dt, 2.2 * dt)).normalized()
 		var v: Vector2 = g - b.c
 		var vl := v.length()
+		var c0: Vector2 = b.c
 		b.c = g if vl < bs * dt else b.c + v / vl * bs * dt
+		b.drift = (b.c - c0) / dt
 		b.in_ditch = over_ditch(b.c, b.hd * 0.5) if not ditch.is_empty() else false
 		if b.role == "pike":
 			var want := 0.0

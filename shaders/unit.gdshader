@@ -36,6 +36,9 @@ void vertex() {
 		frame = 3.0;
 	}
 	vec3 w = vec3(p.x, h + bob, p.y) + r * VERTEX.x * quad.x + up * (VERTEX.y + 0.5) * quad.y * (0.94 + cd.w * 0.12);
+	// тіло хилиться туди, куди його несе або штовхає
+	vec2 mvd = vec2(MODEL_MATRIX[3].x - MODEL_MATRIX[0].x, MODEL_MATRIX[3].z - MODEL_MATRIX[0].z);
+	w += vec3(mvd.x, 0.0, mvd.y) * clamp(0.9 - length(mvd) * 0.5, 0.2, 0.9) * (VERTEX.y + 0.5) * 1.3;
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }

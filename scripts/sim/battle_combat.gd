@@ -177,7 +177,23 @@ func _strike(att, vict, sa: String, sv: String, dt: float) -> void:
 	vict.kill_acc += _front(att, vict, sa, sv) * m * float(B["KILL"]) / defence * dt
 	while vict.kill_acc >= 1.0 and vict.n > 0:
 		vict.kill_acc -= 1.0
-		_kill(vict, _pick(vict, att.c), CAUSE[att.role], 1.0, fa)
+		var push := Vector3.ZERO
+		if fa.is_cav() and fa.charge_t > 0.0:
+			push = Vector3(att.face.x, 0, att.face.y) * randf_range(3.0, 7.0) + Vector3.UP * randf_range(1.5, 4.0)
+		_kill(vict, _pick(vict, att.c), CAUSE[att.role], 1.0, fa, push)
+	if randf() < 0.5:
+		_jolt(att, vict)
+
+
+## Поштовхи в місці зіткнення: кінь збиває людей, піки й плечі штовхають передніх.
+func _jolt(att, vict) -> void:
+	if vict.n == 0 or att.n == 0:
+		return
+	var i := _pick(vict, att.c)
+	if att.f.is_cav() and att.f.charge_t > 0.0:
+		vict.knock(vict.pos[i], 3.2, att.face, float(B["JOLT_HORSE"]))
+	else:
+		vict.vel[i] += (vict.pos[i] - att.c).normalized() * randf_range(0.5, 1.0) * float(B["JOLT"])
 
 
 ## Тиск пік: глибина, лад, дух і розгін тиснуть; слабшого відсувають і стрясають.
@@ -241,9 +257,10 @@ func _pick(b, from: Vector2) -> int:
 	return best
 
 
-func _kill(b, i: int, cause: String, fear: float, by) -> void:
+## push — куди й як сильно відкидає тіло (y — вгору), м/с.
+func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO) -> void:
 	var p: Vector2 = b.kill_at(i)
-	events.append({"k": "dead", "p": p, "role": b.role, "f": b.f.id})
+	events.append({"k": "dead", "p": p, "v": push, "role": b.role, "f": b.f.id})
 	b.f.losses[cause] = int(b.f.losses.get(cause, 0)) + 1
 	b.f.morale -= float(B["LOSS"]) / b.f.n0 * fear
 	if by != null:
@@ -255,7 +272,7 @@ func _kill(b, i: int, cause: String, fear: float, by) -> void:
 func _morale(f, dt: float) -> void:
 	for b in f.blocks:
 		b.shake = maxf(0.0, b.shake - float(B["SHAKE_DECAY"]) * dt)
-		var slop: float = float(B["SLOP"]) * (3.0 if b.is_shooter() or b.role == "cav" else 1.0)
+		var slop: float = float(B["SLOP"]) * (6.0 if b.role == "cav" else (3.0 if b.is_shooter() else 1.0))
 		b.order = clampf(1.0 - maxf(0.0, b.dev - slop) / float(B["BREAK_DEV"]) - b.shake, 0.0, 1.0)
 		if not b.contact:
 			b.lock_t = maxf(0.0, b.lock_t - dt * 2.0)
