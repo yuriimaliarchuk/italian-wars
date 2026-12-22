@@ -1,9 +1,10 @@
-[gd_scene load_steps=6 format=3]
+[gd_scene load_steps=7 format=3]
 
 [ext_resource type="Theme" path="res://scenes/theme.tres" id="theme"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="hud"]
 [ext_resource type="Script" path="res://scripts/ui/overlay.gd" id="overlay"]
 [ext_resource type="Script" path="res://scripts/ui/diagram.gd" id="diagram"]
+[ext_resource type="Script" path="res://scripts/ui/icon_button.gd" id="icon"]
 
 [sub_resource type="StyleBoxFlat" id="logbg"]
 content_margin_left = 10.0
@@ -143,125 +144,138 @@ offset_top = -130
 offset_right = 0
 offset_bottom = 0
 
-[node name="Cards" type="HBoxContainer" parent="Bottom"]
+[node name="Row" type="HBoxContainer" parent="Bottom"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="Scroll" type="ScrollContainer" parent="Bottom/Row"]
+layout_mode = 2
+size_flags_horizontal = 3
+vertical_scroll_mode = 0
+
+[node name="Cards" type="HBoxContainer" parent="Bottom/Row/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Panel" type="PanelContainer" parent="."]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 1
-anchor_top = 1
-anchor_right = 1
-anchor_bottom = 1
-offset_left = -780
-offset_top = -346
-offset_right = -8
-offset_bottom = -136
-grow_horizontal = 0
-grow_vertical = 0
-
-[node name="H" type="HBoxContainer" parent="Panel"]
-layout_mode = 2
-theme_override_constants/separation = 12
-
-[node name="Diagram" type="Control" parent="Panel/H"]
+[node name="Panel" type="HBoxContainer" parent="Bottom/Row"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(200, 170)
+theme_override_constants/separation = 8
+
+[node name="Diagram" type="Control" parent="Bottom/Row/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(112, 112)
 clip_contents = true
 script = ExtResource("diagram")
 
-[node name="V" type="VBoxContainer" parent="Panel/H"]
+[node name="V" type="VBoxContainer" parent="Bottom/Row/Panel"]
 layout_mode = 2
-size_flags_horizontal = 3
-theme_override_constants/separation = 6
+custom_minimum_size = Vector2(292, 0)
+theme_override_constants/separation = 4
 
-[node name="Head" type="HBoxContainer" parent="Panel/H/V"]
+[node name="FormName" type="Label" parent="Bottom/Row/Panel/V"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 8
+mouse_filter = 0
+theme_override_font_sizes/font_size = 15
+text_overrun_behavior = 3
+clip_text = true
 
-[node name="FormName" type="Label" parent="Panel/H/V/Head"]
+[node name="Stats" type="Label" parent="Bottom/Row/Panel/V"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 11
+clip_text = true
+
+[node name="R1" type="HBoxContainer" parent="Bottom/Row/Panel/V"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Modes" type="HBoxContainer" parent="Bottom/Row/Panel/V/R1"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
-theme_override_font_sizes/font_size = 20
+theme_override_constants/separation = 4
 
-[node name="Split" type="Button" parent="Panel/H/V/Head"]
+[node name="Deeper" type="Button" parent="Bottom/Row/Panel/V/R1"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Розділити формацію на загони або зібрати її назад. Одну частину вибирай малою карткою внизу чи Alt+клік на полі."
-theme_override_font_sizes/font_size = 13
-text = "Роз'єднати  [B]"
+custom_minimum_size = Vector2(40, 34)
+tooltip_text = "Глибше: вужчий і глибший стрій. Сильніший тиск пік, але ядра страшніші."
+script = ExtResource("icon")
+kind = "deeper"
+key = "["
 
-[node name="Ranks" type="Label" parent="Panel/H/V/Head"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-
-[node name="Deeper" type="Button" parent="Panel/H/V/Head"]
+[node name="Wider" type="Button" parent="Bottom/Row/Panel/V/R1"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Клавіша [. Вужчий і глибший стрій: сильніший тиск пік, але ядра страшніші."
-theme_override_font_sizes/font_size = 13
-text = "Глибше"
+custom_minimum_size = Vector2(40, 34)
+tooltip_text = "Ширше: тонший стрій. Більше людей дістає до ворога чи стріляє, але його легше прорвати."
+script = ExtResource("icon")
+kind = "wider"
+key = "]"
 
-[node name="Wider" type="Button" parent="Panel/H/V/Head"]
+[node name="Orders" type="HBoxContainer" parent="Bottom/Row/Panel/V"]
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Hold" type="Button" parent="Bottom/Row/Panel/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Клавіша ]. Ширший і тонший стрій: більше людей дістає до ворога чи стріляє, але його легше прорвати."
-theme_override_font_sizes/font_size = 13
-text = "Ширше"
+custom_minimum_size = Vector2(40, 34)
+tooltip_text = "Стояти й тримати місце"
+script = ExtResource("icon")
+kind = "hold"
+key = "H"
 
-[node name="Stats" type="Label" parent="Panel/H/V"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-
-[node name="Modes" type="HBoxContainer" parent="Panel/H/V"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="Desc" type="Label" parent="Panel/H/V"]
-unique_name_in_owner = true
-layout_mode = 2
-size_flags_vertical = 3
-custom_minimum_size = Vector2(400, 38)
-autowrap_mode = 3
-theme_override_font_sizes/font_size = 13
-
-[node name="Orders" type="HBoxContainer" parent="Panel/H/V"]
-layout_mode = 2
-
-[node name="Hold" type="Button" parent="Panel/H/V/Orders"]
+[node name="Charge" type="Button" parent="Bottom/Row/Panel/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-text = "Стояти  [H]"
+custom_minimum_size = Vector2(40, 34)
+tooltip_text = "У рукопашну, бігом"
+script = ExtResource("icon")
+kind = "charge"
+key = "R"
 
-[node name="Charge" type="Button" parent="Panel/H/V/Orders"]
+[node name="Fire" type="Button" parent="Bottom/Row/Panel/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-text = "В рукопашну  [R]"
+custom_minimum_size = Vector2(40, 34)
+tooltip_text = "Вогонь"
+script = ExtResource("icon")
+kind = "fire"
+key = "F"
 
-[node name="Fire" type="Button" parent="Panel/H/V/Orders"]
+[node name="Free" type="Button" parent="Bottom/Row/Panel/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-text = "Вогонь  [F]"
+custom_minimum_size = Vector2(40, 34)
+tooltip_text = "Ініціатива"
+script = ExtResource("icon")
+kind = "free"
+key = "G"
 
-[node name="Free" type="Button" parent="Panel/H/V/Orders"]
+[node name="Gap" type="Control" parent="Bottom/Row/Panel/V/Orders"]
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Split" type="Button" parent="Bottom/Row/Panel/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-tooltip_text = "Так: у бою рукави, мечники й вільні піки самі йдуть у рукопашну, а від кінноти стрільці ховаються за піки. Ні: усі стоять на своїх місцях і стріляють."
-text = "Ініціатива  [G]"
+custom_minimum_size = Vector2(40, 34)
+tooltip_text = "Роз'єднати"
+script = ExtResource("icon")
+kind = "split"
+key = "B"
 
 [node name="Help" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -286,7 +300,7 @@ text = "[b]Керування[/b]
 Права по землі — іти, подвійний клік — бігом. Права по ворогу — наступати з вогнем, подвійний — у рукопашну. Удар іде саме в ту частину, на яку навів.
 Протягнути правою — поставити формацію лінією: довша лінія — ширший і тонший стрій. Також клавіші [lb] і [rb].
 Мала картка внизу (або Alt+клік) — вибрати частину формації; наказ її відокремить. B — роз'єднати чи зібрати.
-Z X C V — перешикування. H — стояти, R — у рукопашну, F — вогонь, G — ініціатива частин. Пробіл — пауза.
+Z X C V — перешикування. «Караколь» рейтарів: права кнопка по ворогу — стріляти з пістолів по черзі, подвійна — рубати. H — стояти, R — у рукопашну, F — вогонь, G — ініціатива частин. Пробіл — пауза.
 Камера: WASD, колесо чи щипок — наближення, Q/E або середня кнопка — обертати.
 
 [b]Головне про стрій[/b]

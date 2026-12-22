@@ -67,6 +67,7 @@ var j_speed := 1.0
 var j_routed := false
 var j_charge := false
 var j_aim_gid := -1        # частина, яку наказано бити
+var j_lane := 0            # контрмарш: 1 — піші йдуть між шеренгами, 2 — вершники об'їздять колону
 var j_ditch := false
 var j_da := Vector2.ZERO
 var j_dab := Vector2.ZERO
@@ -79,6 +80,7 @@ var front_contact := false
 var lowered := 0.0         # піки: 0 — вгору, 1 — опущені
 var fire_t := 0.0
 var ammo := 0
+var pistol := false        # вершники з пістолями: вміють караколь
 var last_fire := -99.0
 var target                 # частина, по якій стріляємо
 var target_t := 0.0
@@ -91,6 +93,7 @@ func setup(owner, d: Dictionary) -> void:
 	role = d["role"]
 	n0 = int(d["n"])
 	n = n0
+	pistol = bool(d.get("pistol", false))
 	sp = SPACING[role]
 	pos.resize(n)
 	prev.resize(n)
@@ -282,6 +285,8 @@ func tick_men() -> void:
 	var dab: Vector2 = j_dab
 	var dl2: float = maxf(0.001, dab.length_squared())
 	var dw: float = j_dw
+	var lane: int = j_lane
+	var half: float = hw
 	for i in n:
 		var p := pos[i]
 		var q := p
@@ -302,6 +307,14 @@ func tick_men() -> void:
 			var d := goal - p
 			var l := d.length()
 			sum += minf(l, 8.0)
+			var turned: bool = false
+			if lane == 1 and l > 1.7:
+				d += rt * 0.6                      # назад — проміжком між шеренгами
+				turned = l > 2.2
+			elif lane == 2 and l > 5.0:
+				var sgn: float = 1.0 if sl.x >= 0.0 else -1.0
+				d += rt * sgn * (half - absf(sl.x) + 3.0) * clampf((l - 4.0) / 5.0, 0.0, 1.0) * 1.6
+				turned = true
 			var lim := speed
 			if near_ditch:
 				var u := clampf((p - da).dot(dab) / dl2, 0.0, 1.0)
@@ -318,6 +331,8 @@ func tick_men() -> void:
 			q = p + u0 * dt
 			mv = 1.0 if u0.length_squared() > 0.35 else 0.0
 			ang = base + slot_ang[i]
+			if turned and u0.length_squared() > 0.5:
+				ang = u0.angle()               # хто відстрілявся, іде назад обличчям у тил
 		vel[i] = u0
 		prev[i] = p
 		pos[i] = q

@@ -5,6 +5,7 @@ extends Control
 signal menu
 signal again
 
+const Icon := preload("res://scripts/ui/icon_button.gd")
 const Card := preload("res://scripts/ui/card.gd")
 const SPEEDS := [0.5, 1.0, 2.0, 4.0]
 
@@ -19,7 +20,6 @@ var _lines: Array = []
 @onready var panel: Control = %Panel
 @onready var diagram: Control = %Diagram
 @onready var modes: HBoxContainer = %Modes
-@onready var desc: Label = %Desc
 @onready var fname: Label = %FormName
 @onready var result: Control = %Result
 
@@ -100,7 +100,8 @@ func refresh() -> void:
 	var f = view.parts[0].f if piece else view.selected[0]
 	var act: String = view.split_action()
 	%Split.disabled = act == ""
-	%Split.text = {"split": "Відокремити", "join": "Повернути в стрій", "gather": "Зібрати всіх", "all": "Роз'єднати", "": "Роз'єднати"}[act] + "  [B]"
+	%Split.kind = "join" if act in ["join", "gather"] else "split"
+	%Split.tooltip_text = {"split": "Відокремити вибрані частини", "join": "Повернути загін у стрій", "gather": "Зібрати всі загони назад", "all": "Роз'єднати формацію на загони", "": "Роз'єднати нічого"}[act] + "  [B]\nОдну частину вибирай малою карткою ліворуч чи Alt+клік на полі."
 	diagram.form = f
 	fname.text = f.name if view.selected.size() == 1 else "Вибрано формацій: %d" % view.selected.size()
 	for c in modes.get_children():
@@ -111,12 +112,14 @@ func refresh() -> void:
 		for b in view.parts:
 			names.append(str(view.sim.FORMS["_parts"][b.role]["name"]).to_lower())
 		fname.text = "%s: %s" % [f.name, ", ".join(names) if names.size() < 3 else "%d частини" % names.size()]
-		desc.text = "Вибрано частину формації. Дай будь-який наказ, і вона стане окремим загоном. Shift — додати ще частину."
 	var i := 0
 	for m in (f.def["modes"] if not piece else {}):
-		var b := Button.new()
-		b.text = "%s  [%s]" % [f.def["modes"][m]["name"], "ZXCV"[i]]
-		b.tooltip_text = f.def["modes"][m]["desc"]
+		var b := Icon.new()
+		b.kind = "mode"
+		b.form = f
+		b.mode = m
+		b.key = "ZXCV"[i]
+		b.tooltip_text = "%s  [%s]\n%s" % [f.def["modes"][m]["name"], "ZXCV"[i], f.def["modes"][m]["desc"]]
 		b.toggle_mode = true
 		b.button_pressed = f.mode == m
 		b.focus_mode = Control.FOCUS_NONE
@@ -128,15 +131,20 @@ func refresh() -> void:
 		modes.add_child(b)
 		i += 1
 	if not piece:
-		desc.text = f.md()["desc"]
-	%Fire.text = "Вогонь: %s  [F]" % ("так" if f.fire else "ні")
-	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter())
-	%Free.text = "Ініціатива: %s  [G]" % ("так" if f.free else "ні")
+		fname.text += "  ·  " + str(f.md()["name"])
+	fname.tooltip_text = f.md()["desc"] if not piece else "Дай наказ — частина стане окремим загоном. Shift — додати ще."
+	%Fire.off = not f.fire
+	%Fire.tooltip_text = "Вогонь за готовністю: %s  [F]" % ("так" if f.fire else "ні")
+	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter() or b.pistol)
+	%Free.off = not f.free
+	%Free.tooltip_text = "Ініціатива: %s  [G]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну, а від кінноти стрільці ховаються за піки." % ("так" if f.free else "ні")
 	%Free.disabled = f.blocks.size() < 2
 	var lim: Vector2 = f.wide_limits()
 	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
 	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
 	%Charge.disabled = f.is_guns()
+	for b in [%Split, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold]:
+		b.queue_redraw()
 
 
 ## Час бою так, як його бачить гравець.
@@ -159,8 +167,7 @@ func _process(_d: float) -> void:
 		_seen_log += 1
 	if panel.visible and (not view.selected.is_empty() or not view.parts.is_empty()):
 		var f = view.selected[0] if view.parts.is_empty() else view.parts[0].f
-		%Ranks.text = "рядів углиб: %d" % f.ranks() if not f.rigid() else "форма стала"
-		%Stats.text = "дух %d   ·   стрій %d%%   ·   втома %d   ·   %s" % [maxf(0, f.morale), f.cohesion() * 100.0, f.fatigue, f.state_label()]
+		%Stats.text = "дух %d · стрій %d%% · втома %d · рядів %s · %s" % [maxf(0, f.morale), f.cohesion() * 100.0, f.fatigue, str(f.ranks()) if not f.rigid() else "—", f.state_label()]
 
 
 const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні"}

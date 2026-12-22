@@ -4,6 +4,7 @@ extends "res://scripts/sim/battle_combat.gd"
 func _range(b) -> float:
 	match b.role:
 		"shot": return float(B["RANGE_SHOT"])
+		"cav": return float(B["RANGE_PISTOL"])
 		"musket": return float(B["RANGE_MUSKET"])
 		"gun": return float(B["RANGE_GUN"])
 		"lightgun": return float(B["RANGE_LIGHT"])
@@ -63,6 +64,9 @@ func _shoot(b, dt: float) -> void:
 	if b.fire_t > 0.0:
 		return
 	var f = b.f
+	if b.pistol and b.contact:
+		b.fire_t = maxf(b.fire_t, 2.0)
+		return
 	if b.react != "":
 		b.fire_t = maxf(b.fire_t, 1.5)    # меч у руці або біжить ховатись
 		return
@@ -86,7 +90,7 @@ func _shoot(b, dt: float) -> void:
 		return
 	var d := _edge(b, tg)
 	var musket: bool = b.role == "musket"
-	var reload: float = float(B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"]) * (1.0 + f.fatigue * 0.004)
+	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * (1.0 + f.fatigue * 0.004)
 	if how == "salvo":
 		if d > _range(b) * 0.68:
 			b.fire_t = 0.4
@@ -127,7 +131,7 @@ func _edge(b, tg) -> float:
 func _volley(b, tg, shooters: int, d: float, fear: float) -> void:
 	var musket: bool = b.role == "musket"
 	var rng := _range(b)
-	var acc: float = float(B["ACC_MUSKET"] if musket else B["ACC_SHOT"]) * maxf(0.12, 1.0 - 0.9 * d / rng)
+	var acc: float = float(B["ACC_PISTOL"] if b.pistol else (B["ACC_MUSKET"] if musket else B["ACC_SHOT"])) * maxf(0.12, 1.0 - 0.9 * d / rng)
 	acc *= 1.0 - float(B["SMOKE_BLIND"]) * smoke_between(b.c, tg.c)
 	acc *= clampf(1.0 + (height(b.c) - height(tg.c)) * 0.04, 0.8, 1.25)
 	if in_forest(tg.c):

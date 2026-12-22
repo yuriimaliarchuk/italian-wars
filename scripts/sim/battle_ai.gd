@@ -205,7 +205,7 @@ func _cav_score(f, o) -> float:
 		s += 40.0
 	if o.mode in ["front", "salvo"]:
 		s += 30.0
-	if o.mode in ["hedgehog", "wall"]:
+	if o.mode in ["hedgehog", "wall"] and not (f.blocks[0].pistol and f.blocks[0].ammo > 0):
 		s -= 70.0
 	if path_ditch(f.c, o.c):
 		s -= 40.0
@@ -238,6 +238,8 @@ func _gap(x, p: Vector2) -> float:
 
 
 func _strike_part(f, foe) -> void:
+	if f.has_mode("caracole"):
+		f.set_mode("battle") if f.mode != "battle" else null
 	_hit(f, foe, f.c.distance_to(foe.c) < 110.0)
 	aim_part(f, _soft_part(foe))
 
@@ -310,6 +312,22 @@ func _ai_cav(f) -> void:
 	if best.is_cav() or best.is_guns() or best.mode in ["front", "salvo"] or best.cohesion() < 0.4:
 		f.ai_state = "hit"
 		_strike_part(f, best)
+		return
+	# пістолями по глибоких піках (тонкий стрій краще змести ударом): стати на постріл і крутити караколь; підійшли впритул — відскочити
+	if f.blocks[0].pistol and f.blocks[0].ammo > 0 and best.cohesion() > 0.4 and best.morale > best.morale0 * 0.3 \
+			and best.role() == "pike" and best.blocks[0].depth() > 9.0:
+		var near := INF
+		for b in best.blocks:
+			if b.n > 0:
+				near = minf(near, _gap(b, f.c + f.face * f.blocks[0].hd))
+		if near < 9.0 and best.order == "attack":
+			f.ai_state = "back"
+			_go(f, f.c + (f.c - best.c).normalized() * 55.0, (best.c - f.c).normalized(), true)
+			return
+		if f.mode != "caracole":
+			f.set_mode("caracole")
+		f.ai_state = "caracole"
+		_hit(f, best, f.c.distance_to(best.c) > 110.0, false)
 		return
 	# зайти збоку: точка на фланзі, звідти удар
 	var rt: Vector2 = best.right()

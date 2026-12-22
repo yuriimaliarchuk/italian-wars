@@ -254,6 +254,11 @@ func right() -> Vector2:
 	return Vector2(-face.y, face.x)
 
 
+## Вершники, що зараз воюють караколлю: стріляють із місця, поки є заряди.
+func caracoles() -> bool:
+	return blocks[0].pistol and blocks[0].ammo > 0 and md()["fire"] == "caracole"
+
+
 func has_shot() -> bool:
 	for b in blocks:
 		if b.role in ["shot", "musket"] and b.n > 0 and b.ammo > 0:

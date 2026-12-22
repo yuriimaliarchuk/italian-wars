@@ -210,10 +210,11 @@ func _fx_volley(e: Dictionary) -> void:
 	var cnt := mini(int(e["count"]), 40)
 	for i in cnt:
 		var p: Vector2 = b.c + rt * randf_range(-b.hw, b.hw) + fw * (b.hd + 1.2 - randf() * 0.5)
-		var dl := randf() * (0.12 if salvo else 0.7)
-		puff(to3(p, 1.75), 0.9, 0.09, 1, dl)
+		var dl := randf() * (0.12 if salvo else 0.22)
+		var up := 2.5 if b.pistol else 1.75
+		puff(to3(p, up), 0.9, 0.09, 1, dl)
 		if i % 2 == 0:
-			puff(to3(p + dir * randf_range(0.5, 2.5), 1.6), randf_range(3.4, 5.6), randf_range(11.0, 20.0) * (1.2 if salvo else 1.0), 0, dl)
+			puff(to3(p + dir * randf_range(0.5, 2.5), up - 0.15), randf_range(3.4, 5.6), randf_range(11.0, 20.0) * (1.2 if salvo else 1.0), 0, dl)
 
 
 func _fx_cannon(e: Dictionary) -> void:

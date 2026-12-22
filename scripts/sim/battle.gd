@@ -31,7 +31,7 @@ func tick() -> void:
 	for f in forms:
 		if f.active():
 			for b in f.blocks:
-				if b.is_shooter():
+				if b.is_shooter() or b.pistol:
 					_shoot(b, TICK)
 			_morale(f, TICK)
 	_blast()
@@ -63,9 +63,13 @@ func _move(f, dt: float) -> void:
 				look = (goal - f.c).normalized()
 				if not f.close_in and f.has_shot() and not f.is_cav():
 					stop = 58.0 + f.target.blocks[0].hd
+				if f.caracoles() and not f.close_in:
+					var q = f.tpart if f.tpart != null else f.target.blocks[0]
+					var u: Vector2 = (f.c - q.c).normalized()
+					stop = 15.0 + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
 				if f.engaged and not (f.is_cav() and f.tpart != null and not f.on_part and f.moved > 0.5):
 					stop = INF
-				if f.is_cav() and f.tpart != null and not f.on_part:
+				if f.is_cav() and f.tpart != null and not f.on_part and f.close_in:
 					goal = _lane(f)
 	var charge: bool = f.is_cav() and f.charge_t > 0.0 and f.engaged
 	if charge:
@@ -279,12 +283,15 @@ func order_attack(f, foe, close: bool, part = null) -> void:
 		return
 	f.order = "attack"
 	f.target = foe
-	f.close_in = close or not f.has_shot()
+	f.close_in = close or not (f.has_shot() or f.caracoles())
 	f.run = close
 	f.dest_face = Vector2.ZERO
 	f.tpart = null
 	if part != null and foe.blocks.size() > 1:
-		aim_part(f, part)
+		if f.close_in:
+			aim_part(f, part)
+		else:
+			f.tpart = part
 
 
 func order_hold(f) -> void:

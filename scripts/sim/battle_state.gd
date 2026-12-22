@@ -52,7 +52,7 @@ func setup(k: String) -> void:
 			var f := Formation.new()
 			f.setup(forms.size(), s, a, FORMS[a["type"]])
 			for b in f.blocks:
-				b.ammo = int(B["SHOTS"]) * (2 if b.role in ["gun", "lightgun"] else 1)
+				b.ammo = int(B["PISTOL_SHOTS"]) if b.pistol else int(B["SHOTS"]) * (2 if b.role in ["gun", "lightgun"] else 1)
 				b.fire_t = randf_range(1.0, 4.0)
 			forms.append(f)
 			by_id[f.id] = f

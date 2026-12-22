@@ -153,6 +153,20 @@ func _rules() -> void:
 		back += maxi(0, was - now)
 		was = now
 	ok(sent > 0, "ворог відокремлює загони (%d) і вертає їх (%d)" % [sent, back])
+	# караколь: рейтари розстрілюють піки з місця, ряди міняються
+	var cr = duel({"type": "tercio", "x": 0, "y": 40}, {"type": "reiters", "x": 0, "y": 40, "mode": "caracole"}, 1.0, func(q):
+		q.forms[0].fire = false
+		q.order_attack(q.forms[2], q.forms[0], false))
+	var rt0 = cr.forms[2].blocks[0]
+	var vol := 0
+	var last := -99.0
+	while cr.t < 32.0:
+		cr.tick()
+		if rt0.last_fire != last:
+			last = rt0.last_fire
+			vol += 1
+	ok(vol >= 5 and not cr.forms[2].engaged and int(cr.forms[0].losses.get("shot", 0)) > 8, "караколь: %d залпів, терція втратила %d, до рукопашної не дійшло" % [vol, int(cr.forms[0].losses.get("shot", 0))])
+	ok(cr.forms[2].cohesion() > 0.4, "караколь не розвалює лад рейтарів (%.2f)" % cr.forms[2].cohesion())
 	# поєдинки
 	var du = duel({"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, {"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, 1.0, func(q):
 		q.order_attack(q.forms[0], q.forms[2], true)

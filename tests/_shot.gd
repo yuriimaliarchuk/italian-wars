@@ -32,6 +32,14 @@ func _ready():
 		cv.c = tr.c + Vector2(-20, 75); cv.blocks[0].snap()
 		v.selected = [cv]
 		v.sim.order_attack(cv, tr, true, tr.blocks[1])
+	if "--caracole" in OS.get_cmdline_user_args():
+		v.sim.ai_sides = [false, false]
+		var cv2 = v.my_forms().filter(func(f): return f.is_cav())[0]
+		var tr2 = v.sim.forms.filter(func(f): return f.side == 1 and f.blocks.size() > 1)[0]
+		tr2.fire = false
+		cv2.c = tr2.c + Vector2(0, 55); cv2.blocks[0].snap()
+		v.selected = [cv2]
+		v.sim.order_attack(cv2, tr2, false)
 	if "--ghost" in OS.get_cmdline_user_args():
 		v.sim.ai_sides = [false, false]
 		v.selected = [v.my_forms()[0]]
