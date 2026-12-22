@@ -180,8 +180,6 @@ func _frame_units(alpha: float) -> void:
 			um.set_shader_parameter("row", 4.0 if b.f.active() and (b.react == "melee" or b.contact) else 1.0)
 		var live: bool = b.f.active()
 		var acts := 0.0
-		if live and b.contact:
-			acts = 2.0
 		if live and b.role == "pike" and b.lowered > 0.5:
 			acts = 4.0
 		if live and b.role == "cav" and b.f.moved > 1.0 and b.f.run:

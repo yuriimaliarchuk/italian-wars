@@ -103,6 +103,19 @@ func _rules() -> void:
 	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
 	for i in 100: gal.tick()
 	ok(gal.forms[0].cohesion() > 0.6, "кіннота чвалом тримає лаву (%.2f)" % gal.forms[0].cohesion())
+	# лава не йде стіною: хто глибше, хто загруз
+	var ch = duel({"type": "brigade", "x": 0, "y": 40}, {"type": "gendarmes", "x": 0, "y": 40}, 1.0, func(q):
+		q.forms[0].free = false
+		q.order_attack(q.forms[2], q.forms[0], true))
+	while ch.forms[2].charge_t <= 0.0 and ch.t < 20.0: ch.tick()
+	for i in 30: ch.tick()
+	var cb = ch.forms[2].blocks[0]
+	var lo := INF
+	var hi := -INF
+	for i in cb.n:
+		lo = minf(lo, cb.pos[i].y)
+		hi = maxf(hi, cb.pos[i].y)
+	ok(cb.n > 10 and hi - lo > 9.0, "кіннота врізається поодинці, а не полосою (розкид %.0f м)" % (hi - lo))
 	# ядра: глибокий стрій утрачає більше за тонкий
 	var gun := {"type": "battery", "x": 0, "y": 120}
 	var deep = duel(gun, {"type": "battaglia", "x": 0, "y": 60, "mode": "ram"}, 60.0)

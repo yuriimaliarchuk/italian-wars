@@ -13,6 +13,12 @@ func _ready():
 	var v = m.view
 	v.sim.ai_sides = [true, true]
 	v.set_process(false)
+	if "--charge" in OS.get_cmdline_user_args():
+		v.sim.ai_sides = [false, false]
+		var cavf = v.sim.forms.filter(func(f): return f.is_cav() and f.side == 1)[0]
+		v.sim.forms[0].free = false
+		cavf.c = v.sim.forms[0].c + Vector2(0, -90); cavf.blocks[0].snap()
+		v.sim.order_attack(cavf, v.sim.forms[0], true)
 	for s in spec.split(","):
 		var q := s.split(":")
 		while v.sim.t < float(q[1]) and not v.sim.done:

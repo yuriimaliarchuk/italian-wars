@@ -1,7 +1,5 @@
-extends "res://scripts/sim/battle_react.gd"
+extends "res://scripts/sim/battle_men.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
-
-var threads := true
 
 
 func tick() -> void:
@@ -40,10 +38,6 @@ func tick() -> void:
 
 # ---------- Рух ----------
 
-func base_speed(f) -> float:
-	return float(B["SPEED_HORSE"] if f.is_cav() else (B["SPEED_GUN"] if f.is_guns() else B["SPEED_FOOT"]))
-
-
 func _turn(f, want: Vector2, dt: float) -> float:
 	var ang: float = f.face.angle_to(want)
 	var rate: float = float(B["TURN"]) * (2.6 if f.is_cav() else 1.0) * (0.5 if f.engaged else 1.0) * (clampf(30.0 / f.radius, 0.6, 1.2))
@@ -66,9 +60,14 @@ func _move(f, dt: float) -> void:
 					stop = 58.0 + f.target.blocks[0].hd
 				if f.engaged:
 					stop = INF
+	var charge: bool = f.is_cav() and f.charge_t > 0.0 and f.engaged
+	if charge:
+		# удар не спиняється на першому ряду: лава врізається й грузне
+		goal = f.c + f.face * 40.0
+		stop = 0.0
 	var d: Vector2 = goal - f.c
 	var l := d.length()
-	var walking: bool = f.order in ["move", "attack"] and l > stop
+	var walking: bool = charge or (f.order in ["move", "attack"] and l > stop)
 	var spd := 0.0
 	if walking:
 		var dir := d / l
@@ -88,6 +87,8 @@ func _move(f, dt: float) -> void:
 		# не тікати від власних бійців: розладнаний стрій іде повільніше
 		if not f.is_cav() and not f.engaged:
 			spd *= 0.55 + 0.45 * f.cohesion()
+		if charge:
+			spd *= f.charge_t / float(B["CHARGE_TIME"]) * 0.75
 		if in_forest(f.c):
 			spd *= 0.6
 		for b in f.blocks:
@@ -107,6 +108,8 @@ func _move(f, dt: float) -> void:
 			look = f.dest_face
 		if look != Vector2.ZERO and not (f.engaged and f.order == "hold"):
 			_turn(f, look, dt)
+	if f.is_cav() and f.engaged and not charge and f.order != "move":
+		f.c = f.c.lerp(f.blocks[0].mean, 0.06)
 	f.c = f.c.clamp(Vector2(-HALF + 15, -HALF + 15), Vector2(HALF - 15, HALF - 15))
 	# частини йдуть на свої місця у формації: перешикування займає справжній час
 	var rt: Vector2 = f.right()
@@ -131,6 +134,12 @@ func _move(f, dt: float) -> void:
 		b.c = g if vl < bs * dt else b.c + v / vl * bs * dt
 		b.drift = (b.c - c0) / dt
 		b.in_ditch = over_ditch(b.c, b.hd * 0.5) if not ditch.is_empty() else false
+		var rg2 := 0.25
+		if f.is_cav():
+			rg2 = 5.0 * clampf(f.moved / 2.5, 0.0, 1.0) if f.run else 1.2
+		elif f.run and f.moved > 0.3:
+			rg2 = 1.3
+		b.rag = move_toward(b.rag, rg2 if b.role != "pike" else rg2 * 0.6, dt * 2.5)
 		if b.role == "pike":
 			var want := 0.0
 			if b.contact:
@@ -176,31 +185,6 @@ func _friends_apart() -> void:
 						var s: float = minf(float(o[1]), 0.12)
 						a.c -= Vector2(o[0]) * s * wa
 						b.c += Vector2(o[0]) * s * (1.0 - wa)
-
-
-## Бійці йдуть до своїх місць. Важкий цикл розкладено на всі ядра.
-func _men_step() -> void:
-	var jobs: Array = []
-	for f in forms:
-		if f.gone:
-			continue
-		for b in f.blocks:
-			if b.n > 0:
-				jobs.append(b)
-	if threads and jobs.size() > 3:
-		var g := WorkerThreadPool.add_group_task(func(i: int): _men_job(jobs[i]), jobs.size(), -1, true)
-		WorkerThreadPool.wait_for_group_task_completion(g)
-	else:
-		for b in jobs:
-			_men_job(b)
-
-
-func _men_job(b) -> void:
-	var f = b.f
-	var away := Vector2(0, 1.0 if f.side == 0 else -1.0)
-	var spd: float = base_speed(f) * (float(B["RUN"]) * float(f.md()["speed"]) * 1.35 if f.run and not f.routed else 1.45) + 0.8
-	var near: bool = not ditch.is_empty() and seg_dist(b.c, ditch[0], ditch[1]) < b.hw + b.hd + 12.0
-	b.tick_men(TICK, f.routed, away, spd * (1.15 if f.routed else 1.0), ditch if near and not f.routed else [])
 
 
 ## Утікачі: їх рубає кіннота, решта зникає за краєм поля.

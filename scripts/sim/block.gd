@@ -28,6 +28,8 @@ var hd := 1.0              # пів глибини
 var pos := PackedVector2Array()
 var prev := PackedVector2Array()
 var vel := PackedVector2Array()        # швидкість кожного: інерція й поштовхи
+var cd := PackedFloat32Array()         # за скільки боєць ударить знову
+var hot := PackedByteArray()           # 1 — бачить ворога поруч
 var seeds := PackedFloat32Array()
 var slots := PackedVector2Array()
 var slot_ang := PackedFloat32Array()     # куди дивиться боєць відносно формації
@@ -38,7 +40,14 @@ var _slots_n := 0
 var dev := 0.0             # середнє відхилення від місця, м
 var shake := 0.0           # струс від тиску, ядер, залпів
 var order := 1.0
-var kill_acc := 0.0
+var near := false          # ворог поруч: бійці думають самі (tick_fight)
+var gbase := 0             # де починаються наші бійці у спільних масивах бою
+var gid := 0
+var mean := Vector2.ZERO
+var rag := 0.0             # наскільки на бігу рветься лінія, м
+var hits: Array = []       # [кого, поштовх] — убиті цього тику (кого < 0 — сам себе)
+var shoves: Array = []
+var rng := RandomNumberGenerator.new()
 var lock_t := 0.0          # скільки піки вже впираються в піки
 var contact := false
 var front_contact := false
@@ -62,6 +71,9 @@ func setup(owner, d: Dictionary) -> void:
 	prev.resize(n)
 	seeds.resize(n)
 	vel.resize(n)
+	cd.resize(n)
+	hot.resize(n)
+	rng.seed = randi()
 	buf.resize(n * STRIDE)
 	for i in n:
 		seeds[i] = randf()
@@ -174,6 +186,8 @@ func kill_at(i: int) -> Vector2:
 	prev[i] = prev[n]
 	seeds[i] = seeds[n]
 	vel[i] = vel[n]
+	cd[i] = cd[n]
+	hot[i] = hot[n]
 	if _slots_n - n > maxi(4, _slots_n / 20):
 		rebuild()
 	return p
@@ -235,7 +249,8 @@ func tick_men(dt: float, routed: bool, away: Vector2, speed: float, ditch: Array
 			ang = dir.angle()
 		else:
 			var sl := slots[i]
-			var goal := Vector2(cx + rt.x * sl.x + fw.x * sl.y, cy + rt.y * sl.x + fw.y * sl.y)
+			var ahead := sl.y + rag * (seeds[i] - 0.5) * 2.0
+			var goal := Vector2(cx + rt.x * sl.x + fw.x * ahead, cy + rt.y * sl.x + fw.y * ahead)
 			var d := goal - p
 			var l := d.length()
 			sum += minf(l, 8.0)
@@ -268,3 +283,162 @@ func tick_men(dt: float, routed: bool, away: Vector2, speed: float, ditch: Array
 		buf[k + 15] = seeds[i]
 		k += STRIDE
 	dev = sum / maxf(1.0, n)
+
+
+const REACH := {"pike": 3.0, "halberd": 1.9, "sword": 1.5, "shot": 1.4, "musket": 1.4, "cav": 2.3, "gun": 1.3, "lightgun": 1.3}
+const LEASH := {"pike": 0.9, "halberd": 4.5, "sword": 5.0, "shot": 3.0, "musket": 3.0, "cav": 11.0, "gun": 0.5, "lightgun": 0.5}
+
+
+## Крок бійців, біля яких є ворог: кожен сам знаходить противника, штовхається, б'є й ухиляється.
+## Працює в потоці. Спільні масиви (sim.gp…) лише читає; убитих і поштовхи складає в hits і shoves.
+func tick_fight(dt: float, sim, speed: float) -> void:
+	hits.clear()
+	shoves.clear()
+	var fw := face
+	var rt := Vector2(-fw.y, fw.x)
+	var base := atan2(fw.y, fw.x)
+	var gp: PackedVector2Array = sim.gp
+	var gb: PackedInt32Array = sim.gb
+	var gcav: PackedByteArray = sim.gcav
+	var eh: PackedInt32Array = sim.ehead[1 - f.side]
+	var en: PackedInt32Array = sim.enext
+	var fh: PackedInt32Array = sim.fhead
+	var fnx: PackedInt32Array = sim.fnext
+	var blist: Array = sim.glist
+	var tick: int = sim.tick_no
+	var cav := role == "cav"
+	var reach: float = REACH[role]
+	var leash: float = LEASH[role]
+	var charging: bool = cav and f.charge_t > 0.0
+	var power := {}
+	var sum := 0.0
+	var tot := Vector2.ZERO
+	var k := 0
+	var lim0 := speed * (0.45 if in_ditch else 1.0)
+	var rself := 1.7 if cav else 0.8
+	for i in n:
+		var p := gp[gbase + i]
+		var u0 := vel[i]
+		var sl := slots[i]
+		var ahead := sl.y + rag * (seeds[i] - 0.5) * 2.0
+		var d := c + rt * sl.x + fw * ahead - p
+		var l := d.length()
+		var ang := base + slot_ang[i]
+		var act := 0.0
+		cd[i] -= dt
+		# --- найближчий ворог ---
+		var e := -1
+		var el := 36.0
+		if hot[i] == 1 or ((i + tick) & 3) == 0:
+			var gx := clampi(int((p.x + 300.0) / 3.0), 1, 198)
+			var gy := clampi(int((p.y + 300.0) / 3.0), 1, 198)
+			for yy in range(gy - 1, gy + 2):
+				for xx in range(gx - 1, gx + 2):
+					var j := eh[yy * 200 + xx]
+					while j >= 0:
+						var q2 := p.distance_squared_to(gp[j])
+						if q2 < el:
+							el = q2
+							e = j
+						j = en[j]
+			hot[i] = 1 if e >= 0 else 0
+		var want := drift + d * 3.2
+		var grip := 0.2 + seeds[i] * 0.22
+		if e >= 0:
+			var to := gp[e] - p
+			el = sqrt(el)
+			var dir := to / maxf(el, 0.01)
+			var vb = blist[gb[e]]
+			var va: float = vb.face.angle() + vb.slot_ang[e - vb.gbase]
+			var facing := -dir.dot(Vector2(cos(va), sin(va)))      # 1 — дивиться на мене, −1 — спиною
+			var sp := u0.length()
+			ang = dir.angle()
+			act = 1.0 if el < reach + 0.8 else 0.0
+			if cav and sp > 4.0 and el < 2.1 and u0.dot(dir) > 0.0:
+				# кінь на повному ходу
+				if vb.role in ["pike", "halberd"] and facing > 0.3 and vb.order > 0.3 + rng.randf() * 0.25:
+					if rng.randf() < 0.32:
+						hits.append([-1 - i, Vector3(u0.x, 2.5, u0.y) * 0.5])
+					u0 = -u0 * 0.12
+				elif cd[i] <= 0.0:
+					cd[i] = 0.2
+					var pk: float = {"cav": 0.22, "pike": 0.4, "sword": 0.4, "halberd": 0.35}.get(vb.role, 0.5)
+					if rng.randf() < pk:
+						hits.append([e, Vector3(u0.x * 0.5, rng.randf_range(1.5, 4.0), u0.y * 0.5)])
+					else:
+						shoves.append([e, u0 * 0.9 + Vector2(-dir.y, dir.x) * rng.randf_range(-5, 5)])
+					u0 *= 0.45 if vb.role == "cav" else 0.78
+			elif el <= reach:
+				if cd[i] <= 0.0:
+					cd[i] = rng.randf_range(1.1, 2.5)
+					var sv := 0 if facing > 0.25 else (2 if facing < -0.45 else 1)
+					var key: int = vb.gid * 3 + sv
+					var pw: float
+					if power.has(key):
+						pw = power[key]
+					else:
+						pw = sim.strike_power(self, vb, sv)
+						power[key] = pw
+					if rng.randf() < pw:
+						hits.append([e, Vector3(dir.x, 0, dir.y) * rng.randf_range(0.5, 2.0)])
+					else:
+						shoves.append([e, dir * rng.randf_range(0.4, 1.8)])
+					u0 += dir * rng.randf_range(0.8, 2.2)          # випад
+				if not charging:
+					want = drift + d * (1.6 if l < leash else 3.2)
+			if charging:
+				want = (fw * 0.75 + dir * 0.5) * lim0
+				grip *= 0.5
+			elif el > reach * 0.8 and l < leash:
+				want = drift + dir * minf(lim0 * 0.7, (el - reach * 0.7) * 2.6)
+			# --- тіла не проходять одне крізь одного ---
+			var sx := clampi(int((p.x + 300.0) / 1.5), 1, 398)
+			var sy := clampi(int((p.y + 300.0) / 1.5), 1, 398)
+			var me := gbase + i
+			var push := Vector2.ZERO
+			for yy in range(sy - 1, sy + 2):
+				for xx in range(sx - 1, sx + 2):
+					var j := fh[yy * 400 + xx]
+					while j >= 0:
+						if j != me:
+							var a := p - gp[j]
+							var r := rself
+							if gcav[j] == 1:
+								r = 1.7 if cav else 1.35
+							elif cav:
+								r = 1.2
+							var a2 := a.length_squared()
+							if a2 < r * r:
+								a2 = sqrt(a2) + 0.001
+								push += a / a2 * (r - a2) * (0.35 if cav and gcav[j] == 0 else (2.0 if gcav[j] == 1 else 1.0))
+						j = fnx[j]
+			u0 += push * 3.0
+		elif charging:
+			want = fw * lim0
+			grip *= 0.5
+		var wl := want.length()
+		if wl > lim0:
+			want *= lim0 / wl
+		u0 += (want - u0) * grip
+		var ul := u0.length()
+		if ul > 16.0:
+			u0 *= 16.0 / ul
+		elif ul < 0.15 and l < 0.05:
+			u0 = Vector2.ZERO
+		var q := p + u0 * dt
+		sum += minf(l, 8.0) if role == "pike" else minf(l, 4.0) * 0.5
+		tot += q
+		vel[i] = u0
+		prev[i] = p
+		pos[i] = q
+		buf[k] = p.x
+		buf[k + 3] = q.x
+		buf[k + 8] = p.y
+		buf[k + 11] = q.y
+		buf[k + 12] = ang
+		buf[k + 13] = 1.0 if ul > (2.6 if act > 0.0 else 0.6) else act * 2.0
+		buf[k + 14] = slot_dep[i]
+		buf[k + 15] = seeds[i]
+		k += STRIDE
+	dev = sum / maxf(1.0, n)
+	mean = tot / maxf(1.0, n)

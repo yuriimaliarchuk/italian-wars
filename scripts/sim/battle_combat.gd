@@ -25,13 +25,14 @@ func _find_contacts() -> void:
 		for b in f.blocks:
 			b.contact = false
 			b.front_contact = false
+			b.near = false
 	for a in forms:
 		if a.side != 0 or not a.active():
 			continue
 		for b in forms:
 			if b.side != 1 or not b.active():
 				continue
-			var r: float = a.radius + b.radius + 3.0
+			var r: float = a.radius + b.radius + 10.0
 			if a.c.distance_squared_to(b.c) > r * r:
 				continue
 			for x in a.blocks:
@@ -40,8 +41,13 @@ func _find_contacts() -> void:
 				for y in b.blocks:
 					if y.n == 0:
 						continue
-					var o := overlap(x, y, 2.4)
+					var o := overlap(x, y, 9.0)
 					if o.is_empty():
+						continue
+					x.near = true
+					y.near = true
+					o[1] -= 6.6
+					if o[1] <= 0.0:
 						continue
 					contacts.append([x, y, o[0], o[1]])
 					x.contact = true
@@ -117,8 +123,7 @@ func _fight(dt: float) -> void:
 		_strike(a, b, sa, sb, dt)
 		_strike(b, a, sb, sa, dt)
 		if a.f.is_cav() or b.f.is_cav():
-			_separate(a, b, ct[2], ct[3])
-			continue
+			continue       # коней і людей розводять самі тіла
 		if a.react != "" or b.react != "":
 			# рукави б'ються самі, всієї формації не тягнуть
 			var pa := _force(a, sa)
@@ -134,66 +139,37 @@ func _fight(dt: float) -> void:
 		_push(a, b, ct[2], ct[3], sa, sb, dt)
 
 
-## Скільки бійців дістає до ворога вздовж спільного фронту.
-func _front(att, vict, side_att: String, side_vict: String) -> float:
-	var la: float = att.hw if side_att != "flank" else att.hd
-	var lv: float = vict.hw if side_vict != "flank" else vict.hd
-	return minf(la * 2.0, lv * 2.0 + 3.0) / att.sp
-
-
-## att б'є vict. sa — яким боком att до ворога, sv — куди приймає удар vict.
-func _strike(att, vict, sa: String, sv: String, dt: float) -> void:
-	var fa = att.f
-	var fv = vict.f
-	var m: float = M[att.role][vict.role]
-	var ord: float = att.order
-	if att.role == "pike":
-		m *= 0.25 + 0.75 * ord
-		if sa != "front":
-			m *= 0.3                       # піку вбік швидко не повернеш
-	elif att.role in ["sword", "halberd"] and vict.role == "pike":
-		if vict.lock_t > float(B["LOCK_TIME"]) or vict.order < 0.45 or sv != "front":
-			m *= float(B["LOCK_BONUS"])    # пірнули під піки
-	elif att.is_shooter() and vict.role == "pike" and sv != "front":
-		m *= float(B["SWORD_FLANK"])       # меч проти піки, яку не розвернеш
-	elif att.role == "cav" and vict.role == "pike" and (sv != "front" or vict.order < 0.45):
-		m *= 4.0
-	if sv == "flank":
-		m *= float(B["FLANK"])
-		if vict.role == "pike":
-			fv.flanked = maxf(fv.flanked, 0.35 if att.is_shooter() else 1.0)
+## Чим закінчиться удар у бік: фланг лякає й розхитує всю формацію.
+func _strike(att, vict, _sa: String, sv: String, _dt: float) -> void:
+	if sv == "flank" and vict.role == "pike":
+		vict.f.flanked = maxf(vict.f.flanked, 0.35 if att.is_shooter() else 1.0)
 	elif sv == "rear":
-		m *= float(B["REAR"])
-		fv.flanked = 1.0
-	if fa.charge_t > 0.0:
-		m *= (float(B["CHARGE_MULT"]) if fa.is_cav() else 1.4) * float(fa.md()["push"])
+		vict.f.flanked = 1.0
+
+
+## Шанс, що один удар бійця att уб'є бійця vict. sv: 0 — в лице, 1 — збоку, 2 — у спину. Викликають потоки: лише читає.
+func strike_power(att, vict, sv: int) -> float:
+	var fa = att.f
+	var m: float = M[att.role][vict.role]
+	if att.role == "pike":
+		m *= 0.25 + 0.75 * att.order
+	elif att.role in ["sword", "halberd"] and vict.role == "pike":
+		if vict.lock_t > float(B["LOCK_TIME"]) or vict.order < 0.45 or sv != 0:
+			m *= float(B["LOCK_BONUS"])    # пірнули під піки
+	elif att.is_shooter() and vict.role == "pike" and sv != 0:
+		m *= float(B["SWORD_FLANK"])       # меч проти піки, яку не розвернеш
+	elif att.role == "cav" and vict.role == "pike" and (sv != 0 or vict.order < 0.45):
+		m *= 4.0
+	m *= [1.0, float(B["FLANK"]), float(B["REAR"])][sv]
+	if fa.charge_t > 0.0 and not fa.is_cav():
+		m *= 1.4 * float(fa.md()["push"])
 	if vict.in_ditch:
 		m *= 1.5
 	if att.in_ditch:
 		m *= 0.6
 	m *= clampf(fa.morale / 70.0, 0.6, 1.15) * (1.0 - fa.fatigue * 0.004)
 	m *= clampf(1.0 + (height(att.c) - height(vict.c)) * 0.05, 0.75, 1.3)
-	var defence: float = 0.45 + 0.95 * vict.order
-	vict.kill_acc += _front(att, vict, sa, sv) * m * float(B["KILL"]) / defence * dt
-	while vict.kill_acc >= 1.0 and vict.n > 0:
-		vict.kill_acc -= 1.0
-		var push := Vector3.ZERO
-		if fa.is_cav() and fa.charge_t > 0.0:
-			push = Vector3(att.face.x, 0, att.face.y) * randf_range(3.0, 7.0) + Vector3.UP * randf_range(1.5, 4.0)
-		_kill(vict, _pick(vict, att.c), CAUSE[att.role], 1.0, fa, push)
-	if randf() < 0.5:
-		_jolt(att, vict)
-
-
-## Поштовхи в місці зіткнення: кінь збиває людей, піки й плечі штовхають передніх.
-func _jolt(att, vict) -> void:
-	if vict.n == 0 or att.n == 0:
-		return
-	var i := _pick(vict, att.c)
-	if att.f.is_cav() and att.f.charge_t > 0.0:
-		vict.knock(vict.pos[i], 3.2, att.face, float(B["JOLT_HORSE"]))
-	else:
-		vict.vel[i] += (vict.pos[i] - att.c).normalized() * randf_range(0.5, 1.0) * float(B["JOLT"])
+	return m * float(B["KILL"]) / (0.45 + 0.95 * vict.order)
 
 
 ## Тиск пік: глибина, лад, дух і розгін тиснуть; слабшого відсувають і стрясають.
@@ -221,7 +197,9 @@ func _push(a, b, ax: Vector2, pen: float, sa: String, sb: String, dt: float) -> 
 
 
 func _separate(a, b, ax: Vector2, pen: float) -> void:
-	var over := pen - 2.4 - 0.3
+	# піки тримають ворога на відстані, доки стрій цілий
+	var gap: float = 1.1 * minf(a.order, b.order) if a.role == "pike" and b.role == "pike" else 0.2
+	var over := pen - 2.4 + gap
 	if over > 0.0:
 		var ma: float = a.f.men()
 		var mb: float = b.f.men()
@@ -272,7 +250,7 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO) -> v
 func _morale(f, dt: float) -> void:
 	for b in f.blocks:
 		b.shake = maxf(0.0, b.shake - float(B["SHAKE_DECAY"]) * dt)
-		var slop: float = float(B["SLOP"]) * (6.0 if b.role == "cav" else (3.0 if b.is_shooter() else 1.0))
+		var slop: float = float(B["SLOP"]) * (6.0 if b.role == "cav" else (3.0 if b.role != "pike" else 1.0))
 		b.order = clampf(1.0 - maxf(0.0, b.dev - slop) / float(B["BREAK_DEV"]) - b.shake, 0.0, 1.0)
 		if not b.contact:
 			b.lock_t = maxf(0.0, b.lock_t - dt * 2.0)
