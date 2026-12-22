@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_parts.gd"
+extends "res://scripts/sim/battle_command.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -15,6 +15,11 @@ func tick() -> void:
 				f.target = null
 				if f.order == "attack":
 					f.order = "idle"
+			if f.tpart != null:
+				if f.tpart.n == 0 or not f.tpart.f.active() or f.order != "attack":
+					f.tpart = null
+				elif f.tpart.f != f.target:
+					f.target = f.tpart.f        # частину відокремили чи вернули — йдемо за нею
 			if ai_sides[f.side]:
 				_ai(f, TICK)
 	_react_all(TICK)
@@ -54,12 +59,14 @@ func _move(f, dt: float) -> void:
 			goal = f.dest
 		"attack":
 			if f.target != null:
-				goal = f.target.c
+				goal = f.target.c if f.tpart == null else f.tpart.c
 				look = (goal - f.c).normalized()
 				if not f.close_in and f.has_shot() and not f.is_cav():
 					stop = 58.0 + f.target.blocks[0].hd
-				if f.engaged:
+				if f.engaged and not (f.is_cav() and f.tpart != null and not f.on_part and f.moved > 0.5):
 					stop = INF
+				if f.is_cav() and f.tpart != null and not f.on_part:
+					goal = _lane(f)
 	var charge: bool = f.is_cav() and f.charge_t > 0.0 and f.engaged
 	if charge:
 		# удар не спиняється на першому ряду: лава врізається й грузне
@@ -160,6 +167,23 @@ func _move(f, dt: float) -> void:
 			b.lowered = move_toward(b.lowered, want, dt * 0.9)
 
 
+## Кіннота, що б'є в певну частину, спершу стає навпроти неї, а тоді скаче прямо: так не чіпляє сусідніх пік.
+func _lane(f) -> Vector2:
+	var p = f.tpart
+	var d: Vector2 = f.c - p.c
+	var ax: Vector2 = p.face
+	var rt := Vector2(-ax.y, ax.x)
+	if absf(d.dot(rt)) > absf(d.dot(ax)) * 1.3:
+		ax = rt
+	if d.dot(ax) < 0.0:
+		ax = -ax
+	var along := d.dot(ax)
+	var off := absf(d.cross(ax))
+	if off < 5.0 or along < 22.0:
+		return p.c
+	return p.c + ax * maxf(12.0, along - off * 1.2 - 8.0)
+
+
 func _foe_close(f) -> bool:
 	for o in forms:
 		if o.side != f.side and o.active():
@@ -235,10 +259,12 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	f.dest = to.clamp(Vector2(-285, -285), Vector2(285, 285))
 	f.dest_face = look
 	f.target = null
+	widen_back(f)
 	f.run = run
 
 
-func order_attack(f, foe, close: bool) -> void:
+## part — у яку саме частину ворожої формації бити (null — у будь-яку).
+func order_attack(f, foe, close: bool, part = null) -> void:
 	if not f.active() or foe == null or not foe.active():
 		return
 	f.order = "attack"
@@ -246,6 +272,9 @@ func order_attack(f, foe, close: bool) -> void:
 	f.close_in = close or not f.has_shot()
 	f.run = close
 	f.dest_face = Vector2.ZERO
+	f.tpart = null
+	if part != null and foe.blocks.size() > 1:
+		aim_part(f, part)
 
 
 func order_hold(f) -> void:
@@ -254,11 +283,13 @@ func order_hold(f) -> void:
 		f.dest = f.c
 		f.dest_face = f.face
 		f.target = null
+		widen_back(f)
 		f.run = false
 
 
 ## Змінити глибину строю: w — ширина відносно звичайної.
 func order_wide(f, w: float) -> void:
+	f.keep_wide = 0.0
 	if f.active():
 		f.set_wide(w)
 

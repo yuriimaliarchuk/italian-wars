@@ -128,6 +128,31 @@ func _rules() -> void:
 			aimed += 1
 			good = good and b0.aim.dot((sh.forms[2].c - b0.c).normalized()) > 0.9 and absf(angle_difference(b0.buf[12], b0.aim.angle())) < 0.05
 	ok(aimed > 0 and good, "стрільці розвернуті до ворога (%d рукавів)" % aimed)
+	# удар у певну частину: жандарми б'ють саме мушкетерів, а не пік
+	for want in ["s1", "s2"]:
+		var hitp = duel({"type": "brigade", "x": 0, "y": 40}, {"type": "gendarmes", "x": 10, "y": 60}, 0.5)
+		var tgt = hitp.forms[0].blocks.filter(func(q): return q.id == want)[0]
+		hitp.order_attack(hitp.forms[2], hitp.forms[0], true, tgt)
+		var narrow: float = hitp.forms[2].width(hitp.forms[2].wide)
+		while hitp.t < 16.0: hitp.tick()
+		var lost := {}
+		for q in hitp.forms[0].orig: lost[q.id] = q.n0 - q.n
+		ok(narrow < 50.0 and lost[want] >= 12 and lost[want] > lost["p1"] * 2, "наказ бити частину %s: втратила %d (усі: %s)" % [want, lost[want], lost])
+	# ворог ділить формації
+	seed(5)
+	var ai := Battle.new()
+	ai.ai_sides = [true, true]
+	ai.setup("breitenfeld")
+	var sent := 0
+	var back := 0
+	var was := 0
+	while not ai.done:
+		ai.tick()
+		var now: int = ai.forms.filter(func(q): return q.type == "part").size()
+		sent += maxi(0, now - was)
+		back += maxi(0, was - now)
+		was = now
+	ok(sent > 0, "ворог відокремлює загони (%d) і вертає їх (%d)" % [sent, back])
 	# поєдинки
 	var du = duel({"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, {"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, 1.0, func(q):
 		q.order_attack(q.forms[0], q.forms[2], true)

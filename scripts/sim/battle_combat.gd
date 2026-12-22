@@ -22,6 +22,7 @@ func _find_contacts() -> void:
 	for f in forms:
 		f.engaged = false
 		f.flanked = 0.0
+		f.on_part = false
 		for b in f.blocks:
 			b.contact = false
 			b.front_contact = false
@@ -52,6 +53,10 @@ func _find_contacts() -> void:
 					contacts.append([x, y, o[0], o[1]])
 					x.contact = true
 					y.contact = true
+					if a.tpart == y:
+						a.on_part = true
+					if b.tpart == x:
+						b.on_part = true
 			if x_contact(a, b):
 				a.engaged = true
 				b.engaged = true
@@ -61,6 +66,12 @@ func _find_contacts() -> void:
 					_clash(a, b)
 					_clash(b, a)
 				_pairs[k] = t
+				# пройшли повз сусідів і врізались саме в замовлену частину
+				for q in [[a, b], [b, a]]:
+					var kp: int = -(q[0].id * 100 + q[1].id) - 1
+					if q[0].is_cav() and q[0].on_part and q[0].charge_t <= 0.0 and t - float(_pairs.get(kp, -99.0)) > 8.0:
+						_pairs[kp] = t
+						_clash(q[0], q[1])
 
 
 func x_contact(a, b) -> bool:
@@ -75,12 +86,21 @@ func x_contact(a, b) -> bool:
 func _clash(att, vict) -> void:
 	events.append({"k": "clash", "p": (att.c + vict.c) / 2.0})
 	var spd: float = att.moved
-	for ct in contacts:
+	var order: Array = contacts
+	if att.tpart != null:
+		# цілили в певну частину — вона й приймає удар першою
+		order = contacts.filter(func(q): return q[0] == att.tpart or q[1] == att.tpart) + contacts
+	for ct in order:
 		var x = ct[0] if ct[0].f == att else ct[1]
 		var y = ct[1] if ct[0].f == att else ct[0]
 		if x.f != att or y.f != vict:
 			continue
 		var sh := side_hit(y, x)
+		# цілимось у певну частину й лише черкаємо сусідні піки — це ще не удар у піки
+		if att.is_cav() and att.tpart != null and y != att.tpart and y.role == "pike":
+			var lat: float = absf((y.c - x.c).cross(att.face))
+			if lat > y.hw * 0.55 + x.hw * 0.3:
+				continue
 		if att.is_cav() and spd > 1.2:
 			if y.role == "pike" and sh == "front" and y.order > 0.45:
 				att.morale -= 22.0

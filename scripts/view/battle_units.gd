@@ -19,6 +19,9 @@ var _puff_i := 0
 var _dead: MultiMesh
 var _dead_i := 0
 var _dead_mat: ShaderMaterial
+var _ghost: MultiMesh           # крапки: де стане кожен боєць
+var _ghost_mat: ShaderMaterial
+const GHOSTS := 6000
 
 
 func _shader_mat(path: String) -> ShaderMaterial:
@@ -94,6 +97,12 @@ func _build_units() -> void:
 	_puffs = _mm(QuadMesh.new(), _puff_mat, PUFFS, false, 30)
 	for i in PUFFS:
 		_puffs.set_instance_transform(i, Transform3D(Basis(Vector3(-999, 0, 0), Vector3.UP, Vector3.BACK), Vector3.ZERO))
+	_ghost_mat = _shader_mat("shadow")
+	_ghost_mat.set_shader_parameter("hmap", hmap)
+	_ghost_mat.set_shader_parameter("sel", Color(0.75, 1.0, 0.55, 0.9))
+	_ghost_mat.set_shader_parameter("dot_size", 0.7)
+	_ghost = _mm(QuadMesh.new(), _ghost_mat, GHOSTS, false, -10)
+	_ghost.visible_instance_count = 0
 	var pl := PlaneMesh.new()
 	pl.size = Vector2.ONE
 	_dead_mat = _shader_mat("corpse")
@@ -169,6 +178,35 @@ func _upload() -> void:
 				mm.buffer = b.buf
 
 
+## Крапки на землі там, де стануть бійці. plan: [[формація, центр, обличчя, ширина], …]
+func show_ghosts(plan: Array) -> void:
+	var buf := PackedFloat32Array()
+	buf.resize(GHOSTS * 16)
+	var k := 0
+	for p in plan:
+		var fw: Vector2 = p[2]
+		var rt := Vector2(-fw.y, fw.x)
+		for s in p[0].spots(p[3]):
+			if k >= GHOSTS:
+				break
+			var w: Vector2 = p[1] + rt * s.x + fw * s.y
+			var o := k * 16
+			buf[o] = w.x
+			buf[o + 3] = w.x
+			buf[o + 8] = w.y
+			buf[o + 11] = w.y
+			buf[o + 15] = 0.5
+			k += 1
+	_ghost.visible_instance_count = k
+	if k > 0:
+		_ghost.buffer = buf
+
+
+## Колір позначок під частиною: свої вибрані, ворог під курсором чи під ударом.
+func mark_color(_b) -> Color:
+	return Color(0, 0, 0, 0)
+
+
 ## Щокадру: частка тику, опущені піки, пози.
 func _frame_units(alpha: float) -> void:
 	for v in vis:
@@ -179,6 +217,7 @@ func _frame_units(alpha: float) -> void:
 		for m in mats:
 			m.set_shader_parameter("alpha", alpha)
 			m.set_shader_parameter("now", clock)
+		mats[0].set_shader_parameter("sel", mark_color(b))
 		var um: ShaderMaterial = mats[1]
 		if b.role in ["shot", "musket"]:
 			# у рукопашній — мечі замість аркебуз

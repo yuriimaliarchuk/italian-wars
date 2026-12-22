@@ -67,12 +67,6 @@ func _last_shot(b, foe) -> void:
 		_volley(b, foe, mini(b.cols, b.n), _edge(b, foe), 1.0)
 
 
-## Відстань від точки до краю частини.
-func _gap(x, p: Vector2) -> float:
-	var d: Vector2 = p - x.c
-	return Vector2(maxf(0.0, absf(d.cross(x.face)) - x.hw), maxf(0.0, absf(d.dot(x.face)) - x.hd)).length()
-
-
 func _cav_close(f):
 	for o in forms:
 		if o.side == f.side or not o.active() or not o.is_cav():

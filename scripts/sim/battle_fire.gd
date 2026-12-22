@@ -35,6 +35,8 @@ func find_target(b):
 				s = l * 0.4 - minf(20.0, e.depth()) * 8.0
 			if b.f.target == o:
 				s -= 25.0
+			if b.f.tpart == e:
+				s -= 60.0
 			if s < bs and _clear(b, e):
 				bs = s
 				best = e

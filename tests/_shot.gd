@@ -25,6 +25,18 @@ func _ready():
 		v.select_part(br.orig[4]); v.select_part(br.orig[2], true); v.commit()
 		v.sim.order_move(v.selected[0], br.c + Vector2(45, -30), Vector2(-0.3, -1))
 		v.sim.order_move(v.selected[1], br.c + Vector2(62, 5), Vector2(0, -1))
+	if "--mark" in OS.get_cmdline_user_args():
+		v.sim.ai_sides = [false, false]
+		var cv = v.my_forms().filter(func(f): return f.is_cav())[0]
+		var tr = v.sim.forms.filter(func(f): return f.side == 1 and f.blocks.size() > 1)[0]
+		cv.c = tr.c + Vector2(-20, 75); cv.blocks[0].snap()
+		v.selected = [cv]
+		v.sim.order_attack(cv, tr, true, tr.blocks[1])
+	if "--ghost" in OS.get_cmdline_user_args():
+		v.sim.ai_sides = [false, false]
+		v.selected = [v.my_forms()[0]]
+		v.sim.order_wide(v.selected[0], 1.4)
+		v.sim.order_move(v.selected[0], v.selected[0].c + Vector2(20, -38), Vector2(0.2, -1))
 	for s in spec.split(","):
 		var q := s.split(":")
 		while v.sim.t < float(q[1]) and not v.sim.done:
@@ -44,6 +56,16 @@ func _ready():
 		v.paused = true
 		v._process(0.0)
 		m.get_node("%Hud").refresh()
+		if "--mark" in OS.get_cmdline_user_args():
+			var tf = v.sim.forms.filter(func(f): return f.side == 1 and f.blocks.size() > 1)[0]
+			var ev := InputEventMouseMotion.new()
+			ev.position = v.on_screen(tf.blocks[3].c)
+			ev.global_position = ev.position
+			get_viewport().warp_mouse(ev.position)
+			Input.parse_input_event(ev)
+			for i in 3: await get_tree().process_frame
+			v._process(0.0)
+			print("hover ", v.hover.id if v.hover != null else "нема", " чекали ", tf.blocks[3].id)
 		if v.sim.done: m.get_node("%Hud")._show_result()
 		for i in 12: v._frame_units(0.5); await get_tree().process_frame
 		await RenderingServer.frame_post_draw

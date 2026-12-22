@@ -10,6 +10,8 @@ const DRAG := 12.0
 var speed := 1.0
 var paused := false
 var selected: Array = []
+var hover                        # ворожа частина під курсором, коли є кому атакувати
+var _ghost_t := 0.0
 var parts: Array = []            # вибрані частини формацій; наказ відокремить їх
 var drag_from := Vector2.INF     # права кнопка: наказ
 var drag_to := Vector2.INF
@@ -145,6 +147,7 @@ func _process(delta: float) -> void:
 	_dead_mat.set_shader_parameter("now", clock)
 	_frame_units(clampf(_acc / sim.TICK, 0.0, 1.0))
 	_frame_camera(delta)
+	_frame_marks(delta)
 	for m in marks:
 		m["t"] += delta
 	marks = marks.filter(func(m): return m["t"] < 0.9)
@@ -276,11 +279,46 @@ func form_at(w: Vector2, side := -1):
 	return best
 
 
+## Позначки: ворог під курсором і крапки на місцях, куди йдуть вибрані.
+func _frame_marks(delta: float) -> void:
+	hover = null
+	if not (selected.is_empty() and parts.is_empty()) and drag_from == Vector2.INF and box_from == Vector2.INF and get_viewport().gui_get_hovered_control() == null:
+		var w := pick(get_viewport().get_mouse_position())
+		var foe = form_at(w, 1 - player_side)
+		if foe != null:
+			hover = part_at(w, foe)
+	_ghost_t -= delta
+	if drag_from != Vector2.INF and drag_from.distance_to(drag_to) > DRAG:
+		if _ghost_t <= 0.0:
+			_ghost_t = 0.04
+			show_ghosts(line_plan(pick(drag_from), pick(drag_to)))
+	elif _ghost_t <= 0.0:
+		_ghost_t = 0.3
+		var plan: Array = []
+		for f in selected:
+			if f.order == "move" and f.c.distance_to(f.dest) > 3.0:
+				plan.append([f, f.dest, f.dest_face if f.dest_face != Vector2.ZERO else (f.dest - f.c).normalized(), f.shape()])
+		show_ghosts(plan)
+
+
+func mark_color(b) -> Color:
+	if b in parts:
+		return Color(0.45, 1.0, 0.55, 1.0)
+	if b.f in selected:
+		return Color(1.0, 0.92, 0.45, 0.95)
+	if b == hover:
+		return Color(1.0, 0.35, 0.22, 1.0)
+	for f in selected:
+		if f.order == "attack" and (f.tpart == b or (f.tpart == null and f.target == b.f)):
+			return Color(0.9, 0.25, 0.18, 0.75)
+	return Color(0, 0, 0, 0)
+
+
 ## Найближча до точки частина формації.
 func part_at(w: Vector2, f):
 	var best = f.blocks[0]
 	for b in f.blocks:
-		if b.n > 0 and w.distance_squared_to(b.c) < w.distance_squared_to(best.c):
+		if b.n > 0 and (best.n == 0 or sim._gap(b, w) < sim._gap(best, w)):
 			best = b
 	return best
 
@@ -440,8 +478,8 @@ func order_at(w: Vector2, dbl: bool) -> void:
 	var foe = form_at(w, 1 - player_side)
 	if foe != null:
 		for f in selected:
-			sim.order_attack(f, foe, dbl)
-		marks.append({"p": foe.c, "t": 0.0, "foe": true})
+			sim.order_attack(f, foe, dbl, part_at(w, foe))
+		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
 	else:
 		var mid := Vector2.ZERO
 		for f in selected:

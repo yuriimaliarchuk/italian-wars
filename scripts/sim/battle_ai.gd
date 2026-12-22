@@ -14,12 +14,24 @@ func _ai(f, dt: float) -> void:
 	var foe = nearest_foe(f)
 	if foe == null:
 		return
-	if f.is_guns():
+	if f.type == "part":
+		_ai_part(f)
+	elif f.is_guns():
 		_ai_guns(f, foe)
 	elif f.is_cav():
 		_ai_cav(f)
 	else:
 		_ai_foot(f, foe)
+		_ai_split(f, foe)
+
+
+## Перевизначає battle_command.
+func _ai_split(_f, _foe) -> void:
+	pass
+
+
+func _ai_part(_f) -> void:
+	pass
 
 
 func nearest_foe(f, skip_guns := true):
@@ -53,6 +65,8 @@ func _go(f, to: Vector2, look: Vector2, run := false) -> void:
 func _hit(f, foe, run := false, close := true) -> void:
 	f.order = "attack"
 	f.target = foe
+	if f.tpart != null and f.tpart.f != foe:
+		f.tpart = null
 	f.run = run
 	f.close_in = close
 
@@ -183,6 +197,10 @@ func _cav_score(f, o) -> float:
 	if o.is_guns():
 		return s + 22.0
 	s += (1.0 - o.cohesion()) * 60.0 + (1.0 - o.morale / o.morale0) * 40.0
+	if o.type == "part" and o.has_shot():
+		s += 55.0            # стрільці самі в полі — подарунок
+	elif _soft_part(o) != null:
+		s += 12.0
 	if o.engaged:
 		s += 40.0
 	if o.mode in ["front", "salvo"]:
@@ -194,6 +212,59 @@ func _cav_score(f, o) -> float:
 	return s
 
 
+## Стрільці, що стоять найдалі від своїх пік: туди й бити кіннотою.
+func _soft_part(o):
+	if o.md().get("closed", false):
+		return null
+	var best = null
+	var bd := 9.0
+	for b in o.blocks:
+		if b.n < 12 or not b.role in ["shot", "musket"]:
+			continue
+		var d := INF
+		for x in o.blocks:
+			if x.role == "pike" and x.n > 0:
+				d = minf(d, _gap(x, b.c))
+		if d > bd:
+			bd = d
+			best = b
+	return best
+
+
+## Відстань від точки до краю частини.
+func _gap(x, p: Vector2) -> float:
+	var d: Vector2 = p - x.c
+	return Vector2(maxf(0.0, absf(d.cross(x.face)) - x.hw), maxf(0.0, absf(d.dot(x.face)) - x.hd)).length()
+
+
+func _strike_part(f, foe) -> void:
+	_hit(f, foe, f.c.distance_to(foe.c) < 110.0)
+	aim_part(f, _soft_part(foe))
+
+
+## Бити в одну частину: загін без частин звужує фронт, щоб не зачепити сусідніх пік.
+func aim_part(f, b) -> void:
+	if b == null or b.n == 0:
+		return
+	f.tpart = b
+	if f.blocks.size() > 1 or f.rigid():
+		return
+	var want: float = maxf(b.hw * 2.2, 17.0)
+	if f.width(f.wide) > want * 1.15:
+		if f.keep_wide == 0.0:
+			f.keep_wide = f.wide
+		f.set_wide(f.wide * want / f.width(f.wide))
+
+
+## Повернути звичну ширину, коли удар по частині позаду.
+func widen_back(f) -> void:
+	f.tpart = null
+	if f.keep_wide > 0.0:
+		var w: float = f.keep_wide
+		f.keep_wide = 0.0
+		f.set_wide(w)
+
+
 func _ai_cav(f) -> void:
 	if f.engaged:
 		# загрузли без розгону — вирватись і зібратись для нового удару
@@ -203,6 +274,7 @@ func _ai_cav(f) -> void:
 			if not busy:
 				f.ai_state = "back"
 				var dirv: Vector2 = (f.c - (foe.c if foe != null else f.c - f.face)).normalized()
+				widen_back(f)
 				_go(f, f.c + dirv * 85.0, -dirv)
 		return
 	if f.ai_state == "back":
@@ -237,7 +309,7 @@ func _ai_cav(f) -> void:
 		return
 	if best.is_cav() or best.is_guns() or best.mode in ["front", "salvo"] or best.cohesion() < 0.4:
 		f.ai_state = "hit"
-		_hit(f, best, f.c.distance_to(best.c) < 110.0)
+		_strike_part(f, best)
 		return
 	# зайти збоку: точка на фланзі, звідти удар
 	var rt: Vector2 = best.right()
@@ -245,7 +317,7 @@ func _ai_cav(f) -> void:
 	var pt: Vector2 = best.c + rt * sd * (best.radius + 60.0) - best.face * 12.0
 	if f.c.distance_to(pt) < 28.0 or (f.ai_state == "hit" and f.target == best) or absf((f.c - best.c).normalized().dot(best.face)) < 0.45:
 		f.ai_state = "hit"
-		_hit(f, best, f.c.distance_to(best.c) < 110.0)
+		_strike_part(f, best)
 	else:
 		f.ai_state = "round"
 		_go(f, pt, (best.c - pt).normalized())

@@ -334,6 +334,7 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 	var gduel: PackedInt32Array = sim.gduel
 	var where: PackedInt32Array = sim.where
 	var single := is_single()
+	var tgid: int = f.tpart.gid if f.tpart != null and f.tpart.near else -1
 	var arm := 2.3 if cav_role() else 1.45     # відстань поєдинку
 	var tick: int = sim.tick_no
 	var cav := role == "cav"
@@ -381,6 +382,8 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 						var q2 := p.distance_squared_to(gp[j])
 						# вільний супротивник кращий за зайнятого
 						var score := q2 if not single or gduel[j] < 0 else q2 + 30.0
+						if gb[j] == tgid:
+							score -= 14.0        # наказано бити саме цих
 						if q2 < 36.0 and score < best:
 							best = score
 							el = q2

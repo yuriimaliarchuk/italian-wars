@@ -22,6 +22,11 @@ var order := "idle"            # idle, move, attack, hold
 var dest := Vector2.ZERO
 var dest_face := Vector2.ZERO
 var target                      # ворожа формація
+var tpart                       # яку саме частину ворожої формації атакуємо
+var on_part := false            # уже дістались до неї
+var keep_wide := 0.0            # ширина до того, як звузились для удару по частині
+var job := ""                   # відокремлений загін ворога: flank, hunt, home
+var split_t := 0.0
 var run := false
 var close_in := false           # атака врукопашну, а не вогнем
 var fire := true
@@ -139,6 +144,27 @@ func rects(w: float) -> Array:
 	return out
 
 
+## Місце кожного бійця відносно центру формації за ширини w (для крапок на землі).
+func spots(w: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for b in blocks:
+		if b.n == 0:
+			continue
+		var a: Dictionary = md()["at"][b.id]
+		if not a.has("cols"):
+			for i in b.n:
+				out.append(b.off + b.slots[i])
+			continue
+		var cl := clampi(int(round(float(a["cols"]) * w)), 1, b.n)
+		var rk := ceili(float(b.n) / cl)
+		var o := Vector2(float(a["x"]) * w, float(a["y"]) / w)
+		for i in int(b.n):
+			var r: int = i / cl
+			var row: int = mini(cl, b.n - r * cl)
+			out.append(o + Vector2((i % cl - (row - 1) / 2.0) * b.sp, ((rk - 1) / 2.0 - r) * b.sp))
+	return out
+
+
 func width(w: float) -> float:
 	var m := 1.0
 	for r in rects(w):
@@ -173,6 +199,10 @@ func men() -> int:
 
 func active() -> bool:
 	return not routed and not gone
+
+
+func role() -> String:
+	return blocks[0].role
 
 
 func is_cav() -> bool:
