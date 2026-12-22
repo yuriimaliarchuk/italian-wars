@@ -1,0 +1,47 @@
+extends Node
+## Меню ↔ бій. Для перевірок: аргументи після «--»: --battle=push --side=0.
+
+const View := preload("res://scripts/view/battle_view.gd")
+var view
+var _key := ""
+var _side := 0
+
+
+func _ready() -> void:
+	%Menu.play.connect(start)
+	%Hud.menu.connect(to_menu)
+	%Hud.again.connect(func(): start(_key, _side))
+	%Hud.hide()
+	var args := {}
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=")
+		args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	if args.has("battle"):
+		start(args["battle"], int(args.get("side", "0")))
+
+
+func start(key: String, side: int) -> void:
+	_clear()
+	_key = key
+	_side = side
+	view = View.new()
+	add_child(view)
+	move_child(view, 0)
+	view.start(key, side)
+	%Menu.hide()
+	%Hud.show()
+	%Hud.bind(view)
+
+
+func to_menu() -> void:
+	_clear()
+	%Hud.hide()
+	%Menu.show()
+
+
+func _clear() -> void:
+	if view != null:
+		%Hud.view = null
+		%Hud.get_node("%Overlay").view = null
+		view.queue_free()
+		view = null

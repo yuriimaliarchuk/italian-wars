@@ -1,0 +1,350 @@
+extends "res://scripts/view/battle_camera.gd"
+## Показ бою: крутить симуляцію, розбирає її події (залпи, ядра, вибухи) на картинку й звук, приймає накази мишею.
+
+signal changed          # змінився вибір
+signal ended
+
+const Battle := preload("res://scripts/sim/battle.gd")
+const DRAG := 12.0
+
+var speed := 1.0
+var paused := false
+var selected: Array = []
+var drag_from := Vector2.INF     # права кнопка: наказ
+var drag_to := Vector2.INF
+var box_from := Vector2.INF      # ліва: рамка
+var box_to := Vector2.INF
+var marks: Array = []            # {p, t, foe}
+var _acc := 0.0
+var _dbl := false
+var _rot := false
+var _said := false
+
+
+func start(key: String, side: int) -> void:
+	player_side = side
+	sim = Battle.new()
+	sim.ai_sides = [side != 0, side != 1]
+	sim.setup(key)
+	_build_world()
+	_build_units()
+	_build_camera()
+	for f in sim.forms:
+		if f.side == side:
+			f.order = "hold" if f.stance == "hold" else "idle"
+	sim._men_step()
+	_upload()
+	var mine: Array = my_forms()
+	selected = [mine[0]]
+
+
+func my_forms() -> Array:
+	return sim.forms.filter(func(f): return f.side == player_side)
+
+
+func _process(delta: float) -> void:
+	if sim == null:
+		return
+	delta = minf(delta, 0.1)
+	if not paused:
+		var d := delta * speed
+		clock += d
+		_acc += d
+		var k := 0
+		while _acc >= sim.TICK and k < 8:
+			_acc -= sim.TICK
+			sim.tick()
+			k += 1
+			_consume()
+		if k == 8:
+			_acc = 0.0
+		if k > 0:
+			_upload()
+	_puff_mat.set_shader_parameter("now", clock)
+	_frame_units(clampf(_acc / sim.TICK, 0.0, 1.0))
+	_frame_camera(delta)
+	for m in marks:
+		m["t"] += delta
+	marks = marks.filter(func(m): return m["t"] < 0.9)
+	var n := selected.size()
+	selected = selected.filter(func(f): return f.active())
+	if selected.size() != n:
+		changed.emit()
+	if sim.done and not _said:
+		_said = true
+		get_tree().create_timer(3.0).timeout.connect(func(): ended.emit())
+
+
+# ---------- Події ----------
+
+func _gain(p: Vector2) -> float:
+	return -clampf((cam.position.distance_to(to3(p)) - 40.0) * 0.045, 0.0, 16.0)
+
+
+func _consume() -> void:
+	for e in sim.events:
+		match e["k"]:
+			"dead":
+				corpse(e["p"], e["role"], e["f"])
+			"volley":
+				_fx_volley(e)
+			"cannon":
+				_fx_cannon(e)
+			"clash":
+				Snd.play("clash", _gain(e["p"]))
+				Snd.play("battle", _gain(e["p"]) - 6.0)
+				for i in 6:
+					puff(to3(e["p"] + Vector2(randf_range(-9, 9), randf_range(-5, 5)), 0.5), 4.0, 3.0, 2)
+			"rout":
+				Snd.play("sad" if e["side"] == player_side else "built")
+			"blast":
+				_fx_blast(e["p"])
+	sim.events.clear()
+	# гул рукопашної й пил з-під копит
+	if randf() < 0.02 * sim.contacts.size():
+		var ct: Array = sim.contacts.pick_random()
+		Snd.play("clash", _gain(ct[0].c) - 4.0)
+	for f in sim.forms:
+		if f.is_cav() and f.active() and f.moved > 0.5 and randf() < 0.35:
+			var b = f.blocks[0]
+			puff(to3(b.pos[randi() % int(b.n)], 0.3), 3.2, 2.6, 2)
+
+
+func _fx_volley(e: Dictionary) -> void:
+	var b = e["b"]
+	var dir: Vector2 = e["dir"]
+	var salvo: bool = e["salvo"]
+	Snd.play("shot", _gain(b.c) + (5.0 if salvo else 0.0), 0.75 if salvo else 1.0)
+	if salvo:
+		Snd.play("cannon", _gain(b.c) - 9.0, 1.7)
+	var fw: Vector2 = b.f.face
+	var rt := Vector2(-fw.y, fw.x)
+	var cnt := mini(int(e["count"]), 40)
+	for i in cnt:
+		var p: Vector2 = b.c + rt * randf_range(-b.hw, b.hw) + fw * (b.hd + 1.2 - randf() * 0.5)
+		var dl := randf() * (0.12 if salvo else 0.7)
+		puff(to3(p, 1.75), 0.9, 0.09, 1, dl)
+		if i % 2 == 0:
+			puff(to3(p + dir * randf_range(0.5, 2.5), 1.6), randf_range(3.4, 5.6), randf_range(11.0, 20.0) * (1.2 if salvo else 1.0), 0, dl)
+
+
+func _fx_cannon(e: Dictionary) -> void:
+	var p: Vector2 = e["p"]
+	var to: Vector2 = e["to"]
+	var dir := (to - p).normalized()
+	var k := 0.55 if e["light"] else 1.0
+	Snd.play("cannon", _gain(p) + (0.0 if k == 1.0 else -5.0), 1.0 if k == 1.0 else 1.4)
+	puff(to3(p + dir * 1.5, 1.6), 4.5 * k, 0.12, 1)
+	for i in int(9 * k) + 2:
+		puff(to3(p + dir * (1.0 + i * 1.1) + Vector2(randf() - 0.5, randf() - 0.5) * 2.0, 1.5 + randf()), randf_range(4.5, 7.5) * k, randf_range(10, 20), 0, i * 0.02)
+	shake = maxf(shake, 0.25 * k * clampf(1.0 - cam.position.distance_to(to3(p)) / 120.0, 0.0, 1.0))
+	# ядро: летить і підстрибує, здіймаючи землю
+	var ball := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.22 * k + 0.06
+	sp.height = sp.radius * 2.0
+	sp.material = _mat("#1c1a18")
+	ball.mesh = sp
+	add_child(ball)
+	var L := p.distance_to(to)
+	var tw := create_tween()
+	tw.tween_method(func(u: float): ball.position = to3(p.lerp(to, u), 0.5 + 2.6 * absf(cos(u * PI * 1.5)) * (1.0 - u)), 0.0, 1.0, L / 260.0)
+	tw.tween_callback(ball.queue_free)
+	for i in 3:
+		puff(to3(p.lerp(to, 0.7 + i * 0.13), 0.4), 2.6 * k, 2.2, 2, L / 260.0 * (0.7 + i * 0.13))
+
+
+func _fx_blast(p: Vector2) -> void:
+	Snd.play("cannon", 4.0, 0.55)
+	Snd.play("cannon", 2.0, 0.8)
+	shake = 1.5
+	for i in 6:
+		puff(to3(p + Vector2(randf_range(-4, 4), randf_range(-4, 4)), 2.0 + i), 14.0, 0.25 + i * 0.04, 1, i * 0.03)
+	for i in 60:
+		var a := randf() * TAU
+		puff(to3(p + Vector2(cos(a), sin(a)) * randf() * 11.0, randf() * 18.0), randf_range(9, 18), randf_range(12, 26), 3 if i % 3 else 0, randf() * 0.5)
+	var l := OmniLight3D.new()
+	l.light_color = Color("#ffb45a")
+	l.light_energy = 14.0
+	l.omni_range = 110.0
+	l.position = to3(p, 9.0)
+	add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 1.3)
+	tw.tween_callback(l.queue_free)
+
+
+# ---------- Керування ----------
+
+func form_at(w: Vector2, side := -1):
+	var best = null
+	var bd := 7.0
+	for f in sim.forms:
+		if not f.active() or (side >= 0 and f.side != side):
+			continue
+		for b in f.blocks:
+			if b.n == 0:
+				continue
+			var d: Vector2 = w - b.c
+			var o: float = maxf(absf(d.dot(f.face)) - b.hd, absf(d.dot(f.right())) - b.hw)
+			if o < bd:
+				bd = o
+				best = f
+	return best
+
+
+func select(list: Array, add := false) -> void:
+	if not add:
+		selected = []
+	for f in list:
+		if f.active() and f.side == player_side:
+			if not f in selected:
+				selected.append(f)
+			elif add and list.size() == 1:
+				selected.erase(f)
+	changed.emit()
+
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if sim == null:
+		return
+	if ev is InputEventMouseButton:
+		match ev.button_index:
+			MOUSE_BUTTON_WHEEL_UP:
+				if ev.pressed: zoom_at(ev.position, 1.12)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				if ev.pressed: zoom_at(ev.position, 1.0 / 1.12)
+			MOUSE_BUTTON_MIDDLE:
+				_rot = ev.pressed
+			MOUSE_BUTTON_LEFT:
+				if ev.pressed:
+					box_from = ev.position
+					box_to = ev.position
+				elif box_from != Vector2.INF:
+					var add: bool = ev.shift_pressed or ev.meta_pressed or ev.ctrl_pressed
+					if box_from.distance_to(ev.position) > DRAG:
+						var r := Rect2(box_from, Vector2.ZERO).expand(ev.position)
+						select(my_forms().filter(func(f): return f.active() and f.blocks.any(func(b): return b.n > 0 and r.has_point(on_screen(b.c)))), add)
+					else:
+						var f = form_at(pick(ev.position), player_side)
+						if f != null or not add:
+							select([f] if f != null else [], add)
+					box_from = Vector2.INF
+			MOUSE_BUTTON_RIGHT:
+				if ev.pressed:
+					drag_from = ev.position
+					drag_to = ev.position
+					_dbl = ev.double_click
+				elif drag_from != Vector2.INF:
+					if drag_from.distance_to(ev.position) > DRAG:
+						order_line(pick(drag_from), pick(ev.position))
+					else:
+						order_at(pick(ev.position), _dbl)
+					drag_from = Vector2.INF
+	elif ev is InputEventMouseMotion:
+		if _rot:
+			yaw -= ev.relative.x * 0.006
+			pitch += ev.relative.y * 0.005
+		if box_from != Vector2.INF:
+			box_to = ev.position
+		if drag_from != Vector2.INF:
+			drag_to = ev.position
+	elif ev is InputEventMagnifyGesture:
+		zoom_at(ev.position, ev.factor)
+	elif ev is InputEventPanGesture:
+		if ev.shift_pressed:
+			yaw += ev.delta.x * 0.03
+			pitch -= ev.delta.y * 0.02
+		else:
+			pan(ev.delta * dist * 0.02)
+	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		_key(ev)
+
+
+func _key(ev: InputEventKey) -> void:
+	var kc := ev.physical_keycode if ev.physical_keycode != 0 else ev.keycode
+	if kc == KEY_A and (ev.meta_pressed or ev.ctrl_pressed):
+		select(my_forms())
+	elif kc == KEY_SPACE:
+		paused = not paused
+	elif kc >= KEY_1 and kc <= KEY_9:
+		var mine := my_forms()
+		var i := kc - KEY_1
+		if i < mine.size():
+			if mine[i] in selected and not ev.shift_pressed and selected.size() == 1:
+				target = mine[i].c
+			select([mine[i]], ev.shift_pressed)
+	elif kc in [KEY_Z, KEY_X, KEY_C, KEY_V]:
+		for f in selected:
+			var ms: Array = f.def["modes"].keys()
+			var i: int = [KEY_Z, KEY_X, KEY_C, KEY_V].find(kc)
+			if i < ms.size():
+				sim.order_mode(f, ms[i])
+	elif kc == KEY_H:
+		for f in selected: sim.order_hold(f)
+	elif kc == KEY_R:
+		order_charge()
+	elif kc == KEY_F:
+		toggle_fire()
+	else:
+		return
+	changed.emit()
+	get_viewport().set_input_as_handled()
+
+
+func toggle_fire() -> void:
+	var on: bool = not selected.all(func(f): return f.fire)
+	for f in selected:
+		f.fire = on
+	changed.emit()
+
+
+## «В рукопашну»: найближчий ворог або вже обрана ціль, бігом.
+func order_charge() -> void:
+	for f in selected:
+		if not f.is_guns():
+			sim.order_attack(f, f.target if f.target != null else sim.nearest_foe(f), true)
+	changed.emit()
+
+
+func order_at(w: Vector2, dbl: bool) -> void:
+	if selected.is_empty():
+		return
+	var foe = form_at(w, 1 - player_side)
+	if foe != null:
+		for f in selected:
+			sim.order_attack(f, foe, dbl)
+		marks.append({"p": foe.c, "t": 0.0, "foe": true})
+	else:
+		var mid := Vector2.ZERO
+		for f in selected:
+			mid += f.c / selected.size()
+		for f in selected:
+			sim.order_move(f, w + f.c - mid, f.face if w.distance_to(mid) < 32.0 else Vector2.ZERO, dbl)
+		marks.append({"p": w, "t": 0.0, "foe": false})
+	changed.emit()
+
+
+## Де стане кожна вибрана формація, якщо протягнути лінію a→b: [формація, центр, обличчя].
+func line_plan(a: Vector2, b: Vector2) -> Array:
+	var ax := (b - a).normalized()
+	var look := ax.orthogonal()
+	var foe := Vector2.ZERO
+	var n := 0
+	for f in sim.side_forms(1 - player_side):
+		foe += f.c
+		n += 1
+	if n > 0 and look.dot(foe / n - (a + b) / 2.0) < 0.0:
+		look = -look
+	var list := selected.duplicate()
+	list.sort_custom(func(p, q): return p.c.dot(ax) < q.c.dot(ax))
+	var out: Array = []
+	for i in list.size():
+		out.append([list[i], a.lerp(b, (i + 0.5) / list.size()), look])
+	return out
+
+
+func order_line(a: Vector2, b: Vector2) -> void:
+	for p in line_plan(a, b):
+		sim.order_move(p[0], p[1], p[2])
+	changed.emit()

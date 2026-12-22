@@ -1,0 +1,253 @@
+extends "res://scripts/sim/battle_fire.gd"
+## Розум: кожна формація грає так, як билися нею насправді.
+## Баталія йде тараном; терція стає на постріл і чекає удару; бригада дає сальву й добиває; кіннота шукає фланг.
+
+const AI_STEP := 0.4
+
+
+func _ai(f, dt: float) -> void:
+	f.ai_t -= dt
+	f.ai_mode_t -= dt
+	if f.ai_t > 0.0:
+		return
+	f.ai_t = AI_STEP * randf_range(0.8, 1.2)
+	var foe = nearest_foe(f)
+	if foe == null:
+		return
+	if f.is_guns():
+		_ai_guns(f, foe)
+	elif f.is_cav():
+		_ai_cav(f)
+	else:
+		_ai_foot(f, foe)
+
+
+func nearest_foe(f, skip_guns := true):
+	var best = null
+	var bd := INF
+	for o in forms:
+		if o.side == f.side or not o.active():
+			continue
+		var d: float = f.c.distance_squared_to(o.c) * (4.0 if skip_guns and o.is_guns() else 1.0)
+		if d < bd:
+			bd = d
+			best = o
+	return best
+
+
+func _ai_mode(f, m: String, wait := 7.0) -> void:
+	if f.mode == m or not f.has_mode(m) or f.ai_mode_t > 0.0:
+		return
+	f.set_mode(m)
+	f.ai_mode_t = wait
+
+
+func _go(f, to: Vector2, look: Vector2, run := false) -> void:
+	f.order = "move"
+	f.dest = to
+	f.dest_face = look
+	f.run = run
+	f.target = null
+
+
+func _hit(f, foe, run := false, close := true) -> void:
+	f.order = "attack"
+	f.target = foe
+	f.run = run
+	f.close_in = close
+
+
+func _halt(f, look: Vector2) -> void:
+	f.order = "hold" if f.stance == "hold" else "idle"
+	f.dest = f.c
+	f.dest_face = look
+	f.run = false
+	f.target = null
+
+
+func _ai_guns(f, foe) -> void:
+	if f.order != "idle" or f.dest_face == Vector2.ZERO:
+		_halt(f, (foe.c - f.c).normalized())
+	var tg = find_target(f.blocks[0])
+	if tg == null:
+		f.dest_face = (foe.c - f.c).normalized()
+
+
+## Ворожа кіннота, що мчить сюди.
+func _cav_threat(f):
+	for o in forms:
+		if o.side != f.side and o.active() and o.is_cav():
+			var d: Vector2 = f.c - o.c
+			if d.length() < 75.0 + f.radius and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.radius) and o.order != "idle" and o.order != "hold" and not o.engaged:
+				return o
+	return null
+
+
+func _ai_foot(f, foe) -> void:
+	var d: float = f.c.distance_to(foe.c) - f.blocks[0].hd - foe.blocks[0].hd
+	var look: Vector2 = (foe.c - f.c).normalized()
+	var cav = _cav_threat(f)
+	if cav != null and not f.engaged:
+		if f.type in ["tercio", "battaglia"]:
+			if f.type == "tercio" or not cav.target == null and cav.target == f:
+				_ai_mode(f, "hedgehog", 6.0)
+				_halt(f, look)
+				return
+		else:
+			_ai_mode(f, "battle" if f.type == "colunela" else "wall", 6.0)
+			_halt(f, (cav.c - f.c).normalized())
+			return
+	match f.type:
+		"battaglia":
+			if f.engaged:
+				# тиснемо; загрузли — алебарди на крило
+				if f.blocks[0].lock_t > 16.0 and f.mode != "halberds":
+					_ai_mode(f, "halberds", 20.0)
+				elif f.mode == "hedgehog":
+					_ai_mode(f, "battle")
+				_hit(f, foe)
+			else:
+				# перед ровом зібрати стрій, далі — бігом
+				var gather: bool = path_ditch(f.c, foe.c) and not over_ditch(f.c, 18.0) and f.cohesion() < 0.8
+				_ai_mode(f, "ram" if d < 150.0 and not over_ditch(f.c, 14.0) else f.mode)
+				if f.mode == "hedgehog":
+					_ai_mode(f, "ram")
+				if gather and f.ai_state != "gone":
+					_halt(f, look)
+					f.order = "idle"
+					f.ai_state = "gone"
+				else:
+					_hit(f, foe, d < 45.0 and f.fatigue < 70.0)
+		"tercio":
+			if f.engaged or d < 24.0:
+				_ai_mode(f, "battle", 4.0)
+				_hit(f, foe)
+			elif f.stance == "hold" or d < (92.0 if not foe.has_shot() else 62.0):
+				_halt(f, look)
+				if not _cav_near(f):
+					_ai_mode(f, "front" if d > 42.0 else "battle", 4.0)
+			else:
+				_ai_mode(f, "battle")
+				_hit(f, foe, false, false)
+				if foe.has_shot():
+					f.ai_wait += AI_STEP
+			# перестрілку терція програє — за чверть хвилини йде тиснути масою
+			if f.stance != "hold" and d < 70.0 and not f.engaged and (f.ai_wait > 14.0 or foe.cohesion() < 0.45 or foe.morale < 35.0 or not f.has_shot() or f.ai_state == "press"):
+				f.ai_state = "press"
+				_ai_mode(f, "battle", 4.0)
+				_hit(f, foe)
+		"colunela":
+			if f.engaged:
+				_ai_mode(f, "swords" if f.blocks[0].lock_t > 4.0 else "battle", 5.0)
+				_hit(f, foe) if f.stance != "hold" else _halt(f, look)
+			elif f.stance == "hold":
+				_halt(f, f.face if look.dot(f.face) > 0.75 else look)
+				_ai_mode(f, "front" if d > 26.0 else "battle", 5.0)
+			elif d < 60.0 and d > 22.0 and f.has_shot() and foe.morale > 35.0:
+				_halt(f, look)
+				_ai_mode(f, "front", 8.0)
+			else:
+				_ai_mode(f, "battle", 4.0)
+				_hit(f, foe, false, d < 24.0 or foe.morale <= 35.0)
+		"brigade":
+			if f.engaged:
+				_ai_mode(f, "battle", 5.0)
+				_hit(f, foe)
+			elif d > 66.0:
+				_ai_mode(f, "battle")
+				if f.stance == "hold":
+					_halt(f, look)
+				else:
+					_hit(f, foe, false, false)
+			elif (foe.morale < 45.0 or foe.cohesion() < 0.5 or not f.has_shot()) and not foe.is_cav():
+				_ai_mode(f, "battle", 3.0)
+				_hit(f, foe, d < 30.0)
+			elif d < 22.0:
+				_ai_mode(f, "wall", 5.0)
+				_halt(f, look)
+			else:
+				_ai_mode(f, "salvo", 12.0)
+				_halt(f, look)
+
+
+func _cav_near(f) -> bool:
+	for o in forms:
+		if o.side != f.side and o.active() and o.is_cav() and o.c.distance_to(f.c) < 130.0:
+			return true
+	return false
+
+
+## Наскільки ласа ціль для кінноти: стрільці без пік, розладнаний стрій, фланг. Їжак — ні.
+func _cav_score(f, o) -> float:
+	var s: float = 40.0 - f.c.distance_to(o.c) * 0.25
+	if o.is_cav():
+		return s + 28.0
+	if o.is_guns():
+		return s + 22.0
+	s += (1.0 - o.cohesion()) * 60.0 + (1.0 - o.morale / o.morale0) * 40.0
+	if o.engaged:
+		s += 40.0
+	if o.mode in ["front", "salvo"]:
+		s += 30.0
+	if o.mode in ["hedgehog", "wall"]:
+		s -= 70.0
+	if path_ditch(f.c, o.c):
+		s -= 40.0
+	return s
+
+
+func _ai_cav(f) -> void:
+	if f.engaged:
+		# загрузли без розгону — вирватись і зібратись для нового удару
+		if f.charge_t <= 0.0 and f.ai_state == "hit":
+			var foe = f.target
+			var busy: bool = foe != null and foe.active() and foe.is_cav()
+			if not busy:
+				f.ai_state = "back"
+				var dirv: Vector2 = (f.c - (foe.c if foe != null else f.c - f.face)).normalized()
+				_go(f, f.c + dirv * 85.0, -dirv)
+		return
+	if f.ai_state == "back":
+		if f.c.distance_to(f.dest) < 12.0 or f.order != "move":
+			f.ai_state = ""
+			_halt(f, f.dest_face)
+			f.ai_t = 3.0
+		return
+	var best = null
+	var bs := -INF
+	for o in forms:
+		if o.side != f.side and o.active():
+			var s := _cav_score(f, o)
+			if f.target == o:
+				s += 12.0
+			if s > bs:
+				bs = s
+				best = o
+	if best == null:
+		return
+	# піхоти вже нема — чекати нема на кого
+	var alone := true
+	for o in forms:
+		if o.side == f.side and o.active() and not o.is_cav() and not o.is_guns():
+			alone = false
+	if alone:
+		bs += 60.0
+	# бій ще не почався — тримаємось на крилі
+	if t < 12.0 or (f.stance == "hold" and bs < 45.0) or bs < 5.0:
+		if f.order == "attack":
+			_halt(f, (best.c - f.c).normalized())
+		return
+	if best.is_cav() or best.is_guns() or best.mode in ["front", "salvo"] or best.cohesion() < 0.4:
+		f.ai_state = "hit"
+		_hit(f, best, f.c.distance_to(best.c) < 110.0)
+		return
+	# зайти збоку: точка на фланзі, звідти удар
+	var rt: Vector2 = best.right()
+	var sd := 1.0 if (f.c - best.c).dot(rt) >= 0.0 else -1.0
+	var pt: Vector2 = best.c + rt * sd * (best.radius + 60.0) - best.face * 12.0
+	if f.c.distance_to(pt) < 28.0 or (f.ai_state == "hit" and f.target == best) or absf((f.c - best.c).normalized().dot(best.face)) < 0.45:
+		f.ai_state = "hit"
+		_hit(f, best, f.c.distance_to(best.c) < 110.0)
+	else:
+		f.ai_state = "round"
+		_go(f, pt, (best.c - pt).normalized())

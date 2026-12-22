@@ -1,0 +1,99 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Theme" path="res://scenes/theme.tres" id="theme"]
+[ext_resource type="Script" path="res://scripts/ui/menu.gd" id="s"]
+
+[node name="Menu" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("theme")
+script = ExtResource("s")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.184, 0.122, 0.082, 1)
+
+[node name="V" type="VBoxContainer" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -660
+offset_top = -330
+offset_right = 660
+offset_bottom = 330
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="V"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.937, 0.886, 0.753, 1)
+theme_override_font_sizes/font_size = 52
+text = "Італійські війни"
+horizontal_alignment = 1
+
+[node name="Sub" type="Label" parent="V"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.72, 0.45, 1)
+theme_override_font_sizes/font_size = 19
+text = "Полігон формацій: терція, баталія, колунела, шведська бригада"
+horizontal_alignment = 1
+
+[node name="Gap" type="Control" parent="V"]
+layout_mode = 2
+custom_minimum_size = Vector2(0, 16)
+
+[node name="List" type="HBoxContainer" parent="V"]
+unique_name_in_owner = true
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 16
+
+[node name="Template" type="PanelContainer" parent="V/List"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(314, 380)
+
+[node name="M" type="MarginContainer" parent="V/List/Template"]
+layout_mode = 2
+theme_override_constants/margin_left = 8
+theme_override_constants/margin_top = 8
+theme_override_constants/margin_right = 8
+theme_override_constants/margin_bottom = 8
+
+[node name="V" type="VBoxContainer" parent="V/List/Template/M"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Name" type="Label" parent="V/List/Template/M/V"]
+layout_mode = 2
+autowrap_mode = 3
+custom_minimum_size = Vector2(270, 64)
+theme_override_font_sizes/font_size = 24
+
+[node name="Desc" type="Label" parent="V/List/Template/M/V"]
+layout_mode = 2
+size_flags_vertical = 3
+autowrap_mode = 3
+custom_minimum_size = Vector2(270, 0)
+theme_override_font_sizes/font_size = 16
+
+[node name="Side0" type="Button" parent="V/List/Template/M/V"]
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(0, 42)
+text = "Грати"
+autowrap_mode = 3
+
+[node name="Side1" type="Button" parent="V/List/Template/M/V"]
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(0, 42)
+text = "Грати"
+autowrap_mode = 3

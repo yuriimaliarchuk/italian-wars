@@ -1,0 +1,228 @@
+extends "res://scripts/view/battle_world.gd"
+## Бійці, піки, тіні, корогви, гармати, полеглі, дим. Кожна частина формації — свій MultiMesh.
+
+const UNITS := preload("res://assets/battle/units.png")
+const RIDERS := preload("res://assets/battle/riders.png")
+const CORPSES := preload("res://assets/battle/corpses.png")
+const SMOKE := preload("res://assets/battle/smoke.png")
+const ROW := {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "gun": 0, "lightgun": 0}
+const PUFFS := 1800
+const DEAD := 6000
+
+var vis: Array = []             # {b, mms, mats} на кожну частину
+var flags := {}                 # id формації → вузол
+var guns := {}                  # id частини → [вузли]
+var clock := 0.0                # час картинки: стоїть на паузі
+var _puffs: MultiMesh
+var _puff_mat: ShaderMaterial
+var _puff_i := 0
+var _dead: MultiMesh
+var _dead_i := 0
+
+
+func _shader_mat(path: String) -> ShaderMaterial:
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/%s.gdshader" % path)
+	return m
+
+
+func _mm(mesh: PrimitiveMesh, mat: Material, count: int, colors := false, order := 0) -> MultiMesh:
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.use_colors = colors
+	mm.mesh = mesh
+	mesh.material = mat
+	mm.instance_count = count
+	mm.custom_aabb = AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
+	var n := MultiMeshInstance3D.new()
+	n.multimesh = mm
+	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	n.sorting_offset = order
+	add_child(n)
+	return mm
+
+
+func form_color(f) -> Color:
+	var c := Color(f.def["color"])
+	# однакові формації з різних боків не мають зливатись
+	return c if f.side == 0 else c.lerp(Color("#4a2f2a"), 0.28)
+
+
+func _build_units() -> void:
+	for f in sim.forms:
+		var col := form_color(f)
+		for b in f.blocks:
+			var mats: Array = []
+			var mms: Array = []
+			var cav: bool = b.role == "cav"
+			var um := _shader_mat("unit")
+			um.set_shader_parameter("atlas", RIDERS if cav else UNITS)
+			um.set_shader_parameter("grid", Vector2(4, 1) if cav else Vector2(4, 4))
+			um.set_shader_parameter("quad", Vector2(4.3, 4.0) if cav else Vector2(2.1, 2.65))
+			um.set_shader_parameter("row", 0.0 if cav else float(ROW[b.role]))
+			um.set_shader_parameter("tint", col)
+			um.set_shader_parameter("gait", 3.4 if cav else 4.2)
+			var sm := _shader_mat("shadow")
+			sm.set_shader_parameter("quad", Vector2(3.6, 1.8) if cav else Vector2(1.5, 1.0))
+			mms.append(_mm(QuadMesh.new(), sm, b.n0, false, -20))
+			mms.append(_mm(QuadMesh.new(), um, b.n0))
+			mats = [sm, um]
+			if b.role == "pike":
+				var pm := _shader_mat("pike")
+				mms.append(_mm(QuadMesh.new(), pm, b.n0))
+				mats.append(pm)
+			for m in mats:
+				m.set_shader_parameter("hmap", hmap)
+			vis.append({"b": b, "mms": mms, "mats": mats})
+			if b.role in ["gun", "lightgun"]:
+				guns[b] = []
+				for i in (4 if b.role == "gun" else 1):
+					var g := _cannon_model(0.62 if b.role == "lightgun" else 1.0)
+					add_child(g)
+					guns[b].append(g)
+		flags[f.id] = _flag_model(f.def["flag"], f.is_cav())
+		add_child(flags[f.id])
+	_puff_mat = _shader_mat("puff")
+	_puff_mat.set_shader_parameter("tex", SMOKE)
+	_puffs = _mm(QuadMesh.new(), _puff_mat, PUFFS, false, 30)
+	for i in PUFFS:
+		_puffs.set_instance_transform(i, Transform3D(Basis(Vector3(-999, 0, 0), Vector3.UP, Vector3.BACK), Vector3.ZERO))
+	var pl := PlaneMesh.new()
+	pl.size = Vector2(2.3, 1.4)
+	var cm := _shader_mat("corpse")
+	cm.set_shader_parameter("atlas", CORPSES)
+	_dead = _mm(pl, cm, DEAD, true)
+	_dead.visible_instance_count = 0
+
+
+func _flag_model(look: Array, cav: bool) -> Node3D:
+	var n := Node3D.new()
+	var pole := MeshInstance3D.new()
+	var cy := CylinderMesh.new()
+	cy.top_radius = 0.05
+	cy.bottom_radius = 0.07
+	cy.height = 7.5
+	cy.material = _mat("#5b4128")
+	pole.mesh = cy
+	pole.position.y = 3.75
+	n.add_child(pole)
+	var cloth := MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.orientation = PlaneMesh.FACE_Z
+	q.size = Vector2(2.4, 1.8) if cav else Vector2(3.4, 2.7)
+	q.subdivide_width = 12
+	q.subdivide_depth = 2
+	q.center_offset = Vector3(q.size.x / 2.0, 0, 0)
+	var m := _shader_mat("flag")
+	m.set_shader_parameter("tint", Color(look[0]))
+	m.set_shader_parameter("field", Color(look[1]))
+	m.set_shader_parameter("kind", {"saltire": 1.0, "cross": 0.0, "swiss": 2.0}[look[2]])
+	m.set_shader_parameter("phase", randf() * 6.0)
+	q.material = m
+	cloth.mesh = q
+	cloth.position.y = 7.4 - q.size.y / 2.0
+	n.add_child(cloth)
+	return n
+
+
+func _cannon_model(k: float) -> Node3D:
+	var g := Node3D.new()
+	var bronze := _mat("#8a6a35")
+	bronze.metallic = 0.5
+	bronze.roughness = 0.45
+	var wood := _mat("#6a4a2a")
+	var parts := [[CylinderMesh.new(), bronze, Vector3(0, 1.0, -0.5), Vector3(-84, 0, 0)], [BoxMesh.new(), wood, Vector3(0, 0.62, 0.7), Vector3(14, 0, 0)],
+		[CylinderMesh.new(), wood, Vector3(-0.6, 0.62, -0.1), Vector3(0, 0, 90)], [CylinderMesh.new(), wood, Vector3(0.6, 0.62, -0.1), Vector3(0, 0, 90)]]
+	parts[0][0].top_radius = 0.17
+	parts[0][0].bottom_radius = 0.27
+	parts[0][0].height = 3.0
+	parts[1][0].size = Vector3(0.55, 0.3, 2.8)
+	for i in [2, 3]:
+		parts[i][0].top_radius = 0.66
+		parts[i][0].bottom_radius = 0.66
+		parts[i][0].height = 0.14
+	for p in parts:
+		var mi := MeshInstance3D.new()
+		p[0].material = p[1]
+		mi.mesh = p[0]
+		mi.position = p[2]
+		mi.rotation_degrees = p[3]
+		g.add_child(mi)
+	g.scale = Vector3.ONE * k * 1.25
+	return g
+
+
+## Після кожного тику: нові позиції — на відеокарту.
+func _upload() -> void:
+	for v in vis:
+		var b = v["b"]
+		for mm in v["mms"]:
+			mm.visible_instance_count = b.n
+			if b.n > 0:
+				mm.buffer = b.buf
+
+
+## Щокадру: частка тику, опущені піки, пози.
+func _frame_units(alpha: float) -> void:
+	for v in vis:
+		var b = v["b"]
+		if b.n == 0:
+			continue
+		var mats: Array = v["mats"]
+		for m in mats:
+			m.set_shader_parameter("alpha", alpha)
+			m.set_shader_parameter("now", clock)
+		var um: ShaderMaterial = mats[1]
+		var live: bool = b.f.active()
+		var acts := 0.0
+		if live and b.contact:
+			acts = 2.0
+		if live and b.role == "pike" and b.lowered > 0.5:
+			acts = 4.0
+		if live and b.role == "cav" and b.f.moved > 1.0 and b.f.run:
+			acts = 0.0
+		um.set_shader_parameter("act_ranks", acts)
+		um.set_shader_parameter("aim", 1.0 if live and b.is_shooter() and sim.t - b.last_fire < 12.0 and b.f.md()["fire"] != "hold" and b.role != "gun" else 0.0)
+		if b.role == "pike":
+			mats[2].set_shader_parameter("lowered", b.lowered if live else 0.0)
+		if guns.has(b):
+			var rt: Vector2 = b.f.right()
+			for i in guns[b].size():
+				var g: Node3D = guns[b][i]
+				var p: Vector2 = b.c + b.f.face * 2.5 + rt * ((i - 1.5) * 8.0 if b.role == "gun" else 0.0)
+				var kick: float = maxf(0.0, 0.4 - (sim.t - b.last_fire)) * 2.0 if live else 0.0
+				if live:
+					g.position = to3(p - b.f.face * kick)
+					g.rotation.y = atan2(-b.f.face.x, -b.f.face.y)
+	for f in sim.forms:
+		var fl: Node3D = flags[f.id]
+		var pb = f.blocks[0]
+		if not f.active():
+			# корогва падає на землю
+			fl.rotation.x = move_toward(fl.rotation.x, 1.45, 0.03)
+			continue
+		var tp := to3(pb.c - f.face * pb.hd * 0.3)
+		fl.position = fl.position.lerp(tp, 0.15) if fl.position != Vector3.ZERO else tp
+		fl.visible = f.men() > 0
+
+
+# ---------- Дим, спалахи, полеглі ----------
+
+## kind: 0 дим, 1 спалах, 2 пил, 3 чорний дим.
+func puff(p: Vector3, size: float, life: float, kind := 0, delay := 0.0) -> void:
+	_puffs.set_instance_transform(_puff_i, Transform3D(Basis(Vector3(clock + delay, 0, 0), Vector3.UP, Vector3.BACK), p))
+	_puffs.set_instance_custom_data(_puff_i, Color(size, life, kind, randf()))
+	_puff_i = (_puff_i + 1) % PUFFS
+
+
+func corpse(p: Vector2, role: String, fid: int) -> void:
+	var i := _dead_i % DEAD
+	_dead_i += 1
+	_dead.visible_instance_count = mini(_dead_i, DEAD)
+	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 0, "cav": 3}.get(role, 1)
+	var s := 1.7 if role == "cav" else 1.0
+	var b := Basis(Vector3.UP, randf() * TAU).scaled(Vector3.ONE * s)
+	_dead.set_instance_transform(i, Transform3D(b, to3(p + Vector2(randf() - 0.5, randf() - 0.5), 0.10 + randf() * 0.05)))
+	_dead.set_instance_color(i, form_color(sim.forms[fid]))
+	_dead.set_instance_custom_data(i, Color(k, 0, 0, 0))

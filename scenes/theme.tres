@@ -1,0 +1,107 @@
+[gd_resource type="Theme" load_steps=8 format=3]
+
+[ext_resource type="FontFile" path="res://fonts/Lora-Variable.ttf" id="f"]
+
+[sub_resource type="FontVariation" id="bold"]
+base_font = ExtResource("f")
+variation_opentype = {2003265652: 700}
+
+[sub_resource type="StyleBoxFlat" id="n"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0.937, 0.886, 0.753, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.165, 0.114, 0.07, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="h"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0.98, 0.94, 0.82, 1)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.165, 0.114, 0.07, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="p"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0.784, 0.576, 0.169, 1)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.165, 0.114, 0.07, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="d"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0.8, 0.75, 0.62, 0.7)
+border_width_left = 1
+border_width_top = 1
+border_width_right = 1
+border_width_bottom = 1
+border_color = Color(0.165, 0.114, 0.07, 0.4)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[sub_resource type="StyleBoxFlat" id="pan"]
+content_margin_left = 12.0
+content_margin_top = 7.199999999999999
+content_margin_right = 12.0
+content_margin_bottom = 7.199999999999999
+bg_color = Color(0.9, 0.835, 0.67, 0.95)
+border_width_left = 2
+border_width_top = 2
+border_width_right = 2
+border_width_bottom = 2
+border_color = Color(0.165, 0.114, 0.07, 1)
+corner_radius_top_left = 3
+corner_radius_top_right = 3
+corner_radius_bottom_right = 3
+corner_radius_bottom_left = 3
+
+[resource]
+default_font = ExtResource("f")
+default_font_size = 15
+Button/colors/font_color = Color(0.165, 0.114, 0.07, 1)
+Button/colors/font_hover_color = Color(0.165, 0.114, 0.07, 1)
+Button/colors/font_pressed_color = Color(0.165, 0.114, 0.07, 1)
+Button/colors/font_hover_pressed_color = Color(0.165, 0.114, 0.07, 1)
+Button/colors/font_focus_color = Color(0.165, 0.114, 0.07, 1)
+Button/colors/font_disabled_color = Color(0.165, 0.114, 0.07, 0.4)
+Button/styles/normal = SubResource("n")
+Button/styles/hover = SubResource("h")
+Button/styles/pressed = SubResource("p")
+Button/styles/hover_pressed = SubResource("p")
+Button/styles/disabled = SubResource("d")
+Label/colors/font_color = Color(0.165, 0.114, 0.07, 1)
+PanelContainer/styles/panel = SubResource("pan")
+RichTextLabel/colors/default_color = Color(0.165, 0.114, 0.07, 1)
+RichTextLabel/fonts/bold_font = SubResource("bold")
+RichTextLabel/fonts/normal_font = ExtResource("f")

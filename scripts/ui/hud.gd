@@ -1,0 +1,168 @@
+extends Control
+## Екран бою: верхня смуга, журнал, картки формацій, панель вибраної, підсумок.
+## Розкладку можна правити в scenes/hud.tscn; тут лише наповнення.
+
+signal menu
+signal again
+
+const Card := preload("res://scripts/ui/card.gd")
+const SPEEDS := [0.5, 1.0, 2.0, 4.0]
+
+var view
+var _cards: Array = []
+var _seen_log := 0
+var _lines: Array = []
+
+@onready var info: Label = %Info
+@onready var log_box: RichTextLabel = %Log
+@onready var cards: HBoxContainer = %Cards
+@onready var panel: Control = %Panel
+@onready var diagram: Control = %Diagram
+@onready var modes: HBoxContainer = %Modes
+@onready var desc: Label = %Desc
+@onready var fname: Label = %FormName
+@onready var result: Control = %Result
+
+
+func _ready() -> void:
+	%Menu.pressed.connect(func(): menu.emit())
+	%Again.pressed.connect(func(): again.emit())
+	%ResMenu.pressed.connect(func(): menu.emit())
+	%ResAgain.pressed.connect(func(): again.emit())
+	%ResLook.pressed.connect(func(): result.hide())
+	%Pause.pressed.connect(func(): view.paused = not view.paused)
+	for i in SPEEDS.size():
+		var b: Button = %Speeds.get_child(i)
+		b.pressed.connect(func(): view.speed = SPEEDS[i]; view.paused = false)
+	%Hold.pressed.connect(func(): _each(func(f): view.sim.order_hold(f)))
+	%Charge.pressed.connect(func(): view.order_charge())
+	%Fire.pressed.connect(func(): view.toggle_fire())
+	%HelpBtn.pressed.connect(func(): %Help.visible = not %Help.visible)
+	%Help.hide()
+
+
+func bind(v) -> void:
+	view = v
+	%Overlay.view = v
+	view.changed.connect(refresh)
+	view.ended.connect(_show_result)
+	result.hide()
+	_lines = []
+	_seen_log = 0
+	for c in cards.get_children():
+		c.queue_free()
+	_cards = []
+	var mine: Array = view.my_forms()
+	for i in mine.size():
+		var c := Card.new()
+		c.form = mine[i]
+		c.num = i + 1
+		c.custom_minimum_size = Vector2(168, 78)
+		c.focus_mode = Control.FOCUS_NONE
+		c.tooltip_text = "%s (%s)\n%s" % [mine[i].name, mine[i].def["nation"], mine[i].def["desc"]]
+		c.pressed.connect(_pick.bind(mine[i]))
+		cards.add_child(c)
+		_cards.append(c)
+	_say(view.sim.spec["desc"], "#efe2c0")
+	_say("Порада: " + view.sim.spec["hints"][view.player_side], "#f0c860")
+	refresh()
+
+
+func _pick(f) -> void:
+	if f in view.selected and view.selected.size() == 1:
+		view.target = f.c
+	view.select([f], Input.is_key_pressed(KEY_SHIFT))
+
+
+func _each(fn: Callable) -> void:
+	for f in view.selected:
+		fn.call(f)
+	refresh()
+
+
+## У журналі — лише останні вісім записів.
+func _say(text: String, color: String) -> void:
+	_lines.append("[color=%s]%s[/color]" % [color, text])
+	if _lines.size() > 8:
+		_lines.pop_front()
+	log_box.text = "\n".join(_lines)
+
+
+func refresh() -> void:
+	for c in _cards:
+		c.picked = c.form in view.selected
+	panel.visible = not view.selected.is_empty()
+	if view.selected.is_empty():
+		return
+	var f = view.selected[0]
+	diagram.form = f
+	fname.text = f.name if view.selected.size() == 1 else "Вибрано формацій: %d" % view.selected.size()
+	for c in modes.get_children():
+		modes.remove_child(c)
+		c.queue_free()
+	var i := 0
+	for m in f.def["modes"]:
+		var b := Button.new()
+		b.text = "%s  [%s]" % [f.def["modes"][m]["name"], "ZXCV"[i]]
+		b.tooltip_text = f.def["modes"][m]["desc"]
+		b.toggle_mode = true
+		b.button_pressed = f.mode == m
+		b.focus_mode = Control.FOCUS_NONE
+		b.pressed.connect(func():
+			for g in view.selected:
+				if g.has_mode(m):
+					view.sim.order_mode(g, m)
+			refresh())
+		modes.add_child(b)
+		i += 1
+	desc.text = f.md()["desc"]
+	%Fire.text = "Вогонь: %s  [F]" % ("так" if f.fire else "ні")
+	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter())
+	%Charge.disabled = f.is_guns()
+
+
+func _process(_d: float) -> void:
+	if view == null or view.sim == null:
+		return
+	var s = view.sim
+	info.text = "FPS %d   ·   бійців %d   ·   %d:%02d%s" % [Engine.get_frames_per_second(), s.forms.reduce(func(a, f): return a + f.men(), 0),
+		int(s.t) / 60, int(s.t) % 60, "   ·   ПАУЗА" if view.paused else ""]
+	%Pause.text = "Далі" if view.paused else "Пауза"
+	for i in SPEEDS.size():
+		%Speeds.get_child(i).button_pressed = view.speed == SPEEDS[i]
+	while _seen_log < s.log.size():
+		var l: Dictionary = s.log[_seen_log]
+		_say("%d:%02d  %s" % [int(l["t"]) / 60, int(l["t"]) % 60, l["text"]], "#a9d08a" if l["side"] == view.player_side else "#f0a08a")
+		_seen_log += 1
+	if not view.selected.is_empty():
+		var f = view.selected[0]
+		%Stats.text = "дух %d   ·   стрій %d%%   ·   втома %d   ·   %s" % [maxf(0, f.morale), f.cohesion() * 100.0, f.fatigue, f.state_label()]
+
+
+const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні"}
+
+
+func _show_result() -> void:
+	var s: Dictionary = view.sim.summary()
+	var me: int = view.player_side
+	%ResTitle.text = "Нічия" if s["winner"] < 0 else ("Перемога!" if s["winner"] == me else "Поразка")
+	var bb := ""
+	for side in [me, 1 - me]:
+		var d: Dictionary = s["sides"][side]
+		bb += "[b]%s[/b]: втрати %d із %d\n" % [view.sim.spec["sides"][side], d["down"], d["start"]]
+		var parts: Array = []
+		var ks: Array = d["by"].keys()
+		ks.sort_custom(func(a, b): return d["by"][a] > d["by"][b])
+		for k in ks:
+			parts.append("%s %d" % [CAUSES.get(k, k), d["by"][k]])
+		bb += "[color=#6a5236]%s[/color]\n\n" % ", ".join(parts)
+	var best = null
+	for r in s["sides"][me]["forms"]:
+		if best == null or r["kills"] > best["kills"]:
+			best = r
+	if best != null:
+		bb += "Найкраще билась формація «%s»: вивела з ладу %d ворогів.\n" % [best["name"], best["kills"]]
+	if s["winner"] != me:
+		bb += "\n[b]Чому так вийшло.[/b] " + view.sim.lesson(me)
+	%ResText.text = bb
+	result.show()

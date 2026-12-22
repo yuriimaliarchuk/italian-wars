@@ -1,0 +1,194 @@
+extends Node
+## Перевірки: godot --headless --path . res://tests/test_runner.tscn
+const Battle := preload("res://scripts/sim/battle.gd")
+const F := preload("res://scripts/sim/formation.gd")
+const View := preload("res://scripts/view/battle_view.gd")
+var bad := 0
+
+
+func ok(c: bool, what: String) -> void:
+	print(("OK    " if c else "FAIL  ") + what)
+	if not c:
+		bad += 1
+
+
+func duel(a: Dictionary, b: Dictionary, sec: float, prep := Callable()) -> Object:
+	seed(7)
+	var s = Battle.new()
+	s.ai_sides = [false, false]
+	Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [a, {"type": "gendarmes", "x": -280, "y": 280}], "army1": [b, {"type": "gendarmes", "x": 280, "y": 280}]}
+	s.setup("_t")
+	for f in s.forms:
+		f.quality = 1.0
+	if prep.is_valid():
+		prep.call(s)
+	while s.t < sec and not s.done:
+		s.tick()
+	return s
+
+
+func _ready() -> void:
+	Battle.load_data()
+	_data()
+	_shape()
+	_rules()
+	_battles()
+	await _view()
+	print("ПОМИЛОК: %d" % bad)
+	get_tree().quit(1 if bad else 0)
+
+
+func _data() -> void:
+	for k in Battle.FORMS:
+		if k.begins_with("_"):
+			continue
+		var d: Dictionary = Battle.FORMS[k]
+		for m in d["modes"]:
+			var at: Dictionary = d["modes"][m]["at"]
+			ok(d["blocks"].all(func(b): return at.has(b["id"])), "%s/%s: у всіх частин є місце" % [k, m])
+	for k in Battle.BATTLES:
+		if not k.begins_with("_"):
+			ok((Battle.BATTLES[k]["army0"] + Battle.BATTLES[k]["army1"]).all(func(a): return Battle.FORMS.has(a["type"])), "%s: усі формації відомі" % k)
+
+
+func _shape() -> void:
+	for k in Battle.FORMS:
+		if k.begins_with("_"):
+			continue
+		var f := F.new()
+		f.setup(0, 0, {"type": k, "x": 0, "y": 0}, Battle.FORMS[k])
+		for m in f.def["modes"]:
+			f.set_mode(m)
+			var good := true
+			for b in f.blocks:
+				var seen := {}
+				for i in b.n:
+					seen[(b.slots[i] * 10.0).round()] = true
+				good = good and seen.size() == b.n
+			ok(good, "%s/%s: кожен боєць має своє місце" % [k, m])
+			# різні частини не стоять одна на одній (крім стрільців усередині їжака)
+			var clash := false
+			for i in f.blocks.size():
+				for j in range(i + 1, f.blocks.size()):
+					var a = f.blocks[i]
+					var b = f.blocks[j]
+					var gap := Vector2(absf(a.off.x - b.off.x) - a.hw - b.hw, absf(a.off.y - b.off.y) - a.hd - b.hd)
+					if not a.layout.has("hollow") and not b.layout.has("hollow") and maxf(gap.x, gap.y) < -1.0:
+						clash = true
+			ok(not clash, "%s/%s: частини не перетинаються" % [k, m])
+
+
+func _rules() -> void:
+	var pike := {"type": "tercio", "x": 0, "y": 60}
+	var cav := {"type": "gendarmes", "x": 0, "y": 60}
+	var charge := func(s): s.order_attack(s.forms[2], s.forms[0], true)
+	var a = duel(pike, cav, 30.0, charge)
+	ok(a.forms[2].morale < 60.0, "кіннота розбивається об піки спереду (дух %d)" % a.forms[2].morale)
+	var quiet := func(s):
+		s.forms[0].fire = false
+		s.forms[0].set_mode("front")
+		s.forms[2].c = Vector2(26, -60)
+		s.forms[2].blocks[0].snap()
+		charge.call(s)
+	var b = duel(pike, cav, 22.0, quiet)
+	ok(int(b.forms[0].losses.get("cav", 0)) > 25, "кіннота топче стрільців без пік (%d)" % int(b.forms[0].losses.get("cav", 0)))
+	var h = duel(pike, cav, 22.0, func(s):
+		s.forms[0].fire = false
+		s.forms[0].set_mode("hedgehog")
+		for x in s.forms[0].blocks: x.snap()
+		charge.call(s))
+	ok(int(h.forms[0].losses.get("cav", 0)) < int(b.forms[0].losses.get("cav", 0)) / 3, "їжак рятує від кінноти (%d)" % int(h.forms[0].losses.get("cav", 0)))
+	# ядра: глибокий стрій утрачає більше за тонкий
+	var gun := {"type": "battery", "x": 0, "y": 120}
+	var deep = duel(gun, {"type": "battaglia", "x": 0, "y": 60, "mode": "ram"}, 60.0)
+	var thin = duel(gun, {"type": "brigade", "x": 0, "y": 60, "mode": "salvo"}, 60.0)
+	ok(int(deep.forms[2].losses.get("cannon", 0)) > int(thin.forms[2].losses.get("cannon", 0)), "ядра страшніші глибокому строю (%d проти %d)" % [int(deep.forms[2].losses.get("cannon", 0)), int(thin.forms[2].losses.get("cannon", 0))])
+	# перешикування псує стрій на час
+	var s = duel(pike, {"type": "battery", "x": 200, "y": 270}, 1.0)
+	s.order_mode(s.forms[0], "hedgehog")
+	for i in 20: s.tick()
+	var mid: float = s.forms[0].cohesion()
+	for i in 300: s.tick()
+	ok(mid < 0.75 and s.forms[0].cohesion() > 0.95, "перешикування розладнує стрій, потім він відновлюється (%.2f → %.2f)" % [mid, s.forms[0].cohesion()])
+	s.add_smoke(Vector2.ZERO, 1.0)
+	ok(s.smoke_between(Vector2(0, 20), Vector2(0, -20)) > 0.2, "дим заступає ціль")
+
+
+func _battles() -> void:
+	for k in ["push", "cerignola", "breitenfeld"]:
+		seed(3)
+		var b := Battle.new()
+		b.ai_sides = [true, true]
+		b.setup(k)
+		while not b.done:
+			b.tick()
+		ok(b.t < 899.0, "%s: бій доходить кінця (%d с)" % [k, b.t])
+		var good := true
+		for f in b.forms:
+			var down := 0
+			for c in f.losses.values(): down += c
+			good = good and down <= f.n0 and f.men() >= 0
+		ok(good and b.lesson(0) != "", "%s: втрати сходяться, підсумок є" % k)
+		if k == "cerignola":
+			ok(b.blast_done, "cerignola: порох вибухнув")
+
+
+func _key(v, k: Key) -> void:
+	var e := InputEventKey.new()
+	e.physical_keycode = k
+	e.pressed = true
+	v._unhandled_input(e)
+
+
+func _btn(v, b: MouseButton, p: Vector2, down: bool, dbl := false) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = b
+	e.position = p
+	e.pressed = down
+	e.double_click = dbl
+	v._unhandled_input(e)
+
+
+func _view() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	m.start("push", 0)
+	await get_tree().process_frame
+	var v = m.view
+	var me = v.sim.forms[0]
+	var foe = v.sim.forms[1]
+	v.set_process(false)
+	_key(v, KEY_X)
+	ok(me.mode == "front", "клавіша X перешиковує")
+	_key(v, KEY_1)
+	ok(v.selected == [me], "клавіша 1 вибирає формацію")
+	var p: Vector2 = v.on_screen(me.c)
+	_btn(v, MOUSE_BUTTON_LEFT, p, true)
+	_btn(v, MOUSE_BUTTON_LEFT, p, false)
+	ok(v.selected == [me], "клік вибирає свою формацію")
+	var g: Vector2 = v.on_screen(Vector2(40, 60))
+	_btn(v, MOUSE_BUTTON_RIGHT, g, true)
+	_btn(v, MOUSE_BUTTON_RIGHT, g, false)
+	ok(me.order == "move" and me.dest.distance_to(Vector2(40, 60)) < 6.0, "права кнопка веде туди, куди клікнули")
+	var q: Vector2 = v.on_screen(foe.blocks[0].c)
+	_btn(v, MOUSE_BUTTON_RIGHT, q, true, true)
+	_btn(v, MOUSE_BUTTON_RIGHT, q, false)
+	ok(me.order == "attack" and me.close_in, "подвійна права по ворогу — у рукопашну")
+	var a: Vector2 = v.on_screen(Vector2(-30, 70))
+	var z: Vector2 = v.on_screen(Vector2(30, 60))
+	_btn(v, MOUSE_BUTTON_RIGHT, a, true)
+	_btn(v, MOUSE_BUTTON_RIGHT, z, false)
+	ok(me.order == "move" and me.dest_face.y < -0.9, "протягнута лінія ставить обличчям до ворога")
+	_key(v, KEY_H)
+	ok(me.order == "hold", "клавіша H — стояти")
+	for i in 60:
+		v._process(0.05)
+	m.start("stress", 1)
+	v = m.view
+	v.set_process(false)
+	var t0 := Time.get_ticks_usec()
+	for i in 200:
+		v._process(0.05)
+	print("      стрес-тест, процесор: %.1f мс на тик з усією картинкою" % ((Time.get_ticks_usec() - t0) / 200000.0))
+	m.to_menu()
+	ok(m.view == null, "повернення в меню")

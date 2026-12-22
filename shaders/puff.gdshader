@@ -1,0 +1,41 @@
+shader_type spatial;
+render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled;
+// Клуб диму: народжується, росте, його зносить вітром, тане. Усе рахує відеокарта.
+uniform sampler2D tex : source_color, filter_linear_mipmap;
+uniform float now = 0.0;
+uniform vec2 wind = vec2(1.1, 0.35);
+varying float a;
+varying vec3 col;
+void vertex() {
+	float birth = MODEL_MATRIX[0].x;
+	vec4 cd = INSTANCE_CUSTOM;            // розмір, життя, вид (0 дим, 1 спалах, 2 пил, 3 чорний дим), випадковість
+	float u = (now - birth) / max(0.01, cd.y);
+	vec3 r = INV_VIEW_MATRIX[0].xyz;
+	vec3 up = INV_VIEW_MATRIX[1].xyz;
+	vec3 c = MODEL_MATRIX[3].xyz;
+	float size = cd.x;
+	col = vec3(0.93, 0.91, 0.86);
+	if (cd.z > 0.5 && cd.z < 1.5) {
+		a = u < 1.0 && u >= 0.0 ? 1.0 - u * 0.4 : 0.0;
+		col = vec3(1.0, 0.80, 0.38) * 1.5;
+	} else {
+		float g = 1.0 - exp(-u * 4.5);
+		size *= 0.35 + g * 1.0 + u * 0.7;
+		c.xz += wind * (now - birth) * (0.7 + cd.w * 0.6);
+		c.y += g * cd.x * 0.35 + u * cd.x * 0.35;
+		a = u >= 0.0 && u < 1.0 ? pow(1.0 - u, 1.5) * 0.62 * smoothstep(0.0, 0.03, u) : 0.0;
+		if (cd.z > 2.5) col = vec3(0.24, 0.21, 0.19);
+		else if (cd.z > 1.5) { col = vec3(0.74, 0.64, 0.46); a *= 0.45; }
+		col *= 0.9 + cd.w * 0.1;
+	}
+	if (a <= 0.0) size = 0.0;
+	float an = cd.w * 6.28 + u * 0.4;
+	vec2 q = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * VERTEX.xy * size;
+	VERTEX = (VIEW_MATRIX * vec4(c + r * q.x + up * q.y, 1.0)).xyz;
+	NORMAL = vec3(0.0, 0.0, 1.0);
+}
+void fragment() {
+	vec4 t = texture(tex, UV);
+	ALBEDO = col * t.rgb;
+	ALPHA = t.a * a;
+}

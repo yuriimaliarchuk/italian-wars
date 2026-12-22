@@ -1,0 +1,39 @@
+extends Node
+# --shots=name:t:dist:pitch:yaw:x:y,...
+func _ready():
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	var spec := ""
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--shots="): spec = a.trim_prefix("--shots=")
+	await get_tree().process_frame
+	if m.view == null:
+		for i in 6: await get_tree().process_frame
+		get_viewport().get_texture().get_image().save_png("/tmp/menu.png"); get_tree().quit(); return
+	var v = m.view
+	v.sim.ai_sides = [true, true]
+	v.set_process(false)
+	for s in spec.split(","):
+		var q := s.split(":")
+		while v.sim.t < float(q[1]) and not v.sim.done:
+			v.sim.tick(); v.clock += v.sim.TICK
+			v._consume()
+		v._upload()
+		v.dist = float(q[2]); v.pitch = float(q[3]); v.yaw += float(q[4])
+		if q.size() > 6: v.target = Vector2(float(q[5]), float(q[6]))
+		elif q.size() > 5:
+			v.target = v.sim.forms[int(q[5])].c
+		if q.size() > 7:
+			v.sim.ai_sides = [false, false]
+			v.sim.order_mode(v.sim.forms[int(q[7])], q[8])
+			for i in 200: v.sim.tick()
+			v._consume(); v._upload()
+		v._acc = 0.025
+		v.paused = true
+		v._process(0.0)
+		m.get_node("%Hud").refresh()
+		if v.sim.done: m.get_node("%Hud")._show_result()
+		for i in 12: v._frame_units(0.5); await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("/tmp/%s.png" % q[0])
+	get_tree().quit()

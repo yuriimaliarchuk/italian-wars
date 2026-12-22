@@ -1,0 +1,201 @@
+extends "res://scripts/sim/battle_combat.gd"
+## Вогонь: контрмарш рядами, сальва, гармати, дим, що заступає ціль.
+
+func _range(b) -> float:
+	match b.role:
+		"shot": return float(B["RANGE_SHOT"])
+		"musket": return float(B["RANGE_MUSKET"])
+		"gun": return float(B["RANGE_GUN"])
+		"lightgun": return float(B["RANGE_LIGHT"])
+	return 0.0
+
+
+## Найкраща видима ціль: ближчі — перші; гармати люблять глибокий стрій. Крізь своїх не стріляємо.
+func find_target(b):
+	var best = null
+	var bs := INF
+	var rng := _range(b)
+	var fw: Vector2 = b.f.face
+	for o in forms:
+		if o.side == b.f.side or not o.active():
+			continue
+		if b.c.distance_to(o.c) > rng + o.radius:
+			continue
+		for e in o.blocks:
+			if e.n == 0:
+				continue
+			var d: Vector2 = e.c - b.c
+			var l := d.length()
+			var edge: float = maxf(1.0, l - minf(e.hw, e.hd))
+			if edge > rng or d.dot(fw) < l * 0.4:
+				continue
+			var s := edge
+			if b.role == "gun":
+				s = l * 0.4 - minf(20.0, e.depth()) * 8.0
+			if b.f.target == o:
+				s -= 25.0
+			if s < bs and _clear(b, e):
+				bs = s
+				best = e
+	return best
+
+
+func _clear(b, e) -> bool:
+	var a: Vector2 = b.c
+	var z: Vector2 = e.c
+	var l2 := a.distance_squared_to(z)
+	for o in forms:
+		if o.side != b.f.side or not o.active() or a.distance_squared_to(o.c) > (sqrt(l2) + o.radius) * (sqrt(l2) + o.radius):
+			continue
+		for x in o.blocks:
+			if x != b and x.n > 0 and blocks_line(x, a, z):
+				return false
+	return true
+
+
+func _shoot(b, dt: float) -> void:
+	if b.n == 0 or b.ammo <= 0:
+		return
+	b.fire_t -= dt
+	if b.fire_t > 0.0:
+		return
+	var f = b.f
+	var how: String = f.md()["fire"]
+	if not f.fire or how == "hold":
+		b.fire_t = 0.3
+		return
+	if b.role in ["gun", "lightgun"]:
+		_gun(b)
+		return
+	# на марші стріляти ніяк; коли стрій ще перешиковується — теж
+	if f.moved > 0.8 or b.order < 0.35:
+		b.fire_t = 0.3
+		return
+	var tg = find_target(b)
+	if tg == null:
+		b.fire_t = 0.5
+		return
+	var d := _edge(b, tg)
+	var musket: bool = b.role == "musket"
+	var reload: float = float(B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"]) * (1.0 + f.fatigue * 0.004)
+	if how == "salvo":
+		if d > _range(b) * 0.68:
+			b.fire_t = 0.4
+			return
+		_volley(b, tg, b.n, d, float(B["SALVO_FEAR"]))
+		b.ammo -= 1
+		b.fire_t = reload
+		f.salvos += 1
+		if f.salvos % 4 == 1:
+			say(f.side, "%s: сальва!" % f.name)
+		return
+	var rk := maxi(1, ceili(float(b.n) / b.cols))
+	_volley(b, tg, mini(b.cols, b.n), d, 1.0)
+	b.countermarch()
+	# впритул, коли рубаються за твій ряд, заряджати вдвічі довше
+	b.fire_t = reload / rk * (2.0 if b.front_contact else 1.0)
+	b.set_meta("ranks_fired", int(b.get_meta("ranks_fired", 0)) + 1)
+	if int(b.get_meta("ranks_fired")) >= rk:
+		b.set_meta("ranks_fired", 0)
+		b.ammo -= 1
+
+
+func _edge(b, tg) -> float:
+	return maxf(1.0, b.c.distance_to(tg.c) - minf(tg.hw, tg.hd) - b.hd)
+
+
+func _volley(b, tg, shooters: int, d: float, fear: float) -> void:
+	var musket: bool = b.role == "musket"
+	var rng := _range(b)
+	var acc: float = float(B["ACC_MUSKET"] if musket else B["ACC_SHOT"]) * maxf(0.12, 1.0 - 0.9 * d / rng)
+	acc *= 1.0 - float(B["SMOKE_BLIND"]) * smoke_between(b.c, tg.c)
+	acc *= clampf(1.0 + (height(b.c) - height(tg.c)) * 0.04, 0.8, 1.25)
+	if in_forest(tg.c):
+		acc *= 0.5
+	# рідкий стрій — у нього важче влучити
+	acc *= clampf(0.55 + tg.depth() * 0.06, 0.6, 1.25)
+	if tg.role == "cav":
+		acc *= 1.2
+	# вогонь уздовж строю, у фланг
+	if side_hit(tg, b) != "front":
+		acc *= 1.4
+	var dir: Vector2 = (tg.c - b.c).normalized()
+	events.append({"k": "volley", "b": b, "count": shooters, "dir": dir, "salvo": fear > 1.5})
+	b.last_fire = t
+	for i in 3:
+		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
+		add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
+	var hits := 0
+	for i in shooters:
+		if randf() < acc:
+			hits += 1
+	for i in hits:
+		if tg.n == 0:
+			break
+		_kill(tg, _pick(tg, b.c), "shot", fear, b.f)
+	tg.shake = minf(0.75, tg.shake + float(hits) / maxf(20.0, tg.n) * 0.9 * fear)
+
+
+## Гармата: ядро оре все на своїй лінії. У глибокому строю воно проходить крізь десятки людей.
+func _gun(b) -> void:
+	var light: bool = b.role == "lightgun"
+	if b.f.moved > 0.3:
+		b.fire_t = 0.5
+		return
+	var tg = find_target(b)
+	if tg == null:
+		b.fire_t = 0.7
+		return
+	b.ammo -= 1
+	b.fire_t = float(B["RELOAD_LIGHT"]) if light else float(B["RELOAD_GUN"]) / 4.0
+	var gi := randi() % (1 if light else 4)
+	var from: Vector2 = b.c if light else b.c + b.f.right() * (gi - 1.5) * 8.0
+	var aim: Vector2 = tg.pos[randi() % int(tg.n)]
+	var d := from.distance_to(aim)
+	aim += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * d * (0.02 + 0.05 * smoke_between(from, aim))
+	var dir := (aim - from).normalized()
+	var reach := d + (12.0 if light else 40.0)
+	events.append({"k": "cannon", "p": from + dir * 2.5, "to": from + dir * reach, "light": light})
+	b.last_fire = t
+	add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
+	var left := 6 if light else 16
+	for o in forms:
+		if o.side == b.f.side or not o.active():
+			continue
+		for e in o.blocks:
+			if e.n == 0 or seg_dist(e.c, from, from + dir * reach) > Vector2(e.hw, e.hd).length():
+				continue
+			var hits := 0
+			var i: int = e.n - 1
+			while i >= 0 and left > 0:
+				if i < e.n:
+					var v: Vector2 = e.pos[i] - from
+					var al := v.dot(dir)
+					if al > 0.0 and al < reach and absf(v.cross(dir)) < (1.1 if light else 0.6) and randf() < float(B["PLOUGH"]):
+						_kill(e, i, "cannon", 1.6, b.f)
+						hits += 1
+						left -= 1
+				i -= 1
+			if hits > 0:
+				e.shake = minf(0.7, e.shake + 0.05 + hits * 0.012)
+
+
+## Чериньйола: в іспанців злетів у повітря порох.
+func _blast() -> void:
+	var pb: Dictionary = spec.get("powder_blast", {})
+	if blast_done or pb.is_empty() or t < float(pb["t"]):
+		return
+	blast_done = true
+	for f in forms:
+		if f.side == int(pb["side"]) and f.is_guns():
+			for b in f.blocks:
+				b.ammo = 0
+				for i in 10:
+					if b.n > 4:
+						_kill(b, randi() % int(b.n), "cannon", 0.5, null)
+			events.append({"k": "blast", "p": f.c})
+			add_smoke(f.c, 1.5)
+			say(f.side, "Порох злетів у повітря! Гармат більше нема.")
+			for o in forms:
+				if o.side == f.side and o != f:
+					o.morale -= 5.0

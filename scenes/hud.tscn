@@ -1,0 +1,304 @@
+[gd_scene load_steps=6 format=3]
+
+[ext_resource type="Theme" path="res://scenes/theme.tres" id="theme"]
+[ext_resource type="Script" path="res://scripts/ui/hud.gd" id="hud"]
+[ext_resource type="Script" path="res://scripts/ui/overlay.gd" id="overlay"]
+[ext_resource type="Script" path="res://scripts/ui/diagram.gd" id="diagram"]
+
+[sub_resource type="StyleBoxFlat" id="logbg"]
+content_margin_left = 10.0
+content_margin_top = 6.0
+content_margin_right = 10.0
+content_margin_bottom = 6.0
+bg_color = Color(0.11, 0.075, 0.045, 0.62)
+corner_radius_top_left = 4
+corner_radius_top_right = 4
+corner_radius_bottom_right = 4
+corner_radius_bottom_left = 4
+
+[node name="Hud" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+theme = ExtResource("theme")
+script = ExtResource("hud")
+
+[node name="Overlay" type="Control" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+mouse_filter = 2
+script = ExtResource("overlay")
+
+[node name="Top" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0
+anchor_top = 0
+anchor_right = 1
+anchor_bottom = 0
+offset_left = 0
+offset_top = 0
+offset_right = 0
+offset_bottom = 44
+
+[node name="H" type="HBoxContainer" parent="Top"]
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Info" type="Label" parent="Top/H"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+
+[node name="Pause" type="Button" parent="Top/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(84, 0)
+text = "Пауза"
+
+[node name="Speeds" type="HBoxContainer" parent="Top/H"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="S0" type="Button" parent="Top/H/Speeds"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+custom_minimum_size = Vector2(42, 0)
+text = "½"
+
+[node name="S1" type="Button" parent="Top/H/Speeds"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+custom_minimum_size = Vector2(42, 0)
+text = "1×"
+
+[node name="S2" type="Button" parent="Top/H/Speeds"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+custom_minimum_size = Vector2(42, 0)
+text = "2×"
+
+[node name="S3" type="Button" parent="Top/H/Speeds"]
+layout_mode = 2
+focus_mode = 0
+toggle_mode = true
+custom_minimum_size = Vector2(42, 0)
+text = "4×"
+
+[node name="HelpBtn" type="Button" parent="Top/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Керування"
+
+[node name="Again" type="Button" parent="Top/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Спочатку"
+
+[node name="Menu" type="Button" parent="Top/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Меню"
+
+[node name="Log" type="RichTextLabel" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0
+anchor_top = 0
+anchor_right = 0
+anchor_bottom = 0
+offset_left = 14
+offset_top = 54
+offset_right = 404
+offset_bottom = 60
+mouse_filter = 2
+bbcode_enabled = true
+fit_content = true
+scroll_active = false
+theme_override_styles/normal = SubResource("logbg")
+theme_override_font_sizes/normal_font_size = 14
+
+[node name="Bottom" type="PanelContainer" parent="."]
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0
+anchor_top = 1
+anchor_right = 1
+anchor_bottom = 1
+offset_left = 0
+offset_top = -92
+offset_right = 0
+offset_bottom = 0
+
+[node name="Cards" type="HBoxContainer" parent="Bottom"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 8
+
+[node name="Panel" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 1
+anchor_top = 1
+anchor_right = 1
+anchor_bottom = 1
+offset_left = -640
+offset_top = -296
+offset_right = -8
+offset_bottom = -98
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="H" type="HBoxContainer" parent="Panel"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="Diagram" type="Control" parent="Panel/H"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(200, 170)
+clip_contents = true
+script = ExtResource("diagram")
+
+[node name="V" type="VBoxContainer" parent="Panel/H"]
+layout_mode = 2
+size_flags_horizontal = 3
+theme_override_constants/separation = 6
+
+[node name="FormName" type="Label" parent="Panel/H/V"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 20
+
+[node name="Stats" type="Label" parent="Panel/H/V"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+
+[node name="Modes" type="HBoxContainer" parent="Panel/H/V"]
+unique_name_in_owner = true
+layout_mode = 2
+
+[node name="Desc" type="Label" parent="Panel/H/V"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+custom_minimum_size = Vector2(400, 38)
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 13
+
+[node name="Orders" type="HBoxContainer" parent="Panel/H/V"]
+layout_mode = 2
+
+[node name="Hold" type="Button" parent="Panel/H/V/Orders"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Стояти  [H]"
+
+[node name="Charge" type="Button" parent="Panel/H/V/Orders"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "В рукопашну  [R]"
+
+[node name="Fire" type="Button" parent="Panel/H/V/Orders"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Вогонь  [F]"
+
+[node name="Help" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300
+offset_top = -190
+offset_right = 300
+offset_bottom = 120
+
+[node name="T" type="RichTextLabel" parent="Help"]
+layout_mode = 2
+bbcode_enabled = true
+fit_content = true
+mouse_filter = 2
+text = "[b]Керування[/b]
+Ліва кнопка — вибрати формацію чи обвести рамкою. Shift — додати. Клавіші 1–9 — за номером.
+Права по землі — іти, подвійний клік — бігом. Права по ворогу — наступати з вогнем, подвійний — у рукопашну.
+Протягнути правою — поставити формацію лінією, обличчям до ворога.
+Z X C V — перешикування. H — стояти, R — у рукопашну, F — вогонь. Пробіл — пауза.
+Камера: WASD, колесо чи щипок — наближення, Q/E або середня кнопка — обертати.
+
+[b]Головне про стрій[/b]
+Лад рахується зі справжніх бійців. Поворот, рів, ядра й перешикування його псують, і формація слабшає, доки люди не стануть на місця. Перешиковуйся до удару, а не під час нього."
+
+[node name="Result" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 0.5
+anchor_top = 0.5
+anchor_right = 0.5
+anchor_bottom = 0.5
+offset_left = -300
+offset_top = -230
+offset_right = 300
+offset_bottom = 150
+
+[node name="V" type="VBoxContainer" parent="Result"]
+layout_mode = 2
+theme_override_constants/separation = 10
+
+[node name="ResTitle" type="Label" parent="Result/V"]
+unique_name_in_owner = true
+layout_mode = 2
+horizontal_alignment = 1
+theme_override_font_sizes/font_size = 34
+
+[node name="ResText" type="RichTextLabel" parent="Result/V"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 3
+bbcode_enabled = true
+fit_content = true
+
+[node name="H" type="HBoxContainer" parent="Result/V"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 10
+
+[node name="ResAgain" type="Button" parent="Result/V/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Ще раз"
+
+[node name="ResLook" type="Button" parent="Result/V/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Оглянути поле"
+
+[node name="ResMenu" type="Button" parent="Result/V/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Меню"

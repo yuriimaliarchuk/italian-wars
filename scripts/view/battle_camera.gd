@@ -1,0 +1,92 @@
+extends "res://scripts/view/battle_units.gd"
+## Камера: WASD/стрілки — рух, колесо або щипок — наближення (аж до рівня солдата),
+## середня кнопка або Q/E — обертати, два пальці на трекпаді — рух, із Shift — обертати.
+
+var cam: Camera3D
+var target := Vector2.ZERO
+var yaw := 0.0
+var pitch := 0.62
+var dist := 170.0
+var shake := 0.0
+var player_side := 0
+
+
+func _build_camera() -> void:
+	cam = Camera3D.new()
+	cam.fov = 48.0
+	cam.far = 1500.0
+	cam.near = 0.3
+	add_child(cam)
+	yaw = 0.0 if player_side == 0 else PI
+	var c := Vector2.ZERO
+	var fs: Array = sim.side_forms(player_side)
+	for f in fs:
+		c += f.c / fs.size()
+	target = c * 0.55
+	_place_cam()
+
+
+func _place_cam() -> void:
+	target = target.clamp(Vector2(-310, -310), Vector2(310, 310))
+	dist = clampf(dist, 7.0, 380.0)
+	pitch = clampf(pitch, 0.08, 1.5)
+	var t3 := to3(target, 1.2)
+	var off := Basis(Vector3.UP, yaw) * (Basis(Vector3.RIGHT, -pitch) * Vector3(0, 0, dist))
+	var p := t3 + off
+	p.y = maxf(p.y, ground(Vector2(p.x, p.z)) + 1.6)
+	cam.look_at_from_position(p, t3)
+	if shake > 0.01:
+		cam.h_offset = randf_range(-1, 1) * shake
+		cam.v_offset = randf_range(-1, 1) * shake
+	else:
+		cam.h_offset = 0.0
+		cam.v_offset = 0.0
+
+
+func _frame_camera(dt: float) -> void:
+	var m := Vector2.ZERO
+	if not Input.is_key_pressed(KEY_META) and not Input.is_key_pressed(KEY_CTRL):
+		if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): m.y -= 1
+		if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): m.y += 1
+		if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): m.x -= 1
+		if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): m.x += 1
+	if m != Vector2.ZERO:
+		pan(m * dt * (18.0 + dist * 0.8))
+	if Input.is_physical_key_pressed(KEY_Q): yaw -= dt * 1.4
+	if Input.is_physical_key_pressed(KEY_E): yaw += dt * 1.4
+	shake = maxf(0.0, shake - dt * 1.2)
+	_place_cam()
+
+
+func pan(v: Vector2) -> void:
+	target += v.rotated(-yaw)
+
+
+func zoom_at(screen: Vector2, k: float) -> void:
+	var w := pick(screen)
+	var d0 := dist
+	dist = clampf(dist / k, 7.0, 380.0)
+	if k > 1.0:
+		target = target.lerp(w, 1.0 - dist / d0)
+		pitch = lerpf(pitch, 0.30 if dist < 30.0 else pitch, 0.12)
+
+
+## Точка землі під курсором.
+func pick(screen: Vector2) -> Vector2:
+	var o := cam.project_ray_origin(screen)
+	var d := cam.project_ray_normal(screen)
+	if d.y > -0.01:
+		return target
+	var h := 0.0
+	var p := Vector3.ZERO
+	for i in 5:
+		p = o + d * ((h - o.y) / d.y)
+		h = ground(Vector2(p.x, p.z).clamp(Vector2(-440, -440), Vector2(440, 440)))
+	return Vector2(p.x, p.z)
+
+
+func on_screen(p: Vector2, up := 0.0) -> Vector2:
+	var w := to3(p, up)
+	if cam.is_position_behind(w):
+		return Vector2(-9999, -9999)
+	return cam.unproject_position(w)
