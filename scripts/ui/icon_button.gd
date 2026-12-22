@@ -34,6 +34,11 @@ func _draw() -> void:
 			for a in [-0.75, -0.25, 0.25, 0.75]:
 				var d := Vector2.from_angle(a - 0.3)
 				draw_line(c + Vector2(3, -1) + d * 2.0, c + Vector2(3, -1) + d * 10.0, Style.RED if not disabled else ink, 2.0, true)
+		"skirm":      # стрілець відбігає від піки
+			draw_circle(c + Vector2(1, -5), 3.2, ink)
+			draw_line(c + Vector2(1, -2), c + Vector2(1, 9), ink, 4.0)
+			_arrow(c + Vector2(-2, 4), c + Vector2(-13, 4), Style.GREEN if not disabled else ink)
+			draw_line(c + Vector2(13, 2), c + Vector2(7, 2), Style.RED if not disabled else ink, 2.0, true)
 		"free":       # від ядра в боки
 			draw_rect(Rect2(c - Vector2(4, 5), Vector2(8, 10)), ink)
 			for s in [-1.0, 1.0]:

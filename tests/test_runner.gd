@@ -99,6 +99,7 @@ func _rules() -> void:
 		charge.call(s))
 	ok(int(h.forms[0].losses.get("cav", 0)) < int(b.forms[0].losses.get("cav", 0)) / 3, "їжак рятує від кінноти (%d)" % int(h.forms[0].losses.get("cav", 0)))
 	_initiative(pike)
+	_shooters(pike)
 	var gal = duel({"type": "gendarmes", "x": 0, "y": 200}, {"type": "gendarmes", "x": 0, "y": 200}, 1.0)
 	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
 	for i in 100: gal.tick()
@@ -234,6 +235,79 @@ func _rules() -> void:
 	ok(mid < 0.75 and s.forms[0].cohesion() > 0.95, "перешикування розладнує стрій, потім він відновлюється (%.2f → %.2f)" % [mid, s.forms[0].cohesion()])
 	s.add_smoke(Vector2.ZERO, 1.0)
 	ok(s.smoke_between(Vector2(0, 20), Vector2(0, -20)) > 0.2, "дим заступає ціль")
+
+
+## Перестрілка, набої, стрільба впритул, атака основою.
+func _shooters(pike: Dictionary) -> void:
+	var foe := {"type": "battaglia", "x": 0, "y": -10}
+	var gap := {}
+	for on in [true, false]:
+		var s = duel(pike, foe, 0.5, func(q): q.forms[2].rallied = true)
+		var g = s.split_part(s.forms[0].blocks[1])
+		s.forms[0].c = Vector2(-200, 200)
+		for b in s.forms[0].blocks:
+			b.c = s.forms[0].c
+			b.snap()
+		g.c = Vector2(0, 40)
+		g.face = Vector2(0, -1)
+		g.order = "idle"
+		g.skirmish = on
+		g.blocks[0].c = g.c
+		g.blocks[0].face = g.face
+		g.blocks[0].snap()
+		s.forms[2].c = Vector2(0, -25)
+		s.forms[2].blocks[0].c = s.forms[2].c
+		s.forms[2].blocks[0].snap()
+		s.forms[2].morale0 = 900.0
+		s.forms[2].morale = 900.0
+		s.order_attack(s.forms[2], g, true)
+		var near := INF
+		var late := false
+		var shots := 0
+		for i in 440:
+			s.tick()
+			if g.active():
+				near = minf(near, s._edge(g.blocks[0], s.forms[2].blocks[0]))
+			for e in s.events:
+				if e["k"] == "volley" and e["b"].role == "shot":
+					shots += 1
+					late = late or s._edge(e["b"], s.forms[2].blocks[0]) < float(s.B["MIN_RANGE"]) - 0.5
+			s.events.clear()
+		gap[on] = [near, g.active(), shots]
+		ok(not late and shots > 0, "впритул не стріляють (перестрілка %s, залпів %d)" % [on, shots])
+	ok(gap[true][0] > 4.0 and gap[true][1] and gap[false][0] < 3.0, "у перестрілці загін відходить (%.0f м), без неї стоїть до кінця (%.0f м)" % [gap[true][0], gap[false][0]])
+	# набої
+	var a = duel(pike, {"type": "battaglia", "x": 0, "y": 40}, 0.5)
+	for b in a.forms[0].blocks: b.ammo = mini(b.ammo, 1)
+	a.forms[2].morale0 = 9000.0
+	a.forms[2].morale = 9000.0
+	a.order_hold(a.forms[2])
+	for i in 1600: a.tick()
+	ok(a.forms[0].blocks[1].ammo == 0 and a.forms[0].blocks.all(func(b): return b.ammo >= 0) and a.log.any(func(l): return "без набоїв" in l["text"]), "набої кінчаються, і про це сказано")
+	# атака основою: до цілі доходять піки, хоч попереду стрільці
+	for m in ["battle", "front"]:
+		for ty in ["colunela", "tercio"]:
+			var c = duel({"type": ty, "x": 0, "y": 30, "mode": m}, {"type": "brigade", "x": 0, "y": 30}, 0.5, func(q): q.order_attack(q.forms[0], q.forms[2], false))
+			var hit := false
+			for i in 700:
+				c.tick()
+				for ct in c.contacts:
+					hit = hit or ct[0] == c.forms[0].core()
+				if hit: break
+			ok(hit, "%s/%s: в атаці піки доходять до цілі" % [ty, m])
+	var u = duel(pike, {"type": "brigade", "x": 0, "y": 30}, 0.5)
+	var lone = u.split_part(u.forms[2].blocks[4])
+	lone.skirmish = false
+	lone.c = Vector2(70, -30)
+	u.order_hold(lone)
+	u.order_attack(u.forms[0], lone, false)
+	var got := false
+	for i in 900:
+		u.tick()
+		for ct in u.contacts:
+			got = got or (ct[0] == u.forms[0].core() and ct[1].f == lone)
+		if got: break
+	ok(got, "терція б'є піками саме того, на кого вказали")
 
 
 ## Рукави самі йдуть у рукопашну; у їжаку й без ініціативи стоять; від кінноти ховаються.

@@ -19,7 +19,7 @@ func _react_all(dt: float) -> void:
 		f.think_t = THINK
 		if f.blocks.size() < 2:
 			continue
-		if not f.free or f.md().get("closed", false) or f.order == "move":
+		if not (f.free or f.skirmish) or f.md().get("closed", false) or f.order == "move":
 			for b in f.blocks:
 				_calm(b)
 			continue
@@ -40,9 +40,18 @@ func _react(f, b, cav) -> void:
 		b.foe = cav
 		return
 	var shooter: bool = b.is_shooter()
-	if shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or _gap(cav.blocks[0], b.c) < float(B["SHELTER"])):
+	if f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or _gap(cav.blocks[0], b.c) < float(B["SHELTER"])):
 		b.react = "shelter"
 		b.foe = cav
+		return
+	# піхота впритул: стрільці за піки, основа приймає удар
+	var foot = _foot_close(f, b) if f.skirmish and shooter and not b.contact else null
+	if foot != null and (f.engage_t < float(B["JOIN_TIME"]) or not f.free or _pick_foe(f, b) == null):
+		b.react = "shelter"
+		b.foe = foot
+		return
+	if not f.free:
+		_calm(b)
 		return
 	# перший удар приймає стрій; за мить решта бачить, куди бити
 	if f.engage_t < float(B["JOIN_TIME"]) or (b.role == "pike" and (b == f.blocks[0] or (b.contact and b.react == ""))):
@@ -63,8 +72,20 @@ func _react(f, b, cav) -> void:
 
 ## Останній постріл упритул, далі — мечі.
 func _last_shot(b, foe) -> void:
-	if b.f.fire and b.ammo > 0 and t - b.last_fire > 3.0 and _clear(b, foe):
+	if b.f.fire and b.ammo > 0 and t - b.last_fire > 3.0 and _edge(b, foe) >= float(B["MIN_RANGE"]) and _clear(b, foe):
 		_volley(b, foe, mini(b.cols, b.n), _edge(b, foe), 1.0)
+
+
+## Ворожа частина, що йде врукопаш просто на цих стрільців.
+func _foot_close(f, b):
+	var lim := float(B["SHELTER_FOOT"]) * (1.6 if b.react == "shelter" else 1.0)
+	for o in forms:
+		if o.side == f.side or not o.active() or o.is_cav() or o.is_guns() or o.c.distance_to(b.c) > o.radius + lim:
+			continue
+		for e in o.blocks:
+			if e.n > 0 and e.role in ["pike", "halberd", "sword"] and _gap(e, b.c) - b.hd < lim:
+				return e
+	return null
 
 
 func _cav_close(f):

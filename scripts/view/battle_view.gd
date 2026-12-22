@@ -509,6 +509,8 @@ func _key(ev: InputEventKey) -> void:
 		do_split()
 	elif kc == KEY_G:
 		toggle_free()
+	elif kc == KEY_T:
+		toggle_skirmish()
 	elif kc == KEY_F:
 		toggle_fire()
 	else:
@@ -531,6 +533,15 @@ func toggle_free() -> void:
 	var on: bool = not selected.all(func(f): return f.free)
 	for f in selected:
 		f.free = on
+	changed.emit()
+
+
+## Перестрілка: чи відходять стрільці, коли ворог близько.
+func toggle_skirmish() -> void:
+	commit()
+	var on: bool = not selected.all(func(f): return f.skirmish)
+	for f in selected:
+		f.skirmish = on
 	changed.emit()
 
 
@@ -560,7 +571,7 @@ func order_at(w: Vector2, dbl: bool) -> void:
 	var foe = form_at(w, 1 - player_side) if not sim.deploying else null
 	if foe != null:
 		for f in selected:
-			sim.order_attack(f, foe, dbl, part_at(w, foe))
+			sim.order_attack(f, foe, dbl, part_at(w, foe), Input.is_key_pressed(KEY_ALT))
 		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
 	else:
 		var mid := Vector2.ZERO

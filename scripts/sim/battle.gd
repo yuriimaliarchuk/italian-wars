@@ -20,7 +20,7 @@ func tick() -> void:
 					f.tpart = null
 				elif f.tpart.f != f.target:
 					f.target = f.tpart.f        # частину відокремили чи вернули — йдемо за нею
-			if ai_sides[f.side]:
+			if ai_sides[f.side] and not f.evading:
 				_ai(f, TICK)
 	_react_all(TICK)
 	for f in forms:
@@ -62,13 +62,17 @@ func _move(f, dt: float) -> void:
 			if f.target != null:
 				goal = f.target.c if f.tpart == null else f.tpart.c
 				look = (goal - f.c).normalized()
+				if f.close_in and f.blocks.size() > 1:
+					# на ціль рівняється основа (піки), а не середина формації
+					var co = f.core()
+					goal -= f.right() * co.off.x + f.face * co.off.y
 				if not f.close_in and f.has_shot() and not f.is_cav():
 					stop = 58.0 + f.target.blocks[0].hd
 				if f.caracoles() and not f.close_in:
 					var q = f.tpart if f.tpart != null else f.target.blocks[0]
 					var u: Vector2 = (f.c - q.c).normalized()
 					stop = 15.0 + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
-				if f.engaged and not (f.is_cav() and f.tpart != null and not f.on_part and f.moved > 0.5):
+				if _locked(f) and not (f.is_cav() and f.tpart != null and not f.on_part and f.moved > 0.5):
 					stop = INF
 				if f.is_cav() and f.tpart != null and not f.on_part and f.close_in:
 					goal = _lane(f)
@@ -85,7 +89,10 @@ func _move(f, dt: float) -> void:
 		var dir := d / l
 		# недалеко назад чи вбік — не розвертаючи всієї формації
 		var side_step: bool = f.order == "move" and l < 32.0 and f.dest_face != Vector2.ZERO and not f.is_cav()
-		var ang := _turn(f, f.dest_face if side_step else dir, dt)
+		if f.evading:
+			side_step = false
+		# хто відбігає, той просто повертається спиною: загін не описує дуги
+		var ang := 0.0 if f.evading else _turn(f, f.dest_face if side_step else dir, dt)
 		spd = base_speed(f) * float(f.md()["speed"]) * (0.6 if side_step else clampf(cos(ang), 0.12, 1.0))
 		if f.run and f.fatigue < 85.0:
 			spd *= float(B["RUN"])
@@ -172,6 +179,16 @@ func _move(f, dt: float) -> void:
 			b.lowered = move_toward(b.lowered, want, dt * 0.9)
 
 
+## Чи пора спинитись: основа вже зчепилась. Якщо ворога торкнулись лише рукави, піки йдуть далі.
+func _locked(f) -> bool:
+	if not f.engaged:
+		return false
+	if not f.close_in or f.blocks.size() < 2:
+		return true
+	var r: String = f.core_role()
+	return r == "" or f.blocks.any(func(b): return b.role == r and b.contact and b.react == "")
+
+
 ## Кіннота, що б'є в певну частину, спершу стає навпроти неї, а тоді скаче прямо: так не чіпляє сусідніх пік.
 func _lane(f) -> Vector2:
 	var p = f.tpart
@@ -250,7 +267,7 @@ func _hunt(dt: float) -> void:
 				m += b.pos[randi() % int(b.n)]
 			b.c = m / 4.0
 			for h in hunters:
-				if h.c.distance_to(b.c) < 40.0 and randf() < dt * 7.0:
+				if b.n > 0 and h.c.distance_to(b.c) < 40.0 and randf() < dt * 7.0:
 					_kill(b, _pick(b, h.c), "hunt", 0.0, h)
 			for k in 6:
 				if b.n > 0:
@@ -271,6 +288,7 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	if not f.active():
 		return
 	f.order = "move"
+	f.evading = false
 	f.dest = to.clamp(Vector2(-285, -285), Vector2(285, 285))
 	f.dest_face = look
 	f.target = null
@@ -278,13 +296,15 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	f.run = run
 
 
-## part — у яку саме частину ворожої формації бити (null — у будь-яку).
-func order_attack(f, foe, close: bool, part = null) -> void:
+## Формація з піками на наказ «атакувати» веде в рукопашну саме їх; самі стрільці й караколь стають на постріл.
+## stand_off — підійти на постріл і стріляти всім складом. part — у яку саме частину ворожої формації бити (null — у будь-яку).
+func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 	if not f.active() or foe == null or not foe.active():
 		return
 	f.order = "attack"
 	f.target = foe
-	f.close_in = close or not (f.has_shot() or f.caracoles())
+	f.evading = false
+	f.close_in = close or not (f.has_shot() or f.caracoles()) or (f.core_role() == "pike" and not stand_off)
 	f.run = close
 	f.dest_face = Vector2.ZERO
 	f.tpart = null
@@ -298,6 +318,7 @@ func order_attack(f, foe, close: bool, part = null) -> void:
 func order_hold(f) -> void:
 	if f.active():
 		f.order = "hold"
+		f.evading = false
 		f.dest = f.c
 		f.dest_face = f.face
 		f.target = null

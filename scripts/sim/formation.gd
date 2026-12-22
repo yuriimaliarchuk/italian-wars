@@ -33,6 +33,9 @@ var split_t := 0.0
 var run := false
 var close_in := false           # атака врукопашну, а не вогнем
 var fire := true
+var skirmish := true           # стрільці не чекають ворога впритул (battle_skirmish.gd)
+var evading := false           # саме відходять
+var was_target                 # по кому стріляли до відходу
 
 var morale := 90.0
 var morale0 := 90.0
@@ -262,6 +265,35 @@ func caracoles() -> bool:
 	return blocks[0].pistol and blocks[0].ammo > 0 and md()["fire"] == "caracole"
 
 
+## Рід військ, що веде рукопашну: піки, а де їх нема — мечі чи алебарди. Порожньо — самі стрільці чи гармати.
+func core_role() -> String:
+	for r in ["pike", "cav", "halberd", "sword"]:
+		for b in blocks:
+			if b.role == r and b.n > 0:
+				return r
+	return ""
+
+
+## Головна частина основи: на неї рівняється атака.
+func core():
+	var r := core_role()
+	for b in blocks:
+		if b.role == r and b.n > 0:
+			return b
+	return blocks[0]
+
+
+## Набоїв на стрільця: у середньому; −1 — тут ніхто не стріляє.
+func ammo_left() -> int:
+	var s := 0
+	var m := 0
+	for b in blocks:
+		if b.n > 0 and (b.is_shooter() or b.pistol):
+			s += b.ammo * b.n
+			m += b.n
+	return -1 if m == 0 else ceili(float(s) / m)
+
+
 func has_shot() -> bool:
 	for b in blocks:
 		if b.role in ["shot", "musket"] and b.n > 0 and b.ammo > 0:
@@ -300,6 +332,8 @@ func state_label() -> String:
 		return "хитаються!"
 	if engaged:
 		return "рукопашна"
+	if evading:
+		return "відходять"
 	match order:
 		"move": return "марш"
 		"attack": return "атака" if close_in else "наступ"

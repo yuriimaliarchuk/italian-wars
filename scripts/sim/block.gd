@@ -68,6 +68,7 @@ var j_routed := false
 var j_charge := false
 var j_aim_gid := -1        # частина, яку наказано бити
 var j_lane := 0            # контрмарш: 1 — піші йдуть між шеренгами, 2 — вершники об'їздять колону
+var j_flee: bool = false          # відбігають: обличчям туди, куди біжать
 var j_ditch := false
 var j_da := Vector2.ZERO
 var j_dab := Vector2.ZERO
@@ -80,6 +81,7 @@ var front_contact := false
 var lowered := 0.0         # піки: 0 — вгору, 1 — опущені
 var fire_t := 0.0
 var ammo := 0
+var ammo0 := 0
 var pistol := false        # вершники з пістолями: вміють караколь
 var last_fire := -99.0
 var target                 # частина, по якій стріляємо
@@ -286,6 +288,7 @@ func tick_men() -> void:
 	var dl2: float = maxf(0.001, dab.length_squared())
 	var dw: float = j_dw
 	var lane: int = j_lane
+	var flee: bool = j_flee
 	var half: float = hw
 	for i in n:
 		var p := pos[i]
@@ -331,7 +334,7 @@ func tick_men() -> void:
 			q = p + u0 * dt
 			mv = 1.0 if u0.length_squared() > 0.35 else 0.0
 			ang = base + slot_ang[i]
-			if turned and u0.length_squared() > 0.5:
+			if (turned or flee) and u0.length_squared() > 0.5:
 				ang = u0.angle()               # хто відстрілявся, іде назад обличчям у тил
 		vel[i] = u0
 		prev[i] = p

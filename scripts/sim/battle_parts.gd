@@ -56,6 +56,7 @@ func split_part(b):
 	g.quality = f.quality
 	g.fatigue = f.fatigue
 	g.fire = f.fire
+	g.skirmish = f.skirmish
 	g.morale0 = f.morale0 * keep
 	g.morale = f.morale * keep
 	f.blocks.erase(b)

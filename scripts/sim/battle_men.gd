@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_react.gd"
+extends "res://scripts/sim/battle_skirmish.gd"
 ## Рух і бій окремих бійців. Хто далеко від ворога — тримає стрій (block.tick_men).
 ## Хто поруч — діє сам (block.tick_fight): тут для них будуються сітки сусідів, а потім рахуються вбиті.
 
@@ -52,6 +52,7 @@ func _prepare(b) -> void:
 	b.j_charge = f.is_cav() and f.charge_t > 0.0
 	b.j_aim_gid = f.tpart.gid if f.tpart != null and f.tpart.near else -1
 	b.j_lane = 0
+	b.j_flee = f.evading or b.react == "shelter"
 	if b.aim != Vector2.ZERO and t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
 		b.j_lane = 2 if f.is_cav() else 1
 	b.j_ditch = not ditch.is_empty() and not f.routed and seg_dist(b.c, ditch[0], ditch[1]) < b.hw + b.hd + 12.0

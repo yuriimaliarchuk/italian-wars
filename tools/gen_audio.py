@@ -1,4 +1,4 @@
-"""Фонові звуки бою: барабанний марш і гул натовпу. Запуск: python3 tools/gen_audio.py (потрібен ffmpeg)."""
+"""Фонові звуки бою: барабанний марш і шум рукопашної. Запуск: python3 tools/gen_audio.py (потрібен ffmpeg)."""
 import numpy as np, os, subprocess, tempfile, wave
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets/audio")
 SR = 32000; rng = np.random.default_rng(7)
@@ -34,20 +34,25 @@ x[:SR] += x[N:N + SR]; x = x[:N]
 wet = np.roll(x, int(.09 * SR)) * .3 + np.roll(x, int(.19 * SR)) * .18
 save("drums", lowpass(x + wet, 3800), 3)
 
-# гул рукопашної: голоси натовпу, крики, брязкіт заліза
-T = 12; N = SR * T; t = np.arange(N) / SR
-crowd = np.zeros(N)
-for f in (210, 330, 470, 690, 980, 1350):
-	m = 1 + .6 * np.interp(t, np.linspace(0, T, 40), np.r_[(r := rng.normal(size=39)), r[0]])
-	crowd += band(rng.normal(size=N), f * .85, f * 1.12) * m * (300 / f) ** .5
-crowd /= np.abs(crowd).max()
-for i in range(70):              # окремі крики
-	n = int(SR * rng.uniform(.25, .8)); q = np.arange(n) / SR; f0 = rng.uniform(170, 380)
-	ph = 2 * np.pi * np.cumsum(f0 * (1 + .25 * np.sin(np.pi * q / q[-1]) + .02 * np.sin(2 * np.pi * 6 * q))) / SR
-	v = sum(np.sin(ph * k) / k ** 1.1 * np.exp(-((f0 * k - 750) / 700) ** 2) for k in range(1, 9)) * np.abs(np.sin(np.pi * q / q[-1])) ** .7
-	idx = (rng.integers(0, N) + np.arange(n)) % N; np.add.at(crowd, idx, v * rng.uniform(.05, .22))
-for i in range(130):             # брязкіт
-	n = int(SR * .35); q = np.arange(n) / SR; f0 = rng.uniform(1700, 4200)
-	v = sum(np.sin(2 * np.pi * f0 * r * q) * np.exp(-q * (14 + 9 * j)) for j, r in enumerate((1, 1.47, 2.09, 2.56)))
-	idx = (rng.integers(0, N) + np.arange(n)) % N; np.add.at(crowd, idx, v * rng.uniform(.02, .10))
-save("melee", lowpass(crowd, 5200), 3)
+# шум рукопашної: лише шуми й удари, жодних тривалих тонів — інакше натовп дзижчить, мов рій
+T = 16; N = SR * T; t = np.arange(N) / SR; x = np.zeros(N)
+def put(v): idx = (rng.integers(0, N) + np.arange(len(v))) % N; np.add.at(x, idx, v)
+def swell(k): v = rng.normal(size=k); return np.interp(t, np.linspace(0, T, k + 1), np.r_[v, v[0]])
+x += band(rng.normal(size=N), 90, 420) * (1 + .3 * swell(24)) * .035          # далекий рокіт
+x += band(rng.normal(size=N), 350, 1500) * (1 + .4 * swell(40)) * .014        # шерех людей і одягу
+for i in range(420):             # тупіт
+	n = int(SR * .12); q = np.arange(n) / SR
+	put(band(rng.normal(size=n), 60, 260) * np.exp(-q * 45) * rng.uniform(.1, .4))
+for i in range(170):             # ратища об ратища: короткий сухий тріск
+	n = int(SR * .09); q = np.arange(n) / SR; c = rng.uniform(500, 1300)
+	put(band(rng.normal(size=n), c * .8, c * 1.3) * np.exp(-q * 85) * rng.uniform(.15, .6))
+for i in range(60):              # залізо: глухий удар і дуже коротке дзенькання
+	n = int(SR * .16); q = np.arange(n) / SR; f0 = rng.uniform(1500, 3200)
+	v = band(rng.normal(size=n), 1200, 4500) * np.exp(-q * 110) * .5
+	v += sum(np.sin(2 * np.pi * f0 * r * q + j) * np.exp(-q * (42 + 18 * j)) for j, r in enumerate((1, 1.52, 2.17, 2.83))) * .07
+	put(v * rng.uniform(.1, .5))
+for i in range(46):              # вигуки: шум крізь «голосові» смуги, без тону
+	n = int(SR * rng.uniform(.18, .45)); q = np.arange(n) / SR; k = rng.uniform(.85, 1.2)
+	v = band(rng.normal(size=n), 480 * k, 760 * k) + .5 * band(rng.normal(size=n), 1000 * k, 1400 * k)
+	put(v * np.abs(np.sin(np.pi * q / q[-1])) ** 1.5 * rng.uniform(.03, .10))
+save("melee", lowpass(np.tanh(x * 1.6), 4200), 3)

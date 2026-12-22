@@ -17,6 +17,7 @@ func find_target(b):
 	var bs := INF
 	var rng := _range(b)
 	var fw: Vector2 = b.f.face
+	var near: float = float(B["MIN_RANGE"]) if b.role in ["shot", "musket"] else 0.0
 	var arc := 0.55 if b.f.blocks.size() > 1 else -1.1      # формація стріляє вперед, окремий загін — куди розвернеться
 	for o in forms:
 		if o.side == b.f.side or not o.active():
@@ -30,6 +31,8 @@ func find_target(b):
 			var l := d.length()
 			var edge: float = maxf(1.0, l - minf(e.hw, e.hd))
 			if edge > rng or d.dot(fw) < l * arc:
+				continue
+			if edge < near:
 				continue
 			var s := edge
 			if b.role == "gun":
@@ -57,6 +60,11 @@ func _clear(b, e) -> bool:
 	return true
 
 
+## Перевизначає battle_skirmish.
+func _spend(b) -> void:
+	b.ammo -= 1
+
+
 func _shoot(b, dt: float) -> void:
 	if b.n == 0 or b.ammo <= 0:
 		return
@@ -66,6 +74,9 @@ func _shoot(b, dt: float) -> void:
 	var f = b.f
 	if b.pistol and b.contact:
 		b.fire_t = maxf(b.fire_t, 2.0)
+		return
+	if b.contact and b.role in ["shot", "musket"]:
+		b.fire_t = maxf(b.fire_t, 2.0)     # ворог уже тут: не до ґнота
 		return
 	if b.react != "":
 		b.fire_t = maxf(b.fire_t, 1.5)    # меч у руці або біжить ховатись
@@ -96,7 +107,7 @@ func _shoot(b, dt: float) -> void:
 			b.fire_t = 0.4
 			return
 		_volley(b, tg, b.n, d, float(B["SALVO_FEAR"]))
-		b.ammo -= 1
+		_spend(b)
 		b.fire_t = reload
 		f.salvos += 1
 		if f.salvos % 4 == 1:
@@ -105,12 +116,11 @@ func _shoot(b, dt: float) -> void:
 	var rk := maxi(1, ceili(float(b.n) / b.cols))
 	_volley(b, tg, mini(b.cols, b.n), d, 1.0)
 	b.countermarch()
-	# впритул, коли рубаються за твій ряд, заряджати вдвічі довше
-	b.fire_t = reload / rk * (2.0 if b.front_contact else 1.0)
+	b.fire_t = reload / rk
 	b.set_meta("ranks_fired", int(b.get_meta("ranks_fired", 0)) + 1)
 	if int(b.get_meta("ranks_fired")) >= rk:
 		b.set_meta("ranks_fired", 0)
-		b.ammo -= 1
+		_spend(b)
 
 
 ## Спершу розвернутись до цілі, потім стріляти.
@@ -172,7 +182,7 @@ func _gun(b) -> void:
 		return
 	if not _turned(b, tg):
 		return
-	b.ammo -= 1
+	_spend(b)
 	b.fire_t = float(B["RELOAD_LIGHT"]) if light else float(B["RELOAD_GUN"]) / 4.0
 	var gi := randi() % (1 if light else 4)
 	var from: Vector2 = b.c if light else b.c + Vector2(-b.face.y, b.face.x) * (gi - 1.5) * 8.0

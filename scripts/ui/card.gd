@@ -74,7 +74,7 @@ func _get_tooltip(at: Vector2) -> String:
 		if _slot(i).has_point(at):
 			var b = form.orig[i]
 			var st: String = "окремий загін: " + b.f.state_label() if b.f != form else "у строї. Вибери й дай наказ — відокремиться"
-			return "%s, %d із %d\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, st]
+			return "%s, %d із %d%s\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, ", набоїв %d" % b.ammo if b.is_shooter() else "", st]
 	return "%s (%s)\n%s" % [form.name, form.def["nation"], form.def["desc"]]
 
 
@@ -97,6 +97,8 @@ func _draw() -> void:
 	_bar(Rect2(5, 106, BIG.x - 10, 3), form.cohesion() if not dead else 0.0)
 	draw_rect(big, Style.GOLD if form in view.selected else Style.INK, false, 4.0 if form in view.selected else 1.5)
 	if _cols == 0:
+		if not dead and (form.orig[0].is_shooter() or form.orig[0].pistol):
+			_ammo(Vector2(6, 48), form.orig[0])
 		return
 	for i in form.orig.size():
 		_part(f, _slot(i), form.orig[i], col)
@@ -112,11 +114,21 @@ func _part(f: Font, r: Rect2, b, col: Color) -> void:
 		draw_circle(r.position + Vector2(12, 34), 6, Style.INK, false, 2.0)
 		draw_line(r.position + Vector2(10, 30), r.position + Vector2(30, 24), Style.INK, 4.0)
 	draw_string(f, r.position + Vector2(3, 47), str(b.n), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 6, 11, Style.INK if not g.engaged else Style.RED)
+	if b.is_shooter() and not gone:
+		_ammo(r.position + Vector2(3, 7), b)
 	_bar(Rect2(r.position + Vector2(3, 50), Vector2(r.size.x - 6, 2.5)), clampf(g.morale / g.morale0, 0.0, 1.0) if not gone else 0.0)
 	if apart and not gone:
 		draw_rect(Rect2(r.position, Vector2(r.size.x, 4)), Style.GREEN)
 	var on: bool = b in view.parts or (apart and g in view.selected)
 	draw_rect(r, Color("#4fa060") if b in view.parts else (Style.GOLD if on else Style.INK), false, 3.5 if on else 1.0)
+
+
+## Набої: стовпчик, що тане; порожній — червоний.
+func _ammo(p: Vector2, b) -> void:
+	var h := 30.0
+	var v := clampf(float(b.ammo) / maxf(1.0, b.ammo0), 0.0, 1.0)
+	draw_rect(Rect2(p, Vector2(4, h)), Color(Style.RED, 0.9) if v <= 0.0 else Color(Style.INK, 0.22))
+	draw_rect(Rect2(p + Vector2(0, h * (1.0 - v)), Vector2(4, h * v)), Style.RED if v < 0.25 else Color("#4a4036"))
 
 
 func _bar(r: Rect2, v: float) -> void:

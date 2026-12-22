@@ -78,7 +78,7 @@ func _ai_part(f) -> void:
 		var scared: bool = f.morale < f.morale0 * 0.4 or f.men() < f.n0 * 0.45
 		if f.has_shot() and _enemy_cav_near(f, 55.0):
 			scared = true
-		if home_ok and (scared or foe == null or f.ai_wait > 70.0 or (f.job == "hunt" and f.c.distance_to(f.parent.c) > 130.0)):
+		if home_ok and (scared or (lone_shooters(f) and not f.has_shot()) or foe == null or f.ai_wait > 70.0 or (f.job == "hunt" and f.c.distance_to(f.parent.c) > 130.0)):
 			f.job = "home"
 	if f.job == "home" and home_ok:
 		if f.engaged and f.role() != "shot" and f.role() != "musket":

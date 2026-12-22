@@ -37,6 +37,7 @@ func _ready() -> void:
 	%Hold.pressed.connect(func(): _each(func(f): view.sim.order_hold(f)))
 	%Charge.pressed.connect(func(): view.order_charge())
 	%Free.pressed.connect(func(): view.toggle_free())
+	%Skirm.pressed.connect(func(): view.toggle_skirmish())
 	%Deeper.pressed.connect(func(): view.reshape(-1))
 	%Wider.pressed.connect(func(): view.reshape(1))
 	%Split.pressed.connect(func(): view.do_split())
@@ -141,14 +142,17 @@ func refresh() -> void:
 	%Fire.off = not f.fire
 	%Fire.tooltip_text = "Вогонь за готовністю: %s  [F]" % ("так" if f.fire else "ні")
 	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter() or b.pistol)
+	%Skirm.off = not f.skirmish
+	%Skirm.tooltip_text = "Перестрілка: %s  [T]\nТак — стрільці не чекають ворога впритул: рукави ховаються за піки, окремі загони відбігають і стріляють знову.\nНаказ «стояти» [H] для окремого загону важливіший." % ("так" if f.skirmish else "ні")
+	%Skirm.disabled = not f.blocks.any(func(b): return b.role in ["shot", "musket"])
 	%Free.off = not f.free
-	%Free.tooltip_text = "Ініціатива: %s  [G]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну, а від кінноти стрільці ховаються за піки." % ("так" if f.free else "ні")
+	%Free.tooltip_text = "Ініціатива: %s  [G]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну на поміч." % ("так" if f.free else "ні")
 	%Free.disabled = f.blocks.size() < 2
 	var lim: Vector2 = f.wide_limits()
 	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
 	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
 	%Charge.disabled = f.is_guns()
-	for b in [%Split, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold]:
+	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold]:
 		b.queue_redraw()
 
 
@@ -174,7 +178,8 @@ func _process(_d: float) -> void:
 		_seen_log += 1
 	if panel.visible and (not view.selected.is_empty() or not view.parts.is_empty()):
 		var f = view.selected[0] if view.parts.is_empty() else view.parts[0].f
-		%Stats.text = "дух %d · стрій %d%% · втома %d · рядів %s · %s" % [maxf(0, f.morale), f.cohesion() * 100.0, f.fatigue, str(f.ranks()) if not f.rigid() else "—", f.state_label()]
+		var am: int = f.ammo_left() if view.parts.is_empty() else (view.parts[0].ammo if view.parts[0].is_shooter() else -1)
+		%Stats.text = "дух %d · стрій %d%% · втома %d%s · рядів %s" % [maxf(0, f.morale), f.cohesion() * 100.0, f.fatigue, "" if am < 0 else " · набоїв %d" % am, str(f.ranks()) if not f.rigid() else "—"]
 
 
 const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні"}
