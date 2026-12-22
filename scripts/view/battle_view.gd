@@ -10,6 +10,7 @@ const DRAG := 12.0
 var speed := 1.0
 var paused := false
 var selected: Array = []
+var parts: Array = []            # вибрані частини формацій; наказ відокремить їх
 var drag_from := Vector2.INF     # права кнопка: наказ
 var drag_to := Vector2.INF
 var box_from := Vector2.INF      # ліва: рамка
@@ -38,8 +39,88 @@ func start(key: String, side: int) -> void:
 	selected = [mine[0]]
 
 
+## Формації, з якими вийшли на поле (без відокремлених загонів): картки й клавіші 1–9.
 func my_forms() -> Array:
-	return sim.forms.filter(func(f): return f.side == player_side)
+	return sim.forms.filter(func(f): return f.side == player_side and f.parent == null)
+
+
+## Вибрати частину. Якщо вона вже окремий загін — вибирається загін.
+func select_part(b, add := false) -> void:
+	if b.n == 0 or not b.f.active():
+		return
+	if not add:
+		selected = []
+		parts = []
+	if b.f.blocks.size() == 1:
+		if add and b.f in selected:
+			selected.erase(b.f)
+		elif not b.f in selected:
+			selected.append(b.f)
+	elif b in parts:
+		parts.erase(b)
+	else:
+		selected.erase(b.f)
+		parts.append(b)
+	changed.emit()
+
+
+## Наказ вибраним частинам: вони стають окремими загонами. Вибрано всі частини — іде вся формація.
+func commit() -> void:
+	if parts.is_empty():
+		return
+	var by := {}
+	for b in parts:
+		if b.n > 0 and b.f.active():
+			by.get_or_add(b.f, []).append(b)
+	parts = []
+	for f in by:
+		if by[f].size() >= f.blocks.size():
+			if not f in selected:
+				selected.append(f)
+			continue
+		for b in by[f]:
+			selected.append(sim.split_part(b))
+	changed.emit()
+
+
+## Кнопка B: частини — відокремити, загін — вернути в стрій, розділену формацію — зібрати, цілу — розділити.
+func split_action() -> String:
+	if not parts.is_empty():
+		return "split"
+	if selected.is_empty():
+		return ""
+	if selected.any(func(f): return f.parent != null):
+		return "join" if selected.any(func(f): return sim.can_rejoin(f)) else ""
+	if selected.any(func(f): return not sim.children(f).is_empty()):
+		return "gather"
+	return "all" if selected.any(func(f): return f.blocks.size() > 1) else ""
+
+
+func do_split() -> void:
+	match split_action():
+		"split":
+			commit()
+		"join":
+			var out: Array = []
+			for f in selected:
+				var g = sim.rejoin(f)
+				if not g in out:
+					out.append(g)
+			selected = out
+		"gather":
+			for f in selected:
+				for g in sim.children(f):
+					sim.rejoin(g)
+		"all":
+			var out2: Array = []
+			for f in selected.duplicate():
+				for b in f.blocks.duplicate():
+					out2.append(sim.split_part(b))
+			selected = []
+			for g in out2:
+				if not g in selected:
+					selected.append(g)
+	changed.emit()
 
 
 func _process(delta: float) -> void:
@@ -69,6 +150,7 @@ func _process(delta: float) -> void:
 	marks = marks.filter(func(m): return m["t"] < 0.9)
 	var n := selected.size()
 	selected = selected.filter(func(f): return f.active())
+	parts = parts.filter(func(b): return b.n > 0 and b.f.active())
 	if selected.size() != n:
 		changed.emit()
 	if sim.done and not _said:
@@ -194,9 +276,19 @@ func form_at(w: Vector2, side := -1):
 	return best
 
 
+## Найближча до точки частина формації.
+func part_at(w: Vector2, f):
+	var best = f.blocks[0]
+	for b in f.blocks:
+		if b.n > 0 and w.distance_squared_to(b.c) < w.distance_squared_to(best.c):
+			best = b
+	return best
+
+
 func select(list: Array, add := false) -> void:
 	if not add:
 		selected = []
+		parts = []
 	for f in list:
 		if f.active() and f.side == player_side:
 			if not f in selected:
@@ -225,14 +317,18 @@ func _unhandled_input(ev: InputEvent) -> void:
 					var add: bool = ev.shift_pressed or ev.meta_pressed or ev.ctrl_pressed
 					if box_from.distance_to(ev.position) > DRAG:
 						var r := Rect2(box_from, Vector2.ZERO).expand(ev.position)
-						select(my_forms().filter(func(f): return f.active() and f.blocks.any(func(b): return b.n > 0 and r.has_point(on_screen(b.c)))), add)
+						select(sim.side_forms(player_side).filter(func(f): return f.active() and f.blocks.any(func(b): return b.n > 0 and r.has_point(on_screen(b.c)))), add)
 					else:
-						var f = form_at(pick(ev.position), player_side)
-						if f != null or not add:
+						var w0 := pick(ev.position)
+						var f = form_at(w0, player_side)
+						if ev.alt_pressed and f != null:
+							select_part(part_at(w0, f), add)
+						elif f != null or not add:
 							select([f] if f != null else [], add)
 					box_from = Vector2.INF
 			MOUSE_BUTTON_RIGHT:
 				if ev.pressed:
+					commit()
 					drag_from = ev.position
 					drag_to = ev.position
 					_dbl = ev.double_click
@@ -265,7 +361,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 func _key(ev: InputEventKey) -> void:
 	var kc := ev.physical_keycode if ev.physical_keycode != 0 else ev.keycode
 	if kc == KEY_A and (ev.meta_pressed or ev.ctrl_pressed):
-		select(my_forms())
+		select(sim.side_forms(player_side))
 	elif kc == KEY_SPACE:
 		paused = not paused
 	elif kc >= KEY_1 and kc <= KEY_9:
@@ -276,12 +372,14 @@ func _key(ev: InputEventKey) -> void:
 				target = mine[i].c
 			select([mine[i]], ev.shift_pressed)
 	elif kc in [KEY_Z, KEY_X, KEY_C, KEY_V]:
+		commit()
 		for f in selected:
 			var ms: Array = f.def["modes"].keys()
 			var i: int = [KEY_Z, KEY_X, KEY_C, KEY_V].find(kc)
 			if i < ms.size():
 				sim.order_mode(f, ms[i])
 	elif kc == KEY_H:
+		commit()
 		for f in selected: sim.order_hold(f)
 	elif kc == KEY_R:
 		order_charge()
@@ -289,6 +387,8 @@ func _key(ev: InputEventKey) -> void:
 		reshape(-1)
 	elif kc == KEY_BRACKETRIGHT:
 		reshape(1)
+	elif kc == KEY_B:
+		do_split()
 	elif kc == KEY_G:
 		toggle_free()
 	elif kc == KEY_F:
@@ -301,6 +401,7 @@ func _key(ev: InputEventKey) -> void:
 
 ## −1 — вужче й глибше, 1 — ширше й тонше.
 func reshape(dir: int) -> void:
+	commit()
 	for f in selected:
 		sim.order_wide(f, f.wide * (1.25 if dir > 0 else 0.8))
 	changed.emit()
@@ -308,6 +409,7 @@ func reshape(dir: int) -> void:
 
 ## Ініціатива: чи йдуть рукави й резерв у бій самі.
 func toggle_free() -> void:
+	commit()
 	var on: bool = not selected.all(func(f): return f.free)
 	for f in selected:
 		f.free = on
@@ -315,6 +417,7 @@ func toggle_free() -> void:
 
 
 func toggle_fire() -> void:
+	commit()
 	var on: bool = not selected.all(func(f): return f.fire)
 	for f in selected:
 		f.fire = on
@@ -323,6 +426,7 @@ func toggle_fire() -> void:
 
 ## «В рукопашну»: найближчий ворог або вже обрана ціль, бігом.
 func order_charge() -> void:
+	commit()
 	for f in selected:
 		if not f.is_guns():
 			sim.order_attack(f, f.target if f.target != null else sim.nearest_foe(f), true)
@@ -330,6 +434,7 @@ func order_charge() -> void:
 
 
 func order_at(w: Vector2, dbl: bool) -> void:
+	commit()
 	if selected.is_empty():
 		return
 	var foe = form_at(w, 1 - player_side)

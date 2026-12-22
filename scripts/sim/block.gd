@@ -16,6 +16,7 @@ var c := Vector2.ZERO      # справжній центр частини
 var drift := Vector2.ZERO  # швидкість самої частини
 var off := Vector2.ZERO    # місце у формації: x праворуч, y вперед
 var face := Vector2(0, -1)  # зазвичай як у формації; частина, що діє сама, дивиться на свого ворога
+var aim := Vector2.ZERO     # куди цілимось; нуль — ніде
 var react := ""            # "", melee, shelter — див. battle_react.gd
 var foe                    # ворожа частина (melee) або кіннота (shelter)
 var flank := 0.0           # з якого боку ворога заходимо
@@ -238,6 +239,8 @@ func tick_men(dt: float, routed: bool, away: Vector2, speed: float, ditch: Array
 	var fw := face
 	var rt := Vector2(-fw.y, fw.x)
 	var base := atan2(fw.y, fw.x)
+	if aim != Vector2.ZERO:
+		base = aim.angle()          # люди дивляться на ціль, хоч би як стояв ряд
 	var stepv := speed * dt
 	var sum := 0.0
 	var k := 0
@@ -318,6 +321,8 @@ func tick_fight(dt: float, sim, speed: float) -> void:
 	var fw := face
 	var rt := Vector2(-fw.y, fw.x)
 	var base := atan2(fw.y, fw.x)
+	if aim != Vector2.ZERO:
+		base = aim.angle()          # люди дивляться на ціль, хоч би як стояв ряд
 	var gp: PackedVector2Array = sim.gp
 	var gb: PackedInt32Array = sim.gb
 	var gcav: PackedByteArray = sim.gcav

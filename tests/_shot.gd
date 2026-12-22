@@ -19,6 +19,12 @@ func _ready():
 		v.sim.forms[0].free = false
 		cavf.c = v.sim.forms[0].c + Vector2(0, -90); cavf.blocks[0].snap()
 		v.sim.order_attack(cavf, v.sim.forms[0], true)
+	if "--split" in OS.get_cmdline_user_args():
+		v.sim.ai_sides = [false, true]
+		var br = v.my_forms()[0]
+		v.select_part(br.orig[4]); v.select_part(br.orig[2], true); v.commit()
+		v.sim.order_move(v.selected[0], br.c + Vector2(45, -30), Vector2(-0.3, -1))
+		v.sim.order_move(v.selected[1], br.c + Vector2(62, 5), Vector2(0, -1))
 	for s in spec.split(","):
 		var q := s.split(":")
 		while v.sim.t < float(q[1]) and not v.sim.done:

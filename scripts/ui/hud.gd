@@ -39,6 +39,7 @@ func _ready() -> void:
 	%Free.pressed.connect(func(): view.toggle_free())
 	%Deeper.pressed.connect(func(): view.reshape(-1))
 	%Wider.pressed.connect(func(): view.reshape(1))
+	%Split.pressed.connect(func(): view.do_split())
 	%Fire.pressed.connect(func(): view.toggle_fire())
 	%HelpBtn.pressed.connect(func(): %Help.visible = not %Help.visible)
 	%Help.hide()
@@ -58,12 +59,9 @@ func bind(v) -> void:
 	var mine: Array = view.my_forms()
 	for i in mine.size():
 		var c := Card.new()
-		c.form = mine[i]
-		c.num = i + 1
-		c.custom_minimum_size = Vector2(168, 78)
-		c.focus_mode = Control.FOCUS_NONE
-		c.tooltip_text = "%s (%s)\n%s" % [mine[i].name, mine[i].def["nation"], mine[i].def["desc"]]
-		c.pressed.connect(_pick.bind(mine[i]))
+		c.setup(mine[i], i + 1, view)
+		c.pick_form.connect(_pick)
+		c.pick_part.connect(func(b): view.select_part(b, Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_META) or Input.is_key_pressed(KEY_CTRL)))
 		cards.add_child(c)
 		_cards.append(c)
 	_say(view.sim.spec["desc"], "#efe2c0")
@@ -78,6 +76,7 @@ func _pick(f) -> void:
 
 
 func _each(fn: Callable) -> void:
+	view.commit()
 	for f in view.selected:
 		fn.call(f)
 	refresh()
@@ -93,18 +92,28 @@ func _say(text: String, color: String) -> void:
 
 func refresh() -> void:
 	for c in _cards:
-		c.picked = c.form in view.selected
-	panel.visible = not view.selected.is_empty()
-	if view.selected.is_empty():
+		c.queue_redraw()
+	var piece: bool = not view.parts.is_empty()
+	panel.visible = piece or not view.selected.is_empty()
+	if not panel.visible:
 		return
-	var f = view.selected[0]
+	var f = view.parts[0].f if piece else view.selected[0]
+	var act: String = view.split_action()
+	%Split.disabled = act == ""
+	%Split.text = {"split": "Відокремити", "join": "Повернути в стрій", "gather": "Зібрати всіх", "all": "Роз'єднати", "": "Роз'єднати"}[act] + "  [B]"
 	diagram.form = f
 	fname.text = f.name if view.selected.size() == 1 else "Вибрано формацій: %d" % view.selected.size()
 	for c in modes.get_children():
 		modes.remove_child(c)
 		c.queue_free()
+	if piece:
+		var names: Array = []
+		for b in view.parts:
+			names.append(str(view.sim.FORMS["_parts"][b.role]["name"]).to_lower())
+		fname.text = "%s: %s" % [f.name, ", ".join(names) if names.size() < 3 else "%d частини" % names.size()]
+		desc.text = "Вибрано частину формації. Дай будь-який наказ, і вона стане окремим загоном. Shift — додати ще частину."
 	var i := 0
-	for m in f.def["modes"]:
+	for m in (f.def["modes"] if not piece else {}):
 		var b := Button.new()
 		b.text = "%s  [%s]" % [f.def["modes"][m]["name"], "ZXCV"[i]]
 		b.tooltip_text = f.def["modes"][m]["desc"]
@@ -118,7 +127,8 @@ func refresh() -> void:
 			refresh())
 		modes.add_child(b)
 		i += 1
-	desc.text = f.md()["desc"]
+	if not piece:
+		desc.text = f.md()["desc"]
 	%Fire.text = "Вогонь: %s  [F]" % ("так" if f.fire else "ні")
 	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter())
 	%Free.text = "Ініціатива: %s  [G]" % ("так" if f.free else "ні")
@@ -147,8 +157,8 @@ func _process(_d: float) -> void:
 		var l: Dictionary = s.log[_seen_log]
 		_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, l["text"]], "#a9d08a" if l["side"] == view.player_side else "#f0a08a")
 		_seen_log += 1
-	if not view.selected.is_empty():
-		var f = view.selected[0]
+	if panel.visible and (not view.selected.is_empty() or not view.parts.is_empty()):
+		var f = view.selected[0] if view.parts.is_empty() else view.parts[0].f
 		%Ranks.text = "рядів углиб: %d" % f.ranks() if not f.rigid() else "форма стала"
 		%Stats.text = "дух %d   ·   стрій %d%%   ·   втома %d   ·   %s" % [maxf(0, f.morale), f.cohesion() * 100.0, f.fatigue, f.state_label()]
 

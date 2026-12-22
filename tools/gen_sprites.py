@@ -1,7 +1,7 @@
 """Тимчасові спрайти бійців (поки нема намальованих). Запуск: python3 tools/gen_sprites.py
 Пурпур #d010d0 і його відтінки гра перефарбовує в колір формації — у своїх малюнках роби так само.
-units.png   — 4 стовпці (стоїть, крок 1, крок 2, б'є/стріляє) × 5 рядків (піка, аркебуза, меч, алебарда, стрілець із мечем), клітинка 128×160.
-riders.png  — 4 стовпці × 1 рядок, клітинка 224×208. corpses.png — 4 × 1, клітинка 160×96. Усі дивляться праворуч."""
+units.png   — 4 стовпці (стоїть, крок 1, крок 2, б'є/стріляє) × 15 рядків: 5 родів (піка, аркебуза, меч, алебарда, стрілець із мечем) збоку, ті самі 5 зі спини, ті самі 5 в обличчя, клітинка 128×160.
+riders.png  — 4 стовпці × 3 рядки (збоку, зі спини, в обличчя), клітинка 224×208. corpses.png — 4 × 1, клітинка 160×96. Збоку всі дивляться праворуч. Піки й аркебузи малює гра (3D), на спрайті їх нема."""
 import cairocffi as cairo, math, os
 OUT = os.path.join(os.path.dirname(os.path.dirname(os.path.abspath(__file__))), "assets/battle")
 INK = (.13, .09, .07); SKIN = (.87, .68, .52); STEEL = (.70, .73, .77); STEEL_D = (.48, .51, .56)
@@ -94,10 +94,8 @@ def foot(c, row, f):
 		c.set_source_rgb(*LEATH); c.set_line_width(5); c.move_to(51, 58); c.line_to(78, 94); c.stroke()
 		for k in range(4): oval(c, 55 + k * 6.4, 66 + k * 8.5, 2.6, 4, WOOD, 1.6)
 		if act:
-			line(c, (58, 62), (84, 58), WOOD, 6); line(c, (78, 57), (126, 52), STEEL_D, 3.6); oval(c, 84, 53, 2.4, 2.4, (1, .55, .15), 1)
 			arm(c, 72, 62, 82, 76, 90, 60)
 		else:
-			line(c, (84, 88), (76, 66), WOOD, 6); line(c, (77, 70), (58, 14), STEEL_D, 3.6)
 			arm(c, 70, 62, 84, 74, 82, 88)
 	elif row == 4:    # стрілець із мечем, аркебуза за спиною
 		line(c, (40, 96), (72, 50), WOOD, 5); torso(c, False); head(c, "hat")
@@ -117,6 +115,80 @@ def foot(c, row, f):
 		c.restore()
 		if act: arm(c, 56, 64, 52, 82, 60, 82, CLD); arm(c, 72, 62, 84, 70, 92, 59)
 		else: arm(c, 70, 62, 84, 74, 82, 62); arm(c, 58, 64, 66, 86, 83, 92)
+
+def foot_fb(c, row, f, back):
+	"""Той самий боєць зі спини (back) або в обличчя."""
+	act = f == 3; lift = {0: (0, 0), 1: (8, 0), 2: (0, 8), 3: (2, 0)}[f]
+	for i, x in enumerate((54, 74)):
+		fy = 152 - lift[i]
+		line(c, (x, 128), (x, fy - 4), CREAM, 6.5); oval(c, x, fy - 2, 7, 4.5, LEATH, 2.2)
+		poly(c, [(x - 10, 100), (x + 10, 100), (x + 11, 130 - lift[i] / 2), (x - 11, 130 - lift[i] / 2)], CL if i else CLD)
+		c.set_source_rgb(*CREAM); c.set_line_width(2)
+		for d in (-4, 3): c.move_to(x + d, 104); c.line_to(x + d, 126 - lift[i] / 2); c.stroke()
+	armor = row in (0, 2)
+	poly(c, [(46, 54), (82, 54), (84, 74), (79, 98), (49, 98), (44, 74)], STEEL if armor else CL)
+	if armor:
+		c.set_source_rgb(*INK); c.set_line_width(1.6); c.move_to(64, 56); c.line_to(64, 96); c.stroke()
+		if back: line(c, (50, 56), (74, 96), LEATH, 3, 1); line(c, (78, 56), (54, 96), LEATH, 3, 1)
+		poly(c, [(46, 94), (82, 94), (87, 107), (41, 107)], STEEL_D)
+	else:
+		c.set_source_rgb(*CREAM); c.set_line_width(2)
+		for x in (54, 64, 74): c.move_to(x, 60); c.line_to(x, 90); c.stroke()
+		poly(c, [(47, 92), (81, 92), (84, 104), (44, 104)], CLD)
+		if row in (1, 4): line(c, (48, 58), (80, 94), LEATH, 5, 1.4)
+	hatch(c, 46, 62, 54, 94, 7)
+	r, l = (1, -1) if back else (-1, 1)          # де на картинці права й ліва рука
+	X = lambda s, d: 64 + s * d
+	if row == 0: arm(c, X(r, 19), 61, X(r, 25), 78, X(r, 16), 66 if not act else 80); arm(c, X(l, 19), 61, X(l, 24), 80, X(l, 6), 84)
+	elif row == 1:
+		if act: arm(c, X(r, 19), 61, X(r, 29), 68, X(r, 14), 56); arm(c, X(l, 19), 61, X(l, 24), 70, X(r, 4), 55)
+		else: arm(c, X(r, 19), 61, X(r, 26), 80, X(r, 18), 88); arm(c, X(l, 19), 61, X(l, 24), 82, X(l, 22), 98)
+	elif row in (2, 4):
+		tip = (X(r, 44), 30) if not act else (X(r, 10), 20)
+		line(c, (X(r, 28), 74 if not act else 52), tip, (.9, .92, .95), 3.4)
+		arm(c, X(r, 19), 61, X(r, 30), 74 if not act else 62, X(r, 28), 74 if not act else 52)
+		if row == 2:
+			oval(c, X(l, 22), 80, 13, 19, CL, 3); oval(c, X(l, 22), 80, 8, 13, STEEL if not back else LEATH, 2)
+		else: arm(c, X(l, 19), 61, X(l, 25), 80, X(l, 22), 96)
+	else:
+		a, b = ((X(r, 24), 140), (X(r, 26), 6)) if not act else ((X(r, 30), 118), (X(l, 6), 8))
+		line(c, a, b, WOOD, 4)
+		poly(c, [(b[0] - 3, b[1] + 6), (b[0] + r * 18, b[1] + 2), (b[0] + r * 18, b[1] + 24), (b[0] - 3, b[1] + 20)], STEEL, 2.2)
+		arm(c, X(r, 19), 61, X(r, 30), 72, X(r, 25), 62); arm(c, X(l, 19), 61, X(l, 22), 82, X(r, 14), 92)
+	oval(c, 64, 38, 11, 12, SKIN if not back else (.35, .22, .13))
+	if not back:
+		c.set_source_rgb(*INK)
+		for d in (-4, 4): c.arc(64 + d, 37, 1.6, 0, 7); c.fill()
+		poly(c, [(57, 43), (71, 43), (69, 54), (64, 57), (59, 54)], (.35, .22, .13), 1.8)
+	if row in (0, 2):
+		path(c, [(52, 34), (52, 16, 76, 16, 76, 34)]); fs(c, STEEL); line(c, (64, 11), (64, 26), STEEL_D, 3, 1.6)
+		path(c, [(44, 33), (54, 38, 74, 38, 84, 33), (74, 29, 54, 29, 44, 33)]); fs(c, STEEL)
+	elif row in (1, 4):
+		path(c, [(53, 32), (52, 14, 76, 14, 75, 32)]); fs(c, LEATH); path(c, [(40, 31), (54, 38, 74, 38, 88, 31), (74, 27, 54, 27, 40, 31)]); fs(c, LEATH)
+		path(c, [(X(l, 8), 25), (X(l, 16), 8, X(l, 28), 10, X(l, 30), 24), (X(l, 22), 18, X(l, 14), 22, X(l, 8), 29)]); fs(c, CREAM, 2)
+	else:
+		path(c, [(43, 32), (44, 16, 84, 16, 85, 32), (74, 36, 54, 36, 43, 32)]); fs(c, CL)
+		for d in (6, 13): path(c, [(X(l, d), 22), (X(l, d + 6), 2, X(l, d + 18), 4, X(l, d + 20), 18), (X(l, d + 12), 13, X(l, d + 6), 18, X(l, d), 26)]); fs(c, CREAM, 2)
+
+def rider_fb(c, f, back):
+	HO = (.36, .24, .16); HD = (.24, .16, .11); up = {0: (0, 0), 1: (14, 0), 2: (0, 14), 3: (6, 0)}[f]; r = 1 if back else -1
+	for i, x in enumerate((92, 132)): line(c, (x, 140), (x, 196 - up[i]), HO if i else HD, 10)
+	path(c, [(78, 100), (74, 160, 88, 166, 112, 166), (136, 166, 150, 160, 146, 100), (134, 84, 90, 84, 78, 100)]); fs(c, CL, 3)
+	c.set_source_rgb(*CREAM); c.set_line_width(3); c.move_to(80, 150); c.curve_to(92, 158, 132, 158, 144, 150); c.stroke()
+	if back: poly(c, [(104, 104), (120, 104), (122, 156), (112, 168), (102, 156)], HD)
+	for x in (80, 144): line(c, (x, 98), (x + (4 if x < 100 else -4), 134), STEEL, 11); oval(c, x + (4 if x < 100 else -4), 138, 8, 5, STEEL_D, 2.4)
+	poly(c, [(92, 54), (132, 54), (136, 80), (128, 106), (96, 106), (88, 80)], STEEL, 3); poly(c, [(90, 98), (134, 98), (138, 112), (86, 112)], STEEL_D)
+	c.set_source_rgb(*INK); c.set_line_width(1.8); c.move_to(112, 58); c.line_to(112, 96); c.stroke()
+	oval(c, 112, 38, 13, 14, STEEL, 3)
+	if not back: c.set_source_rgb(*INK); c.rectangle(102, 35, 20, 3.4); c.fill()
+	path(c, [(110, 25), (104, 2, 80, 6, 82, 28), (92, 16, 104, 20, 116, 28)]); fs(c, CL, 2.4)
+	x = 112 + r * 34
+	if f == 3: line(c, (x, 86), (x - r * 8, 40), CREAM, 5)
+	else: line(c, (x, 100), (x + r * 4, 0), CREAM, 4.6)
+	arm(c, 112 + r * 20, 64, 112 + r * 32, 82, x, 86, STEEL); arm(c, 112 - r * 20, 64, 112 - r * 28, 84, 112 - r * 12, 96, STEEL)
+	if not back:
+		poly(c, [(98, 86), (126, 86), (124, 126), (118, 144), (106, 144), (100, 126)], HO, 3); poly(c, [(103, 88), (121, 88), (117, 132), (107, 132)], STEEL, 2.2)
+		for d in (-10, 10): poly(c, [(112 + d - 4, 88), (112 + d + 4, 88), (112 + d * 1.3, 74)], HD, 2)
 
 def rider(c, f):
 	g = [((62, 74), (150, 160)), ((36, 92), (128, 192)), ((82, 66), (146, 170)), ((44, 84), (170, 192))][f]
@@ -161,8 +233,8 @@ def sheet(name, cw, ch, cols, rows, draw):
 			c.set_line_join(cairo.LINE_JOIN_ROUND); c.set_line_cap(cairo.LINE_CAP_ROUND); draw(c, r, f)
 	s.write_to_png(os.path.join(OUT, name))
 
-sheet("units.png", 128, 160, 4, 5, foot)
-sheet("riders.png", 224, 208, 4, 1, lambda c, r, f: rider(c, f))
+sheet("units.png", 128, 160, 4, 15, lambda c, r, f: foot(c, r, f) if r < 5 else foot_fb(c, r % 5, f, r < 10))
+sheet("riders.png", 224, 208, 4, 3, lambda c, r, f: rider(c, f) if r == 0 else rider_fb(c, f, r == 1))
 sheet("corpses.png", 160, 96, 4, 1, lambda c, r, f: corpse(c, f))
 # клуб диму
 import numpy as np

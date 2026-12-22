@@ -59,7 +59,8 @@ func _build_units() -> void:
 			var cav: bool = b.role == "cav"
 			var um := _shader_mat("unit")
 			um.set_shader_parameter("atlas", RIDERS if cav else UNITS)
-			um.set_shader_parameter("grid", Vector2(4, 1) if cav else Vector2(4, 5))
+			um.set_shader_parameter("grid", Vector2(4, 3) if cav else Vector2(4, 15))
+			um.set_shader_parameter("kinds", 1.0 if cav else 5.0)
 			um.set_shader_parameter("quad", Vector2(4.3, 4.0) if cav else Vector2(2.1, 2.65))
 			um.set_shader_parameter("row", 0.0 if cav else float(ROW[b.role]))
 			um.set_shader_parameter("tint", col)
@@ -73,6 +74,10 @@ func _build_units() -> void:
 				var pm := _shader_mat("pike")
 				mms.append(_mm(QuadMesh.new(), pm, b.n0))
 				mats.append(pm)
+			elif b.role in ["shot", "musket"]:
+				var gm := _shader_mat("gun")
+				mms.append(_mm(QuadMesh.new(), gm, b.n0))
+				mats.append(gm)
 			for m in mats:
 				m.set_shader_parameter("hmap", hmap)
 			vis.append({"b": b, "mms": mms, "mats": mats})
@@ -178,6 +183,8 @@ func _frame_units(alpha: float) -> void:
 		if b.role in ["shot", "musket"]:
 			# у рукопашній — мечі замість аркебуз
 			um.set_shader_parameter("row", 4.0 if b.f.active() and (b.react == "melee" or b.contact) else 1.0)
+			mats[2].set_shader_parameter("show", 0.0 if b.f.active() and (b.react == "melee" or b.contact) else 1.0)
+			mats[2].set_shader_parameter("aim", 1.0 if b.f.active() and b.aim != Vector2.ZERO else 0.0)
 		var live: bool = b.f.active()
 		var acts := 0.0
 		if live and b.role == "pike" and b.lowered > 0.5:
@@ -185,19 +192,22 @@ func _frame_units(alpha: float) -> void:
 		if live and b.role == "cav" and b.f.moved > 1.0 and b.f.run:
 			acts = 0.0
 		um.set_shader_parameter("act_ranks", acts)
-		um.set_shader_parameter("aim", 1.0 if live and b.is_shooter() and b.react == "" and sim.t - b.last_fire < 12.0 and b.f.md()["fire"] != "hold" and b.role != "gun" else 0.0)
+		um.set_shader_parameter("aim", 1.0 if live and b.aim != Vector2.ZERO and b.role in ["shot", "musket"] else 0.0)
 		if b.role == "pike":
 			mats[2].set_shader_parameter("lowered", b.lowered if live else 0.0)
 		if guns.has(b):
-			var rt: Vector2 = b.f.right()
+			var gf: Vector2 = b.face
+			var rt := Vector2(-gf.y, gf.x)
 			for i in guns[b].size():
 				var g: Node3D = guns[b][i]
-				var p: Vector2 = b.c + b.f.face * 2.5 + rt * ((i - 1.5) * 8.0 if b.role == "gun" else 0.0)
+				var p: Vector2 = b.c + gf * 2.5 + rt * ((i - 1.5) * 8.0 if b.role == "gun" else 0.0)
 				var kick: float = maxf(0.0, 0.4 - (sim.t - b.last_fire)) * 2.0 if live else 0.0
 				if live:
-					g.position = to3(p - b.f.face * kick)
-					g.rotation.y = atan2(-b.f.face.x, -b.f.face.y)
+					g.position = to3(p - gf * kick)
+					g.rotation.y = atan2(-(b.aim if b.aim != Vector2.ZERO else gf).x, -(b.aim if b.aim != Vector2.ZERO else gf).y)
 	for f in sim.forms:
+		if not flags.has(f.id) or f.blocks.is_empty():
+			continue
 		var fl: Node3D = flags[f.id]
 		var pb = f.blocks[0]
 		if not f.active():
@@ -230,4 +240,4 @@ func corpse(p: Vector2, role: String, fid: int, v := Vector3.ZERO) -> void:
 	var yaw := atan2(v.z, v.x) if v.length_squared() > 0.1 else randf() * TAU
 	yaw += randf_range(-0.7, 0.7)
 	_dead.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, s), Vector3(k, 0, 0)), to3(land, 0.10 + randf() * 0.05)))
-	_dead.set_instance_color(i, form_color(sim.forms[fid]))
+	_dead.set_instance_color(i, form_color(sim.by_id[fid]))

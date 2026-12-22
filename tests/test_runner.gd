@@ -119,6 +119,15 @@ func _rules() -> void:
 				if maxf(absf(x.off.x - y.off.x) - x.hw - y.hw, absf(x.off.y - y.off.y) - x.hd - y.hd) < -1.3:
 					hit = true
 		ok(r1 > r0 and g.ranks() < r0 and not hit, "%s: глибина міняється %d → %d → %d рядів, частини не налазять" % [ty, r0, r1, g.ranks()])
+	# стрільці дивляться на ціль
+	var sh = duel(pike, {"type": "battaglia", "x": -45, "y": 5}, 14.0, func(q): q.forms[2].stance = "hold")
+	var aimed := 0
+	var good := true
+	for b0 in sh.forms[0].blocks:
+		if b0.is_shooter() and b0.aim != Vector2.ZERO:
+			aimed += 1
+			good = good and b0.aim.dot((sh.forms[2].c - b0.c).normalized()) > 0.9 and absf(angle_difference(b0.buf[12], b0.aim.angle())) < 0.05
+	ok(aimed > 0 and good, "стрільці розвернуті до ворога (%d рукавів)" % aimed)
 	# поєдинки
 	var du = duel({"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, {"type": "colunela", "x": 0, "y": 20, "mode": "swords"}, 1.0, func(q):
 		q.order_attack(q.forms[0], q.forms[2], true)
@@ -281,6 +290,29 @@ func _view() -> void:
 	ok(me.order == "hold", "клавіша H — стояти")
 	for i in 60:
 		v._process(0.05)
+	m.start("breitenfeld", 0)
+	v = m.view
+	v.set_process(false)
+	var br = v.my_forms()[0]
+	var men0: int = br.men()
+	v.select_part(br.orig[3])
+	ok(v.parts.size() == 1 and br.blocks.size() == 8, "вибір частини ще нічого не ділить")
+	_btn(v, MOUSE_BUTTON_RIGHT, v.on_screen(Vector2(-140, 90)), true)
+	_btn(v, MOUSE_BUTTON_RIGHT, v.on_screen(Vector2(-140, 90)), false)
+	var sq = v.selected[0]
+	ok(sq.parent == br and br.blocks.size() == 7 and sq.order == "move" and sq.men() + br.men() == men0, "наказ відокремлює частину, люди не губляться")
+	for i in 300: v.sim.tick()
+	v._consume()
+	ok(sq.c.distance_to(Vector2(-140, 90)) < 8.0, "загін іде сам, куди послали")
+	ok(m.get_node("%Hud").panel.visible, "панель показує загін")
+	_key(v, KEY_B)
+	ok(br.blocks.size() == 8 and br.men() <= men0 and v.selected == [br] and br.blocks == br.orig, "B вертає загін у стрій на своє місце")
+	_key(v, KEY_B)
+	ok(v.selected.size() == 8 and v.sim.children(br).size() == 7, "B ділить цілу формацію на загони")
+	for i in 40: v._process(0.1)
+	v.select([br])
+	_key(v, KEY_B)
+	ok(br.blocks.size() + v.sim.children(br).size() == 8, "зібрати всіх")
 	m.start("stress", 1)
 	v = m.view
 	v.set_process(false)

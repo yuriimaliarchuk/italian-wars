@@ -24,6 +24,8 @@ func _poly(center: Vector2, face: Vector2, hw: float, hd: float, off: Vector2, c
 func _draw() -> void:
 	if view == null or view.sim == null:
 		return
+	for b in view.parts:
+		_poly(b.c, b.face, b.hw, b.hd, Vector2.ZERO, Color(0.6, 1.0, 0.7, 0.95), 2.6)
 	for f in view.selected:
 		for b in f.blocks:
 			if b.n > 0:
@@ -55,7 +57,7 @@ func _draw() -> void:
 		if s.x < -5000 or s.x < -60 or s.x > size.x + 60 or s.y < 40 or s.y > size.y - 150:
 			continue
 		var mine: bool = f.side == view.player_side
-		var w := 108.0
+		var w := 108.0 if f.parent == null else 82.0
 		var r := Rect2(s - Vector2(w / 2, 26), Vector2(w, 26))
 		draw_rect(r, Color(Style.PAPER if mine else Color("#4a2620"), 0.88))
 		draw_rect(r, Style.GOLD if f in view.selected else Style.INK, false, 2.0 if f in view.selected else 1.0)

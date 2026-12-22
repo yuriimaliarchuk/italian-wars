@@ -1,6 +1,6 @@
 extends RefCounted
 ## Стан бою: баланс із data/balance.json, поле, рельєф, рів, дим, події для показу.
-## Ланцюжок: battle_state → battle_combat → battle_fire → battle_ai → battle_react → battle_men → battle (його й створюють).
+## Ланцюжок: battle_state → battle_combat → battle_fire → battle_ai → battle_react → battle_men → battle_parts → battle (його й створюють).
 
 const U := preload("res://scripts/data_util.gd")
 const Formation := preload("res://scripts/sim/formation.gd")
@@ -16,6 +16,8 @@ static var BATTLES := {}
 var key := ""
 var spec := {}
 var forms: Array = []
+var by_id := {}                 # номер → формація (і ті, що вже злились назад)
+var next_id := 0
 var contacts: Array = []        # [частина a, частина b, вісь a→b, проникнення]
 var ditch: Array = []           # [a, b, пів ширини]
 var smoke := PackedFloat32Array()
@@ -53,6 +55,8 @@ func setup(k: String) -> void:
 				b.ammo = int(B["SHOTS"]) * (2 if b.role in ["gun", "lightgun"] else 1)
 				b.fire_t = randf_range(1.0, 4.0)
 			forms.append(f)
+			by_id[f.id] = f
+			next_id = f.id
 	number_men()
 
 

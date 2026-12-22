@@ -15,7 +15,8 @@ func find_target(b):
 	var best = null
 	var bs := INF
 	var rng := _range(b)
-	var fw: Vector2 = b.face
+	var fw: Vector2 = b.f.face
+	var arc := 0.55 if b.f.blocks.size() > 1 else -1.1      # формація стріляє вперед, окремий загін — куди розвернеться
 	for o in forms:
 		if o.side == b.f.side or not o.active():
 			continue
@@ -27,7 +28,7 @@ func find_target(b):
 			var d: Vector2 = e.c - b.c
 			var l := d.length()
 			var edge: float = maxf(1.0, l - minf(e.hw, e.hd))
-			if edge > rng or d.dot(fw) < l * 0.4:
+			if edge > rng or d.dot(fw) < l * arc:
 				continue
 			var s := edge
 			if b.role == "gun":
@@ -77,6 +78,9 @@ func _shoot(b, dt: float) -> void:
 	var tg = find_target(b)
 	if tg == null:
 		b.fire_t = 0.5
+		b.aim = Vector2.ZERO
+		return
+	if not _turned(b, tg):
 		return
 	var d := _edge(b, tg)
 	var musket: bool = b.role == "musket"
@@ -101,6 +105,17 @@ func _shoot(b, dt: float) -> void:
 	if int(b.get_meta("ranks_fired")) >= rk:
 		b.set_meta("ranks_fired", 0)
 		b.ammo -= 1
+
+
+## Спершу розвернутись до цілі, потім стріляти.
+func _turned(b, tg) -> bool:
+	b.aim = (tg.c - b.c).normalized()
+	b.target_t = t
+	var room := 0.75 if b.f.blocks.size() > 1 else 0.3
+	if absf(b.face.angle_to(b.aim)) < room:
+		return true
+	b.fire_t = 0.25
+	return false
 
 
 func _edge(b, tg) -> float:
@@ -149,10 +164,12 @@ func _gun(b) -> void:
 	if tg == null:
 		b.fire_t = 0.7
 		return
+	if not _turned(b, tg):
+		return
 	b.ammo -= 1
 	b.fire_t = float(B["RELOAD_LIGHT"]) if light else float(B["RELOAD_GUN"]) / 4.0
 	var gi := randi() % (1 if light else 4)
-	var from: Vector2 = b.c if light else b.c + b.f.right() * (gi - 1.5) * 8.0
+	var from: Vector2 = b.c if light else b.c + Vector2(-b.face.y, b.face.x) * (gi - 1.5) * 8.0
 	var aim: Vector2 = tg.pos[randi() % int(tg.n)]
 	var d := from.distance_to(aim)
 	aim += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * d * (0.02 + 0.05 * smoke_between(from, aim))

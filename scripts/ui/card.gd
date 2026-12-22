@@ -1,33 +1,124 @@
-extends Button
-## Картка формації внизу екрана: назва, люди, дух і лад.
+extends Control
+## Картка формації: ліворуч командир (вся формація), праворуч — картки її частин. Частину можна вибрати
+## окремо: перший же наказ відокремить її. Відокремлений загін лишається тут, із зеленою смужкою.
+
+signal pick_form(f)
+signal pick_part(b)
 
 const Style := preload("res://scripts/ui/style.gd")
+const UNITS := preload("res://assets/battle/units.png")
+const RIDERS := preload("res://assets/battle/riders.png")
+const ROW := {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "gun": 1, "lightgun": 1, "officer": 3}
+const BIG := Vector2(104, 112)
+const SMALL := Vector2(46, 54)
+
+static var _icons := {}
+
 var form
 var num := 0
-var picked := false
+var view
+var _cols := 0
+
+
+func setup(f, n: int, v) -> void:
+	form = f
+	num = n
+	view = v
+	_cols = 0 if f.orig.size() < 2 else ceili(f.orig.size() / 2.0)
+	custom_minimum_size = Vector2(BIG.x + _cols * (SMALL.x + 4), BIG.y)
+
+
+## Спрайт у кольорах формації (пурпур → колір), зі спини до глядача не повертаємо: беремо ракурс в обличчя.
+static func icon(role: String, col: Color) -> Texture2D:
+	var key := role + col.to_html()
+	if _icons.has(key):
+		return _icons[key]
+	var cav := role == "cav"
+	var src: Image = (RIDERS if cav else UNITS).get_image()
+	if src.is_compressed():
+		src.decompress()
+	var r := Rect2i(0, 208 * 2, 224, 208) if cav else Rect2i(0, 160 * (10 + ROW[role]), 128, 160)
+	var im := src.get_region(r)
+	im.convert(Image.FORMAT_RGBA8)
+	for y in im.get_height():
+		for x in im.get_width():
+			var c := im.get_pixel(x, y)
+			if c.a > 0.0 and minf(c.r, c.b) - c.g > 0.15:
+				im.set_pixel(x, y, Color(col.r * (0.35 + c.r), col.g * (0.35 + c.r), col.b * (0.35 + c.r), c.a))
+	im.generate_mipmaps()
+	_icons[key] = ImageTexture.create_from_image(im)
+	return _icons[key]
+
+
+func _slot(i: int) -> Rect2:
+	return Rect2(Vector2(BIG.x + 4 + (i % _cols) * (SMALL.x + 4), (i / _cols) * (SMALL.y + 4)), SMALL)
 
 
 func _process(_d: float) -> void:
 	queue_redraw()
 
 
+func _gui_input(ev: InputEvent) -> void:
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT:
+		accept_event()
+		for i in (form.orig.size() if _cols > 0 else 0):
+			if _slot(i).has_point(ev.position):
+				pick_part.emit(form.orig[i])
+				return
+		if ev.position.x < BIG.x:
+			pick_form.emit(form)
+
+
+func _get_tooltip(at: Vector2) -> String:
+	for i in (form.orig.size() if _cols > 0 else 0):
+		if _slot(i).has_point(at):
+			var b = form.orig[i]
+			var st: String = "окремий загін: " + b.f.state_label() if b.f != form else "у строї. Вибери й дай наказ — відокремиться"
+			return "%s, %d із %d\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, st]
+	return "%s (%s)\n%s" % [form.name, form.def["nation"], form.def["desc"]]
+
+
 func _draw() -> void:
 	if form == null:
 		return
 	var f := get_theme_font("font", "Label")
+	var col := Color(form.def["color"])
 	var dead: bool = not form.active()
-	draw_rect(Rect2(Vector2.ZERO, size), Style.PAPER if not dead else Color("#a89c84"))
-	draw_rect(Rect2(0, 0, 7, size.y), Color(form.def["color"]))
-	draw_rect(Rect2(Vector2.ZERO, size), Style.GOLD if picked else Style.INK, false, 4.0 if picked else 1.5)
-	draw_string(f, Vector2(15, 20), "%d. %s" % [num, form.name], HORIZONTAL_ALIGNMENT_LEFT, size.x - 22, 14, Style.INK)
-	draw_string(f, Vector2(15, 37), "%d із %d" % [form.men(), form.n0], HORIZONTAL_ALIGNMENT_LEFT, 90, 12, Color(Style.INK, 0.75))
-	draw_string(f, Vector2(72, 37), form.state_label(), HORIZONTAL_ALIGNMENT_RIGHT, size.x - 82, 12, Style.RED if form.engaged or dead else Color(Style.INK, 0.75))
-	_bar(f, 46, "дух", clampf(form.morale / form.morale0, 0.0, 1.0))
-	_bar(f, 61, "стрій", form.cohesion() if not dead else 0.0)
+	var big := Rect2(Vector2.ZERO, BIG)
+	draw_rect(big, Color("#a89c84") if dead else Style.PAPER_D.lerp(col, 0.28))
+	var role: String = "cav" if form.is_cav() else ("gun" if form.is_guns() else "officer")
+	draw_texture_rect(icon(role, col), Rect2(BIG.x / 2 - 34, 18, 68, 68) if role == "cav" else Rect2(BIG.x / 2 - 27, 18, 54, 68), false, Color(1, 1, 1, 0.35 if dead else 1.0))
+	draw_rect(Rect2(0, 0, BIG.x, 18), Color(Style.PAPER, 0.92))
+	draw_string(f, Vector2(5, 14), "%d %s" % [num, form.def.get("card", form.name) if form.name == form.def["name"] else form.name], HORIZONTAL_ALIGNMENT_LEFT, BIG.x - 8, 12, Style.INK)
+	draw_rect(Rect2(0, 84, BIG.x, BIG.y - 84), Color(Style.PAPER, 0.92))
+	draw_string(f, Vector2(5, 96), "%d" % form.men(), HORIZONTAL_ALIGNMENT_LEFT, 36, 12, Style.INK)
+	draw_string(f, Vector2(34, 96), form.state_label(), HORIZONTAL_ALIGNMENT_RIGHT, BIG.x - 39, 11, Style.RED if form.engaged or dead else Color(Style.INK, 0.75))
+	_bar(Rect2(5, 100, BIG.x - 10, 4), clampf(form.morale / form.morale0, 0.0, 1.0) if not dead else 0.0)
+	_bar(Rect2(5, 106, BIG.x - 10, 3), form.cohesion() if not dead else 0.0)
+	draw_rect(big, Style.GOLD if form in view.selected else Style.INK, false, 4.0 if form in view.selected else 1.5)
+	if _cols == 0:
+		return
+	for i in form.orig.size():
+		_part(f, _slot(i), form.orig[i], col)
 
 
-func _bar(f: Font, y: float, label: String, v: float) -> void:
-	draw_string(f, Vector2(15, y + 9), label, HORIZONTAL_ALIGNMENT_LEFT, 40, 11, Style.INK)
-	var r := Rect2(52, y + 1, size.x - 64, 8)
-	draw_rect(r, Color(Style.INK, 0.2))
-	draw_rect(Rect2(r.position, Vector2(r.size.x * v, 8)), Style.bar_color(v))
+func _part(f: Font, r: Rect2, b, col: Color) -> void:
+	var g = b.f
+	var gone: bool = b.n == 0 or not g.active()
+	var apart: bool = g != form
+	draw_rect(r, Color("#a89c84") if gone else (Style.PAPER if not apart else Color("#dfe8c4")))
+	draw_texture_rect(icon(b.role, col), Rect2(r.position + Vector2(7, 1), Vector2(32, 40)), false, Color(1, 1, 1, 0.3 if gone else 1.0))
+	if b.role == "lightgun":
+		draw_circle(r.position + Vector2(12, 34), 6, Style.INK, false, 2.0)
+		draw_line(r.position + Vector2(10, 30), r.position + Vector2(30, 24), Style.INK, 4.0)
+	draw_string(f, r.position + Vector2(3, 47), str(b.n), HORIZONTAL_ALIGNMENT_RIGHT, r.size.x - 6, 11, Style.INK if not g.engaged else Style.RED)
+	_bar(Rect2(r.position + Vector2(3, 50), Vector2(r.size.x - 6, 2.5)), clampf(g.morale / g.morale0, 0.0, 1.0) if not gone else 0.0)
+	if apart and not gone:
+		draw_rect(Rect2(r.position, Vector2(r.size.x, 4)), Style.GREEN)
+	var on: bool = b in view.parts or (apart and g in view.selected)
+	draw_rect(r, Color("#4fa060") if b in view.parts else (Style.GOLD if on else Style.INK), false, 3.5 if on else 1.0)
+
+
+func _bar(r: Rect2, v: float) -> void:
+	draw_rect(r, Color(Style.INK, 0.25))
+	draw_rect(Rect2(r.position, Vector2(r.size.x * v, r.size.y)), Style.bar_color(v))

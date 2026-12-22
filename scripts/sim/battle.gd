@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_men.gd"
+extends "res://scripts/sim/battle_parts.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -126,6 +126,15 @@ func _move(f, dt: float) -> void:
 				look2 = rg[1]
 		else:
 			b.flank = 0.0
+			# ряд стрільців розвертається до цілі: у формації трохи, окремий загін — повністю
+			if b.aim != Vector2.ZERO:
+				if walking or t - b.last_fire > 14.0 and t - b.target_t > 1.5:
+					b.aim = Vector2.ZERO
+				else:
+					var lim := 0.45 if f.blocks.size() > 1 else PI
+					look2 = f.face.rotated(clampf(f.face.angle_to(b.aim), -lim, lim))
+		if b.react != "":
+			b.aim = Vector2.ZERO
 		var ba: float = b.face.angle_to(look2)
 		b.face = b.face.rotated(clampf(ba, -2.2 * dt, 2.2 * dt)).normalized()
 		var v: Vector2 = g - b.c

@@ -9,6 +9,9 @@ var type := ""
 var def := {}
 var name := ""
 var blocks: Array = []
+var orig: Array = []           # усі частини, з якими вийшли на поле
+var parent                      # для відокремленого загону — його формація
+var home := 0                   # котрою частиною він був
 var c := Vector2.ZERO
 var face := Vector2(0, -1)
 var mode := "battle"
@@ -72,6 +75,7 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 		b.setup(self, bd)
 		blocks.append(b)
 		n0 += b.n0
+	orig = blocks.duplicate()
 	set_mode(spec.get("mode", "battle"))
 	for b in blocks:
 		b.snap()
@@ -82,13 +86,18 @@ func set_mode(m: String) -> void:
 		return
 	mode = m
 	var at: Dictionary = def["modes"][m]["at"]
-	radius = 8.0
 	for b in blocks:
 		b.set_layout(at[b.id], shape())
 		b.react = ""
 		b.foe = null
 		b.flank = 0.0
 		b.fire_t = maxf(b.fire_t, 2.0)
+	refresh_radius()
+
+
+func refresh_radius() -> void:
+	radius = 8.0
+	for b in blocks:
 		radius = maxf(radius, b.off.length() + Vector2(b.hw, b.hd).length())
 
 
@@ -171,7 +180,7 @@ func is_cav() -> bool:
 
 
 func is_guns() -> bool:
-	return blocks[0].role == "gun"
+	return blocks.size() == 1 and blocks[0].role in ["gun", "lightgun"]
 
 
 func right() -> Vector2:
