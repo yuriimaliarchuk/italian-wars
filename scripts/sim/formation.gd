@@ -288,7 +288,7 @@ func ammo_left() -> int:
 	var s := 0
 	var m := 0
 	for b in blocks:
-		if b.n > 0 and (b.is_shooter() or b.pistol):
+		if b.n > 0 and (b.is_shooter() or b.pistol) and (b.role != "lightgun" or blocks.size() == 1):
 			s += b.ammo * b.n
 			m += b.n
 	return -1 if m == 0 else ceili(float(s) / m)

@@ -28,6 +28,11 @@ func _men_step() -> void:
 					b.duel.fill(-1)
 	for b in jobs:
 		_prepare(b)
+	if nat != null:
+		nat.step(jobs, glist, sh.tick, sh.where.size())
+		_apply_native()
+		_land(nat.fly_all(jobs, TICK), jobs)
+		return
 	if not glist.is_empty():
 		_grids()
 	if threads and jobs.size() > 3:
@@ -207,6 +212,72 @@ func _apply_hits() -> void:
 		var v = glist[sh.blk[g]]
 		var by = dead[g][0]
 		_kill(v, g - v.gbase, CAUSE[by.role] if by != null else "pike", 1.0, by.f if by != null else null, dead[g][1])
+
+
+## Те саме після кроку в native: там удари вже розкладені на [частина, номер у ній].
+func _apply_native() -> void:
+	var dead := {}          # частина * 100000 + номер → [хто вбив, поштовх]
+	for b in glist:
+		for i in range(0, b.shove_who.size(), 2):
+			glist[b.shove_who[i]].vel[b.shove_who[i + 1]] += b.shove_v[i / 2]
+		for i in range(0, b.hit_who.size(), 2):
+			var gi: int = b.hit_who[i]
+			if gi < 0:
+				dead[b.gid * 100000 + b.hit_who[i + 1]] = [null, b.hit_v[i / 2]]
+			else:
+				var k: int = gi * 100000 + b.hit_who[i + 1]
+				if not dead.has(k):
+					dead[k] = [b, b.hit_v[i / 2]]
+		var power := {}
+		for i in range(0, b.strikes.size(), 4):
+			var gi: int = b.strikes[i]
+			var m: int = b.strikes[i + 1]
+			var sv: int = b.strikes[i + 2]
+			var v = glist[gi]
+			if not power.has(gi * 3 + sv):
+				power[gi * 3 + sv] = strike_power(b, v, sv)
+			var dir: Vector2 = (v.pos[m] - b.c).normalized()
+			if randf() < float(power[gi * 3 + sv]) * (DUEL if b.strikes[i + 3] == 1 else 1.0):
+				if not dead.has(gi * 100000 + m):
+					dead[gi * 100000 + m] = [b, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 2.0)]
+			else:
+				v.vel[m] += dir * randf_range(0.4, 1.8)
+	var ids := dead.keys()
+	ids.sort()
+	ids.reverse()
+	for k in ids:
+		var v = glist[k / 100000]
+		var by = dead[k][0]
+		_kill(v, k % 100000, CAUSE[by.role] if by != null else "pike", 1.0, by.f if by != null else null, dead[k][1])
+
+
+## Куди прилетіли кулі й ядра за цей тик: [частина, номер, формація-стрілець, рід, швидкість xyz, модуль, чи насмерть].
+func _land(h: PackedFloat32Array, jobs: Array) -> void:
+	var dead: Array = []
+	for i in range(0, h.size(), 9):
+		var kind := int(h[i + 3])
+		if h[i] < 0.0:
+			events.append({"k": "ground" if h[i] > -1.5 else "tree", "p": Vector3(h[i + 4], h[i + 5], h[i + 6]), "kind": kind})
+			continue
+		var b = jobs[int(h[i])]
+		var by = by_id.get(int(h[i + 2]))
+		var v := Vector3(h[i + 4], 0, h[i + 6])
+		if kind == 1:
+			b.shake = minf(0.7, b.shake + 0.012)
+			b.vel[int(h[i + 1])] += Vector2(-v.z, v.x).normalized() * (1.0 if randf() < 0.5 else -1.0) * float(B["JOLT_BALL"]) * randf()
+		else:
+			b.shake = minf(0.75, b.shake + (1.0 if h[i + 8] > 0.0 else 0.25) / maxf(20.0, b.n) * float(B["SHOT_SHAKE"]) * (float(B["SALVO_FEAR"]) if kind == 3 else 1.0))
+		if h[i + 8] > 0.0:
+			dead.append([int(h[i]), int(h[i + 1]), by, kind, v])
+	# з кінця: убитий міняється місцем з останнім
+	dead.sort_custom(func(a, c): return a[1] > c[1])
+	for d in dead:
+		var b = jobs[d[0]]
+		var own: bool = d[2] != null and d[2].side == b.f.side
+		var push: Vector3 = d[4].normalized() * randf_range(0.5, 1.8)
+		if d[3] == 1:
+			push = d[4].normalized() * randf_range(3, 8) + Vector3(randf_range(-2, 2), randf_range(2, 6.5), randf_range(-2, 2))
+		_kill(b, d[1], "own" if own else ("shot" if d[3] in [0, 3] else "cannon"), [1.0, 1.6, 1.5, float(B["SALVO_FEAR"])][d[3]], null if own else d[2], push)
 
 
 func base_speed(f) -> float:

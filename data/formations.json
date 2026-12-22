@@ -26,7 +26,7 @@
 			"battle": {"name": "Позиція", "desc": "Стріляє по тих, кого видно.", "speed": 0.7, "push": 0.3, "fire": "roll", "at": {}}}}
 	},
 	"tercio": {
-		"name": "Терція", "short": "ТЕР", "nation": "Іспанія, 1534+", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "morale": 104,
+		"name": "Терція", "short": "ТЕР", "nation": "Іспанія, 1534+", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "morale": 112,
 		"desc": "Пікінерське ядро й чотири рукави аркебузирів по кутах. Повільна, але б'ється на всі боки.",
 		"blocks": [
 			{"id": "pike", "role": "pike", "n": 320},

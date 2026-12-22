@@ -182,7 +182,7 @@ func _process(_d: float) -> void:
 		%Stats.text = "дух %d · стрій %d%% · втома %d%s · рядів %s" % [maxf(0, f.morale), f.cohesion() * 100.0, f.fatigue, "" if am < 0 else " · набоїв %d" % am, str(f.ranks()) if not f.rigid() else "—"]
 
 
-const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні"}
+const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні", "own": "від своїх куль"}
 
 
 func _show_result() -> void:

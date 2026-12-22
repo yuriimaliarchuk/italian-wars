@@ -1,0 +1,10 @@
+[configuration]
+entry_symbol = "battle_native_init"
+compatibility_minimum = "4.4"
+reloadable = false
+
+[libraries]
+macos.arm64 = "res://bin/battle_native.macos.arm64.dylib"
+macos.x86_64 = "res://bin/battle_native.macos.x86_64.dylib"
+windows.x86_64 = "res://bin/battle_native.windows.x86_64.dll"
+linux.x86_64 = "res://bin/battle_native.linux.x86_64.so"

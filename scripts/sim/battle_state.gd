@@ -29,6 +29,10 @@ var events: Array = []          # для картинки й звуку; пок�
 var log: Array = []             # {t, side, text}
 var ai_sides := [false, true]
 var blast_done := false
+var trees: Array = []           # {p, kind, s}: справжні стовбури, у них влучають кулі
+
+static var use_native := true   # false — рахувати по-старому, на GDScript (для порівняння й запасний шлях)
+var nat = null                  # модуль native/: бійці й політ куль. null — модуль не завантажився
 
 
 static func load_data() -> void:
@@ -59,6 +63,41 @@ func setup(k: String) -> void:
 			by_id[f.id] = f
 			next_id = f.id
 	number_men()
+	_plant()
+	if use_native and ClassDB.class_exists("BattleNative"):
+		nat = ClassDB.instantiate("BattleNative")
+		nat.seed(randi())
+		_give_field()
+
+
+## Дерева гаїв: одні й ті самі для картинки й для куль.
+func _plant() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	for f in spec.get("forests", []):
+		var r := float(f["r"])
+		for i in int(r * r / 16.0):
+			var a := rng.randf() * TAU
+			var p := Vector2(f["x"], f["y"]) + Vector2(cos(a), sin(a)) * sqrt(rng.randf()) * r
+			trees.append({"p": p, "kind": rng.randi() % 2, "s": rng.randf_range(0.8, 1.35)})
+
+
+const HGRID := 241
+static var _hcache := {}
+
+func _give_field() -> void:
+	if not _hcache.has(spec):
+		var h := PackedFloat32Array()
+		h.resize(HGRID * HGRID)
+		for j in HGRID:
+			for i in HGRID:
+				h[j * HGRID + i] = height(Vector2(i, j) / (HGRID - 1.0) * HALF * 2.0 - Vector2(HALF, HALF))
+		_hcache[spec] = h
+	nat.set_heights(_hcache[spec], HGRID, HALF)
+	var tr := PackedFloat32Array()
+	for q in trees:
+		tr.append_array([q["p"].x, q["p"].y, 0.32 * q["s"], 7.0 * q["s"]])
+	nat.set_trees(tr)
 
 
 ## Перевизначає battle_men: роздає бійцям номери.

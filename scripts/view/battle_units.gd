@@ -1,4 +1,4 @@
-extends "res://scripts/view/battle_world.gd"
+extends "res://scripts/view/battle_nature.gd"
 ## Бійці, піки, тіні, корогви, гармати, полеглі, дим. Кожна частина формації — свій MultiMesh.
 
 const UNITS := preload("res://assets/battle/units.png")
@@ -30,13 +30,16 @@ func _shader_mat(path: String) -> ShaderMaterial:
 	return m
 
 
-func _mm(mesh: PrimitiveMesh, mat: Material, count: int, colors := false, order := 0) -> MultiMesh:
+var _last_mm: MultiMeshInstance3D
+
+func _mm(mesh: Mesh, mat: Material, count: int, colors := false, order := 0) -> MultiMesh:
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
 	mm.use_custom_data = true
 	mm.use_colors = colors
 	mm.mesh = mesh
-	mesh.material = mat
+	if mesh is PrimitiveMesh:
+		mesh.material = mat
 	mm.instance_count = count
 	mm.custom_aabb = AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
 	var n := MultiMeshInstance3D.new()
@@ -44,6 +47,7 @@ func _mm(mesh: PrimitiveMesh, mat: Material, count: int, colors := false, order 
 	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	n.sorting_offset = order
 	add_child(n)
+	_last_mm = n
 	return mm
 
 
@@ -53,10 +57,48 @@ func form_color(f) -> Color:
 	return c if f.side == 0 else c.lerp(Color("#4a2f2a"), 0.28)
 
 
+func _kind(b) -> Array:
+	match b.role:
+		"pike": return [0, "pike"]
+		"shot", "musket": return [1, "shot"]
+		"sword": return [2, "sword"]
+		"halberd": return [3, "halberd"]
+		"cav": return [6, "reiter"] if b.pistol else [5, "gendarme"]
+	return [4, "gun"]
+
+
+## Об'ємна частина: бійці (сітку міняємо за віддаллю), крапки під ногами й піки.
+func _build_block3d(b, col: Color) -> void:
+	var k := _kind(b)
+	var sm := _shader_mat("shadow")
+	sm.set_shader_parameter("ring", true)
+	sm.set_shader_parameter("dot_size", 0.85)
+	var um := _shader_mat("soldier")
+	um.set_shader_parameter("kind", k[0])
+	um.set_shader_parameter("tint", col)
+	var mms: Array = [_mm(QuadMesh.new(), sm, b.n0, false, -20)]
+	var mm := _mm(Sculpt.make(k[1], 2), null, b.n0)
+	_last_mm.material_override = um
+	_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+	mms.append(mm)
+	var mats: Array = [sm, um]
+	if b.role == "pike":
+		var pm := _shader_mat("pike3d")
+		mms.append(_mm(QuadMesh.new(), pm, b.n0))
+		mats.append(pm)
+	for m in mats:
+		m.set_shader_parameter("hmap", hmap)
+	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "lod": 2, "alt": ""})
+
+
 func _build_units() -> void:
 	for f in sim.forms:
 		var col := form_color(f)
 		for b in f.blocks:
+			if Gfx.full:
+				_build_block3d(b, col)
+				_add_guns(b)
+				continue
 			var mats: Array = []
 			var mms: Array = []
 			var cav: bool = b.role == "cav"
@@ -84,12 +126,7 @@ func _build_units() -> void:
 			for m in mats:
 				m.set_shader_parameter("hmap", hmap)
 			vis.append({"b": b, "mms": mms, "mats": mats})
-			if b.role in ["gun", "lightgun"]:
-				guns[b] = []
-				for i in (4 if b.role == "gun" else 1):
-					var g := _cannon_model(0.62 if b.role == "lightgun" else 1.0)
-					add_child(g)
-					guns[b].append(g)
+			_add_guns(b)
 		flags[f.id] = _flag_model(f.def["flag"], f.is_cav())
 		add_child(flags[f.id])
 	_puff_mat = _shader_mat("puff")
@@ -105,10 +142,22 @@ func _build_units() -> void:
 	_ghost.visible_instance_count = 0
 	var pl := PlaneMesh.new()
 	pl.size = Vector2.ONE
+	if Gfx.full:
+		_build_fallen()
+		return
 	_dead_mat = _shader_mat("corpse")
 	_dead_mat.set_shader_parameter("atlas", CORPSES)
 	_dead = _mm(pl, _dead_mat, DEAD, true)
 	_dead.visible_instance_count = 0
+
+
+func _add_guns(b) -> void:
+	if b.role in ["gun", "lightgun"]:
+		guns[b] = []
+		for i in (4 if b.role == "gun" else 1):
+			var g := _cannon_model(0.62 if b.role == "lightgun" else 1.0)
+			add_child(g)
+			guns[b].append(g)
 
 
 func _flag_model(look: Array, cav: bool) -> Node3D:
@@ -168,6 +217,75 @@ func _cannon_model(k: float) -> Node3D:
 	return g
 
 
+const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter"]
+var _fallen: Array = []         # [MultiMesh, матеріал, скільки вже]
+
+func _build_fallen() -> void:
+	for k in FALLEN.size():
+		var m := _shader_mat("fallen")
+		m.set_shader_parameter("kind", k)
+		var mm := _mm(Sculpt.make(FALLEN[k], 1 if k < 5 else 2), null, 2600 if k < 2 else 900)
+		_last_mm.material_override = m
+		_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		mm.visible_instance_count = 0
+		_fallen.append([mm, m, 0])
+
+
+func _corpse3d(p: Vector2, role: String, f, v: Vector3) -> void:
+	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "cav": 5}.get(role, 4)
+	if role == "cav" and f.orig[0].pistol:
+		k = 6
+	var d: Array = _fallen[k]
+	var mm: MultiMesh = d[0]
+	var i: int = d[2] % mm.instance_count
+	d[2] += 1
+	mm.visible_instance_count = mini(d[2], mm.instance_count)
+	var fall := maxf(0.5, 2.0 * v.y / 9.8)
+	var yaw := (atan2(v.z, v.x) if v.length_squared() > 0.1 else randf() * TAU) + randf_range(-0.9, 0.9)
+	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, 1.0), Vector3(k, randf(), 0)), to3(p + Vector2(v.x, v.z) * fall)))
+	mm.set_instance_custom_data(i, form_color(f).srgb_to_linear())
+
+
+## Ближчим загонам — докладніша сітка.
+func _lod(v: Dictionary, eye: Vector3) -> void:
+	var b = v["b"]
+	var d := eye.distance_to(to3(b.c)) - Vector2(b.hw, b.hd).length() * 0.6
+	var l := 0 if d < 26.0 else (1 if d < 75.0 else (2 if d < 170.0 else 3))
+	# аркебузири в рукопашній — з мечами
+	var kind: String = v["mesh"]
+	if kind == "shot" and b.f.active() and (b.react == "melee" or b.contact):
+		kind = "sword"
+	if l != v["lod"] or kind != v["alt"]:
+		v["lod"] = l
+		v["alt"] = kind
+		v["mms"][1].mesh = Sculpt.make(kind, l)
+		v["mats"][1].set_shader_parameter("kind", 2 if kind == "sword" else _kind(b)[0])
+
+
+func _frame_units3d(alpha: float, eye: Vector3) -> void:
+	for d in _fallen:
+		d[1].set_shader_parameter("now", clock)
+	for v in vis:
+		var b = v["b"]
+		if b.n == 0:
+			continue
+		_lod(v, eye)
+		var live: bool = b.f.active()
+		for m in v["mats"]:
+			m.set_shader_parameter("alpha", alpha)
+			m.set_shader_parameter("now", clock)
+		v["mats"][0].set_shader_parameter("sel", mark_color(b))
+		v["mms"][0].visible_instance_count = b.n if mark_color(b).a > 0.0 else 0
+		var um: ShaderMaterial = v["mats"][1]
+		um.set_shader_parameter("aim", 1.0 if live and b.aim != Vector2.ZERO and (b.role in ["shot", "musket"] or b.pistol) else 0.0)
+		if b.role == "pike":
+			for m in [um, v["mats"][2]]:
+				m.set_shader_parameter("lowered", b.lowered if live else 0.0)
+		if b.role == "cav" and not b.pistol:
+			v["couch"] = move_toward(float(v.get("couch", 0.0)), 1.0 if live and b.f.run and b.f.order == "attack" and b.f.moved > 1.0 or b.contact else 0.0, 0.03)
+			um.set_shader_parameter("couch", v["couch"])
+
+
 ## Після кожного тику: нові позиції — на відеокарту.
 func _upload() -> void:
 	for v in vis:
@@ -176,6 +294,12 @@ func _upload() -> void:
 			mm.visible_instance_count = b.n
 			if b.n > 0:
 				mm.buffer = b.buf
+		if Gfx.full and b.n > 0:
+			# малюємо лише те, що в кадрі
+			var r: float = 60.0 if b.near else Vector2(b.hw, b.hd).length() + 14.0
+			var bx := AABB(Vector3(b.c.x - r, -8, b.c.y - r), Vector3(r * 2.0, 40, r * 2.0)) if b.f.active() else AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
+			for mm in v["mms"]:
+				mm.custom_aabb = bx
 
 
 ## Крапки на землі там, де стануть бійці. plan: [[формація, центр, обличчя, ширина], …]
@@ -209,7 +333,9 @@ func mark_color(_b) -> Color:
 
 ## Щокадру: частка тику, опущені піки, пози.
 func _frame_units(alpha: float) -> void:
-	for v in vis:
+	if Gfx.full:
+		_frame_units3d(alpha, get_viewport().get_camera_3d().position if get_viewport().get_camera_3d() != null else Vector3.ZERO)
+	for v in ([] if Gfx.full else vis):
 		var b = v["b"]
 		if b.n == 0:
 			continue
@@ -234,7 +360,9 @@ func _frame_units(alpha: float) -> void:
 		um.set_shader_parameter("aim", 1.0 if live and b.aim != Vector2.ZERO and b.role in ["shot", "musket"] else 0.0)
 		if b.role == "pike":
 			mats[2].set_shader_parameter("lowered", b.lowered if live else 0.0)
-		if guns.has(b):
+	for b in guns:
+		var live: bool = b.f.active() and b.n > 0
+		if true:
 			var gf: Vector2 = b.face
 			var rt := Vector2(-gf.y, gf.x)
 			for i in guns[b].size():
@@ -270,6 +398,9 @@ func puff(p: Vector3, size: float, life: float, kind := 0, delay := 0.0) -> void
 
 ## v — швидкість, з якою відкидає тіло (y — вгору).
 func corpse(p: Vector2, role: String, fid: int, v := Vector3.ZERO) -> void:
+	if Gfx.full:
+		_corpse3d(p, role, sim.by_id[fid], v)
+		return
 	var i := _dead_i % DEAD
 	_dead_i += 1
 	_dead.visible_instance_count = mini(_dead_i, DEAD)

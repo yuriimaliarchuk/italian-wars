@@ -172,9 +172,15 @@ func _process(delta: float) -> void:
 		if k > 0:
 			_upload()
 	_puff_mat.set_shader_parameter("now", clock)
-	_dead_mat.set_shader_parameter("now", clock)
+	if _dead_mat != null:
+		_dead_mat.set_shader_parameter("now", clock)
 	_frame_units(clampf(_acc / sim.TICK, 0.0, 1.0))
 	_frame_camera(delta)
+	if Gfx.full:
+		_frame_nature(cam, target, dist, clock)
+		if not sim.deploying or not paused:
+			_adapt(delta)
+	_frame_shots()
 	_frame_marks(delta)
 	_frame_ground(delta, selected)
 	_ambience(delta)
@@ -224,6 +230,8 @@ func _consume() -> void:
 				_fx_canister(e)
 			"blast":
 				_fx_blast(e["p"])
+			"ground", "tree":
+				_fx_hit(e)
 	sim.events.clear()
 	# гул рукопашної й пил з-під копит
 	if randf() < 0.02 * sim.contacts.size():
@@ -233,6 +241,64 @@ func _consume() -> void:
 		if f.is_cav() and f.active() and f.moved > 0.5 and randf() < 0.35:
 			var b = f.blocks[0]
 			puff(to3(b.pos[randi() % int(b.n)], 0.3), 3.2, 2.6, 2)
+
+
+## Кулі й ядра, що зараз у повітрі: короткі риски за рухом.
+var _shot_mesh := ImmediateMesh.new()
+var _shot_node: MeshInstance3D
+var _balls: Array = []
+
+func _frame_shots() -> void:
+	if sim.nat == null:
+		return
+	if _shot_node == null:
+		_shot_node = MeshInstance3D.new()
+		_shot_node.mesh = _shot_mesh
+		_shot_node.material_override = _flat_mat()
+		_shot_node.custom_aabb = AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
+		add_child(_shot_node)
+	_shot_mesh.clear_surfaces()
+	var s: PackedFloat32Array = sim.nat.shots_buffer()
+	var used := 0
+	var lead: float = _acc - sim.TICK
+	if not s.is_empty():
+		_shot_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, s.size(), 7):
+		var v := Vector3(s[i + 3], s[i + 4], s[i + 5])
+		var p := Vector3(s[i], s[i + 1], s[i + 2]) + Vector3(0, _roll(Vector2(s[i], s[i + 2])), 0) + v * lead
+		if s[i + 6] == 1.0:
+			if used >= _balls.size():
+				var ball := MeshInstance3D.new()
+				var sp := SphereMesh.new()
+				sp.radius = 0.17
+				sp.height = 0.34
+				sp.material = _mat("#1c1a18")
+				ball.mesh = sp
+				add_child(ball)
+				_balls.append(ball)
+			_balls[used].position = p
+			_balls[used].show()
+			used += 1
+		var tail := p - v.normalized() * (3.2 if s[i + 6] == 1.0 else 2.2)
+		var w := (cam.position - p).cross(v).normalized() * maxf(0.02, cam.position.distance_to(p) * 0.0007)
+		var c := Color(1.0, 0.93, 0.75, 0.55)
+		for q in [[p - w, c], [p + w, c], [tail, Color(c, 0.0)]]:
+			_shot_mesh.surface_set_color(q[1])
+			_shot_mesh.surface_add_vertex(q[0])
+	if not s.is_empty():
+		_shot_mesh.surface_end()
+	for i in range(used, _balls.size()):
+		_balls[i].hide()
+
+
+## Куди влучило повз людей: фонтанчик землі або тріски.
+func _fx_hit(e: Dictionary) -> void:
+	var p: Vector3 = e["p"]
+	if e["kind"] == 1:
+		for i in 3:
+			puff(p + Vector3(randf_range(-0.6, 0.6), 0.3 + i * 0.7, randf_range(-0.6, 0.6)), 2.4, 2.4, 2, i * 0.04)
+	elif randf() < 0.35:
+		puff(p + Vector3(0, 0.15, 0), 0.8, 1.1, 2)
 
 
 func _fx_volley(e: Dictionary) -> void:
@@ -264,6 +330,8 @@ func _fx_cannon(e: Dictionary) -> void:
 	for i in int(9 * k) + 2:
 		puff(to3(p + dir * (1.0 + i * 1.1) + Vector2(randf() - 0.5, randf() - 0.5) * 2.0, 1.5 + randf()), randf_range(4.5, 7.5) * k, randf_range(10, 20), 0, i * 0.02)
 	shake = maxf(shake, 0.25 * k * clampf(1.0 - cam.position.distance_to(to3(p)) / 120.0, 0.0, 1.0))
+	if e.has("real"):
+		return              # ядро летить саме, його малює _frame_shots
 	# ядро: летить і підстрибує, здіймаючи землю
 	var ball := MeshInstance3D.new()
 	var sp := SphereMesh.new()
@@ -288,7 +356,7 @@ func _fx_canister(e: Dictionary) -> void:
 	puff(to3(p + dir * 1.5, 1.6), 5.5 * k, 0.12, 1)
 	for i in int(12 * k) + 3:
 		puff(to3(p + dir.rotated(randf_range(-0.35, 0.35)) * randf_range(1.0, 13.0), 1.2 + randf()), randf_range(4.0, 7.0) * k, randf_range(9, 17), 0, i * 0.015)
-	for i in 14:
+	for i in (0 if sim.nat != null else 14):
 		# кулі збивають пил перед ворогом
 		puff(to3(p + dir.rotated(randf_range(-0.16, 0.16)) * float(e["d"]) * randf_range(0.6, 1.05), 0.3), 1.7, 1.5, 2, 0.12 + randf() * 0.12)
 
@@ -314,6 +382,7 @@ func _ambience(delta: float) -> void:
 
 
 func _exit_tree() -> void:
+	get_viewport().scaling_3d_scale = 1.0
 	Snd.loop("drums", -80.0, 100.0)
 	Snd.loop("melee", -80.0, 100.0)
 

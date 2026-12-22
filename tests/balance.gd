@@ -16,7 +16,7 @@ func _ready() -> void:
 	for k in Battle.BATTLES:
 		if only != "" and k != only:
 			continue
-		if k.begins_with("_") or k == "stress":
+		if k.begins_with("_") or k in ["stress", "grand"]:
 			continue
 		var w := {0: 0, 1: 0, -1: 0}
 		var tm := 0.0

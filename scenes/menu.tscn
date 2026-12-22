@@ -25,9 +25,9 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -660
+offset_left = -690
 offset_top = -330
-offset_right = 660
+offset_right = 690
 offset_bottom = 330
 theme_override_constants/separation = 14
 
@@ -53,12 +53,12 @@ custom_minimum_size = Vector2(0, 16)
 unique_name_in_owner = true
 layout_mode = 2
 alignment = 1
-theme_override_constants/separation = 16
+theme_override_constants/separation = 11
 
 [node name="Template" type="PanelContainer" parent="V/List"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(314, 380)
+custom_minimum_size = Vector2(250, 390)
 
 [node name="M" type="MarginContainer" parent="V/List/Template"]
 layout_mode = 2
@@ -74,15 +74,15 @@ theme_override_constants/separation = 12
 [node name="Name" type="Label" parent="V/List/Template/M/V"]
 layout_mode = 2
 autowrap_mode = 3
-custom_minimum_size = Vector2(270, 64)
-theme_override_font_sizes/font_size = 24
+custom_minimum_size = Vector2(214, 64)
+theme_override_font_sizes/font_size = 21
 
 [node name="Desc" type="Label" parent="V/List/Template/M/V"]
 layout_mode = 2
 size_flags_vertical = 3
 autowrap_mode = 3
-custom_minimum_size = Vector2(270, 0)
-theme_override_font_sizes/font_size = 16
+custom_minimum_size = Vector2(214, 0)
+theme_override_font_sizes/font_size = 15
 
 [node name="Side0" type="Button" parent="V/List/Template/M/V"]
 layout_mode = 2
@@ -97,3 +97,12 @@ focus_mode = 0
 custom_minimum_size = Vector2(0, 42)
 text = "Грати"
 autowrap_mode = 3
+
+[node name="Look" type="Button" parent="V"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 4
+focus_mode = 0
+custom_minimum_size = Vector2(300, 40)
+tooltip_text = "Повна картинка: об'ємні бійці, тіні, трава. Проста — пласкі спрайти, для слабших комп'ютерів."
+text = "Картинка: повна"

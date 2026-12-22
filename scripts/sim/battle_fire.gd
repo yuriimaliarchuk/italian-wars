@@ -159,6 +159,9 @@ func _volley(b, tg, shooters: int, d: float, fear: float) -> void:
 	for i in 3:
 		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
 		add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
+	if nat != null:
+		_bullets(b, tg, shooters, fear)
+		return
 	var hits := 0
 	for i in shooters:
 		if randf() < acc:
@@ -168,6 +171,36 @@ func _volley(b, tg, shooters: int, d: float, fear: float) -> void:
 			break
 		_kill(tg, _pick(tg, b.c), "shot", fear, b.f, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 1.8))
 	tg.shake = minf(0.75, tg.shake + float(hits) / maxf(20.0, tg.n) * float(B["SHOT_SHAKE"]) * fear)
+
+
+## Кожен стрілець пускає справжню кулю. Влучність — це розкид: віддаль, глибина строю, пагорб, ліс і свої на шляху
+## вирішують самі. Дим не заступає кулю, а заважає цілитись.
+func _bullets(b, tg, shooters: int, fear: float) -> void:
+	var s := PackedFloat32Array()
+	var v0: float = float(B["SPEED_BALL_MUSKET"] if b.role == "musket" else (B["SPEED_BALL_PISTOL"] if b.pistol else B["SPEED_BALL_SHOT"]))
+	var wob: float = float(B["SPREAD_PISTOL"] if b.pistol else B["SPREAD"]) * (1.0 + float(B["SMOKE_SPREAD"]) * smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006)
+	var pw := float(B["LETHAL_MUSKET"] if b.role == "musket" else (B["LETHAL_PISTOL"] if b.pistol else B["LETHAL"]))
+	var up0 := 2.0 if b.pistol else 1.45
+	for i in mini(shooters, b.n):
+		if randf() < float(B["MISFIRE"]):
+			continue
+		var m: int = _pick(tg, b.pos[i])
+		var at: Vector2 = tg.pos[m] + tg.drift * (b.pos[i].distance_to(tg.pos[m]) / v0)
+		_aim(s, b, b.pos[i], up0, at, 1.0, v0, wob, 0.02, pw, 3 if fear > 1.5 else 0)
+	nat.fire(s)
+
+
+## Навести снаряд: брати вище на стільки, на скільки він упаде, і додати розкид руки.
+func _aim(s: PackedFloat32Array, b, from: Vector2, up0: float, at: Vector2, up1: float, v0: float, wob: float, r: float, pw: float, kind: int) -> void:
+	var d := from.distance_to(at)
+	var y0 := height(from) + up0
+	var kd := 0.0009 if kind == 1 else 0.0042           # опір повітря, як у native/src/men.cpp
+	var drop := 9.8 / (v0 * v0) * (exp(2.0 * kd * d) - 1.0 - 2.0 * kd * d) / (4.0 * kd * kd)
+	var rise := (height(at) + up1 - y0 + drop) / maxf(1.0, d)
+	var dir := (at - from).normalized().rotated(randfn(0.0, wob))
+	var pitch := rise + randfn(0.0, wob * 0.8)
+	var vh := v0 / sqrt(1.0 + pitch * pitch)
+	s.append_array([from.x + dir.x * 0.8, y0, from.y + dir.y * 0.8, dir.x * vh, pitch * vh, dir.y * vh, r, pw, b.f.id, b.f.side, kind, -1])
 
 
 ## Гармата: ядро оре все на своїй лінії. У глибокому строю воно проходить крізь десятки людей.
@@ -194,6 +227,14 @@ func _gun(b) -> void:
 		_canister(b, tg, from, dir, d, light)
 		return
 	var reach := d + (12.0 if light else 40.0)
+	if nat != null:
+		var s := PackedFloat32Array()
+		_aim(s, b, from, 1.1, aim, 0.5, 150.0 if light else 170.0, 0.006 + 0.02 * smoke_between(from, aim), 0.25 if light else 0.33, float(B["PLOUGH_NATIVE"]) * (0.8 if light else 1.0), 1)
+		nat.fire(s)
+		events.append({"k": "cannon", "p": from + dir * 2.5, "to": from + dir * reach, "light": light, "real": true})
+		b.last_fire = t
+		add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
+		return
 	events.append({"k": "cannon", "p": from + dir * 2.5, "to": from + dir * reach, "light": light})
 	b.last_fire = t
 	add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
@@ -227,6 +268,12 @@ func _canister(b, tg, from: Vector2, dir: Vector2, d: float, light: bool) -> voi
 	events.append({"k": "canister", "p": from + dir * 2.5, "dir": dir, "light": light, "d": d})
 	b.last_fire = t
 	add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
+	if nat != null:
+		var s := PackedFloat32Array()
+		for i in (22 if light else 44):
+			_aim(s, b, from, 1.1, from + dir * d, 1.0, 150.0, 0.05, 0.03, float(B["LETHAL_CANISTER"]), 2)
+		nat.fire(s)
+		return
 	var hits := 0
 	for i in (9 if light else 16):
 		if tg.n > 0 and randf() < 0.62 - d * 0.005:

@@ -1,5 +1,5 @@
 shader_type spatial;
-render_mode unshaded, cull_disabled, shadows_disabled;
+render_mode cull_disabled;
 uniform vec3 tint : source_color = vec3(0.7, 0.2, 0.2);
 uniform vec3 field : source_color = vec3(0.93, 0.87, 0.72);
 uniform float phase = 0.0;
@@ -21,4 +21,5 @@ void fragment() {
 	if (kind < 0.5) k = step(min(abs(q.x), abs(q.y)), 0.085);
 	else if (kind > 1.5) k = step(min(abs(q.x), abs(q.y)), 0.09) * step(max(abs(q.x), abs(q.y)), 0.3);
 	ALBEDO = mix(tint, field, k) * (0.85 + wv * 0.22);
+	ROUGHNESS = 0.95; SPECULAR = 0.1; BACKLIGHT = ALBEDO * 0.4;
 }

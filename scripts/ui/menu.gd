@@ -3,6 +3,7 @@ extends Control
 
 signal play(key: String, side: int)
 
+const Gfx := preload("res://scripts/view/gfx.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 
 
@@ -22,3 +23,13 @@ func _ready() -> void:
 			b.text = "Грати за: " + d["sides"][s]
 			b.pressed.connect(func(): Snd.play("click"); play.emit(k, s))
 	%Template.hide()
+	Gfx.load_settings()
+	%Look.pressed.connect(func():
+		Gfx.set_full(not Gfx.full)
+		Snd.play("click")
+		_look())
+	_look()
+
+
+func _look() -> void:
+	%Look.text = "Картинка: %s" % ("повна, об'ємна" if Gfx.full else "проста, спрайти")

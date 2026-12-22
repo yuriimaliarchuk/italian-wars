@@ -42,7 +42,7 @@
 
 Симуляція не знає про графіку, ланцюжок: `battle_state → battle_combat → battle_fire → battle_ai → battle_react → battle_skirmish → battle_men → battle_parts → battle_command → battle_phase → battle` (`scripts/sim`).
 `formation.gd` — формація, `block.gd` — її частина й рух бійців.
-Показ: `battle_world → battle_units → battle_camera → battle_ground → battle_view` (`scripts/view`); бій розповідає йому про залпи й утрати через `events`.
+Показ: `battle_world → battle_nature → battle_units → battle_camera → battle_ground → battle_view` (`scripts/view`); бій розповідає йому про залпи й утрати через `events`.
 Рух 20 разів на секунду згладжують шейдери з `shaders/`.
 
 ## Перевірка
@@ -61,3 +61,17 @@ godot --headless --path . res://tests/balance.tscn -- --n=16
 
 Бій готовий, коли гравець без підказок розуміє, чому програв, і хоче спробувати інакше.
 Якщо після п'яти боїв не хочеться шостого — відкладаємо.
+
+## Модуль на C++ (`native/`)
+
+Рух і бій кожного бійця та політ кожної кулі рахує `BattleNative` (`native/src/men.cpp`). Готові бібліотеки лежать у `bin/` для Mac (Apple Silicon та Intel), Windows і Linux, збирати нічого не треба. Якщо модуль не завантажився, гра сама рахує по-старому, на GDScript, а влучання — за формулою.
+
+Перезібрати після змін у C++: `pip install ziglang`, склонувати `godot-cpp` (гілка `godot-4.4-stable`), тоді `python3 native/build.py <тека godot-cpp>`. Mac, Windows і Linux збираються з будь-якої машини.
+
+- `tests/hits.tscn` — влучність: стара формула проти справжніх куль.
+- `tests/speed.tscn` — скільки коштує тик із модулем і без.
+- Розкид, швидкість і смертельність куль — розділ «Кулі» в `data/balance.json`.
+
+## Картинка
+
+Рендер Forward+ (на Mac — Metal). У меню є перемикач: повна (об'ємні бійці, тіні, трава) або проста (спрайти). Бійців ліпить код у `scripts/view/soldier_mesh.gd`, пози рахує `shaders/soldier_pose.gdshaderinc`. Якщо кадрів замало, гра сама зменшує роздільність сцени.

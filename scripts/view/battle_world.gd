@@ -214,12 +214,8 @@ func _scatter() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	var kinds: Array = [[], []]
-	for f in sim.spec.get("forests", []):
-		var r := float(f["r"])
-		for i in int(r * r / 16.0):
-			var a := rng.randf() * TAU
-			var p := Vector2(f["x"], f["y"]) + Vector2(cos(a), sin(a)) * sqrt(rng.randf()) * r
-			kinds[rng.randi() % 2].append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.8, 1.35)), to3(p, -0.1)))
+	for q in sim.trees:
+		kinds[q["kind"]].append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * q["s"]), to3(q["p"], -0.1)))
 	for i in 170:
 		var a := rng.randf() * TAU
 		var p := Vector2(cos(a), sin(a)) * rng.randf_range(330, 440)

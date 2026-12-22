@@ -71,5 +71,48 @@
 			{"type": "battaglia", "x": 0, "y": 110, "stance": "advance"}, {"type": "brigade", "x": 100, "y": 110, "stance": "advance"},
 			{"type": "battaglia", "x": 40, "y": 175, "stance": "advance"}, {"type": "gendarmes", "x": -215, "y": 120, "stance": "advance"}
 		]
+	},
+	"grand": {
+		"name": "Велика битва, 13 тисяч",
+		"desc": "Дві армії на повний зріст. Кожен боєць і кожна куля рахуються окремо, тому потрібен модуль native.",
+		"sides": ["Захід", "Схід"],
+		"hints": ["Тримай другу лінію в резерві: перша змішається швидко.", "Тримай другу лінію в резерві: перша змішається швидко."],
+		"hills": [{"x": -90, "y": 0, "r": 80, "h": 6}, {"x": 150, "y": -40, "r": 60, "h": 5}],
+		"forests": [],
+		"deploy0": [54, 245], "deploy1": [54, 245],
+		"army0": [
+			{"type": "tercio", "x": -205, "y": 95, "stance": "advance"},
+			{"type": "tercio", "x": -41, "y": 95, "stance": "advance"},
+			{"type": "tercio", "x": 123, "y": 95, "stance": "advance"},
+			{"type": "brigade", "x": -123, "y": 95, "stance": "advance"},
+			{"type": "brigade", "x": 41, "y": 95, "stance": "advance"},
+			{"type": "colunela", "x": 208, "y": 95, "stance": "advance"},
+			{"type": "tercio", "x": -205, "y": 160, "stance": "advance"},
+			{"type": "tercio", "x": -123, "y": 160, "stance": "advance"},
+			{"type": "tercio", "x": -41, "y": 160, "stance": "advance"},
+			{"type": "tercio", "x": 41, "y": 160, "stance": "advance"},
+			{"type": "tercio", "x": 123, "y": 160, "stance": "advance"},
+			{"type": "battaglia", "x": 205, "y": 165, "stance": "advance"},
+			{"type": "reiters", "x": -150, "y": 215, "stance": "advance"},
+			{"type": "reiters", "x": 150, "y": 215, "stance": "advance"},
+			{"type": "battery", "x": 0, "y": 212, "stance": "hold"}
+		],
+		"army1": [
+			{"type": "battaglia", "x": -205, "y": 100, "stance": "advance"},
+			{"type": "battaglia", "x": -41, "y": 100, "stance": "advance"},
+			{"type": "battaglia", "x": 123, "y": 100, "stance": "advance"},
+			{"type": "tercio", "x": -123, "y": 100, "stance": "advance"},
+			{"type": "tercio", "x": 41, "y": 100, "stance": "advance"},
+			{"type": "tercio", "x": 208, "y": 100, "stance": "advance"},
+			{"type": "battaglia", "x": -205, "y": 165, "stance": "advance"},
+			{"type": "battaglia", "x": -123, "y": 165, "stance": "advance"},
+			{"type": "battaglia", "x": -41, "y": 165, "stance": "advance"},
+			{"type": "battaglia", "x": 41, "y": 165, "stance": "advance"},
+			{"type": "tercio", "x": 123, "y": 165, "stance": "advance"},
+			{"type": "tercio", "x": 205, "y": 165, "stance": "advance"},
+			{"type": "gendarmes", "x": -150, "y": 215, "stance": "advance"},
+			{"type": "gendarmes", "x": 150, "y": 215, "stance": "advance"},
+			{"type": "battery", "x": 0, "y": 212, "stance": "hold"}
+		]
 	}
 }

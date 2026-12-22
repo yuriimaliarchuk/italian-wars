@@ -4,6 +4,7 @@ uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform float alpha = 1.0;
 uniform vec2 quad = vec2(1.5, 1.0);
 uniform vec4 sel : source_color = vec4(0.0);     // позначка під ногами: вибраний, ціль, місце в майбутньому строю
+uniform bool ring = false;             // повна картинка: тонке кільце замість плями
 uniform float dot_size = 1.15;
 void vertex() {
 	vec2 p = mix(vec2(MODEL_MATRIX[0].x, MODEL_MATRIX[0].z), vec2(MODEL_MATRIX[3].x, MODEL_MATRIX[3].z), alpha);
@@ -18,5 +19,6 @@ void vertex() {
 void fragment() {
 	float d = length(UV - 0.5);
 	ALBEDO = sel.a > 0.0 ? sel.rgb * (d < 0.3 ? 1.0 : 0.35) : vec3(0.10, 0.08, 0.05);
-	ALPHA = sel.a > 0.0 ? sel.a * smoothstep(0.46, 0.38, d) : smoothstep(0.5, 0.1, length(UV - 0.5)) * 0.42;
+	if (ring) { ALBEDO = sel.rgb; ALPHA = sel.a * 0.85 * smoothstep(0.50, 0.46, d) * smoothstep(0.34, 0.39, d); }
+	else ALPHA = sel.a > 0.0 ? sel.a * smoothstep(0.46, 0.38, d) : smoothstep(0.5, 0.1, length(UV - 0.5)) * 0.42;
 }
