@@ -1,0 +1,67 @@
+[gd_scene load_steps=3 format=3]
+
+[ext_resource type="Theme" path="res://scenes/theme.tres" id="theme"]
+[ext_resource type="Script" path="res://scripts/ui/muster.gd" id="s"]
+
+[node name="Muster" type="Control"]
+layout_mode = 3
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+theme = ExtResource("theme")
+script = ExtResource("s")
+
+[node name="Bg" type="ColorRect" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+color = Color(0.184, 0.122, 0.082, 1)
+
+[node name="Center" type="CenterContainer" parent="."]
+layout_mode = 1
+anchors_preset = 15
+anchor_right = 1.0
+anchor_bottom = 1.0
+
+[node name="V" type="VBoxContainer" parent="Center"]
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="Title" type="Label" parent="Center/V"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.937, 0.886, 0.753, 1)
+theme_override_font_sizes/font_size = 36
+horizontal_alignment = 1
+
+[node name="Sub" type="Label" parent="Center/V"]
+layout_mode = 2
+theme_override_colors/font_color = Color(0.85, 0.72, 0.45, 1)
+theme_override_font_sizes/font_size = 17
+text = "Чого навчені твої люди? У бою вишкіл уже не змінити."
+horizontal_alignment = 1
+
+[node name="Rows" type="VBoxContainer" parent="Center/V"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 14
+
+[node name="H" type="HBoxContainer" parent="Center/V"]
+layout_mode = 2
+alignment = 1
+theme_override_constants/separation = 12
+
+[node name="Back" type="Button" parent="Center/V/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(200, 44)
+text = "Назад"
+
+[node name="Go" type="Button" parent="Center/V/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(260, 44)
+text = "До розстановки"

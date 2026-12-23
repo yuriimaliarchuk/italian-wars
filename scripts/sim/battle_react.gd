@@ -45,7 +45,7 @@ func _post_all(f) -> void:
 				_calm(b)
 		elif go and b.react == "" and b.n > 0 and b.ammo > 0 and not b.contact and not f.engaged:
 			var tg = find_target(b)
-			if tg != null and _edge(b, tg) < _range(b) * float(B["POST_RANGE"]):
+			if tg != null and _edge(b, tg) < _stand_range(b) * float(B["POST_RANGE"]):
 				b.react = "post"
 				b.post = b.c
 				b.post_t = t
@@ -74,7 +74,7 @@ func _react(f, b, cav) -> void:
 		b.foe = cav
 		return
 	var shooter: bool = b.is_shooter()
-	if f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or _gap(cav.blocks[0], b.c) < float(B["SHELTER"])):
+	if f.knows("shelter") and f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or _gap(cav.blocks[0], b.c) < float(B["SHELTER"])):
 		b.react = "shelter"
 		b.foe = cav
 		return

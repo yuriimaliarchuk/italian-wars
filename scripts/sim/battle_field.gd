@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_auto.gd"
+extends "res://scripts/sim/battle_doctrine.gd"
 ## Усе, що довкола зіткнення: хто кого бачить, полководці, погода, укриття, мета битви, досвід і полонені.
 
 var _look_t := 0.0

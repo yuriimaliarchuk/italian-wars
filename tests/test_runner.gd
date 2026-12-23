@@ -36,7 +36,9 @@ func _ready() -> void:
 	_battles()
 	_horses()
 	_routes()
+	_doctrines()
 	await _view()
+	await _muster()
 	print("ПОМИЛОК: %d" % bad)
 	get_tree().quit(1 if bad else 0)
 
@@ -1246,3 +1248,142 @@ func _routes() -> void:
 	n.t = 400.0
 	for i in 100: n.tick()
 	ok(n.sea_x() > x0 + 60.0 and w.c.x > n.sea_x(), "приплив забирає пляж, загін відходить від води (вода %.0f, загін %.0f)" % [n.sea_x(), w.c.x])
+
+
+const D := preload("res://scripts/sim/doctrine.gd")
+
+func _doc(type: String, perks: Array, y := 60.0, xp := 1) -> Dictionary:
+	return {"type": type, "doctrine": type, "perks": perks, "x": 0, "y": y, "xp": xp}
+
+
+func _doctrines() -> void:
+	for doc in D.ALL:
+		if doc.begins_with("_"):
+			continue
+		var d: Dictionary = D.ALL[doc]
+		ok(d["perks"].values().all(func(q): return q["gain"] != "" and q["cost"] != ""), "%s: кожен перк має ціну" % doc)
+		# усі дозволені набори: місця є, ніхто ні на кому не стоїть
+		var ks: Array = d["perks"].keys()
+		var bad_set := ""
+		for bits in 1 << ks.size():
+			var list: Array = []
+			for i in ks.size():
+				if bits >> i & 1:
+					list.append(ks[i])
+			if D.fit(doc, list).size() < list.size():
+				continue
+			var f := F.new()
+			f.perks = list
+			f.setup(0, 0, {"type": d["form"], "x": 0, "y": 0}, D.apply(Battle.FORMS[d["form"]], doc, list))
+			for m in f.def["modes"]:
+				f.set_mode(m)
+				var at := {}
+				for b in f.blocks:
+					for s in b.slots:
+						var p: Vector2 = b.off + s
+						var q := Vector2i((p / 0.6).round())
+						if at.has(q) and at[q] != b.id:
+							bad_set = "%s %s: %s на %s" % [list, m, b.id, at[q]]
+						at[q] = b.id
+		ok(bad_set == "", "%s: у жодному наборі частини не стоять одна на одній %s" % [doc, bad_set])
+	ok(D.fit("tercio", ["countermarch", "hedgehog", "sleeves", "muskets"]) == ["countermarch", "hedgehog", "muskets"], "не більше двох активних і трьох усього")
+	ok(Battle.FORMS["tercio"]["modes"].has("hedgehog"), "спільний опис формації не зіпсовано")
+
+	# вогонь: з контрмаршем котиться без упину, без нього — залп і тиша
+	var shots := {}
+	for p in [[], ["countermarch"]]:
+		var s = duel(_doc("tercio", p, 35.0), {"type": "landsknecht", "x": 0, "y": 35}, 0.0)
+		s.forms[0].auto = false
+		s.forms[2].fire = false
+		var at: Array = []
+		var most := 0
+		while s.t < 60.0:
+			s.tick()
+			for e in s.events:
+				if e["k"] == "volley" and e["b"] == s.forms[0].orig[1]:
+					at.append(s.t)
+					most = maxi(most, e["count"])
+			s.events.clear()
+		shots[p.size()] = [at.size(), most, s.forms[2].n0 - s.forms[2].men(), s.forms[0].orig[1].order]
+	print("      залпів одного рукава, людей у залпі, убито всіма, лад: ", shots)
+	ok(shots[1][0] >= shots[0][0] * 3 and shots[0][1] >= shots[1][1] * 2, "контрмарш: залпи частіші, але менші")
+
+	# контрмарш справді міняє людей у першому ряду
+	var c = duel(_doc("tercio", ["countermarch"], 35.0), {"type": "landsknecht", "x": 0, "y": 35}, 0.0)
+	var first: int = c.forms[0].orig[1].uid[0]
+	while c.t < 30.0:
+		c.tick()
+	ok(c.forms[0].orig[1].uid[0] != first, "перший ряд відстрілявся й пішов назад")
+
+	# їжак і рукави — тільки в тих, кого вчили
+	var no = duel(_doc("tercio", []), {"type": "gendarmes", "x": 0, "y": 60}, 0.5)
+	ok(not no.forms[0].has_mode("hedgehog"), "без перка їжака нема")
+	ok(no.split_part(no.forms[0].orig[1]) == no.forms[0], "без перка рукава не відокремити")
+	ok(no.abilities(no.forms[0]).is_empty(), "без перків кнопок нема")
+	var yes = duel(_doc("tercio", ["hedgehog", "sleeves"]), {"type": "gendarmes", "x": 0, "y": 60}, 0.5)
+	yes.use_ability(yes.forms[0], "sleeves")
+	ok(yes.children(yes.forms[0]).size() == 2 and yes.children(yes.forms[0])[0].order == "move", "два рукави пішли вперед")
+	yes.use_ability(yes.forms[0], "sleeves")
+	ok(yes.forms[0].blocks.size() == 5, "і вернулись у стрій")
+	yes.use_ability(yes.forms[0], "hedgehog")
+	ok(yes.forms[0].mode == "hedgehog", "їжак за наказом")
+
+	# кіннота: сам стає їжаком, ветерани раніше за рекрутів
+	var when := {}
+	for xp in [0, 3]:
+		var h = duel(_doc("tercio", ["hedgehog"], 60.0, xp), {"type": "gendarmes", "x": 0, "y": 120}, 0.0)
+		h.forms[0].auto = true
+		h.order_attack(h.forms[2], h.forms[0], true)
+		while h.t < 40.0 and h.forms[0].mode != "hedgehog" and not h.forms[0].engaged:
+			h.tick()
+		when[xp] = h.t if h.forms[0].mode == "hedgehog" else 99.0
+	print("      їжак: рекрути на %.1f с, ветерани на %.1f с" % [when[0], when[3]])
+	ok(when[3] < when[0] - 1.0, "ветерани стають їжаком раніше за рекрутів")
+
+	# пропаща ватага
+	var w = duel(_doc("landsknecht", ["forlorn"]), {"type": "tercio", "x": 0, "y": 60}, 0.5)
+	w.use_ability(w.forms[0], "forlorn")
+	var g = w.children(w.forms[0])[0]
+	ok(g.order == "attack" and not w.can_rejoin(g), "ватага атакує й назад не вертається")
+	w.use_ability(w.forms[0], "forlorn")
+	ok(w.children(w.forms[0]).size() == 1, "вислати її можна лише раз")
+	while w.t < 30.0:
+		w.tick()
+	ok(g.kills > 0, "ватага дійшла й рубається (убито %d, лишилось %d)" % [g.kills, g.men()])
+
+
+## Увесь шлях гравця: меню → вишкіл → бій → кнопка перка → меню.
+func _muster() -> void:
+	D.picks = {}
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.get_node("%Menu").play.emit("doctrines", 0)
+	var mu = m.get_node("%Muster")
+	ok(mu.visible and m.view == null, "перед боєм відкрився вишкіл")
+	var cards: Array = mu.get_node("%Rows").get_child(0).get_child(0).get_child(2).get_children()
+	cards[1].pressed.emit()          # місця нема: нічого не міняється
+	ok(D.chosen("doctrines", 0, 0, Battle.BATTLES["doctrines"]["army0"][0]).size() == 3 and cards[1].disabled, "четвертий перк не взяти")
+	cards[0].pressed.emit()          # зняти мушкетерів
+	cards[1].pressed.emit()          # узяти «Під піками»
+	mu.get_node("%Go").pressed.emit()
+	await get_tree().process_frame
+	var f = m.view.sim.forms[0]
+	ok(not mu.visible and "shelter" in f.perks and not "muskets" in f.perks and f.orig[1].role == "shot", "бій почався з обраними перками")
+	ok(m.view.sim.forms[4].perks.size() == 2 or m.view.sim.forms[3].perks.size() == 2, "у ворога свої")
+	m.view.begin()
+	m.view.selected = [f]
+	m.view.changed.emit()
+	var ab: Array = m.get_node("%Hud").get_node("%Abils").get_children()
+	ok(ab.size() == 2 and ab[0].on, "дві кнопки активних перків, контрмарш увімкнено")
+	ab.filter(func(b): return b.id == "countermarch")[0].pressed.emit()
+	ok(not f.counter and not m.get_node("%Hud").get_node("%Abils").get_children().filter(func(b): return b.id == "countermarch")[0].on, "кнопка перемкнула вогонь на залп")
+	for i in 5:
+		await get_tree().process_frame
+	m.get_node("%Hud").again.emit()
+	await get_tree().process_frame
+	ok("shelter" in m.view.sim.forms[0].perks, "«Спочатку» лишає той самий вибір")
+	m.to_menu()
+	ok(m.get_node("%Menu").visible and not mu.visible, "повернення з бою в меню")
+	m.queue_free()
+	D.picks = {}

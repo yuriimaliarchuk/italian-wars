@@ -1,0 +1,81 @@
+extends Button
+## Кнопка перка: малюнок і назва. У бою — компактна, на екрані вишколу — картка з плюсом і ціною.
+
+const Style := preload("res://scripts/ui/style.gd")
+const KIND := {"passive": "уміють завжди", "toggle": "режим", "once": "разовий наказ"}
+const W := 236.0
+
+var id := ""
+var label := ""
+var key := ""
+var on := false
+var info := {}
+
+
+func setup(p: String, n: String, k: String) -> void:
+	id = p
+	label = n
+	key = k
+	focus_mode = Control.FOCUS_NONE
+	custom_minimum_size = Vector2(164, 46)
+
+
+func describe(q: Dictionary) -> void:
+	info = q
+	custom_minimum_size = Vector2(W, 176)
+
+
+func _draw() -> void:
+	var f := get_theme_font("font", "Label")
+	var a := 0.35 if disabled else 1.0
+	var ink := Color(Style.INK, a)
+	if on:
+		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color(Style.GOLD, 0.32))
+		draw_rect(Rect2(Vector2(2, 2), size - Vector2(4, 4)), Color(Style.GOLD, a), false, 3.0)
+	_icon(Vector2(24, 23), ink, a)
+	draw_string(f, Vector2(46, 28 if info.is_empty() else 22), label, HORIZONTAL_ALIGNMENT_LEFT, size.x - 50, 13 if info.is_empty() else 17, ink)
+	if key != "":
+		draw_string(f, Vector2(size.x - 13, size.y - 5), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(ink, ink.a * 0.8))
+	if info.is_empty():
+		return
+	draw_string(f, Vector2(46, 38), KIND[info["kind"]], HORIZONTAL_ALIGNMENT_LEFT, size.x - 50, 12, Color(ink, ink.a * 0.75))
+	var y := 64.0
+	for q in [["+ ", info["gain"], Style.GREEN.darkened(0.35)], ["− ", info["cost"], Style.RED]]:
+		var s: String = q[0] + str(q[1])
+		draw_multiline_string(f, Vector2(12, y), s, HORIZONTAL_ALIGNMENT_LEFT, size.x - 22, 13, -1, Color(q[2], a))
+		y += f.get_multiline_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, size.x - 22, 13).y + 6.0
+
+
+func _icon(c: Vector2, ink: Color, a: float) -> void:
+	var red := Color(Style.RED, a)
+	match id:
+		"muskets", "guns":       # дула: довге — мушкет, багато — більше аркебуз
+			for i in (1 if id == "muskets" else 3):
+				var y := 0.0 if id == "muskets" else i * 7.0 - 7.0
+				draw_line(c + Vector2(-13, y + 3), c + Vector2(6, y - 1), ink, 5.0 if id == "muskets" else 3.0, true)
+				draw_line(c + Vector2(9, y - 2), c + Vector2(15, y - 3), red, 2.5, true)
+		"shelter":               # стрілець під схрещеними піками
+			for s in [-1.0, 1.0]:
+				draw_line(c + Vector2(-13 * s, 10), c + Vector2(9 * s, -12), ink, 2.0, true)
+			draw_circle(c + Vector2(0, 8), 4.0, red)
+		"countermarch":          # ряд іде назад
+			for x in [-9.0, -2.0]:
+				for y in [-8.0, 0.0, 8.0]:
+					draw_circle(c + Vector2(x, y), 2.3, ink)
+			draw_arc(c + Vector2(5, 0), 8.0, -PI * 0.5, PI * 0.5, 14, red, 2.2, true)
+			draw_line(c + Vector2(5, 8), c + Vector2(9, 5), red, 2.2, true)
+			draw_line(c + Vector2(5, 8), c + Vector2(9, 12), red, 2.2, true)
+		"hedgehog":
+			draw_rect(Rect2(c - Vector2(6, 6), Vector2(12, 12)), ink, false, 4.0)
+			for i in 8:
+				var d := Vector2.from_angle(i * PI / 4.0)
+				draw_line(c + d * 9.0, c + d * 15.0, red, 2.0, true)
+		"sleeves", "forlorn":    # загони вперед від основи
+			draw_rect(Rect2(c + Vector2(-6, 3), Vector2(12, 9)), ink)
+			for x in ([-10.0, 10.0] if id == "sleeves" else [0.0]):
+				draw_line(c + Vector2(x, 2), c + Vector2(x, -11), red, 2.5, true)
+				for s in [-4.0, 4.0]:
+					draw_line(c + Vector2(x, -12), c + Vector2(x + s, -7), red, 2.5, true)
+		"doppel":                # довгий меч
+			draw_line(c + Vector2(-11, 11), c + Vector2(11, -11), ink, 3.5, true)
+			draw_line(c + Vector2(-9, 1), c + Vector2(-1, 9), red, 3.0, true)

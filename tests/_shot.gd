@@ -12,6 +12,9 @@ func _ready():
 		get_viewport().get_texture().get_image().save_png("/tmp/menu.png"); get_tree().quit(); return
 	var v = m.view
 	v.sim.ai_sides = [true, true]
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--pick="):          # --pick=2: вибрати загін за номером
+			v.selected = [v.sim.forms[int(a.trim_prefix("--pick="))]]
 	v.set_process(false)
 	if "--works" in OS.get_cmdline_user_args():
 		for f in v.my_forms():

@@ -1,8 +1,9 @@
-[gd_scene load_steps=4 format=3]
+[gd_scene load_steps=5 format=3]
 
 [ext_resource type="Script" path="res://scripts/main.gd" id="1"]
 [ext_resource type="PackedScene" path="res://scenes/menu.tscn" id="2"]
 [ext_resource type="PackedScene" path="res://scenes/hud.tscn" id="3"]
+[ext_resource type="PackedScene" path="res://scenes/muster.tscn" id="4"]
 
 [node name="Main" type="Node"]
 script = ExtResource("1")
@@ -13,4 +14,7 @@ script = ExtResource("1")
 unique_name_in_owner = true
 
 [node name="Menu" parent="Ui" instance=ExtResource("2")]
+unique_name_in_owner = true
+
+[node name="Muster" parent="Ui" instance=ExtResource("4")]
 unique_name_in_owner = true

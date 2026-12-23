@@ -7,11 +7,13 @@ signal again
 
 const Icon := preload("res://scripts/ui/icon_button.gd")
 const Card := preload("res://scripts/ui/card.gd")
+const Perk := preload("res://scripts/ui/perk_button.gd")
 const SPEEDS := [0.5, 1.0, 2.0, 4.0]
 
 var view
 var _cards: Array = []
 var _seen_log := 0
+var _abil_key := ""
 var _lines: Array = []
 var _bar_self := false           # повзунок рухаємо самі, а не гравець
 
@@ -135,7 +137,7 @@ func refresh() -> void:
 			names.append(str(view.sim.FORMS["_parts"][b.role]["name"]).to_lower())
 		fname.text = "%s: %s" % [f.name, ", ".join(names) if names.size() < 3 else "%d частини" % names.size()]
 	var i := 0
-	for m in (f.def["modes"] if not piece else {}):
+	for m in (f.menu_modes() if not piece else []):
 		var b := Icon.new()
 		b.kind = "mode"
 		b.form = f
@@ -155,6 +157,7 @@ func refresh() -> void:
 	if not piece:
 		fname.text += "  ·  " + str(f.md()["name"])
 	fname.tooltip_text = f.md()["desc"] if not piece else "Дай наказ — частина стане окремим загоном. Shift — додати ще."
+	_abilities(f if not piece else null)
 	%Fire.off = not f.fire
 	%Fire.tooltip_text = "Вогонь за готовністю: %s  [Y]" % ("так" if f.fire else "ні")
 	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter() or b.pistol)
@@ -182,6 +185,30 @@ func refresh() -> void:
 	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.works_left(view.player_side)]
 	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
 		b.queue_redraw()
+
+
+## Кнопки активних перків доктрини.
+func _abilities(f) -> void:
+	var list: Array = view.sim.abilities(f) if f != null else []
+	%Abils.visible = not list.is_empty()
+	_abil_key = _abil_state(f)
+	for c in %Abils.get_children():
+		%Abils.remove_child(c)
+		c.queue_free()
+	for i in list.size():
+		var a: Dictionary = list[i]
+		var b := Perk.new()
+		b.setup(a["id"], a["name"], "-="[i])
+		b.on = a["on"]
+		b.disabled = not a["can"]
+		b.tooltip_text = "%s  [%s]\n+ %s\n− %s%s" % [a["name"], "-="[i], a["gain"], a["cost"], "" if a["can"] else "\nЗараз не можна: %s" % a["why"]]
+		b.pressed.connect(func(): view.use_ability(i))
+		%Abils.add_child(b)
+
+
+## Самостійність теж перемикає режими: помітили зміну — оновлюємо кнопки.
+func _abil_state(f) -> String:
+	return "" if f == null else str(view.sim.abilities(f).map(func(a): return [a["id"], a["on"], a["can"]]))
 
 
 func _log_line(l: Dictionary) -> void:
@@ -252,6 +279,8 @@ func _process(_d: float) -> void:
 		_seen_log += 1
 	if panel.visible and (not view.selected.is_empty() or not view.parts.is_empty()):
 		var f = view.selected[0] if view.parts.is_empty() else view.parts[0].f
+		if view.parts.is_empty() and _abil_state(f) != _abil_key:
+			_abilities(f)
 		var am: int = f.ammo_left() if view.parts.is_empty() else (view.parts[0].ammo if view.parts[0].is_shooter() else -1)
 		%Stats.text = "дух %d · дисципліна %d · стрій %d%% · втома %d%s · рядів %s" % [maxf(0, f.morale), roundi(f.disc * 100.0), f.cohesion() * 100.0, f.fatigue, "" if am < 0 else " · набоїв %d" % am, str(f.ranks()) if not f.rigid() else "—"]
 

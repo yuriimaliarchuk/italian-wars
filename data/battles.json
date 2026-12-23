@@ -1,5 +1,23 @@
 {
 	"_як_це_працює": "side 0 — внизу поля, side 1 — вгорі. x — уздовж фронту, y — від середини поля до свого краю. stance: hold — стоїть, advance — наступає.",
+	"doctrines": {
+		"name": "Полігон доктрин",
+		"desc": "Дві терції проти двох загонів ландскнехтів. Перед боєм обираєш, чого навчені твої люди, і бачиш, як від цього міняється бій.",
+		"sides": ["Терції", "Ландскнехти"],
+		"hints": ["Ландскнехти сильніші в тиску пік. Виграй час вогнем, а кінноту зустрічай їжаком.", "Кожна хвилина під аркебузами коштує людей. Зближуйся швидко й дотисни масою."],
+		"hills": [{"x": -200, "y": -150, "r": 70, "h": 9}, {"x": 190, "y": 160, "r": 70, "h": 9}],
+		"forests": [{"x": 215, "y": -20, "r": 30}, {"x": -215, "y": 40, "r": 32}],
+		"army0": [
+			{"type": "tercio", "doctrine": "tercio", "perks": ["muskets", "countermarch", "sleeves"], "x": -48, "y": 95, "name": "Неаполітанці", "morale": 124, "stance": "advance", "xp": 2},
+			{"type": "tercio", "doctrine": "tercio", "perks": ["shelter", "countermarch", "hedgehog"], "x": 48, "y": 95, "name": "Сицилійці", "morale": 124, "stance": "advance", "xp": 1},
+			{"type": "gendarmes", "x": 140, "y": 120, "name": "Іспанська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1}
+		],
+		"army1": [
+			{"type": "landsknecht", "doctrine": "landsknecht", "perks": ["forlorn", "guns"], "x": -48, "y": 100, "name": "Фрундсберг", "stance": "advance", "xp": 2},
+			{"type": "landsknecht", "doctrine": "landsknecht", "perks": ["doppel", "hedgehog"], "x": 48, "y": 100, "name": "Шваби", "stance": "advance", "xp": 1},
+			{"type": "gendarmes", "x": -140, "y": 125, "stance": "advance", "xp": 1}
+		]
+	},
 	"cerignola": {
 		"spirit": [21, 0],
 		"name": "Чериньйола, 1503",

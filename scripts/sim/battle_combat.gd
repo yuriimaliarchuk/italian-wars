@@ -261,6 +261,7 @@ func strike_power(att, vict, sv: int) -> float:
 	if att.role == "pike":
 		m *= 0.25 + 0.75 * att.order
 	elif att.role in ["sword", "halberd"] and vict.role == "pike":
+		m *= att.edge
 		if vict.lock_t > float(B["LOCK_TIME"]) or vict.order < 0.45 or sv != 0:
 			m *= float(B["LOCK_BONUS"])    # пірнули під піки
 	elif att.is_shooter() and vict.role == "pike" and sv != 0:

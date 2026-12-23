@@ -109,8 +109,24 @@ var merged := false
 var eng_last := -99.0           # коли востаннє торкались ворога: мить без дотику — ще не вихід із бою
 var duty_t := -99.0
 var rested := false             # уже відходили віддихатись
+var doctrine := ""              # ключ у data/doctrines.json
+var perks = null                # обрані перки; null — загін без доктрини, уміє все, як у старих битвах
+var counter := false            # контрмарш увімкнено
+var counter_hand := false       # гравець перемкнув його сам
+var forlorn := false            # пропащу ватагу вже вислано
+var lost := false               # це вона: у стрій не вертається
 var losses := {}                # причина → скільки впало
 var kills := 0
+
+
+## Чи вчили цього загін. Без доктрини — вміють усе.
+func knows(p: String) -> bool:
+	return perks == null or p in perks
+
+
+## Шикування для кнопок і клавіш: ті, що їх вмикає перк, мають власну кнопку.
+func menu_modes() -> Array:
+	return def["modes"].keys().filter(func(m): return perks == null or not m in perks)
 
 
 ## Множник від дисципліни: 1 для звичайного вишколу 0,6. k — наскільки вона тут важить.

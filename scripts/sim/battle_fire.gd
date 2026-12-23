@@ -6,6 +6,16 @@ func _range(b) -> float:
 	return r if b.role == "cav" else r * clampf(1.0 + height(b.c) * 0.012, 1.0, 1.15)       # з висоти б'ють далі
 
 
+## Де ставати до стрільби. Поруч із мушкетами стоять аркебузи: спиняємось там, де дістануть і вони.
+func _stand_range(b) -> float:
+	var r := _range(b)
+	if b.f.perks != null:
+		for x in b.f.blocks:
+			if x.role in ["shot", "musket"] and x.n > 0 and x.ammo > 0:
+				r = minf(r, _range(x))
+	return r
+
+
 func _range_flat(b) -> float:
 	match b.role:
 		"shot": return float(B["RANGE_SHOT"])
@@ -202,6 +212,9 @@ func _shoot(b, dt: float) -> void:
 	if b.react != "" and not (b.react in ["shelter", "post"] and b.drift.length() < 0.5):
 		b.fire_t = maxf(b.fire_t, 0.6)    # меч у руці або ще біжить в укриття
 		return
+	if f.perks != null and b.react == "shelter" and b.foe != null and "blocks" in b.foe:
+		b.fire_t = maxf(b.fire_t, 0.6)    # сховались від кінноти: під піками не до стрільби
+		return
 	var how: String = f.md()["fire"]
 	# у шикуванні «без вогню» стрільці однаково б'ють, якщо видно ворога: чи не заступають свої, вирішує can_hit
 	if how == "hold" and b.role in ["shot", "musket"]:
@@ -249,7 +262,10 @@ func _shoot(b, dt: float) -> void:
 		if f.salvos % 4 == 1:
 			say(f.side, "%s: сальва!" % f.name)
 		return
-	var rk := maxi(1, ceili(float(b.n) / b.cols))
+	var rk: int = b.rank_count()
+	if not b.pistol and f.perks != null:
+		_drilled(b, tg, rk)
+		return
 	if not b.pistol:
 		# вогонь рядами з місця: черга ряду настає раз на перезарядку, а стріляють лише ті, хто дістає
 		var r: int = b.turn % rk
@@ -270,6 +286,40 @@ func _shoot(b, dt: float) -> void:
 	if int(b.get_meta("ranks_fired")) >= rk:
 		b.set_meta("ranks_fired", 0)
 		_spend(b)
+
+
+const VOLLEY_RANKS := 3        # без контрмаршу стріляють лише перші ряди, і всі разом
+const COUNTER_LOAD := 1.3      # на ходу заряджають довше
+
+
+func _reload_foot(b) -> float:
+	var f = b.f
+	return float(B["RELOAD_MUSKET"] if b.role == "musket" else B["RELOAD_SHOT"]) * b.load_k * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+
+
+## Вогонь загонів із доктриною. Контрмарш: перший ряд стріляє і йде назад між шеренгами. Без нього — залп трьох рядів і довга тиша.
+func _drilled(b, tg, rk: int) -> void:
+	var f = b.f
+	var rows := 1 if f.counter else mini(VOLLEY_RANKS, rk)
+	var men := _ready_men(b, tg, 0, rows * b.cols)
+	if men.is_empty():
+		b.fire_t = 0.5
+		return
+	for e in men:
+		_volley(b, e, men[e], _edge(b, e), 1.0 if f.counter else 1.3)
+	b.spent += float(rows) / rk
+	if b.spent >= 0.999:
+		b.spent -= 1.0
+		_spend(b)
+	if f.counter:
+		b.fire_t = _reload_foot(b) * COUNTER_LOAD / rk
+		b.rot_t = t
+		if nat == null:
+			b.countermarch()
+		else:
+			b.turn_back = true          # номери бійців ще потрібні залпові: ряд рушить, коли він відгримить
+	else:
+		b.fire_t = _reload_foot(b)
 
 
 ## Спершу розвернутись до цілі, потім стріляти.
@@ -340,6 +390,13 @@ func _fire_queue() -> void:
 		var q: Array = _queue.pop_front()
 		if q[0].n > 0 and q[1].n > 0 and q[0].f.active():
 			_bullets(q[0], q[1], q[2], q[3])
+	for f in forms:
+		if not f.counter:
+			continue
+		for b in f.blocks:
+			if b.turn_back and not _queue.any(func(q): return q[0] == b):
+				b.turn_back = false
+				b.countermarch()
 
 
 ## Кожен стрілець пускає справжню кулю. Влучність — це розкид: віддаль, глибина строю, пагорб, ліс і свої на шляху

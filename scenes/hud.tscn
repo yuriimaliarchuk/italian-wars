@@ -229,6 +229,12 @@ custom_minimum_size = Vector2(112, 112)
 clip_contents = true
 script = ExtResource("diagram")
 
+[node name="Abils" type="VBoxContainer" parent="Bottom/Row/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 6
+alignment = 1
+
 [node name="V" type="VBoxContainer" parent="Bottom/Row/Panel"]
 layout_mode = 2
 custom_minimum_size = Vector2(292, 0)
@@ -469,7 +475,7 @@ text = "[b]Миша[/b]
 Гармати стоять: права по ворогу вказує ціль, а везуть їх, лише коли вибрано самі гармати.
 [b]Накази[/b]
 R — хода чи біг · F — у рукопашну · Backspace — стій · H — тримати місце · Y — вогонь · T — перестрілка · I — ініціатива частин
-U — самостійність: загін сам відповідає на загрозу
+U — самостійність: загін сам відповідає на загрозу · - = — активні перки доктрини
 J — поволі відступати, не перестаючи битись · O — укриття (лише на розстановці)
 B — роз'єднати · M — злити поріділі загони · Z X C V — шикування · [lb] [rb] — глибше, ширше · L ; — повернути · ' / — крок уперед, назад
 [b]Вибір і час[/b]

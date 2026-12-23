@@ -81,7 +81,7 @@ func _prepare(b) -> void:
 	b.j_lane = 0
 	b.j_flee = f.evading or b.react == "shelter"
 	if b.aim != Vector2.ZERO and t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
-		b.j_lane = 2 if f.is_cav() else 0
+		b.j_lane = 2 if f.is_cav() else (1 if f.counter else 0)
 	b.j_rocks = false
 	for h: Vector3 in sh.rocks:
 		if b.c.distance_to(Vector2(h.x, h.y)) < b.hw + b.hd + h.z + (60.0 if f.routed or f.engaged else 8.0):

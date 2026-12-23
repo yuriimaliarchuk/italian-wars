@@ -4,6 +4,7 @@ extends RefCounted
 
 const U := preload("res://scripts/data_util.gd")
 const Formation := preload("res://scripts/sim/formation.gd")
+const Doctrine := preload("res://scripts/sim/doctrine.gd")
 const HALF := 300.0             # поле 600×600 м, центр у нулі
 const CELL := 10.0              # клітинка диму
 const GN := 60
@@ -54,6 +55,7 @@ static func load_data() -> void:
 	B = U.flatten(U.load_json("res://data/balance.json"))
 	FORMS = U.load_json("res://data/formations.json")
 	BATTLES = U.load_json("res://data/battles.json")
+	Doctrine.load_data()
 
 
 func setup(k: String) -> void:
@@ -68,14 +70,21 @@ func setup(k: String) -> void:
 		var d: Dictionary = spec["ditch"]
 		ditch = [Vector2(d["ax"], d["ay"]), Vector2(d["bx"], d["by"]), float(d["w"])]
 	for s in 2:
-		for a in spec["army%d" % s]:
+		for i in spec["army%d" % s].size():
+			var a: Dictionary = spec["army%d" % s][i]
 			var f := Formation.new()
-			f.setup(forms.size(), s, a, FORMS[a["type"]])
+			if a.has("doctrine"):
+				f.doctrine = a["doctrine"]
+				f.perks = Doctrine.chosen(k, s, i, a)
+				f.counter = "countermarch" in f.perks
+			f.setup(forms.size(), s, a, FORMS[a["type"]] if f.perks == null else Doctrine.apply(FORMS[a["type"]], f.doctrine, f.perks))
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
 			f.morale = f.morale0
 			for b in f.blocks:
 				b.ammo = int(B["PISTOL_SHOTS"]) if b.pistol else int(B["BALLS"] if b.role in ["gun", "lightgun"] else B["SHOTS"])
 				b.ammo0 = b.ammo
+				if f.perks != null:
+					Doctrine.train(b, f.doctrine, f.perks)
 				if b.role == "pike":
 					b.style = FORMS["_pikes"][str(a.get("pikes", FORMS[a["type"]].get("pikes", "spanish")))]
 					b.j_reach = float(b.style["reach"])

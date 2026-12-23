@@ -54,6 +54,12 @@ var slot_dep := PackedFloat32Array()     # котрий він від краю (
 var buf := PackedFloat32Array()
 var _slots_n := 0
 var turn := 0              # котрий ряд стріляє наступним
+var load_k := 1.0          # перезарядка від перків: більше — довше
+var edge := 1.0            # удар по піках від перків
+var spent := 0.0           # яку частку набою вже вистріляно (стріляють не всі ряди)
+var rot_t := -99.0         # коли востаннє мінялись рядами
+var turn_back := false     # ряд відстрілявся, зараз піде назад
+var was_hit := false       # на минулій думці вже рубались
 var shot_any := false      # чи хтось стріляв за це коло
 var seen: Array = []       # ворожі частини, до яких дістає хоч хтось
 var placed := false        # уже на полі: перешиковуючись, люди йдуть, а не з'являються
@@ -161,6 +167,10 @@ func cav_role() -> bool:
 
 func is_shooter() -> bool:
 	return role in ["shot", "musket", "gun", "lightgun"]
+
+
+func rank_count() -> int:
+	return maxi(1, ceili(float(n) / cols))
 
 
 func set_layout(d: Dictionary, w := 1.0) -> void:

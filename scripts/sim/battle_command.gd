@@ -30,7 +30,7 @@ func _ai_split(f, foe) -> void:
 	if want == 0 or f.engaged:
 		return
 	# у обхід ідуть задні рукави: передні лишаються прикривати піки
-	var back: Array = f.blocks.filter(func(b): return b.role in ["shot", "musket"] and b.ammo > 0 and b.n > b.n0 / 2)
+	var back: Array = f.blocks.filter(func(b): return b.role in ["shot", "musket"] and may_split(b) and b.ammo > 0 and b.n > b.n0 / 2)
 	if back.size() < 2:
 		return
 	back.sort_custom(func(a, b): return a.off.y < b.off.y)
@@ -72,7 +72,7 @@ func _stray_shooters(f, r: float):
 ## Розум відокремленого загону.
 func _ai_part(f) -> void:
 	f.ai_wait += AI_STEP
-	var home_ok: bool = f.parent != null and f.parent.active()
+	var home_ok: bool = f.parent != null and not f.lost and f.parent.active()
 	var foe = f.target if f.target != null and f.target.active() else null
 	if f.job != "home":
 		var scared: bool = f.morale < f.morale0 * 0.4 or f.men() < f.n0 * 0.45

@@ -30,6 +30,11 @@ func _auto_cav(_f) -> bool:
 	return false
 
 
+## Наскільки пильний загін (battle_doctrine.gd).
+func _alert(_f) -> float:
+	return 1.0
+
+
 ## Хто загрожує: найближчий ворог потрібного роду, що йде на нас. far — з якої відстані (від краю до краю) зважати.
 func _threat(f, cav: bool, far: float):
 	var best = null
@@ -52,7 +57,7 @@ func _auto_mode(f) -> void:
 		f.auto_prev = ""          # гравець перешикував сам — так і лишаємо
 	if f.core_role() != "pike" or f.blocks.size() < 2:
 		return
-	var k := 1.35 if f.auto_prev != "" else 1.0
+	var k: float = (1.35 if f.auto_prev != "" else 1.0) * _alert(f)
 	var busy: bool = f.order in ["move", "attack"]
 	var m := ""
 	var why := ""

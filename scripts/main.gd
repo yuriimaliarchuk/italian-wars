@@ -8,7 +8,10 @@ var _side := 0
 
 
 func _ready() -> void:
-	%Menu.play.connect(start)
+	%Menu.play.connect(choose)
+	%Muster.go.connect(start)
+	%Muster.back.connect(to_menu)
+	%Muster.hide()
 	%Hud.menu.connect(to_menu)
 	%Hud.again.connect(func(): start(_key, _side))
 	%Hud.hide()
@@ -18,8 +21,18 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if args.has("weather"):
 		View.Battle.weather_pick = args["weather"]
-	if args.has("battle"):
+	if args.has("muster"):
+		choose(args["battle"], int(args.get("side", "0")))
+	elif args.has("battle"):
 		start(args["battle"], int(args.get("side", "0")))
+
+
+## Якщо в битві є загони з доктринами, спершу обирають перки.
+func choose(key: String, side: int) -> void:
+	if %Muster.open(key, side):
+		%Menu.hide()
+	else:
+		start(key, side)
 
 
 func start(key: String, side: int) -> void:
@@ -31,6 +44,7 @@ func start(key: String, side: int) -> void:
 	move_child(view, 0)
 	view.start(key, side)
 	%Menu.hide()
+	%Muster.hide()
 	%Hud.show()
 	view.deploy()
 	%Hud.bind(view)
@@ -39,6 +53,7 @@ func start(key: String, side: int) -> void:
 func to_menu() -> void:
 	_clear()
 	%Hud.hide()
+	%Muster.hide()
 	%Menu.show()
 
 

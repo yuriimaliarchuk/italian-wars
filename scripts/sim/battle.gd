@@ -284,7 +284,8 @@ func _fire_stop(f, d: float) -> float:
 	var k: float = 0.72 if f.md()["fire"] == "salvo" else f.want_range
 	var gap := _edge(b, tg)
 	var see: bool = _clear(b, tg)
-	f.in_place = gap < _range(b) * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0
+	var rng := _stand_range(b)
+	f.in_place = gap < rng * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0
 	return INF if f.in_place else d - 1.0
 
 
