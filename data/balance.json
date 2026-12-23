@@ -9,8 +9,8 @@
 		"_пояснення": "швидкість кроку, множник бігу, поворот формації (радіан за секунду), крок у рові"
 	},
 	"Стрій": {
-		"SLOP": 0.7, "BREAK_DEV": 3.4, "SHAKE_DECAY": 0.09, "RUN_SHAKE": 0.13,
-		"_пояснення": "Стрій рахується зі справжніх бійців: SLOP — відхилення від свого місця, яке ще не шкодить; BREAK_DEV — відхилення, за якого ладу вже нема; SHAKE_DECAY — як швидко минає струс від ударів; RUN_SHAKE — як біг розхитує піки"
+		"SLOP": 0.7, "BREAK_DEV": 3.4, "SHAKE_DECAY": 0.09, "RUN_SHAKE": 0.13, "ROUT_SHAKE": 0.10,
+		"_пояснення": "Стрій рахується зі справжніх бійців: SLOP — відхилення від свого місця, яке ще не шкодить; BREAK_DEV — відхилення, за якого ладу вже нема; SHAKE_DECAY — як швидко минає струс від ударів; RUN_SHAKE — як біг розхитує піки; ROUT_SHAKE — як розхитують резерв свої утікачі, що біжать крізь нього"
 	},
 	"Рукопашна": {
 		"KILL": 0.036, "FINISH": 0.45, "PRESS_MIN": 5.0, "PRESS_MAX": 9.0, "LULL_MIN": 2.5, "LULL_MAX": 4.5, "FLANK": 1.8, "REAR": 2.4, "BREAK_SPEED": 0.35, "BREAK_FEAR": 1.5, "BREAK_SHAKE": 0.12, "PUSH_SPEED": 0.5, "GIVE_ORDER": 0.4, "PUSH_SHAKE": 0.6, "DEPTH_MAX": 22, "LOCK_TIME": 5.0, "LOCK_BONUS": 1.3, "CHARGE_TIME": 4.0, "GALLOP": 95.0, "GALLOP_RUN": 2.4, "SINK": 5.0, "CHARGE_MULT": 3.0, "JOIN_TIME": 5.0, "SPLIT_WAIT": 45.0, "SHELTER": 10.0, "SWORD_FLANK": 3.0, "SIDE_SHAKE": 0.045,

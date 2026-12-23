@@ -37,6 +37,8 @@ func _men_step() -> void:
 	for s in get("staff"):
 		if s.n > 0:
 			jobs.append(s)
+	if nat != null:
+		_crowds(jobs)
 	for b in jobs:
 		_prepare(b)
 	if nat != null:
@@ -54,6 +56,60 @@ func _men_step() -> void:
 			b.run_job()
 	_pair_up()
 	_apply_hits()
+
+
+## Де тісно й треба розминатись: хто перебігає врозсип, хто тікає, хто йде крізь своїх — і ті, крізь кого йдуть.
+## Рівний стрій на марші сюди не потрапляє: у кожного є місце, і рахувати нема чого.
+func _crowds(jobs: Array) -> void:
+	if sh.tick % 4 != 0:
+		return
+	for b in jobs:
+		b.j_crowd = false
+	var hot: Array = []
+	for f in forms:
+		if f.gone:
+			continue
+		var stir: bool = f.routed or f.order in ["move", "attack"] and f.moved > 0.0 and not f.engaged
+		for b in f.blocks:
+			if b.n > 0 and b.loose:
+				for x in f.blocks:
+					x.j_crowd = true
+				stir = true
+				break
+		if stir:
+			hot.append(f)
+	for f in hot:
+		for o in forms:
+			if o == f or o.gone or o.side != f.side and not f.routed:
+				continue
+			if not f.routed and f.c.distance_squared_to(o.c) > (f.radius + o.radius + 4.0) * (f.radius + o.radius + 4.0):
+				continue
+			for x in f.blocks:
+				if x.n == 0:
+					continue
+				for y in o.blocks:
+					if y.n == 0 or x.j_crowd and y.j_crowd and not f.routed:
+						continue
+					# в утікачів рівного прямокутника нема: міряємо з запасом
+					if x.c.distance_to(y.c) < y.hw + y.hd + x.hw + 14.0 if f.routed else not overlap(x, y, 2.5).is_empty():
+						x.j_crowd = true
+						y.j_crowd = true
+						if f.routed and not o.routed and o.side == f.side:
+							_run_over(x, y)
+	for s in get("staff"):
+		s.j_crowd = s.host.j_crowd
+
+
+## Утікачі біжать крізь своїх: що більше їх у строю, то дужче він розхитується. Тому резерв не ставлять просто за спиною.
+func _run_over(x, y) -> void:
+	var rt := Vector2(-y.face.y, y.face.x)
+	var k := 0
+	for i in range(0, x.n, 3):
+		var d: Vector2 = x.pos[i] - y.c
+		if absf(d.dot(rt)) < y.hw + 0.6 and absf(d.dot(y.face)) < y.hd + 0.6:
+			k += 3
+	if k > 0:
+		y.shake = minf(0.6, y.shake + float(B["ROUT_SHAKE"]) * float(k) / maxf(30.0, y.n) / y.f.drill(1.2))
 
 
 ## Усе, що потоку треба знати про формацію, — у типізовані поля частини: до самої формації він не звертається.

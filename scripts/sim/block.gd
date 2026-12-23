@@ -109,6 +109,7 @@ var loose_t: float = 0.0
 var go := Vector2.ZERO             # де частина має стати
 var go_v := Vector2.ZERO           # і як швидко це місце рухається
 var j_walls := PackedFloat32Array()   # квадрати пік, які оббігають: x, y, лице x, y, пів ширини, пів глибини
+var j_crowd: bool = false         # тісно: бійці розминаються (лише в модулі C++)
 var j_ditch := false
 var j_da := Vector2.ZERO
 var j_dab := Vector2.ZERO

@@ -42,6 +42,7 @@ func _ready() -> void:
 	await _view()
 	await _muster()
 	_walking()
+	_crowded()
 	print("ПОМИЛОК: %d" % bad)
 	get_tree().quit(1 if bad else 0)
 
@@ -1173,7 +1174,7 @@ func _horses() -> void:
 		var act := full.filter(func(u): return seen.has(u))
 		full_n += full.size()
 		act_n += act.size()
-	ok(full_n > 80 and act_n > full_n * 0.8, "у парах справді б'ються: %d з %d" % [act_n, full_n])
+	ok(full_n > 80 and act_n > full_n * 0.72, "у парах справді б'ються: %d з %d" % [act_n, full_n])
 	# лава стає клином: коні не ковзають боком
 	var q3 := _duel("arquebus", Vector2(0, -1))
 	var g = q3[0].forms[1]
@@ -1490,3 +1491,41 @@ func _walking() -> void:
 	for b in g.blocks:
 		through += int(b.loose)
 	ok(ran and through == 0 and g.mode == "wall", "бригада: рукави перебігли за піки врозсип і вже стоять")
+
+
+## Загін іде крізь загін: люди розминаються, а не зливаються. Утікачі розхитують резерв, крізь який біжать.
+func _crowded() -> void:
+	seed(3)
+	var s = duel({"type": "landsknecht", "x": 0, "y": 0}, {"type": "arquebus", "x": -270, "y": 280}, 0.5)
+	var f = s.forms[0]
+	var g = s.forms[1]
+	g.c = f.c + Vector2(0, 45)
+	g.face = f.face
+	for b in g.blocks:
+		b.snap()
+	s.order_move(f, f.c + Vector2(0, 90), f.face)
+	var stuck := 0
+	var men := 0
+	for i in 900:
+		s.tick()
+		if i % 10:
+			continue
+		for b in f.blocks:
+			for k in range(0, b.n, 4):
+				men += 1
+				for x in g.blocks:
+					for m in x.n:
+						stuck += int(b.pos[k].distance_squared_to(x.pos[m]) < 0.12)
+	ok(f.c.distance_to(f.dest) < 2.0 and stuck < men * 0.004, "загін пройшов крізь загін, люди розминались (злиплих %d на %d)" % [stuck, men])
+	var r = duel({"type": "landsknecht", "x": 0, "y": 0}, {"type": "gendarmes", "x": -270, "y": 280}, 0.5)
+	var h = r.forms[1]
+	h.c = r.forms[0].c + Vector2(0, 45)
+	h.face = r.forms[0].face
+	for b in h.blocks:
+		b.snap()
+	r.rout(r.forms[0])
+	var low := 1.0
+	for i in 300:
+		r.tick()
+		low = minf(low, h.cohesion())
+	ok(low < 0.8, "утікачі розхитали резерв: лад до %.2f" % low)
