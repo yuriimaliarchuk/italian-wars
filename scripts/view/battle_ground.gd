@@ -52,7 +52,7 @@ func hide_zone() -> void:
 		_zone = null
 
 
-## Сектор вогню: куди й на скільки дістає вибрана формація. Окремий загін розвертається сам, тож у нього — коло.
+## Сектор вогню: куди й на скільки дістає вибрана формація. Рейтари розвертаються самі, тож у них — коло.
 func show_arcs(list: Array) -> void:
 	if _arcs == null:
 		_arcs = MeshInstance3D.new()
@@ -73,8 +73,8 @@ func show_arcs(list: Array) -> void:
 		if not any:
 			_arc_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
 			any = true
-		var round: bool = f.blocks.size() == 1
-		var half := PI if round else 0.985
+		var round: bool = f.is_cav() or f.is_guns()
+		var half := PI if round else 0.873
 		var w: float = 0.0 if round else f.width(f.shape()) / 2.0
 		var out: float = rng + f.blocks[0].hd
 		var a0: float = f.face.angle()
@@ -105,4 +105,4 @@ func _frame_ground(delta: float, list: Array) -> void:
 	_arc_t -= delta
 	if _arc_t <= 0.0:
 		_arc_t = 0.1
-		show_arcs(list.filter(func(f): return not f.engaged).slice(0, 5))
+		show_arcs(list.filter(func(f): return not f.engaged).slice(0, 12))

@@ -62,7 +62,7 @@ func _prepare(b) -> void:
 	b.j_lane = 0
 	b.j_flee = f.evading or b.react == "shelter"
 	if b.aim != Vector2.ZERO and t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
-		b.j_lane = 2 if f.is_cav() else 1
+		b.j_lane = 2 if f.is_cav() else 0
 	b.j_ditch = not ditch.is_empty() and not f.routed and seg_dist(b.c, ditch[0], ditch[1]) < b.hw + b.hd + 12.0
 	if b.j_ditch:
 		b.j_da = ditch[0]

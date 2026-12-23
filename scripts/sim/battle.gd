@@ -67,6 +67,7 @@ func _move(f, dt: float) -> void:
 		"attack":
 			if f.target != null:
 				goal = f.target.c if f.tpart == null else f.tpart.c
+				var want: Vector2 = goal
 				look = (goal - f.c).normalized()
 				if f.close_in and f.blocks.size() > 1:
 					# на ціль рівняється основа (піки), а не середина формації
@@ -75,6 +76,12 @@ func _move(f, dt: float) -> void:
 				if not f.close_in and f.has_shot() and not f.is_cav():
 					# стрільці стають, щойно дістають; поки ворог у зоні — ні кроку
 					stop = _fire_stop(f, (goal - f.c).length())
+					if f.in_place:
+						# стоять, як поставлено; довертаються, лише коли ціль вийшла із сектора
+						var off := absf(f.face.angle_to(want - f.c))
+						f.turning = off > (0.12 if f.turning else 0.75)
+						if not f.turning:
+							look = f.face
 				if f.caracoles() and not f.close_in:
 					var q = f.tpart if f.tpart != null else f.target.blocks[0]
 					var u: Vector2 = (f.c - q.c).normalized()
@@ -131,6 +138,9 @@ func _move(f, dt: float) -> void:
 		f.moved = maxf(0.0, f.moved - dt * 2.0)
 		if f.order == "move":
 			f.order = "idle"
+			if not f.path.is_empty():
+				var nx: Array = f.path.pop_front()
+				order_move(f, nx[0], nx[1], nx[2])
 		if look == Vector2.ZERO:
 			look = f.dest_face
 		if look != Vector2.ZERO and not (f.engaged and f.order == "hold"):
@@ -157,7 +167,7 @@ func _move(f, dt: float) -> void:
 			if b.aim != Vector2.ZERO:
 				if walking or t - b.last_fire > 14.0 and t - b.target_t > 1.5:
 					b.aim = Vector2.ZERO
-				elif f.blocks.size() == 1:
+				elif f.blocks.size() == 1 and (b.pistol or ai_sides[f.side]):
 					# окремий загін тримає шеренгу, доки ціль у секторі; людина цілиться сама (block)
 					look2 = b.face
 					if absf(b.face.angle_to(b.aim)) > 0.6:
@@ -335,6 +345,7 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 		return
 	f.order = "attack"
 	f.in_place = false
+	f.path = []
 	f.want_range = 0.85
 	f.target = foe
 	f.evading = false
@@ -349,9 +360,23 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 			f.tpart = part
 
 
+## «Стій»: скасувати наказ, лишитись у тому ж строю й напрямі.
+func order_halt(f) -> void:
+	if f.active():
+		f.order = "idle"
+		f.path = []
+		f.evading = false
+		f.dest = f.c
+		f.dest_face = Vector2.ZERO
+		f.target = null
+		widen_back(f)
+		f.run = false
+
+
 func order_hold(f) -> void:
 	if f.active():
 		f.order = "hold"
+		f.path = []
 		f.evading = false
 		f.dest = f.c
 		f.dest_face = f.face

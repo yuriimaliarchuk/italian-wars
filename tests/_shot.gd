@@ -77,6 +77,7 @@ func _ready():
 			v._process(0.0)
 			print("hover ", v.hover.id if v.hover != null else "нема", " чекали ", tf.blocks[3].id)
 		m.get_node("%Hud").visible = not "--noui" in OS.get_cmdline_user_args()
+		m.get_node("%Hud").get_node("%Help").visible = "--helpwin" in OS.get_cmdline_user_args()
 		if v.sim.done: m.get_node("%Hud")._show_result()
 		for i in 12: v._frame_units(0.5); await get_tree().process_frame
 		await RenderingServer.frame_post_draw

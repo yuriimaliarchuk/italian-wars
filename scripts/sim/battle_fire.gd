@@ -13,6 +13,8 @@ func _range(b) -> float:
 
 ## Найкраща видима ціль: ближчі — перші; гармати люблять глибокий стрій. Крізь своїх не стріляємо.
 func find_target(b):
+	if b.role in ["shot", "musket"]:
+		return _find_foot(b)
 	var best = null
 	var bs := INF
 	var rng := _range(b)
@@ -48,6 +50,69 @@ func find_target(b):
 				best = e
 	b.target = best
 	return best
+
+
+## Стрільці стоять, як поставлено: ціль — та частина, до якої дістає хоч хтось із шеренги.
+func _find_foot(b):
+	b.seen = []
+	var best = null
+	var bs := INF
+	var rng := _range(b)
+	var rt := Vector2(-b.face.y, b.face.x)
+	for o in forms:
+		if o.side == b.f.side or not o.active() or b.c.distance_to(o.c) > rng + o.radius + b.hw + b.hd:
+			continue
+		for e in o.blocks:
+			if e.n == 0:
+				continue
+			var ok := false
+			for k in [0.0, -0.5, 0.5, -0.95, 0.95]:
+				if can_hit(b, b.c + rt * b.hw * k + b.face * b.hd, e, rng):
+					ok = true
+					break
+			if not ok:
+				continue
+			b.seen.append(e)
+			var s := _edge(b, e)
+			if o == b.f.target:
+				s -= 25.0
+			if e == b.f.tpart:
+				s -= 60.0
+			if e == b.target:
+				s -= 18.0            # не кидатись щоразу на іншого
+			if s < bs:
+				bs = s
+				best = e
+	b.target = best
+	return best
+
+
+const FIRE_ARC := 0.643        # косинус 50°: далі вбік боєць із шеренги не стріляє
+
+## Чи дістає боєць, що стоїть у точці p, до частини e: дальність, сектор, і щоб своїх не було на лінії.
+func can_hit(b, p: Vector2, e, rng: float) -> bool:
+	var d: Vector2 = p - e.c
+	var rt := Vector2(-e.face.y, e.face.x)
+	var q: Vector2 = e.c + rt * clampf(d.dot(rt), -e.hw, e.hw) + e.face * clampf(d.dot(e.face), -e.hd, e.hd)
+	var v := q - p
+	var l := v.length()
+	if l > rng or l < float(B["MIN_RANGE"]) or v.dot(b.face) < l * FIRE_ARC:
+		return false
+	return _clear_line(b, p, q)
+
+
+## Хто з бійців from…to-1 може стріляти: {частина ворога: [номери]}. Спершу по цілі загону, інакше — по кому дістає.
+func _ready_men(b, tg, from: int, to: int) -> Dictionary:
+	var out := {}
+	var rng := _range(b)
+	for i in range(from, mini(to, b.n)):
+		for e in [tg] + b.seen:
+			if e.n > 0 and can_hit(b, b.pos[i], e, rng):
+				if not out.has(e):
+					out[e] = []
+				out[e].append(i)
+				break
+	return out
 
 
 ## Чи є куди стріляти: досить, щоб вільною була пряма бодай до однієї третини ворожого строю.
@@ -111,10 +176,16 @@ func _shoot(b, dt: float) -> void:
 	var musket: bool = b.role == "musket"
 	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * (1.0 + f.fatigue * 0.004)
 	if how == "salvo":
-		if d > _range(b) * 0.78:
+		# сальву бережуть, доки в зоні не буде бодай половина загону
+		var men := _ready_men(b, tg, 0, b.n)
+		var cnt := 0
+		for e in men:
+			cnt += men[e].size()
+		if cnt * 2 < b.n or d > _range(b) * 0.85:
 			b.fire_t = 0.4
 			return
-		_volley(b, tg, b.n, d, float(B["SALVO_FEAR"]))
+		for e in men:
+			_volley(b, e, men[e], _edge(b, e), float(B["SALVO_FEAR"]))
 		_spend(b)
 		b.fire_t = reload
 		f.salvos += 1
@@ -122,7 +193,20 @@ func _shoot(b, dt: float) -> void:
 			say(f.side, "%s: сальва!" % f.name)
 		return
 	var rk := maxi(1, ceili(float(b.n) / b.cols))
-	_volley(b, tg, mini(b.cols, b.n), d, 1.0)
+	if not b.pistol:
+		# вогонь рядами з місця: черга ряду настає раз на перезарядку, а стріляють лише ті, хто дістає
+		var r: int = b.turn % rk
+		var men := _ready_men(b, tg, r * b.cols, (r + 1) * b.cols)
+		for e in men:
+			_volley(b, e, men[e], _edge(b, e), 1.0)
+			b.shot_any = true
+		b.turn = (r + 1) % rk
+		b.fire_t = reload / rk
+		if b.turn == 0 and b.shot_any:
+			b.shot_any = false
+			_spend(b)
+		return
+	_volley(b, tg, range(mini(b.cols, b.n)), d, 1.0)
 	b.countermarch()
 	b.fire_t = reload / rk
 	b.set_meta("ranks_fired", int(b.get_meta("ranks_fired", 0)) + 1)
@@ -135,6 +219,8 @@ func _shoot(b, dt: float) -> void:
 func _turned(b, tg) -> bool:
 	b.aim = (tg.c - b.c).normalized()
 	b.target_t = t
+	if b.role in ["shot", "musket"]:
+		return true          # хто не дістає зі свого місця, той мовчить
 	var room := 1.05 if b.f.blocks.size() > 1 else 0.65
 	if absf(b.face.angle_to(b.aim)) < room:
 		return true
@@ -146,7 +232,8 @@ func _edge(b, tg) -> float:
 	return maxf(1.0, b.c.distance_to(tg.c) - minf(tg.hw, tg.hd) - b.hd)
 
 
-func _volley(b, tg, shooters: int, d: float, fear: float) -> void:
+func _volley(b, tg, who: Array, d: float, fear: float) -> void:
+	var shooters := who.size()
 	var musket: bool = b.role == "musket"
 	var rng := _range(b)
 	var acc: float = float(B["ACC_PISTOL"] if b.pistol else (B["ACC_MUSKET"] if musket else B["ACC_SHOT"])) * maxf(0.12, 1.0 - 0.9 * d / rng)
@@ -162,13 +249,13 @@ func _volley(b, tg, shooters: int, d: float, fear: float) -> void:
 	if side_hit(tg, b) != "front":
 		acc *= 1.4
 	var dir: Vector2 = (tg.c - b.c).normalized()
-	events.append({"k": "volley", "b": b, "count": shooters, "dir": dir, "salvo": fear > 1.5})
+	events.append({"k": "volley", "b": b, "count": shooters, "who": who, "dir": dir, "salvo": fear > 1.5})
 	b.last_fire = t
 	for i in 3:
 		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
 		add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
 	if nat != null:
-		_bullets(b, tg, shooters, fear)
+		_bullets(b, tg, who, fear)
 		return
 	var hits := 0
 	for i in shooters:
@@ -183,13 +270,15 @@ func _volley(b, tg, shooters: int, d: float, fear: float) -> void:
 
 ## Кожен стрілець пускає справжню кулю. Влучність — це розкид: віддаль, глибина строю, пагорб, ліс і свої на шляху
 ## вирішують самі. Дим не заступає кулю, а заважає цілитись.
-func _bullets(b, tg, shooters: int, fear: float) -> void:
+func _bullets(b, tg, who: Array, fear: float) -> void:
 	var s := PackedFloat32Array()
 	var v0: float = float(B["SPEED_BALL_MUSKET"] if b.role == "musket" else (B["SPEED_BALL_PISTOL"] if b.pistol else B["SPEED_BALL_SHOT"]))
 	var wob: float = float(B["SPREAD_PISTOL"] if b.pistol else B["SPREAD"]) * (1.0 + float(B["SMOKE_SPREAD"]) * smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006)
 	var pw := float(B["LETHAL_MUSKET"] if b.role == "musket" else (B["LETHAL_PISTOL"] if b.pistol else B["LETHAL"]))
 	var up0 := 2.0 if b.pistol else 1.45
-	for i in mini(shooters, b.n):
+	for i in who:
+		if i >= b.n or tg.n == 0:
+			break
 		if randf() < float(B["MISFIRE"]):
 			continue
 		var m: int = _pick(tg, b.pos[i])

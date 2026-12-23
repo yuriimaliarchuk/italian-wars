@@ -101,6 +101,7 @@ func _rules() -> void:
 	_initiative(pike)
 	_shooters(pike)
 	_drill(pike)
+	_stand(pike)
 	var gal = duel({"type": "gendarmes", "x": 0, "y": 200}, {"type": "gendarmes", "x": 0, "y": 200}, 1.0)
 	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
 	for i in 100: gal.tick()
@@ -361,6 +362,50 @@ func _drill(pike: Dictionary) -> void:
 	ok(same, "контрмарш: кожен лишається собою")
 
 
+## Стрільці тримають строй, який дано, а стріляє лише той, хто дістає.
+func _stand(pike: Dictionary) -> void:
+	var s = duel({"type": "brigade", "x": -200, "y": 200}, {"type": "tercio", "x": 0, "y": 0}, 0.5, func(q): q.order_hold(q.forms[2]))
+	var g = s.split_part(s.forms[0].blocks[3])
+	for b in s.forms[2].blocks: b.ammo = 0
+	s.order_wide(g, 1.5)
+	var b = g.blocks[0]
+	# лівий край у зоні, правий — ні
+	g.c = Vector2(s.forms[2].radius + 82.0, 30.0)
+	g.c.x = 60.0
+	while s.forms[2].blocks.map(func(x): return s._gap(x, g.c)).min() < s._range(b):
+		g.c.x += 0.5
+	g.face = Vector2(-1, -0.35).normalized()
+	b.snap()
+	g.order = "idle"
+	var at := {}
+	for i in b.n: at[b.uid[i]] = b.pos[i]
+	var wide: int = b.cols
+	var face: Vector2 = g.face
+	var shot := {}
+	var bad := 0
+	for i in 900:
+		s.tick()
+		for e in s.events:
+			if e["k"] == "volley" and e["b"] == b:
+				for m in e["who"]:
+					shot[b.uid[m]] = true
+					var near := INF
+					for x in s.forms[2].blocks: near = minf(near, s._gap(x, b.pos[m]))
+					if near > s._range(b) + 1.0: bad += 1
+		s.events.clear()
+	var far := 0.0
+	for i in b.n: far = maxf(far, at[b.uid[i]].distance_to(b.pos[i]))
+	ok(shot.size() > 3 and shot.size() < b.n and bad == 0, "стріляють лише ті, хто дістає: %d із %d" % [shot.size(), b.n])
+	ok(far < 1.6 and b.cols == wide and g.face.dot(face) > 0.999, "стрільці не рушають із місця й не міняють строю (%.1f м)" % far)
+	s.order_attack(g, s.forms[2], false)
+	for i in 500: s.tick()
+	ok(b.cols == wide, "наказ стріляти не міняє ширини строю")
+	s.order_move(g, Vector2(0, 220))
+	g.path = [[Vector2(60, 220), Vector2.ZERO, false]]
+	for i in 1600: s.tick()
+	ok(g.c.distance_to(Vector2(60, 220)) < 3.0, "шлях із двох точок пройдено")
+
+
 ## Рукави самі йдуть у рукопашну; у їжаку й без ініціативи стоять; від кінноти ховаються.
 func _initiative(pike: Dictionary) -> void:
 	var swiss := {"type": "battaglia", "x": 0, "y": -20, "mode": "ram"}
@@ -451,8 +496,9 @@ func _loners() -> void:
 		ok(c1.distance_to(at[0]) < 0.6 and g.orig[-1].c.distance_to(at[-1]) < 1.0 and g.blocks.size() == g.orig.size(), "%s: частина пішла й вернулась, решта стояла на місці" % ty)
 
 
-func _key(v, k: Key) -> void:
+func _key(v, k: Key, ctrl := false) -> void:
 	var e := InputEventKey.new()
+	e.ctrl_pressed = ctrl
 	e.physical_keycode = k
 	e.pressed = true
 	v._unhandled_input(e)
@@ -498,6 +544,30 @@ func _view() -> void:
 	_btn(v, MOUSE_BUTTON_LEFT, p, true)
 	_btn(v, MOUSE_BUTTON_LEFT, p, false)
 	ok(v.selected == [me], "клік вибирає свою формацію")
+	# клавіші, як у Total War
+	_key(v, KEY_R)
+	ok(me.hurry, "R вмикає біг")
+	v.order_at(Vector2(0, 80), false)
+	ok(me.run, "з увімкненим бігом наказ виконують бігом")
+	_key(v, KEY_R)
+	ok(not me.hurry and not me.run, "R ще раз — хода")
+	_key(v, KEY_F)
+	ok(me.order == "attack" and me.close_in, "F — у рукопашну")
+	_key(v, KEY_BACKSPACE)
+	ok(me.order == "idle" and me.target == null, "Backspace — стій")
+	_key(v, KEY_3, true)
+	_key(v, KEY_ENTER)
+	ok(v.selected.is_empty(), "Enter знімає вибір")
+	_key(v, KEY_3)
+	ok(v.selected == [me] and v.group_of(me) == 3, "Ctrl+3 дає групу, 3 — вибирає")
+	_key(v, KEY_P)
+	var was: bool = v.paused
+	_key(v, KEY_P)
+	ok(was and not v.paused, "P — пауза")
+	_key(v, KEY_C, true)
+	ok(not me in v.selected, "Ctrl+C вибирає лише кінноту")
+	v.groups = {}
+	v.selected = [me]
 	var g: Vector2 = v.on_screen(Vector2(40, 60))
 	_btn(v, MOUSE_BUTTON_RIGHT, g, true)
 	_btn(v, MOUSE_BUTTON_RIGHT, g, false)

@@ -95,6 +95,11 @@ func _draw() -> void:
 	draw_string(f, Vector2(34, 96), form.state_label(), HORIZONTAL_ALIGNMENT_RIGHT, BIG.x - 39, 11, Style.RED if form.engaged or dead else Color(Style.INK, 0.75))
 	_bar(Rect2(5, 100, BIG.x - 10, 4), clampf(form.morale / form.morale0, 0.0, 1.0) if not dead else 0.0)
 	_bar(Rect2(5, 106, BIG.x - 10, 3), form.cohesion() if not dead else 0.0)
+	var g: int = view.group_of(form)
+	if g > 0:
+		# значок групи
+		draw_circle(Vector2(BIG.x - 13, 30), 9.0, Style.INK)
+		draw_string(f, Vector2(BIG.x - 22, 34), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
 	draw_rect(big, Style.GOLD if form in view.selected else Style.INK, false, 4.0 if form in view.selected else 1.5)
 	if _cols == 0:
 		if not dead and (form.orig[0].is_shooter() or form.orig[0].pistol):

@@ -36,6 +36,7 @@ func _ready() -> void:
 		b.pressed.connect(func(): view.speed = SPEEDS[i]; view.paused = false)
 	%Hold.pressed.connect(func(): _each(func(f): view.sim.order_hold(f)))
 	%Charge.pressed.connect(func(): view.order_charge())
+	%Run.pressed.connect(func(): view.toggle_run())
 	%Free.pressed.connect(func(): view.toggle_free())
 	%Skirm.pressed.connect(func(): view.toggle_skirmish())
 	%Deeper.pressed.connect(func(): view.reshape(-1))
@@ -55,6 +56,7 @@ func bind(v) -> void:
 	%Mini.pings = []
 	view.alert.connect(func(p, side, kind): %Mini.ping(p, Color("#ffd24a") if kind == "clash" else (Color("#7fe07a") if (kind == "rally") == (side == view.player_side) else Color("#ff4a38"))))
 	view.changed.connect(refresh)
+	view.toggle_ui.connect(func(): visible = not visible)
 	view.ended.connect(_show_result)
 	result.hide()
 	_lines = []
@@ -78,7 +80,7 @@ func bind(v) -> void:
 func _pick(f) -> void:
 	if f in view.selected and view.selected.size() == 1:
 		view.target = f.c
-	view.select([f], Input.is_key_pressed(KEY_SHIFT))
+	view.pick_form(f, Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META))
 
 
 func _each(fn: Callable) -> void:
@@ -140,19 +142,21 @@ func refresh() -> void:
 		fname.text += "  ·  " + str(f.md()["name"])
 	fname.tooltip_text = f.md()["desc"] if not piece else "Дай наказ — частина стане окремим загоном. Shift — додати ще."
 	%Fire.off = not f.fire
-	%Fire.tooltip_text = "Вогонь за готовністю: %s  [F]" % ("так" if f.fire else "ні")
+	%Fire.tooltip_text = "Вогонь за готовністю: %s  [Y]" % ("так" if f.fire else "ні")
 	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter() or b.pistol)
 	%Skirm.off = not f.skirmish
 	%Skirm.tooltip_text = "Перестрілка: %s  [T]\nТак — стрільці не чекають ворога впритул: рукави ховаються за піки, окремі загони відбігають і стріляють знову.\nНаказ «стояти» [H] для окремого загону важливіший." % ("так" if f.skirmish else "ні")
 	%Skirm.disabled = not f.blocks.any(func(b): return b.role in ["shot", "musket"])
+	%Run.off = not f.hurry
+	%Run.tooltip_text = "Біг: %s  [R]\nБігом швидше, але загін втомлюється, а піки розладнуються." % ("так" if f.hurry else "ні")
 	%Free.off = not f.free
-	%Free.tooltip_text = "Ініціатива: %s  [G]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну на поміч." % ("так" if f.free else "ні")
+	%Free.tooltip_text = "Ініціатива: %s  [I]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну на поміч." % ("так" if f.free else "ні")
 	%Free.disabled = f.blocks.size() < 2
 	var lim: Vector2 = f.wide_limits()
 	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
 	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
 	%Charge.disabled = f.is_guns()
-	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold]:
+	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run]:
 		b.queue_redraw()
 
 

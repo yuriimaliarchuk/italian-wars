@@ -188,7 +188,7 @@ layout_mode = 2
 focus_mode = 0
 custom_minimum_size = Vector2(150, 48)
 theme_override_font_sizes/font_size = 20
-tooltip_text = "Enter або пробіл"
+tooltip_text = "Enter"
 text = "До бою!"
 
 [node name="Bottom" type="PanelContainer" parent="."]
@@ -262,7 +262,7 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(40, 34)
+custom_minimum_size = Vector2(37, 34)
 tooltip_text = "Глибше: вужчий і глибший стрій. Сильніший тиск пік, але ядра страшніші."
 script = ExtResource("icon")
 kind = "deeper"
@@ -272,7 +272,7 @@ key = "["
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(40, 34)
+custom_minimum_size = Vector2(37, 34)
 tooltip_text = "Ширше: тонший стрій. Більше людей дістає до ворога чи стріляє, але його легше прорвати."
 script = ExtResource("icon")
 kind = "wider"
@@ -286,37 +286,47 @@ theme_override_constants/separation = 4
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(40, 34)
-tooltip_text = "Стояти й тримати місце"
+custom_minimum_size = Vector2(37, 34)
+tooltip_text = "Стояти й тримати місце  [H]. Просто скасувати наказ — Backspace"
 script = ExtResource("icon")
 kind = "hold"
 key = "H"
+
+[node name="Run" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(37, 34)
+tooltip_text = "Біг"
+script = ExtResource("icon")
+kind = "run"
+key = "R"
 
 [node name="Charge" type="Button" parent="Bottom/Row/Panel/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(40, 34)
-tooltip_text = "У рукопашну, бігом"
+custom_minimum_size = Vector2(37, 34)
+tooltip_text = "У рукопашну, бігом  [F]"
 script = ExtResource("icon")
 kind = "charge"
-key = "R"
+key = "F"
 
 [node name="Fire" type="Button" parent="Bottom/Row/Panel/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(40, 34)
+custom_minimum_size = Vector2(37, 34)
 tooltip_text = "Вогонь"
 script = ExtResource("icon")
 kind = "fire"
-key = "F"
+key = "Y"
 
 [node name="Skirm" type="Button" parent="Bottom/Row/Panel/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(40, 34)
+custom_minimum_size = Vector2(37, 34)
 tooltip_text = "Перестрілка"
 script = ExtResource("icon")
 kind = "skirm"
@@ -326,11 +336,11 @@ key = "T"
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(40, 34)
+custom_minimum_size = Vector2(37, 34)
 tooltip_text = "Ініціатива"
 script = ExtResource("icon")
 kind = "free"
-key = "G"
+key = "I"
 
 [node name="Gap" type="Control" parent="Bottom/Row/Panel/V/Orders"]
 layout_mode = 2
@@ -340,7 +350,7 @@ size_flags_horizontal = 3
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(40, 34)
+custom_minimum_size = Vector2(37, 34)
 tooltip_text = "Роз'єднати"
 script = ExtResource("icon")
 kind = "split"
@@ -364,14 +374,16 @@ layout_mode = 2
 bbcode_enabled = true
 fit_content = true
 mouse_filter = 2
-text = "[b]Керування[/b]
-Ліва кнопка — вибрати формацію чи обвести рамкою. Shift — додати. Клавіші 1–9 — за номером.
-Права по землі — іти, подвійний клік — бігом. Права по ворогу — атакувати: піки йдуть у рукопашну, самі стрільці стають на постріл. Подвійний — бігом і врукопаш. Alt+права — формацією лише стріляти. Удар іде саме в ту частину, на яку навів.
-Протягнути правою — поставити формацію лінією: довша лінія — ширший і тонший стрій. Також клавіші [lb] і [rb].
-Мала картка внизу (або Alt+клік) — вибрати частину формації; наказ її відокремить. B — роз'єднати чи зібрати.
-Z X C V — перешикування. «Караколь» рейтарів: права кнопка по ворогу — стріляти з пістолів по черзі, подвійна — рубати. H — стояти, R — у рукопашну, F — вогонь, G — ініціатива частин, T — перестрілка (стрільці відходять від ворога). Пробіл — пауза.
-Камера: WASD, колесо чи щипок — наближення, Q/E або середня кнопка — обертати.
-
+text = "[b]Миша[/b]
+Ліва — вибрати чи обвести рамкою, подвійна — всі такі самі, Shift — додати. Alt+ліва — частина формації.
+Права по землі — іти, подвійна — бігом, протягнути — поставити лінією, Shift — додати точку шляху.
+Права по ворогу — атакувати: піки йдуть у рукопашну, стрільці стають на постріл. Alt — навпаки.
+[b]Накази[/b]
+R — хода чи біг · F — у рукопашну · Backspace — стій · H — тримати місце · Y — вогонь · T — перестрілка · I — ініціатива частин
+B — роз'єднати · Z X C V — шикування · [lb] [rb] — глибше, ширше · L ; — повернути · ' / — крок уперед, назад
+[b]Вибір і час[/b]
+G — група · Ctrl+1–9 — дати номер · 1–9 — вибрати · Ctrl+A усі, I піхота, M стрільці, C кіннота, B гармати · Enter — зняти вибір
+P — пауза · Ctrl+T — швидкість · пробіл (тримати) — куди йдуть і дістають усі · Home — до загону · K — сховати панелі
 [b]Головне про стрій[/b]
 Лад рахується зі справжніх бійців. Поворот, рів, ядра й перешикування його псують, і формація слабшає, доки люди не стануть на місця. Перешиковуйся до удару, а не під час нього."
 

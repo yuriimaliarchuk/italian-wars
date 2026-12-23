@@ -11,13 +11,16 @@ uniform float now = 0.0;
 uniform float aim = 0.0;
 uniform float lowered = 0.0;
 uniform float couch = 0.0;
+uniform float rank = 0.0;          // котрий ряд зараз цілиться
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM;
 	vec2 a = vec2(MODEL_MATRIX[0].x, MODEL_MATRIX[0].z), b = vec2(MODEL_MATRIX[3].x, MODEL_MATRIX[3].z);
 	vec2 p = mix(a, b, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
 	float speed = length(b - a) / 0.05;
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
-	Pose q = bone_pose(id, kind, cd, now, speed, aim, lowered, couch, 0.0);
+	vec4 pc = cd;
+	if (kind == 1) pc.z = abs(cd.z - rank);
+	Pose q = bone_pose(id, kind, pc, now, speed, aim, lowered, couch, 0.0);
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
 	float size = 0.95 + cd.w * 0.10;
 	w *= size;

@@ -277,6 +277,7 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		v["mats"][0].set_shader_parameter("sel", mark_color(b))
 		v["mms"][0].visible_instance_count = b.n if mark_color(b).a > 0.0 else 0
 		var um: ShaderMaterial = v["mats"][1]
+		um.set_shader_parameter("rank", 0.0 if str(b.f.md()["fire"]) == "salvo" else float(b.turn))
 		um.set_shader_parameter("aim", 1.0 if live and b.aim != Vector2.ZERO and (b.role in ["shot", "musket"] or b.pistol) else 0.0)
 		if b.role == "pike":
 			for m in [um, v["mats"][2]]:

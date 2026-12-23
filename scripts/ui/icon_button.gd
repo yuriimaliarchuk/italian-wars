@@ -25,6 +25,10 @@ func _draw() -> void:
 			draw_colored_polygon(_pts(c, [-9, -9, 9, -9, 9, 1, 0, 11, -9, 1]), ink)
 			draw_line(c + Vector2(0, -6), c + Vector2(0, 7), Style.PAPER, 2.0)
 			draw_line(c + Vector2(-6, -2), c + Vector2(6, -2), Style.PAPER, 2.0)
+		"run":        # дві стрілки вперед
+			for y in [2.0, -6.0]:
+				draw_line(c + Vector2(-8, y + 6), c + Vector2(0, y - 1), ink, 3.0, true)
+				draw_line(c + Vector2(8, y + 6), c + Vector2(0, y - 1), ink, 3.0, true)
 		"charge":     # схрещені мечі
 			for s in [-1.0, 1.0]:
 				draw_line(c + Vector2(-9 * s, 9), c + Vector2(9 * s, -9), ink, 2.6, true)

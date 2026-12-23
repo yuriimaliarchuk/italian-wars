@@ -30,7 +30,7 @@ func _ready() -> void:
 							if who[0] == "battery":
 								s._gun(b); shots += 1
 							else:
-								s._volley(b, v, b.cols, s._edge(b, v), 1.0); shots += b.cols
+								s._volley(b, v, range(mini(b.cols, b.n)), s._edge(b, v), 1.0); shots += b.cols
 							s.smoke.fill(0.0)
 							for q in 40: s._men_step()
 						sum += n0 - s.forms[1].men()

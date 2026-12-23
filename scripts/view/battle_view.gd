@@ -182,7 +182,7 @@ func _process(delta: float) -> void:
 			_adapt(delta)
 	_frame_shots()
 	_frame_marks(delta)
-	_frame_ground(delta, selected)
+	_frame_ground(delta, sim.side_forms(player_side) if show_all() else selected)
 	_ambience(delta)
 	for m in marks:
 		m["t"] += delta
@@ -311,8 +311,11 @@ func _fx_volley(e: Dictionary) -> void:
 	var fw: Vector2 = b.face
 	var rt := Vector2(-fw.y, fw.x)
 	var cnt := mini(int(e["count"]), 40)
+	var who: Array = e["who"]
 	for i in cnt:
-		var p: Vector2 = b.c + rt * randf_range(-b.hw, b.hw) + fw * (b.hd + 1.2 - randf() * 0.5)
+		# спалах — у того, хто справді стріляв
+		var m: int = who[randi() % who.size()] if cnt < who.size() else who[i]
+		var p: Vector2 = b.pos[m] + dir * 1.3 if m < b.n else b.c + rt * randf_range(-b.hw, b.hw) + fw * b.hd
 		var dl := randf() * (0.12 if salvo else 0.22)
 		var up := 2.5 if b.pistol else 1.75
 		puff(to3(p, up), 0.9, 0.09, 1, dl)
@@ -427,6 +430,11 @@ func form_at(w: Vector2, side := -1):
 
 
 ## Позначки: ворог під курсором і крапки на місцях, куди йдуть вибрані.
+## Поки тримаєш пробіл, видно, куди йдуть і куди дістають усі твої загони.
+func show_all() -> bool:
+	return Input.is_physical_key_pressed(KEY_SPACE)
+
+
 func _frame_marks(delta: float) -> void:
 	hover = null
 	if not (selected.is_empty() and parts.is_empty()) and drag_from == Vector2.INF and box_from == Vector2.INF and get_viewport().gui_get_hovered_control() == null:
@@ -442,9 +450,13 @@ func _frame_marks(delta: float) -> void:
 	elif _ghost_t <= 0.0:
 		_ghost_t = 0.3
 		var plan: Array = []
-		for f in selected:
+		for f in (sim.side_forms(player_side) if show_all() else selected):
 			if f.order == "move" and f.c.distance_to(f.dest) > 3.0:
 				plan.append([f, f.dest, f.dest_face if f.dest_face != Vector2.ZERO else (f.dest - f.c).normalized(), f.shape()])
+				var from: Vector2 = f.dest
+				for w in f.path:
+					plan.append([f, w[0], w[1] if w[1] != Vector2.ZERO else (w[0] - from).normalized(), f.shape()])
+					from = w[0]
 		show_ghosts(plan)
 
 
@@ -508,8 +520,10 @@ func _unhandled_input(ev: InputEvent) -> void:
 						var f = form_at(w0, player_side)
 						if ev.alt_pressed and f != null:
 							select_part(part_at(w0, f), add)
+						elif f != null and ev.double_click:
+							select(sim.side_forms(player_side).filter(func(g): return g.type == f.type))
 						elif f != null or not add:
-							select([f] if f != null else [], add)
+							pick_form(f, add)
 					box_from = Vector2.INF
 			MOUSE_BUTTON_RIGHT:
 				if ev.pressed:
@@ -519,9 +533,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 					_dbl = ev.double_click
 				elif drag_from != Vector2.INF:
 					if drag_from.distance_to(ev.position) > DRAG:
-						order_line(pick(drag_from), pick(ev.position))
+						order_line(pick(drag_from), pick(ev.position), ev.shift_pressed)
 					else:
-						order_at(pick(ev.position), _dbl)
+						order_at(pick(ev.position), _dbl, ev.shift_pressed)
 					drag_from = Vector2.INF
 	elif ev is InputEventMouseMotion:
 		if _rot:
@@ -543,14 +557,140 @@ func _unhandled_input(ev: InputEvent) -> void:
 		_key(ev)
 
 
+# ---------- Групи й клавіші, як у Total War ----------
+
+var groups := {}                # номер → [формації]
+signal toggle_ui
+
+func group_of(f) -> int:
+	for k in groups:
+		if f in groups[k]:
+			return k
+	return 0
+
+
+## Клік по загону з групи вибирає всю групу; ще раз по ньому ж — лише його.
+func pick_form(f, add := false) -> void:
+	if f == null:
+		select([], add)
+		return
+	var g := group_of(f)
+	if g > 0 and not add and not (f in selected and selected.size() > 1):
+		select(groups[g].filter(func(x): return x.active()))
+	else:
+		select([f], add)
+
+
+func set_group(k: int, list: Array) -> void:
+	for q in groups.keys():
+		groups[q] = groups[q].filter(func(f): return not f in list)
+		if groups[q].is_empty():
+			groups.erase(q)
+	if not list.is_empty():
+		groups[k] = list.duplicate()
+
+
+## G: зібрати вибраних у групу або розпустити її.
+func toggle_group() -> void:
+	if selected.is_empty():
+		return
+	var g := group_of(selected[0])
+	if g > 0 and selected.all(func(f): return f in groups[g]) and selected.size() == groups[g].filter(func(f): return f.active()).size():
+		groups.erase(g)
+	elif selected.size() > 1:
+		var k := 1
+		while groups.has(k) and k < 9:
+			k += 1
+		set_group(k, selected)
+
+
+func _select_where(fn: Callable) -> void:
+	select(sim.side_forms(player_side).filter(fn))
+
+
+## R: ходою чи бігом, і для теперішнього наказу, і для наступних.
+func toggle_run() -> void:
+	commit()
+	var on: bool = not selected.all(func(f): return f.hurry)
+	for f in selected:
+		f.hurry = on
+		if f.order in ["move", "attack"]:
+			f.run = on
+	changed.emit()
+
+
+func halt() -> void:
+	commit()
+	for f in selected:
+		sim.order_halt(f)
+	changed.emit()
+
+
+## Крок уперед чи назад, не повертаючись.
+func step(d: float) -> void:
+	commit()
+	for f in selected:
+		f.path = []
+		sim.order_move(f, (f.dest if f.order == "move" else f.c) + f.face * d, f.face)
+	changed.emit()
+
+
+func rotate_sel(a: float) -> void:
+	commit()
+	for f in selected:
+		var base: Vector2 = f.dest_face if f.dest_face != Vector2.ZERO else f.face
+		f.path = []
+		sim.order_move(f, f.c, base.rotated(a))
+	changed.emit()
+
+
+func _ctrl_key(kc: int) -> bool:
+	match kc:
+		KEY_A: select(sim.side_forms(player_side))
+		KEY_I: _select_where(func(f): return not f.is_cav() and not f.is_guns())
+		KEY_M: _select_where(func(f): return f.has_shot() and not f.is_guns())
+		KEY_C: _select_where(func(f): return f.is_cav())
+		KEY_B: _select_where(func(f): return f.is_guns())
+		KEY_T: speed = {0.5: 1.0, 1.0: 2.0, 2.0: 4.0}.get(speed, 0.5)
+		_:
+			if kc < KEY_1 or kc > KEY_9:
+				return false
+			set_group(kc - KEY_0, selected)
+	return true
+
+
 func _key(ev: InputEventKey) -> void:
 	var kc := ev.physical_keycode if ev.physical_keycode != 0 else ev.keycode
-	if kc == KEY_A and (ev.meta_pressed or ev.ctrl_pressed):
-		select(sim.side_forms(player_side))
-	elif sim.deploying and kc in [KEY_ENTER, KEY_KP_ENTER, KEY_SPACE]:
+	if ev.ctrl_pressed or ev.meta_pressed:
+		if not _ctrl_key(kc):
+			return
+	elif sim.deploying and kc in [KEY_ENTER, KEY_KP_ENTER]:
 		begin()
-	elif kc == KEY_SPACE:
-		paused = not paused
+	elif kc in [KEY_ENTER, KEY_KP_ENTER]:
+		select([])
+	elif kc == KEY_P:
+		if not sim.deploying:
+			paused = not paused
+	elif kc == KEY_BACKSPACE:
+		halt()
+	elif kc == KEY_K:
+		toggle_ui.emit()
+	elif kc in [KEY_HOME, KEY_END]:
+		if not selected.is_empty():
+			target = selected[0].c
+	elif kc == KEY_APOSTROPHE:
+		step(4.0)
+	elif kc == KEY_SLASH:
+		step(-4.0)
+	elif kc == KEY_L:
+		rotate_sel(-0.2)
+	elif kc == KEY_SEMICOLON:
+		rotate_sel(0.2)
+	elif kc >= KEY_1 and kc <= KEY_9 and groups.has(kc - KEY_0):
+		var g: Array = groups[kc - KEY_0].filter(func(f): return f.active())
+		if not g.is_empty() and g.all(func(f): return f in selected) and selected.size() == g.size():
+			target = g[0].c
+		select(g, ev.shift_pressed)
 	elif kc >= KEY_1 and kc <= KEY_9:
 		var mine := my_forms()
 		var i := kc - KEY_1
@@ -569,6 +709,8 @@ func _key(ev: InputEventKey) -> void:
 		commit()
 		for f in selected: sim.order_hold(f)
 	elif kc == KEY_R:
+		toggle_run()
+	elif kc == KEY_F:
 		order_charge()
 	elif kc == KEY_BRACKETLEFT:
 		reshape(-1)
@@ -577,10 +719,12 @@ func _key(ev: InputEventKey) -> void:
 	elif kc == KEY_B:
 		do_split()
 	elif kc == KEY_G:
+		toggle_group()
+	elif kc == KEY_I:
 		toggle_free()
 	elif kc == KEY_T:
 		toggle_skirmish()
-	elif kc == KEY_F:
+	elif kc == KEY_Y:
 		toggle_fire()
 	else:
 		return
@@ -628,26 +772,33 @@ func order_charge() -> void:
 		return
 	commit()
 	for f in selected:
-		if not f.is_guns():
-			sim.order_attack(f, f.target if f.target != null else sim.nearest_foe(f), true)
+		if f.is_guns():
+			continue
+		# самі стрільці, що вже йдуть у рукопашну, вертаються до стрільби
+		var back: bool = f.core_role() == "" and f.order == "attack" and f.close_in and f.has_shot() and not f.engaged
+		sim.order_attack(f, f.target if f.target != null else sim.nearest_foe(f), not back)
 	changed.emit()
 
 
-func order_at(w: Vector2, dbl: bool) -> void:
+func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 	commit()
 	if selected.is_empty():
 		return
 	var foe = form_at(w, 1 - player_side) if not sim.deploying else null
 	if foe != null:
 		for f in selected:
-			sim.order_attack(f, foe, dbl, part_at(w, foe), Input.is_key_pressed(KEY_ALT))
+			# Alt — навпаки: стрільці йдуть у рукопашну, а формація з піками лише стріляє
+			var alt := Input.is_key_pressed(KEY_ALT)
+			var gunmen: bool = f.core_role() == ""
+			sim.order_attack(f, foe, dbl or alt and gunmen, part_at(w, foe), alt and not gunmen)
+			f.run = dbl or f.hurry
 		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
 	else:
 		var mid := Vector2.ZERO
 		for f in selected:
 			mid += f.c / selected.size()
 		for f in selected:
-			sim.order_move(f, w + f.c - mid, f.face if w.distance_to(mid) < 32.0 or sim.deploying else Vector2.ZERO, dbl)
+			_go(f, w + f.c - mid, f.face if w.distance_to(mid) < 32.0 or sim.deploying else Vector2.ZERO, dbl or f.hurry, queue)
 		marks.append({"p": w, "t": 0.0, "foe": false})
 	changed.emit()
 
@@ -682,8 +833,17 @@ func line_plan(a: Vector2, b: Vector2) -> Array:
 	return out
 
 
-func order_line(a: Vector2, b: Vector2) -> void:
+## Іти зараз або, із Shift, додати точку до шляху.
+func _go(f, to: Vector2, look: Vector2, run: bool, queue: bool) -> void:
+	if queue and f.order == "move" and not sim.deploying:
+		f.path.append([to, look, run])
+	else:
+		f.path = []
+		sim.order_move(f, to, look, run)
+
+
+func order_line(a: Vector2, b: Vector2, queue := false) -> void:
 	for p in line_plan(a, b):
 		sim.order_wide(p[0], p[3])
-		sim.order_move(p[0], p[1], p[2])
+		_go(p[0], p[1], p[2], p[0].hurry, queue)
 	changed.emit()

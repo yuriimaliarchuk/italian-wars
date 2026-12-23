@@ -21,7 +21,7 @@
 		"_пояснення": "Фізика: з якою швидкістю (м/с) відкидає бійця в тисняві, від удару коня й від ядра, що пролетіло поруч. Відкинуті люди самі псують стрій"
 	},
 	"Вогонь": {
-		"RANGE_SHOT": 85.0, "RANGE_MUSKET": 100.0, "ACC_SHOT": 0.33, "ACC_MUSKET": 0.34, "RELOAD_SHOT": 26.0, "RELOAD_MUSKET": 20.0, "SHOTS": 6, "MIN_RANGE": 8.0, "EVADE_FOOT": 24.0, "EVADE_HORSE": 50.0, "SHELTER_FOOT": 6.0, "RANGE_PISTOL": 28.0, "ACC_PISTOL": 0.32, "RELOAD_PISTOL": 20.0, "PISTOL_SHOTS": 4, "SALVO_FEAR": 2.0, "SHOT_SHAKE": 3.0, "SMOKE_BLIND": 0.65,
+		"RANGE_SHOT": 85.0, "RANGE_MUSKET": 100.0, "ACC_SHOT": 0.33, "ACC_MUSKET": 0.34, "RELOAD_SHOT": 26.0, "RELOAD_MUSKET": 20.7, "SHOTS": 6, "MIN_RANGE": 8.0, "EVADE_FOOT": 24.0, "EVADE_HORSE": 50.0, "SHELTER_FOOT": 6.0, "RANGE_PISTOL": 28.0, "ACC_PISTOL": 0.32, "RELOAD_PISTOL": 20.0, "PISTOL_SHOTS": 4, "SALVO_FEAR": 2.0, "SHOT_SHAKE": 3.0, "SMOKE_BLIND": 0.65,
 		"_пояснення": "дальність, влучність впритул, перезарядка одного бійця, SHOTS — набоїв на бійця; MIN_RANGE — ближче за стільки метрів уже не стріляють; EVADE_* — за скільки метрів від піхоти й кінноти відбігає окремий загін стрільців; SHELTER_FOOT — за скільки рукави ховаються за піки від піхоти; те саме для пістолів у караколі, у скільки разів залп страшніший за звичайний вогонь, як влучання збивають лад, скільки влучності з'їдає густий дим"
 	},
 	"Кулі": {

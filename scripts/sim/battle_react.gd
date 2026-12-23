@@ -78,7 +78,7 @@ func _react(f, b, cav) -> void:
 ## Останній постріл упритул, далі — мечі.
 func _last_shot(b, foe) -> void:
 	if b.f.fire and b.ammo > 0 and t - b.last_fire > 3.0 and _edge(b, foe) >= float(B["MIN_RANGE"]) and _clear(b, foe):
-		_volley(b, foe, mini(b.cols, b.n), _edge(b, foe), 1.0)
+		_volley(b, foe, range(mini(b.cols, b.n)), _edge(b, foe), 1.0)
 
 
 ## Ворожа частина, що йде врукопаш просто на цих стрільців.
