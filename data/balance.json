@@ -29,7 +29,7 @@
 		"_пояснення": "Справжній політ (модуль native). SPEED_BALL_* — швидкість кулі, м/с; SPREAD — розкид руки в радіанах (0,05 — це 3 м убік на 60 м); SMOKE_SPREAD — у скільки разів ширший розкид у густому диму; MISFIRE — частка осічок; LETHAL_* — шанс, що влучання виведе з бою; PLOUGH_NATIVE — те саме для ядра, яке летить далі"
 	},
 	"Гармати": {
-		"RANGE_GUN": 380.0, "RELOAD_GUN": 11.0, "RANGE_LIGHT": 120.0, "RELOAD_LIGHT": 13.0, "BALLS": 28, "PLOUGH": 0.3, "CANISTER": 62.0, "CANISTER_LIGHT": 45.0,
+		"RANGE_GUN": 380.0, "RELOAD_GUN": 11.0, "LAY_GUN": 0.14, "LAY_LIGHT": 0.4, "PACK_TIME": 8.0, "RANGE_LIGHT": 120.0, "RELOAD_LIGHT": 13.0, "BALLS": 28, "PLOUGH": 0.3, "CANISTER": 62.0, "CANISTER_LIGHT": 45.0,
 		"_пояснення": "BALLS — ядер на батарею чи легку гармату; PLOUGH — шанс, що ядро вб'є бійця на своєму шляху; глибокий стрій утрачає більше; CANISTER — ближче за стільки метрів б'ють картеччю"
 	},
 	"Дух": {

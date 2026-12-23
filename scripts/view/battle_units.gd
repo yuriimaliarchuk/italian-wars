@@ -380,15 +380,21 @@ func _frame_units(alpha: float) -> void:
 	for b in guns:
 		var live: bool = b.f.active() and b.n > 0
 		if true:
-			var gf: Vector2 = b.face
-			var rt := Vector2(-gf.y, gf.x)
-			for i in guns[b].size():
+			for i in mini(guns[b].size(), b.guns.size()):
 				var g: Node3D = guns[b][i]
-				var p: Vector2 = b.c + gf * 2.5 + rt * ((i - 1.5) * 8.0 if b.role == "gun" else 0.0)
-				var kick: float = maxf(0.0, 0.4 - (sim.t - b.last_fire)) * 2.0 if live else 0.0
+				var gd: Dictionary = b.guns[i]
+				# кут і місце згладжуємо: симуляція рахує лише 20 разів на секунду
+				var yaw := lerp_angle(float(g.get_meta("yaw", gd["yaw"])), float(gd["yaw"]), 0.25)
+				g.set_meta("yaw", yaw)
+				var fw := Vector2.from_angle(yaw)
+				var k: float = clock - float(g.get_meta("kick", -99.0))
+				# відкат рвучкий, назад на місце котять руками
+				var back := (smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(1.2, 4.0, k))) * 1.3 if k < 4.0 else 0.0
 				if live:
-					g.position = to3(p - gf * kick)
-					g.rotation.y = atan2(-(b.aim if b.aim != Vector2.ZERO else gf).x, -(b.aim if b.aim != Vector2.ZERO else gf).y)
+					var p: Vector2 = sim.gun_pos(b, i) - fw * back
+					var was: Vector3 = g.position
+					g.position = to3(p) if was == Vector3.ZERO or was.distance_to(to3(p)) > 6.0 else was.lerp(to3(p), 0.5)
+					g.rotation = Vector3(-0.05 * back, atan2(-fw.x, -fw.y), 0.0)
 	for f in sim.forms:
 		if not flags.has(f.id) or f.blocks.is_empty():
 			continue
@@ -402,6 +408,11 @@ func _frame_units(alpha: float) -> void:
 		var tp := to3(pb.c - f.face * pb.hd * 0.3)
 		fl.position = fl.position.lerp(tp, 0.15) if fl.position != Vector3.ZERO else tp
 		fl.visible = f.men() > 0
+
+
+func recoil(b, i: int) -> void:
+	if guns.has(b) and i < guns[b].size():
+		guns[b][i].set_meta("kick", clock)
 
 
 # ---------- Дим, спалахи, полеглі ----------

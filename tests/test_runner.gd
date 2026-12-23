@@ -106,6 +106,7 @@ func _rules() -> void:
 	_ground()
 	_support()
 	_autonomy()
+	_artillery()
 	_posts()
 	_alive()
 	_bound(pike)
@@ -392,6 +393,34 @@ func _bound(pike: Dictionary) -> void:
 	ok(f.breaking and f.c.distance_to(at) < 2.6 and f.face.dot(fc) > 0.99, "відриваються поволі й обличчям до ворога (%.1f м за секунду)" % f.c.distance_to(at))
 	for i in 700: s.tick()
 	ok(not f.engaged and f.c.distance_to(at) > 25.0, "відірвались і пішли")
+
+
+## Гармати стоять, куди б не наказали стріляти; їдуть лише за наказом іти.
+func _artillery() -> void:
+	var s = duel({"type": "battery", "x": 0, "y": 120}, {"type": "battaglia", "x": 90, "y": 60}, 1.0)
+	var f = s.forms[0]
+	var b = f.blocks[0]
+	var at: Vector2 = f.c
+	var fc: Vector2 = f.face
+	s.order_attack(f, s.forms[2], true)
+	for i in 600: s.tick()
+	var to: Vector2 = s.forms[2].c - s.gun_pos(b, 0)
+	ok(f.c.distance_to(at) < 0.1 and f.face.dot(fc) > 0.999, "гармати стріляють з місця (%.1f м)" % f.c.distance_to(at))
+	ok(absf(wrapf(float(b.guns[0]["yaw"]) - to.angle(), -PI, PI)) < 0.1 and b.ammo < 26, "кожна наводиться сама (лишилось набоїв %d)" % b.ammo)
+	ok(int(s.forms[2].losses.get("cannon", 0)) > 5, "влучають у вказану ціль (%d)" % int(s.forms[2].losses.get("cannon", 0)))
+	# задалеко
+	s = duel({"type": "battery", "x": -270, "y": 270}, {"type": "battaglia", "x": 270, "y": 270}, 1.0)
+	f = s.forms[0]
+	at = f.c
+	s.order_attack(f, s.forms[2], false)
+	for i in 200: s.tick()
+	ok(f.c.distance_to(at) < 0.1 and s.log.any(func(l): return "задалеко" in l["text"]), "ціль задалеко — кажуть, а не їдуть")
+	# наказ іти
+	s.order_move(f, at + Vector2(0, -40))
+	for i in 100: s.tick()
+	ok(f.c.distance_to(at) < 0.1, "спершу чіпляють (%s)" % f.state_label())
+	for i in 1200: s.tick()
+	ok(f.c.distance_to(at) > 36.0 and f.pack == 0.0 and f.order == "idle", "доїхали й розгорнулись (%.0f м, %s)" % [f.c.distance_to(at), f.state_label()])
 
 
 ## Наказ атакувати: піки йдуть до ворога, стрільці стають на рубежі й стріляють.

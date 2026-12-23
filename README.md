@@ -28,6 +28,7 @@
 - **Рубіж вогню** (`battle_react._post_all`): наказано атакувати — піки йдуть до ворога, а стрільці стають, щойно дістають (`POST_RANGE`), і стріляють. Вогонь вимкнено (Y) — ідуть разом із піками.
 - **Звуки** — файли в `assets/sounds`, назви у `СПИСОК.md`.
 - **Перебіг бою** (`battle_phase.gd`): розстановка у своїй зоні, хитання перед утечею, збір утікачів, яких не женуть.
+- **Гармати** (`battle_guns.gd`) стоять на місці. Кожна сама шукає ціль, повертає ствол (`LAY_GUN`), пристрілюється й заряджає; менше обслуги — довше. Наказ «атакувати» лише вказує ціль. Везуть їх тільки за наказом іти, коли вибрано самі гармати: чіпляють і розгортають по `PACK_TIME` с.
 - **Картеч.** Ближче ніж 62 м гармата сипле кулями, а не ядром.
 - **Перестрілка** (`battle_skirmish.gd`, кнопка T, увімкнена спершу): стрільці не чекають ворога впритул. Окремий загін відбігає й стріляє знову, рукави ховаються за піки.
 - **Набої.** `SHOTS` і `BALLS` у `balance.json`; ближче за `MIN_RANGE` мушкети мовчать.
@@ -50,7 +51,7 @@
 
 ## Код
 
-Симуляція не знає про графіку, ланцюжок: `battle_state → battle_combat → battle_fire → battle_ai → battle_react → battle_skirmish → battle_men → battle_parts → battle_command → battle_phase → battle_auto → battle` (`scripts/sim`).
+Симуляція не знає про графіку, ланцюжок: `battle_state → battle_combat → battle_fire → battle_guns → battle_ai → battle_react → battle_skirmish → battle_men → battle_parts → battle_command → battle_phase → battle_auto → battle` (`scripts/sim`).
 `formation.gd` — формація, `block.gd` — її частина й рух бійців.
 Показ: `battle_world → battle_nature → battle_units → battle_camera → battle_ground → battle_view` (`scripts/view`); бій розповідає йому про залпи й утрати через `events`.
 Рух 20 разів на секунду згладжують шейдери з `shaders/`.

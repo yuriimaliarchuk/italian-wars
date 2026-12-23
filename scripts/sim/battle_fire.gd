@@ -142,6 +142,10 @@ func _spend(b) -> void:
 
 
 func _shoot(b, dt: float) -> void:
+	if b.role in ["gun", "lightgun"]:
+		if b.n > 0:
+			_battery(b, dt)
+		return
 	if b.n == 0 or b.ammo <= 0:
 		return
 	b.fire_t -= dt
@@ -163,9 +167,6 @@ func _shoot(b, dt: float) -> void:
 		how = "roll"
 	if not f.fire or how == "hold":
 		b.fire_t = 0.3
-		return
-	if b.role in ["gun", "lightgun"]:
-		_gun(b)
 		return
 	# на марші стріляти ніяк; коли стрій ще перешиковується — теж
 	if f.moved > 0.8 and b.react != "post" or b.order < 0.35:
@@ -314,29 +315,13 @@ func _aim(s: PackedFloat32Array, b, from: Vector2, up0: float, at: Vector2, up1:
 	s.append_array([from.x + dir.x * 0.8, y0, from.y + dir.y * 0.8, dir.x * vh, pitch * vh, dir.y * vh, r, pw, b.f.id, b.f.side, kind, -1])
 
 
+## Перевизначає battle_guns.
+func _battery(_b, _dt: float) -> void:
+	pass
+
+
 ## Гармата: ядро оре все на своїй лінії. У глибокому строю воно проходить крізь десятки людей.
-func _gun(b) -> void:
-	var light: bool = b.role == "lightgun"
-	if b.f.moved > 0.3 and b.react != "post":
-		b.fire_t = 0.5
-		return
-	var tg = find_target(b)
-	if tg == null:
-		b.fire_t = 0.7
-		return
-	if not _turned(b, tg):
-		return
-	_spend(b)
-	b.fire_t = float(B["RELOAD_LIGHT"]) if light else float(B["RELOAD_GUN"]) / 4.0
-	var gi := randi() % (1 if light else 4)
-	var from: Vector2 = b.c if light else b.c + Vector2(-b.face.y, b.face.x) * (gi - 1.5) * 8.0
-	var aim: Vector2 = tg.pos[randi() % int(tg.n)]
-	var d := from.distance_to(aim)
-	aim += Vector2(randf_range(-1, 1), randf_range(-1, 1)) * d * (0.02 + 0.05 * smoke_between(from, aim))
-	var dir := (aim - from).normalized()
-	if d < float(B["CANISTER_LIGHT"] if light else B["CANISTER"]):
-		_canister(b, tg, from, dir, d, light)
-		return
+func _ball(b, from: Vector2, aim: Vector2, dir: Vector2, d: float, light: bool) -> void:
 	var reach := d + (12.0 if light else 40.0)
 	if nat != null:
 		var s := PackedFloat32Array()

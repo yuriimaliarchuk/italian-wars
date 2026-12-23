@@ -54,7 +54,9 @@ func _ready():
 			v._consume()
 		v._upload()
 		v.dist = float(q[2]); v.pitch = float(q[3]); v.yaw += float(q[4])
-		if q.size() > 5 and q[5] in ["cav", "sword", "pike"]:
+		if q.size() > 5 and q[5] == "guns":
+			v.target = v.sim.forms.filter(func(f): return f.is_guns())[0].c
+		elif q.size() > 5 and q[5] in ["cav", "sword", "pike"]:
 			# сутичка, де є такий рід військ
 			for ct in v.sim.contacts:
 				if ct[0].role == q[5] or ct[1].role == q[5]:

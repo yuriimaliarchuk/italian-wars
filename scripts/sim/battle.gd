@@ -52,6 +52,9 @@ func tick() -> void:
 
 func _turn(f, want: Vector2, dt: float) -> float:
 	var ang: float = f.face.angle_to(want)
+	if f.is_guns():
+		f.face = f.face.rotated(clampf(ang, -0.12 * dt, 0.12 * dt)).normalized()      # цілу батарею котять руками
+		return 0.0
 	# великий поворот — не дугою: усі повертаються на місці й змикаються. Впритул до ворога так не можна.
 	if absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
 		f.face_t = 3.0
@@ -100,6 +103,12 @@ func _move(f, dt: float) -> void:
 		# удар не спиняється на першому ряду: лава врізається й грузне
 		goal = f.c + f.face * 40.0
 		stop = 0.0
+	if f.is_guns():
+		if f.order == "attack":
+			goal = f.c            # стріляють, звідки стоять
+			look = Vector2.ZERO
+		if _packing(f, _hauls(f), dt):
+			goal = f.c
 	var d: Vector2 = goal - f.c
 	var l := d.length()
 	var walking: bool = charge or (f.order in ["move", "attack"] and l > stop)
@@ -149,7 +158,7 @@ func _move(f, dt: float) -> void:
 		f.moved = minf(3.0, f.moved + dt)
 	else:
 		f.moved = maxf(0.0, f.moved - dt * 2.0)
-		if f.order == "move":
+		if f.order == "move" and not _hauls(f):
 			f.order = "idle"
 			if not f.path.is_empty():
 				var nx: Array = f.path.pop_front()
@@ -416,6 +425,13 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 	f.want_range = 0.85
 	f.target = foe
 	f.evading = false
+	if f.is_guns():
+		f.close_in = false
+		f.run = false
+		f.tpart = part
+		for g in f.blocks[0].guns:
+			g["look_t"] = 0.0
+		return
 	f.close_in = close or not (f.has_shot() or f.caracoles()) or (f.core_role() == "pike" and not stand_off)
 	f.run = close
 	f.dest_face = Vector2.ZERO

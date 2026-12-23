@@ -237,6 +237,8 @@ func _consume() -> void:
 			"rally":
 				Snd.play("cheer", _gain(e["p"]))
 				alert.emit(e["p"], e["side"], "rally")
+			"recoil":
+				recoil(e["b"], e["i"])
 			"rear":
 				Snd.play("neigh", _gain(e["p"]))
 			"ping":
@@ -667,6 +669,8 @@ func halt() -> void:
 func step(d: float) -> void:
 	commit()
 	for f in selected:
+		if _stays(f):
+			continue
 		f.path = []
 		sim.order_move(f, (f.dest if f.order == "move" else f.c) + f.face * d, f.face)
 	changed.emit()
@@ -843,9 +847,10 @@ func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
 	else:
 		var mid := Vector2.ZERO
-		for f in selected:
-			mid += f.c / selected.size()
-		for f in selected:
+		var go: Array = selected.filter(func(f): return not _stays(f))
+		for f in go:
+			mid += f.c / go.size()
+		for f in go:
 			_go(f, w + f.c - mid, f.face if w.distance_to(mid) < 32.0 or sim.deploying else Vector2.ZERO, dbl or f.hurry, queue)
 		marks.append({"p": w, "t": 0.0, "foe": false})
 	changed.emit()
@@ -881,6 +886,11 @@ func line_plan(a: Vector2, b: Vector2) -> Array:
 	return out
 
 
+## Гармати не їдуть за військом: у бою їх везуть, лише коли вибрано самі гармати.
+func _stays(f) -> bool:
+	return f.is_guns() and not sim.deploying and selected.any(func(x): return not x.is_guns())
+
+
 ## Іти зараз або, із Shift, додати точку до шляху.
 func _go(f, to: Vector2, look: Vector2, run: bool, queue: bool) -> void:
 	if queue and f.order == "move" and not sim.deploying:
@@ -892,6 +902,8 @@ func _go(f, to: Vector2, look: Vector2, run: bool, queue: bool) -> void:
 
 func order_line(a: Vector2, b: Vector2, queue := false) -> void:
 	for p in line_plan(a, b):
+		if _stays(p[0]):
+			continue
 		sim.order_wide(p[0], p[3])
 		_go(p[0], p[1], p[2], p[0].hurry, queue)
 	changed.emit()

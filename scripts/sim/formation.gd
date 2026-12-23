@@ -50,6 +50,9 @@ var refused_t := -9.0
 var stale := false             # перешикувались у бою не всі; довершити, коли скінчиться
 var break_t := 0.0
 var fled := 0              # скільки вже втекло поодинці
+var pack := 0.0            # гармати: 0 — на позиції, 1 — причеплені й їдуть
+var pack_goal := 0.0
+var gun_note := ""
 var body := 8.0            # як radius, але без стрільців, що лишились на рубежі
 var spread := false        # стрільці лишились на рубежі, піки пішли вперед
 var breaking := false          # відриваються від ворога
@@ -424,6 +427,8 @@ func state_label() -> String:
 		return "рукопашна"
 	if evading:
 		return "відходять"
+	if is_guns() and gun_note != "" and pack < 1.0:
+		return gun_note
 	match order:
 		"move": return "марш"
 		"attack": return "атака" if close_in else "наступ"

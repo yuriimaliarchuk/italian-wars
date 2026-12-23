@@ -23,6 +23,7 @@ var aim := Vector2.ZERO     # куди цілимось; нуль — ніде
 var react := ""            # "", melee, shelter, post — див. battle_react.gd
 var post_t := 0.0
 var post := Vector2.ZERO   # рубіж вогню: де стали стрільці, поки піки йдуть далі
+var guns: Array = []       # гармати: куди дивляться, скільки ще заряджати (battle_guns)
 var foe                    # ворожа частина (melee) або кіннота (shelter)
 var flank := 0.0           # з якого боку ворога заходимо
 var layout := {}           # опис із formations.json → modes → at
@@ -181,6 +182,22 @@ func rebuild() -> void:
 			slot_ang[i] = 0.0
 		hw = cols * sp / 2.0
 		hd = rk * sp / 2.0
+
+
+const CREW := [Vector2(-0.95, -0.3), Vector2(0.95, -0.3), Vector2(-1.15, -1.7), Vector2(1.15, -1.7), Vector2(-0.6, -3.1), Vector2(0.7, -3.0), Vector2(-1.7, 0.5), Vector2(1.9, -4.0)]
+
+## Обслуга стоїть довкола своєї гармати й повертається разом із нею.
+func crew_places() -> void:
+	var g := guns.size()
+	if g == 0 or slots.size() < n:
+		return
+	var base := face.angle()
+	for i in n:
+		var a: float = float(guns[i % g]["yaw"]) - base
+		var q: Vector2 = CREW[(i / g) % CREW.size()]
+		# у місці гармати: x — праворуч, y — вперед
+		slots[i] = Vector2((i % g - (g - 1) / 2.0) * 8.0 + q.x * cos(a) - q.y * sin(a), 1.8 + q.x * sin(a) + q.y * cos(a))
+		slot_ang[i] = a
 
 
 ## Квадрат із порожнечею k×k усередині: кільця ззовні досередини, крайні — перші.

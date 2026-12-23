@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_fire.gd"
+extends "res://scripts/sim/battle_guns.gd"
 ## Розум: кожна формація грає так, як билися нею насправді.
 ## Баталія йде тараном; терція стає на постріл і чекає удару; бригада дає сальву й добиває; кіннота шукає фланг.
 
@@ -93,12 +93,10 @@ func _halt(f, look: Vector2) -> void:
 	f.target = null
 
 
-func _ai_guns(f, foe) -> void:
+func _ai_guns(f, _foe) -> void:
+	# стоять, де поставили: цілі гармати шукають самі
 	if f.order != "idle" or f.dest_face == Vector2.ZERO:
-		_halt(f, (foe.c - f.c).normalized())
-	var tg = find_target(f.blocks[0])
-	if tg == null:
-		f.dest_face = (foe.c - f.c).normalized()
+		_halt(f, f.face)
 
 
 ## Ворожа кіннота, що мчить сюди.
