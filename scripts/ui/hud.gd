@@ -36,6 +36,8 @@ func _ready() -> void:
 		b.pressed.connect(func(): view.speed = SPEEDS[i]; view.paused = false)
 	%Hold.pressed.connect(func(): _each(func(f): view.sim.order_hold(f)))
 	%Charge.pressed.connect(func(): view.order_charge())
+	%Give.pressed.connect(func(): view.give_ground())
+	%Work.pressed.connect(func(): view.put_work())
 	%Run.pressed.connect(func(): view.toggle_run())
 	%Auto.pressed.connect(func(): view.toggle_auto())
 	%Free.pressed.connect(func(): view.toggle_free())
@@ -160,8 +162,29 @@ func refresh() -> void:
 	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
 	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
 	%Charge.disabled = f.is_guns()
-	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto]:
+	var set_up: bool = view.sim.deploying
+	%Work.visible = set_up and view.sim.spec.has("works%d" % view.player_side)
+	%Give.visible = not set_up
+	%Give.disabled = f.is_guns() or f.is_cav()
+	%Give.tooltip_text = "Поволі відступати  [J]\nКрок за кроком назад, лицем до ворога, не перестаючи битись. Натисни вдруге, щоб стати."
+	%Work.disabled = view.sim.work_kinds(f).is_empty()
+	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.works_left(view.player_side)]
+	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto, %Give, %Work]:
 		b.queue_redraw()
+
+
+## Погода й мета битви у верхньому рядку.
+func _field_note(s) -> String:
+	var out := ""
+	if s.rain > 0.3:
+		out += "   ·   дощ"
+	if s.fog > 0.35:
+		out += "   ·   туман"
+	if not s.goal.is_empty():
+		var own: int = s.goal["now"]
+		if own >= 0 and own != int(s.goal["owner"]):
+			out += "   ·   %s: %s, ще %d с" % [s.goal["name"], "наші" if own == view.player_side else "ворог", int(_sec(maxf(0.0, float(s.B["GOAL_WIN"]) * (3.5 if int(s.goal["owner"]) < 0 else 1.0) - float(s.goal["score"]))))]
+	return out
 
 
 ## Час бою так, як його бачить гравець.
@@ -174,7 +197,7 @@ func _process(_d: float) -> void:
 		return
 	var s = view.sim
 	info.text = "FPS %d   ·   бійців %d   ·   %d:%02d%s" % [Engine.get_frames_per_second(), s.forms.reduce(func(a, f): return a + f.men(), 0),
-		int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""]
+		int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""] + _field_note(s)
 	%Deploy.visible = s.deploying
 	%Pause.disabled = s.deploying
 	%Pause.text = "Далі" if view.paused else "Пауза"
@@ -189,7 +212,7 @@ func _process(_d: float) -> void:
 			log_box.visible = false
 			_seen_log += 1
 			continue
-		_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, l["text"]], "#c4eba2" if l["side"] == view.player_side else "#ffb8a4")
+		_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, l["text"]], "#ffffff" if l["side"] < 0 else "#c4eba2" if l["side"] == view.player_side else "#ffb8a4")
 		_seen_log += 1
 	if panel.visible and (not view.selected.is_empty() or not view.parts.is_empty()):
 		var f = view.selected[0] if view.parts.is_empty() else view.parts[0].f
@@ -197,7 +220,7 @@ func _process(_d: float) -> void:
 		%Stats.text = "дух %d · стрій %d%% · втома %d%s · рядів %s" % [maxf(0, f.morale), f.cohesion() * 100.0, f.fatigue, "" if am < 0 else " · набоїв %d" % am, str(f.ranks()) if not f.rigid() else "—"]
 
 
-const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні", "own": "від своїх куль", "fled": "розбіглось"}
+const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні", "own": "від своїх куль", "fled": "розбіглось", "taken": "у полоні", "stakes": "на кілках"}
 
 
 func _show_result() -> void:
@@ -205,7 +228,7 @@ func _show_result() -> void:
 	var me: int = view.player_side
 	Snd.play("win" if s["winner"] == view.player_side else "lose")
 	%ResTitle.text = "Нічия" if s["winner"] < 0 else ("Перемога!" if s["winner"] == me else "Поразка")
-	var bb := ""
+	var bb: String = {"goal": "[b]Утримано: %s.[/b]\n\n" % str(view.sim.goal.get("name", "")), "time": "[b]Сутеніє, війська розходяться.[/b]\n\n"}.get(s["why"], "")
 	for side in [me, 1 - me]:
 		var d: Dictionary = s["sides"][side]
 		bb += "[b]%s[/b]: втрати %d із %d\n" % [view.sim.spec["sides"][side], d["down"], d["start"]]
@@ -214,7 +237,10 @@ func _show_result() -> void:
 		ks.sort_custom(func(a, b): return d["by"][a] > d["by"][b])
 		for k in ks:
 			parts.append("%s %d" % [CAUSES.get(k, k), d["by"][k]])
-		bb += "[color=#6a5236]%s[/color]\n\n" % ", ".join(parts)
+		bb += "[color=#6a5236]%s[/color]\n" % ", ".join(parts)
+		if d["taken"] > 0:
+			bb += "Взяли в полон %d, викуп %d дукатів\n" % [d["taken"], d["ransom"]]
+		bb += "\n"
 	var best = null
 	for r in s["sides"][me]["forms"]:
 		if best == null or r["kills"] > best["kills"]:

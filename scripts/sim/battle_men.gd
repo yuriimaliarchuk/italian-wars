@@ -66,7 +66,7 @@ func _prepare(b) -> void:
 	else:
 		b.march = maxf(0.0, minf(b.march, 2.0) - TICK * 4.0)
 	b.press = clampf(b.press + (1.6 if b.press_goal == 1 and b.contact else -2.0) * TICK, -0.1, 1.1)
-	var scare: float = clampf((float(B["FEAR_FROM"]) - f.morale / maxf(1.0, f.morale0)) / 0.35, 0.0, 1.0) if f.active() else 0.0
+	var scare: float = clampf((float(B["FEAR_FROM"]) - (0.12 if f.led else 0.0) - f.morale / maxf(1.0, f.morale0)) / 0.35, 0.0, 1.0) if f.active() else 0.0
 	b.fear = move_toward(b.fear, scare, TICK * 0.5)
 	_deserters(b)
 	b.j_role = b.CODE[b.role]
@@ -329,6 +329,14 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 	var dead: Array = []
 	for i in range(0, h.size(), 9):
 		var kind := int(h[i + 3])
+		if h[i] >= 0.0 and not works.is_empty():
+			# куля вгрузла в мур, тури чи живопліт
+			var hb = jobs[int(h[i])]
+			var hp: Vector2 = hb.pos[int(h[i + 1])]
+			var cv := cover_at(hp, hp - Vector2(h[i + 4], h[i + 6]))
+			if cv > 0.0 and randf() < (cv if kind != 1 else cv * 0.4):
+				events.append({"k": "ground", "p": Vector3(hp.x - h[i + 4] * 0.02, 0.8, hp.y - h[i + 6] * 0.02), "kind": 0, "low": true})
+				continue
 		if h[i] < 0.0:
 			events.append({"k": "ground" if h[i] > -1.5 else "tree", "p": Vector3(h[i + 4], h[i + 5], h[i + 6]), "kind": kind})
 			continue
@@ -363,4 +371,4 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 
 
 func base_speed(f) -> float:
-	return float(B["SPEED_HORSE"] if f.is_cav() else (B["SPEED_GUN"] if f.is_guns() else B["SPEED_FOOT"]))
+	return (1.0 - 0.10 * rain - (0.22 if f.is_cav() or f.is_guns() else 0.12) * mud) * float(B["SPEED_HORSE"] if f.is_cav() else (B["SPEED_GUN"] if f.is_guns() else B["SPEED_FOOT"]))

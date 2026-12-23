@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_auto.gd"
+extends "res://scripts/sim/battle_field.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -45,6 +45,7 @@ func tick() -> void:
 	_men_step()
 	_hunt(TICK)
 	_smoke_step(TICK)
+	_field(TICK)
 	_check_end()
 
 
@@ -66,6 +67,8 @@ func _turn(f, want: Vector2, dt: float) -> float:
 
 
 func _move(f, dt: float) -> void:
+	if f.order == "give":
+		_give(f, dt)
 	var goal: Vector2 = f.c
 	var stop := 0.6
 	var look := Vector2.ZERO
@@ -147,6 +150,12 @@ func _move(f, dt: float) -> void:
 			spd *= f.charge_t / float(B["CHARGE_TIME"]) * 0.75
 		if in_forest(f.c):
 			spd *= 0.6
+			for b in f.blocks:
+				if b.role == "pike" and not b.allround:
+					b.shake += 0.03 * (1.0 - b.shake) * dt      # між деревами щільного ряду не втримати
+		if not works.is_empty() and over_work(f.c, f.blocks[0].hd + 2.0):
+			spd *= 0.45
+		f.fatigue = minf(100.0, f.fatigue + dt * (0.2 * rain + 0.25 * mud))
 		for b in f.blocks:
 			if b.in_ditch:
 				spd *= float(B["DITCH_SPEED"])
@@ -384,7 +393,10 @@ func _hunt(dt: float) -> void:
 			b.c = m / 4.0
 			for h in hunters:
 				if b.n > 0 and h.c.distance_to(b.c) < 40.0 and randf() < dt * 7.0:
-					_kill(b, _pick(b, h.c), "hunt", 0.0, h)
+					if quarter(f, h):
+						_capture(b, _pick(b, h.c), h)
+					else:
+						_kill(b, _pick(b, h.c), "hunt", 0.0, h)
 			for k in 6:
 				if b.n > 0:
 					var i := randi() % int(b.n)
@@ -443,6 +455,34 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 			f.tpart = part
 
 
+## Поволі відступати, не перестаючи битись: лицем до ворога, крок за кроком. Удруге — стати.
+func order_give(f) -> void:
+	if not f.active() or f.is_guns() or f.is_cav():
+		return
+	if f.order == "give":
+		order_halt(f)
+		return
+	order_halt(f)
+	f.order = "give"
+
+
+func _give(f, dt: float) -> void:
+	var near := INF
+	for o in forms:
+		if o.side != f.side and o.active() and not o.is_guns():
+			near = minf(near, f.c.distance_to(o.c) - f.body - o.body)
+	if not f.engaged and near > 45.0:
+		f.order = "idle"
+		return
+	var v: float = float(B["GIVE_SPEED"]) * (1.0 if f.engaged else 1.7)
+	f.c -= f.face * v * dt
+	if f.engaged:
+		f.morale -= 0.25 * dt
+		for b in f.blocks:
+			if b.contact:
+				b.shake = minf(0.5, b.shake + 0.02 * dt)
+
+
 ## «Стій»: скасувати наказ, лишитись у тому ж строю й напрямі.
 func order_halt(f) -> void:
 	if f.active():
@@ -499,13 +539,16 @@ func refuse(f, why: String) -> void:
 # ---------- Кінець ----------
 
 func _check_end() -> void:
+	if done:
+		return
 	var alive := [0, 0]
 	for f in forms:
-		if f.active() and not f.is_guns():
+		if f.active() and not f.is_guns() and not f.is_gen:
 			alive[f.side] += 1
 	if alive[0] > 0 and alive[1] > 0 and t < 900.0:
 		return
 	done = true
+	why_end = "time" if alive[0] > 0 and alive[1] > 0 else "rout"
 	if alive[0] > 0 and alive[1] > 0:
 		winner = -1
 	else:
@@ -514,7 +557,7 @@ func _check_end() -> void:
 
 ## Підсумок для екрана після бою: втрати за причинами й висновки, чому так вийшло.
 func summary() -> Dictionary:
-	var out := {"winner": winner, "t": t, "sides": []}
+	var out := {"winner": winner, "t": t, "why": why_end, "sides": []}
 	for s in 2:
 		var tot := {}
 		var n := 0
@@ -528,7 +571,7 @@ func summary() -> Dictionary:
 			n += down
 			start += f.n0
 			rows.append({"name": f.name, "n0": f.n0, "down": down, "kills": f.kills, "routed": f.routed, "why": reason(f)})
-		out["sides"].append({"down": n, "start": start, "by": tot, "forms": rows})
+		out["sides"].append({"ransom": ransom[s], "taken": side_forms(s, false).reduce(func(a, f): return a + f.taken, 0), "down": n, "start": start, "by": tot, "forms": rows})
 	return out
 
 
@@ -537,7 +580,7 @@ func lesson(side: int) -> String:
 	var best := ""
 	var m := 0
 	for k in by:
-		if not k in ["hunt", "fled"] and int(by[k]) > m:
+		if not k in ["hunt", "fled", "taken"] and int(by[k]) > m:
 			m = int(by[k])
 			best = k
 	match best:

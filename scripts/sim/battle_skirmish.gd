@@ -35,6 +35,8 @@ func _evade(f) -> void:
 	for o in forms:
 		if o.side == f.side or not o.active() or o.is_guns() or o.engaged or lone_shooters(o) and not (o.order == "attack" and o.close_in):
 			continue
+		if o.is_cav() and in_forest(b.c):
+			continue          # між деревами коні не страшні: стоять і стріляють
 		var lim: float = float(B["EVADE_HORSE"] if o.is_cav() else B["EVADE_FOOT"]) * k
 		if o.c.distance_to(b.c) > lim + o.radius + f.radius:
 			continue

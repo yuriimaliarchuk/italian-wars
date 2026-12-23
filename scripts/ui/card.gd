@@ -75,7 +75,7 @@ func _get_tooltip(at: Vector2) -> String:
 			var b = form.orig[i]
 			var st: String = "окремий загін: " + b.f.state_label() if b.f != form else "у строї. Вибери й дай наказ — відокремиться"
 			return "%s, %d із %d%s\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, ", набоїв %d" % b.ammo if b.is_shooter() else "", st]
-	return "%s (%s)\n%s" % [form.name, form.def["nation"], form.def["desc"]]
+	return "%s%s, %s\n%s" % [form.name, " (%s)" % form.def["nation"] if form.def["nation"] != "" else "", ["рекрути: дух і влучність нижчі", "звичайні вояки", "досвідчені", "ветерани: міцний дух, влучні, швидко заряджають"][form.xp], form.def["desc"]]
 
 
 func _draw() -> void:
@@ -95,6 +95,14 @@ func _draw() -> void:
 	draw_string(f, Vector2(34, 96), form.state_label(), HORIZONTAL_ALIGNMENT_RIGHT, BIG.x - 39, 11, Style.RED if form.engaged or dead else Color(Style.INK, 0.75))
 	_bar(Rect2(5, 100, BIG.x - 10, 4), clampf(form.morale / form.morale0, 0.0, 1.0) if not dead else 0.0)
 	_bar(Rect2(5, 106, BIG.x - 10, 3), form.cohesion() if not dead else 0.0)
+	# нашивки: досвід
+	for i in form.xp - 1:
+		var q := Vector2(BIG.x - 14, 76 - i * 6)
+		draw_polyline(PackedVector2Array([q + Vector2(-6, -3), q, q + Vector2(6, -3)]), Color("#8a5a12"), 2.5, true)
+	if form.xp == 0 and not dead:
+		draw_string(f, Vector2(BIG.x - 44, 80), "рекрути", HORIZONTAL_ALIGNMENT_RIGHT, 40, 9, Style.RED)
+	if form.led and not dead:
+		draw_string(f, Vector2(6, 80), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#a8741a"))
 	var g: int = view.group_of(form)
 	if g > 0:
 		# значок групи

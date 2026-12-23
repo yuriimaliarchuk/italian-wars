@@ -84,7 +84,9 @@ func _gun_target(b, p: Vector2, was) -> Array:
 			if e.n == 0:
 				continue
 			var d: float = p.distance_to(e.c)
-			if d > rng:
+			if not known(f.target):
+				why = "не видно"
+			elif d > rng:
 				why = "задалеко"
 			elif not _gun_line(b, p, e):
 				why = "свої на лінії вогню"
@@ -98,7 +100,7 @@ func _gun_target(b, p: Vector2, was) -> Array:
 	var pick = null
 	var bs := INF
 	for o in forms:
-		if o.side == f.side or not o.active() or p.distance_to(o.c) > rng + o.radius:
+		if o.side == f.side or not o.active() or not known(o) or p.distance_to(o.c) > rng + o.radius:
 			continue
 		for e in o.blocks:
 			var v: Vector2 = e.c - p
@@ -122,7 +124,7 @@ func _gun_line(b, p: Vector2, e) -> bool:
 func _one_gun(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:
 	var tg = g["tg"]
 	_spend(b)
-	g["load"] = float(B["RELOAD_LIGHT"] if light else B["RELOAD_GUN"]) * randf_range(0.9, 1.15)
+	g["load"] = float(B["RELOAD_LIGHT"] if light else B["RELOAD_GUN"]) * randf_range(0.9, 1.15) * (1.0 + 0.35 * rain)
 	g["fired"] = t
 	b.last_fire = t
 	# пристрілка: перше ядро навздогад, далі дедалі точніше, доки ціль на місці

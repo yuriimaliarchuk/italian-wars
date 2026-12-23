@@ -86,6 +86,7 @@ func x_contact(a, b) -> bool:
 ## Перша мить зіткнення: удар з розгону, піки проти кінноти, фланг і тил.
 func _clash(att, vict) -> void:
 	events.append({"k": "clash", "p": (att.c + vict.c) / 2.0})
+	_ambush(vict, att)
 	var spd: float = att.moved
 	var order: Array = contacts
 	if att.tpart != null:
@@ -102,7 +103,7 @@ func _clash(att, vict) -> void:
 			var lat: float = absf((y.c - x.c).cross(att.face))
 			if lat > y.hw * 0.55 + x.hw * 0.3:
 				continue
-		if att.is_cav() and spd > 1.2:
+		if att.is_cav() and spd > 1.2 and not in_forest(y.c):
 			if y.role == "pike" and sh == "front" and y.order > 0.45:
 				att.morale -= 22.0 + 6.0 * y.brace          # уперту піку кінь не відіб'є
 				x.shake = minf(0.8, x.shake + 0.45)
@@ -213,6 +214,8 @@ func strike_power(att, vict, sv: int) -> float:
 	m *= [1.0, float(B["FLANK"]), float(B["REAR"])][sv]
 	if fa.charge_t > 0.0 and not fa.is_cav():
 		m *= 1.4 * float(fa.md()["push"])
+	if att.role == "cav" and in_forest(vict.c):
+		m *= 0.45           # у гаю ні розгону, ні списа не розвернеш
 	if vict.in_ditch:
 		m *= 1.5
 	if att.in_ditch:
@@ -247,7 +250,7 @@ func _push(a, b, ax: Vector2, pen: float, sa: String, sb: String, dt: float) -> 
 		var mv: Vector2 = ax * signf(net) * give * float(B["PUSH_SPEED"]) * dt
 		back.f.c += mv
 		var on = a if back == b else b
-		if on.f.order != "hold":
+		if on.f.order != "hold" and on.f.order != "give":
 			on.f.c += mv            # переможець іде слідом; хто тримає місце — лишається
 	_separate(a, b, ax, pen)
 
@@ -294,6 +297,9 @@ func _pick(b, from: Vector2) -> int:
 
 ## push — куди й як сильно відкидає тіло (y — вгору), м/с.
 func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO) -> void:
+	# полководець падає не першим: доки є охорона, його заступають
+	if b.f.is_gen and not b.f.gen_lost and b.n <= 12 and randf() < 1.0 / b.n:
+		_lose_general(b.f, "dead")
 	var p: Vector2 = b.kill_at(i)
 	var cell := clampi(int((p.y + 300.0) / 1.5), 0, 399) * 400 + clampi(int((p.x + 300.0) / 1.5), 0, 399)
 	if bodies.is_empty():
@@ -338,7 +344,10 @@ func rout(f) -> void:
 	f.engaged = false
 	f.morale = 0.0
 	events.append({"k": "rout", "p": f.c, "side": f.side})
-	say(f.side, "%s: втеча з поля (%s)" % [f.name, reason(f)])
+	if f.is_gen:
+		_lose_general(f, "fled")
+	else:
+		say(f.side, "%s: втеча з поля (%s)" % [f.name, reason(f)])
 	for o in forms:
 		if o == f or not o.active():
 			continue
@@ -351,7 +360,7 @@ func rout(f) -> void:
 
 const REASONS := {
 	"shot": "розстріляли вогнем", "cannon": "розбили ядрами", "pike": "зламали в тиску пік",
-	"blade": "порубали мечники й алебарди", "cav": "потоптала кіннота", "hunt": "добили в погоні", "own": "постріляли свої",
+	"blade": "порубали мечники й алебарди", "cav": "потоптала кіннота", "hunt": "добили в погоні", "own": "постріляли свої", "stakes": "розбились об кілки",
 }
 
 
@@ -360,7 +369,7 @@ func reason(f) -> String:
 	var best := ""
 	var m := 0
 	for k in f.losses:
-		if not k in ["hunt", "fled"] and int(f.losses[k]) > m:
+		if not k in ["hunt", "fled", "taken"] and int(f.losses[k]) > m:
 			m = int(f.losses[k])
 			best = k
 	if best == "pike" and f.is_cav():

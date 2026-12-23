@@ -31,6 +31,18 @@ var ai_sides := [false, true]
 var blast_done := false
 var trees: Array = []           # {p, kind, s}: справжні стовбури, у них влучають кулі
 
+# поле бою (battle_field.gd)
+var rain := 0.0                 # 0…1
+var fog := 0.0
+var mud := 0.0                  # розкисла земля
+var weather: Array = []         # [[мить, дощ, туман], …]
+var works: Array = []           # {kind: wall|hedge|stakes|gabions, a, b, side}
+var goal := {}                  # {x, y, r, name, owner, now, p, score, limit}
+var ransom := [0, 0]
+var why_end := ""
+static var weather_pick := ""   # меню: "" — як у битві, clear, rain, fog, change
+const WEATHERS := {"clear": [[0, 0, 0]], "rain": [[0, 0.9, 0.25]], "fog": [[0, 0, 1], [150, 0, 0.9], [230, 0, 0.15]], "change": [[0, 0, 0], [50, 0, 0.1], [75, 1, 0.3], [150, 0.9, 0.3], [190, 0, 0.1], [260, 0, 0]]}
+
 static var use_native := true   # false — рахувати по-старому, на GDScript (для порівняння й запасний шлях)
 var nat = null                  # модуль native/: бійці й політ куль. null — модуль не завантажився
 
@@ -55,6 +67,8 @@ func setup(k: String) -> void:
 		for a in spec["army%d" % s]:
 			var f := Formation.new()
 			f.setup(forms.size(), s, a, FORMS[a["type"]])
+			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
+			f.morale = f.morale0
 			for b in f.blocks:
 				b.ammo = int(B["PISTOL_SHOTS"]) if b.pistol else int(B["BALLS"] if b.role in ["gun", "lightgun"] else B["SHOTS"])
 				b.ammo0 = b.ammo
@@ -65,6 +79,16 @@ func setup(k: String) -> void:
 			forms.append(f)
 			by_id[f.id] = f
 			next_id = f.id
+	weather = WEATHERS[weather_pick] if WEATHERS.has(weather_pick) else spec.get("weather", [])
+	if not weather.is_empty():
+		rain = float(weather[0][1])
+		fog = float(weather[0][2])
+		mud = rain * 0.5
+	for w in spec.get("works", []):
+		works.append({"kind": w["kind"], "a": Vector2(w["ax"], w["ay"]), "b": Vector2(w["bx"], w["by"]), "side": -1})
+	if spec.has("goal"):
+		goal = spec["goal"].duplicate()
+		goal.merge({"now": int(goal.get("owner", -1)), "p": 0.0, "score": 0.0, "by": -1})
 	number_men()
 	_plant()
 	if use_native and ClassDB.class_exists("BattleNative"):
@@ -101,6 +125,42 @@ func _give_field() -> void:
 	for q in trees:
 		tr.append_array([q["p"].x, q["p"].y, 0.32 * q["s"], 7.0 * q["s"]])
 	nat.set_trees(tr)
+
+
+## Чи бачить ворог цей загін (кожен загін має лише одного ворога).
+func known(o) -> bool:
+	return o == null or t - o.seen_t < 2.5
+
+
+## Перевизначають у battle_field.
+func _ambush(_vict, _by) -> void:
+	pass
+
+
+func _lose_general(_f, _how: String) -> void:
+	pass
+
+
+func _near_general(_side: int, _p: Vector2) -> bool:
+	return false
+
+
+const COVER := {"wall": 0.65, "gabions": 0.6, "hedge": 0.3, "stakes": 0.12}
+
+## Яку частку куль спиняє укриття перед людьми в точці p, коли стріляють з боку from.
+func cover_at(p: Vector2, from: Vector2) -> float:
+	for w in works:
+		if seg_dist(p, w["a"], w["b"]) < 6.5 and Geometry2D.segment_intersects_segment(p, p + (from - p).limit_length(8.0), w["a"], w["b"]) != null:
+			return COVER[w["kind"]]
+	return 0.0
+
+
+## Чи переходить тут загін через укриття.
+func over_work(p: Vector2, r: float) -> bool:
+	for w in works:
+		if w["kind"] != "stakes" and seg_dist(p, w["a"], w["b"]) < r:
+			return true
+	return false
 
 
 ## Перевизначає battle_men: роздає бійцям номери.

@@ -1,82 +1,198 @@
 {
 	"_як_це_працює": "side 0 — внизу поля, side 1 — вгорі. x — уздовж фронту, y — від середини поля до свого краю. stance: hold — стоїть, advance — наступає.",
 	"cerignola": {
+		"spirit": [0, 6],
 		"name": "Чериньйола, 1503",
 		"desc": "Іспанці Гонсало де Кордови стали за ровом. Швейцарська баталія й жандарми йдуть у лоб. Уперше в історії аркебуза вирішує битву.",
 		"sides": ["Іспанія", "Франція і швейцарці"],
 		"hints": ["Тримай рів. Аркебузи вперед, поки ворог далеко; коли він перелізе — піки й мечники.", "Рів розладнує стрій. Зберися перед ним, бий в одне місце й веди жандармів туди, де рову нема."],
 		"ditch": {"ax": -78, "ay": 42, "bx": 78, "by": 42, "w": 5},
-		"hills": [{"x": 0, "y": 120, "r": 90, "h": 7}, {"x": -170, "y": -60, "r": 60, "h": 6}],
-		"forests": [{"x": -205, "y": 40, "r": 32}, {"x": 210, "y": -30, "r": 30}],
-		"deploy0": [54, 235], "deploy1": [110, 240],
+		"hills": [
+			{"x": 0, "y": 120, "r": 90, "h": 7},
+			{"x": -170, "y": -60, "r": 60, "h": 6}
+		],
+		"forests": [
+			{"x": -205, "y": 40, "r": 32},
+			{"x": 210, "y": -30, "r": 30}
+		],
+		"deploy0": [54, 235],
+		"deploy1": [110, 240],
 		"powder_blast": {"side": 0, "t": 24},
 		"army0": [
-			{"type": "colunela", "x": -62, "y": 72, "mode": "front", "stance": "hold"},
-			{"type": "colunela", "x": 0, "y": 72, "mode": "front", "stance": "hold"},
-			{"type": "colunela", "x": 62, "y": 72, "mode": "front", "stance": "hold"},
-			{"type": "battery", "x": 0, "y": 118, "stance": "hold"},
-			{"type": "gendarmes", "x": 120, "y": 110, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold"}
+			{"type": "colunela", "x": -62, "y": 72, "mode": "front", "stance": "hold", "xp": 2},
+			{"type": "colunela", "x": 0, "y": 72, "mode": "front", "stance": "hold", "xp": 1},
+			{"type": "colunela", "x": 62, "y": 72, "mode": "front", "stance": "hold", "xp": 2},
+			{"type": "battery", "x": 0, "y": 118, "stance": "hold", "xp": 1},
+			{"type": "gendarmes", "x": 120, "y": 110, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 1},
+			{"type": "general", "name": "Гонсало де Кордова", "x": 0, "y": 150, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 		],
 		"army1": [
-			{"type": "battaglia", "x": -40, "y": 150, "stance": "advance"},
-			{"type": "battaglia", "x": 30, "y": 175, "stance": "advance"},
-			{"type": "battaglia", "x": -95, "y": 175, "name": "Гасконська піхота", "pikes": "landsknecht", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "morale": 92, "stance": "advance"},
-			{"type": "gendarmes", "x": -150, "y": 140, "stance": "advance"},
-			{"type": "gendarmes", "x": 120, "y": 160, "stance": "advance"}
-		]
+			{"type": "battaglia", "x": -40, "y": 150, "stance": "advance", "xp": 2},
+			{"type": "battaglia", "x": 30, "y": 175, "stance": "advance", "xp": 2},
+			{"type": "battaglia", "x": -95, "y": 175, "name": "Гасконська піхота", "pikes": "landsknecht", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "morale": 99, "stance": "advance", "xp": 0},
+			{"type": "gendarmes", "x": -150, "y": 140, "stance": "advance", "xp": 1},
+			{"type": "gendarmes", "x": 120, "y": 160, "stance": "advance", "xp": 1},
+			{"type": "general", "name": "Герцог Немурський", "x": 0, "y": 215, "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 1}
+		],
+		"goal": {"x": 0, "y": 112, "r": 26, "name": "Табір іспанців", "owner": 0, "limit": 480},
+		"works0": 2,
+		"works1": 0
 	},
 	"marignano": {
-		"name": "Мариньяно, 1515", "desc": "Битва велетнів: швейцарські баталії проти ландскнехтів, гармат і жандармів Франциска I. Піки проти пік, дві школи впритул.",
-		"sides": ["Франція і ландскнехти", "Швейцарці"], "hints": ["Гармати рвуть глибокі колони, жандарми б'ють у бік. Ландскнехти мають лише встояти.", "Швидше до гармат! Кожна хвилина під ядрами коштує сотні."],
-		"hills": [{"x": 150, "y": -120, "r": 70, "h": 5}], "forests": [{"x": -200, "y": 10, "r": 34}, {"x": 205, "y": 60, "r": 30}],
-		"army0": [{"type": "landsknecht", "x": -45, "y": 85, "stance": "hold"}, {"type": "landsknecht", "x": 45, "y": 85, "stance": "hold"}, {"type": "battery", "x": 0, "y": 82, "stance": "hold"}, {"type": "gendarmes", "x": 135, "y": 105, "stance": "advance"}],
-		"army1": [{"type": "battaglia", "x": -55, "y": 120, "stance": "advance"}, {"type": "battaglia", "x": 5, "y": 135, "stance": "advance"}, {"type": "battaglia", "x": 65, "y": 120, "stance": "advance"}]
+		"spirit": [14, 0],
+		"name": "Мариньяно, 1515",
+		"desc": "Битва велетнів: швейцарські баталії проти ландскнехтів, гармат і жандармів Франциска I. Піки проти пік, дві школи впритул.",
+		"sides": ["Франція і ландскнехти", "Швейцарці"],
+		"hints": ["Гармати рвуть глибокі колони, жандарми б'ють у бік. Ландскнехти мають лише встояти.", "Швидше до гармат! Кожна хвилина під ядрами коштує сотні."],
+		"hills": [
+			{"x": 150, "y": -120, "r": 70, "h": 5}
+		],
+		"forests": [
+			{"x": -200, "y": 10, "r": 34},
+			{"x": 205, "y": 60, "r": 30}
+		],
+		"army0": [
+			{"type": "landsknecht", "x": -36, "y": 80, "stance": "hold", "xp": 2},
+			{"type": "landsknecht", "x": 38, "y": 80, "stance": "hold", "xp": 2},
+			{"type": "battery", "x": 0, "y": 96, "stance": "hold", "xp": 1},
+			{"type": "arquebus", "x": -112, "y": 74, "stance": "hold", "name": "Гасконські стрільці", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "morale": 80},
+			{"type": "gendarmes", "x": 135, "y": 105, "stance": "advance", "xp": 2},
+			{"type": "general", "name": "Король Франциск I", "x": 0, "y": 135, "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
+		],
+		"army1": [
+			{"type": "battaglia", "x": -55, "y": 120, "stance": "advance", "xp": 1},
+			{"type": "battaglia", "x": 5, "y": 135, "stance": "advance", "xp": 1},
+			{"type": "battaglia", "x": 65, "y": 120, "stance": "advance", "xp": 1},
+			{"type": "general", "name": "Маркс Ройст", "x": 0, "y": 185, "color": "#a8262c", "flag": ["#a8262c", "#f4ecd8", "swiss"], "stance": "hold", "xp": 2}
+		],
+		"goal": {"x": 0, "y": 84, "r": 26, "name": "Французькі гармати", "owner": 0, "limit": 480},
+		"works0": 2,
+		"works1": 0
+	},
+	"pavia": {
+		"spirit": [0, 12],
+		"name": "Павія, 1525",
+		"desc": "Світанок у мисливському парку. Імперці пройшли крізь проломи в мурі, туман ховає всіх. Король Франциск веде жандармів сам, а в гаях чекають аркебузири.",
+		"sides": ["Імперія", "Франція"],
+		"hints": ["Туман — твій друг. Сховай аркебузирів у гаях, вимани жандармів на них і бережи піки. Візьми короля.", "Розвідай, перш ніж скакати: у гаях стрільці. Король сильний, але коли його візьмуть, війську кінець."],
+		"hills": [
+			{"x": 120, "y": -150, "r": 80, "h": 6},
+			{"x": -60, "y": 150, "r": 80, "h": 5}
+		],
+		"forests": [
+			{"x": -95, "y": 18, "r": 34},
+			{"x": 70, "y": 30, "r": 36},
+			{"x": -190, "y": -60, "r": 32},
+			{"x": 185, "y": 70, "r": 30},
+			{"x": -10, "y": -110, "r": 26},
+			{"x": 215, "y": -60, "r": 30}
+		],
+		"works": [
+			{"kind": "wall", "ax": -230, "ay": 205, "bx": -70, "by": 198},
+			{"kind": "wall", "ax": -35, "ay": 197, "bx": 60, "by": 196},
+			{"kind": "wall", "ax": 100, "ay": 197, "bx": 235, "by": 206},
+			{"kind": "hedge", "ax": -45, "ay": -20, "bx": 20, "by": -26},
+			{"kind": "wall", "ax": -24, "ay": -52, "bx": 24, "by": -52},
+			{"kind": "wall", "ax": -24, "ay": -52, "bx": -24, "by": -84},
+			{"kind": "wall", "ax": 24, "ay": -52, "bx": 24, "by": -84}
+		],
+		"weather": [[0, 0, 1.0], [70, 0, 0.85], [130, 0, 0.15], [240, 0, 0.0]],
+		"goal": {"x": 0, "y": -68, "r": 26, "name": "Замок Мірабелло", "owner": 1, "limit": 440},
+		"works0": 1,
+		"works1": 1,
+		"deploy0": [10, 190],
+		"deploy1": [50, 240],
+		"army0": [
+			{"type": "arquebus", "x": -95, "y": 22, "stance": "hold", "xp": 3, "name": "Аркебузири Пескари"},
+			{"type": "arquebus", "x": 70, "y": 34, "stance": "hold", "xp": 3, "name": "Баскські аркебузири"},
+			{"type": "landsknecht", "x": -35, "y": 105, "xp": 2, "stance": "advance", "color": "#6b6b6b"},
+			{"type": "colunela", "x": 40, "y": 110, "xp": 2, "stance": "advance"},
+			{"type": "gendarmes", "x": 130, "y": 125, "stance": "advance", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"]},
+			{"type": "general", "name": "Маркіз Пескара", "x": 0, "y": 160, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
+		],
+		"army1": [
+			{"type": "gendarmes", "x": -70, "y": 95, "xp": 3, "stance": "advance"},
+			{"type": "gendarmes", "x": 85, "y": 95, "xp": 2, "stance": "advance"},
+			{"type": "battaglia", "x": 70, "y": 150, "xp": 1, "stance": "advance"},
+			{"type": "landsknecht", "x": -60, "y": 150, "xp": 3, "name": "Чорна смуга", "color": "#2e2a28", "flag": ["#1e1a17", "#e8e0d0", "cross"], "stance": "advance"},
+			{"type": "battery", "x": 0, "y": 118, "stance": "hold"},
+			{"type": "general", "name": "Король Франциск I", "x": 0, "y": 190, "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
+		]
 	},
 	"breitenfeld": {
+		"spirit": [0, 12],
 		"name": "Терції проти бригад, 1631",
 		"desc": "У дусі Брайтенфельда: важкі терції й кіннота проти гнучких шведських бригад. Глибина проти вогню.",
 		"sides": ["Шведи", "Імперці"],
 		"hints": ["Не лізь у ближній бій першим. Підійди на 60 м, дай сальву, і лише потім бий піками.", "Тисни масою. Рукави вперед не тримай, коли поруч ворожа кіннота. Дотиснеш до пік — тонка бригада зламається."],
-		"hills": [{"x": -120, "y": -110, "r": 80, "h": 8}, {"x": 130, "y": 60, "r": 70, "h": 5}],
-		"forests": [{"x": 220, "y": -90, "r": 34}],
+		"hills": [
+			{"x": -120, "y": -110, "r": 80, "h": 8},
+			{"x": 130, "y": 60, "r": 70, "h": 5}
+		],
+		"forests": [
+			{"x": 220, "y": -90, "r": 34}
+		],
 		"army0": [
-			{"type": "brigade", "x": -62, "y": 110, "stance": "advance"},
-			{"type": "brigade", "x": 62, "y": 110, "stance": "advance"},
-			{"type": "battery", "x": 0, "y": 140, "stance": "hold"},
-			{"type": "reiters", "x": -165, "y": 125, "mode": "caracole", "stance": "advance"}
+			{"type": "brigade", "x": -62, "y": 110, "stance": "advance", "xp": 1},
+			{"type": "brigade", "x": 62, "y": 110, "stance": "advance", "xp": 1},
+			{"type": "battery", "x": 0, "y": 140, "stance": "hold", "xp": 1},
+			{"type": "reiters", "x": -165, "y": 125, "mode": "caracole", "stance": "advance", "xp": 1},
+			{"type": "general", "name": "Густав II Адольф", "x": 0, "y": 175, "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "hold", "xp": 2}
 		],
 		"army1": [
-			{"type": "tercio", "x": -70, "y": 120, "morale": 88, "stance": "advance"},
-			{"type": "tercio", "x": 20, "y": 120, "morale": 88, "stance": "advance"},
-			{"type": "battery", "x": -25, "y": 150, "stance": "hold"},
-			{"type": "tercio", "x": 105, "y": 125, "morale": 88, "stance": "advance"},
-			{"type": "reiters", "x": 185, "y": 130, "mode": "caracole", "name": "Кірасири", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance"}
-		]
+			{"type": "tercio", "x": -70, "y": 120, "morale": 93, "stance": "advance", "xp": 2},
+			{"type": "tercio", "x": 20, "y": 120, "morale": 93, "stance": "advance", "xp": 2},
+			{"type": "battery", "x": -25, "y": 150, "stance": "hold", "xp": 1},
+			{"type": "tercio", "x": 105, "y": 125, "morale": 93, "stance": "advance", "xp": 2},
+			{"type": "reiters", "x": 185, "y": 130, "mode": "caracole", "name": "Кірасири", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2},
+			{"type": "general", "name": "Йоганн Тіллі", "x": 10, "y": 185, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
+		],
+		"goal": {"x": 0, "y": 0, "r": 28, "name": "Перехрестя", "owner": -1, "limit": 440},
+		"works0": 1,
+		"works1": 1,
+		"weather": [[0, 0, 0.12], [120, 0, 0.05]]
 	},
 	"push": {
 		"name": "Тиск пік",
 		"desc": "Терція проти швейцарської баталії, один на один, без гармат і кінноти. Найкраще місце, щоб відчути формації.",
 		"sides": ["Терція", "Баталія"],
 		"hints": ["У лоб баталія сильніша. Розстріляй її на підході, прийми удар піками й не давай обійти.", "Кожна секунда під аркебузами коштує людей. Таран — і вперед."],
-		"hills": [], "forests": [{"x": 180, "y": 0, "r": 30}, {"x": -190, "y": 60, "r": 36}],
-		"army0": [{"type": "tercio", "x": 0, "y": 90, "stance": "advance"}],
-		"army1": [{"type": "battaglia", "x": 0, "y": 95, "stance": "advance"}]
+		"hills": [],
+		"forests": [
+			{"x": 180, "y": 0, "r": 30},
+			{"x": -190, "y": 60, "r": 36}
+		],
+		"army0": [
+			{"type": "tercio", "x": 0, "y": 90, "stance": "advance"}
+		],
+		"army1": [
+			{"type": "battaglia", "x": 0, "y": 95, "stance": "advance"}
+		]
 	},
 	"stress": {
 		"name": "Стрес-тест: 5600 бійців",
 		"desc": "Усе разом на одному полі. Перевіряємо, чи тягне твій комп'ютер. FPS — угорі ліворуч.",
 		"sides": ["Захід", "Схід"],
 		"hints": ["Дивись на FPS.", "Дивись на FPS."],
-		"hills": [{"x": 0, "y": 0, "r": 80, "h": 6}], "forests": [],
+		"hills": [
+			{"x": 0, "y": 0, "r": 80, "h": 6}
+		],
+		"forests": [],
 		"army0": [
-			{"type": "tercio", "x": -160, "y": 110, "stance": "advance"}, {"type": "tercio", "x": -80, "y": 110, "stance": "advance"},
-			{"type": "brigade", "x": 20, "y": 110, "stance": "advance"}, {"type": "colunela", "x": 125, "y": 110, "stance": "advance"},
-			{"type": "tercio", "x": 0, "y": 170, "stance": "advance"}, {"type": "gendarmes", "x": 210, "y": 120, "stance": "advance"}
+			{"type": "tercio", "x": -160, "y": 110, "stance": "advance"},
+			{"type": "tercio", "x": -80, "y": 110, "stance": "advance"},
+			{"type": "brigade", "x": 20, "y": 110, "stance": "advance"},
+			{"type": "colunela", "x": 125, "y": 110, "stance": "advance"},
+			{"type": "tercio", "x": 0, "y": 170, "stance": "advance"},
+			{"type": "gendarmes", "x": 210, "y": 120, "stance": "advance"}
 		],
 		"army1": [
-			{"type": "battaglia", "x": -150, "y": 110, "stance": "advance"}, {"type": "battaglia", "x": -80, "y": 120, "stance": "advance"},
-			{"type": "battaglia", "x": 0, "y": 110, "stance": "advance"}, {"type": "brigade", "x": 100, "y": 110, "stance": "advance"},
-			{"type": "battaglia", "x": 40, "y": 175, "stance": "advance"}, {"type": "gendarmes", "x": -215, "y": 120, "stance": "advance"}
+			{"type": "battaglia", "x": -150, "y": 110, "stance": "advance"},
+			{"type": "battaglia", "x": -80, "y": 120, "stance": "advance"},
+			{"type": "battaglia", "x": 0, "y": 110, "stance": "advance"},
+			{"type": "brigade", "x": 100, "y": 110, "stance": "advance"},
+			{"type": "battaglia", "x": 40, "y": 175, "stance": "advance"},
+			{"type": "gendarmes", "x": -215, "y": 120, "stance": "advance"}
 		]
 	},
 	"grand": {
@@ -84,9 +200,13 @@
 		"desc": "Дві армії на повний зріст. Кожен боєць і кожна куля рахуються окремо, тому потрібен модуль native.",
 		"sides": ["Захід", "Схід"],
 		"hints": ["Тримай другу лінію в резерві: перша змішається швидко.", "Тримай другу лінію в резерві: перша змішається швидко."],
-		"hills": [{"x": -90, "y": 0, "r": 80, "h": 6}, {"x": 150, "y": -40, "r": 60, "h": 5}],
+		"hills": [
+			{"x": -90, "y": 0, "r": 80, "h": 6},
+			{"x": 150, "y": -40, "r": 60, "h": 5}
+		],
 		"forests": [],
-		"deploy0": [54, 245], "deploy1": [54, 245],
+		"deploy0": [54, 245],
+		"deploy1": [54, 245],
 		"army0": [
 			{"type": "tercio", "x": -205, "y": 95, "stance": "advance"},
 			{"type": "tercio", "x": -41, "y": 95, "stance": "advance"},

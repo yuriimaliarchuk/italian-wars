@@ -14,8 +14,14 @@ func _ai(f, dt: float) -> void:
 	var foe = nearest_foe(f)
 	if foe == null:
 		return
-	if f.type == "part":
+	if f.is_gen:
+		call("_ai_general", f)
+	elif f.type == "part":
 		_ai_part(f)
+	elif not known(foe) and not f.engaged and not f.is_guns():
+		_ai_blind(f, foe)
+	elif f.type == "arquebus":
+		_ai_shots(f, foe)
 	elif f.is_guns():
 		_ai_guns(f, foe)
 	elif f.is_cav():
@@ -23,6 +29,34 @@ func _ai(f, dt: float) -> void:
 	else:
 		_ai_foot(f, foe)
 		_ai_split(f, foe)
+
+
+## Ворога не видно: оборонець стоїть, наступ іде до мети битви, а без мети — туди, де ворог має бути.
+func _ai_blind(f, foe) -> void:
+	if f.is_cav() and t < 12.0:
+		return
+	if f.stance == "hold":
+		if f.order == "attack":
+			_halt(f, f.face)
+		return
+	var to: Vector2 = foe.c
+	if not goal.is_empty():
+		to = Vector2(goal["x"], goal["y"]) + Vector2(clampf(f.c.x - float(goal["x"]), -70.0, 70.0), 0)
+		if f.c.distance_to(to) < 14.0:
+			to = foe.c if int(goal["now"]) == f.side and f.is_cav() else f.c
+	if f.c.distance_to(to) > 12.0:
+		_go(f, to, Vector2.ZERO)
+	elif f.order != "idle":
+		_halt(f, (foe.c - f.c).normalized())
+
+
+## Самі аркебузири: з укриття чи гаю не вилазять, у полі підходять на постріл.
+func _ai_shots(f, foe) -> void:
+	var d: float = f.c.distance_to(foe.c) - foe.body
+	if f.stance == "hold" or d < 62.0:
+		_halt(f, (foe.c - f.c).normalized() if d < 110.0 else f.face)
+	else:
+		_hit(f, foe, false, false)
 
 
 ## Перевизначає battle_command.
@@ -41,7 +75,9 @@ func nearest_foe(f, skip_guns := true):
 		if o.side == f.side or not o.active():
 			continue
 		var v: Vector2 = o.c - f.c
-		var d: float = v.length() * (2.0 if skip_guns and o.is_guns() else 1.0)
+		var d: float = v.length() * (2.0 if skip_guns and o.is_guns() or o.is_gen and not f.is_cav() else 1.0)
+		if not known(o):
+			d += 260.0
 		if ai_sides[f.side] and not f.is_cav() and f.type != "part":
 			# битися з тим, хто навпроти, не кидаючись на чужу ціль: так армія йде лінією
 			d += absf(v.x) * 0.7
@@ -131,6 +167,10 @@ func _ai_foot(f, foe) -> void:
 					_ai_mode(f, "battle")
 				_hit(f, foe)
 			else:
+				if f.stance == "hold" and d > 34.0:
+					# тримає місце; рушить, коли ворог уже поруч
+					_halt(f, look if absf(f.face.angle_to(look)) > 0.4 else f.face)
+					return
 				# перед ровом зібрати стрій, далі — бігом
 				var gather: bool = path_ditch(f.c, foe.c) and not over_ditch(f.c, 18.0) and f.cohesion() < 0.8
 				_ai_mode(f, "ram" if d < 150.0 and not over_ditch(f.c, 14.0) else f.mode)
@@ -204,6 +244,13 @@ func _cav_near(f) -> bool:
 ## Наскільки ласа ціль для кінноти: стрільці без пік, розладнаний стрій, фланг. Їжак — ні.
 func _cav_score(f, o) -> float:
 	var s: float = 40.0 - f.c.distance_to(o.c) * 0.25
+	if not known(o):
+		return -200.0
+	if o.is_gen:
+		return s + 8.0
+	for w in works:
+		if w["kind"] == "stakes" and int(w["side"]) != f.side and Geometry2D.segment_intersects_segment(f.c, o.c, w["a"], w["b"]) != null:
+			s -= 45.0
 	if o.is_cav():
 		return s + 28.0
 	if o.is_guns():

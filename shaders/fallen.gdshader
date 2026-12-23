@@ -13,7 +13,9 @@ void vertex() {
 	p.y += max(0.0, b.x * t - 4.9 * t * t);
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	vec4 cd = vec4(0.0, 0.0, 9.0, s);
-	Pose q = bone_pose(id, kind, cd, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0);
+	bool kneel = MODEL_MATRIX[2].z > 0.5;      // здався: на колінах, без зброї
+	if (kneel) cd.y = 0.0;
+	Pose q = bone_pose(id, kind, cd, 0.0, 0.0, 0.0, 0.0, kneel ? 0.0 : 1.0, 0.0);
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
 	bool cav = kind >= 5, horse = id >= 20;
 	mat3 lay; vec3 mv;
@@ -25,8 +27,9 @@ void vertex() {
 		mv = vec3(cav ? 1.1 * u : 0.0, 0.14 * u, 0.0);
 		if (cav) w.y -= 0.66;
 	}
+	if (kneel) { float d = smoothstep(0.0, 1.0, u); lay = rx(0.28 * d); mv = vec3(0.0, -0.44 * d, 0.0); }
 	w = lay * w + mv; n = lay * n;
-	if (!wears(va, s, 9.0) || (cav && id == 10)) w = vec3(0.0, -5.0, 0.0);
+	if (!wears(va, s, 9.0) || ((cav || kneel) && (id == 10 || (kneel && id == 11)))) w = vec3(0.0, -5.0, 0.0);
 	vec3 f = vec3(cos(b.y), 0.0, sin(b.y)), r = vec3(-f.z, 0.0, f.x);
 	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = s; v_tint = INSTANCE_CUSTOM.rgb;
 	VERTEX = (VIEW_MATRIX * vec4(p - vec3(0.0, 0.08, 0.0) + r * w.x + vec3(0.0, w.y, 0.0) + f * w.z, 1.0)).xyz;

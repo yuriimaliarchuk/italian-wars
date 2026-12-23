@@ -106,6 +106,7 @@ func _rules() -> void:
 	_ground()
 	_support()
 	_autonomy()
+	_field()
 	_artillery()
 	_posts()
 	_alive()
@@ -395,6 +396,101 @@ func _bound(pike: Dictionary) -> void:
 	ok(not f.engaged and f.c.distance_to(at) > 25.0, "відірвались і пішли")
 
 
+## Поле бою: видимість, засідка, полководець, укриття, мета, повільний відступ, погода, полонені.
+func _field() -> void:
+	# ліс ховає, постріл видає
+	Battle.BATTLES["_f"] = {"name": "", "sides": ["А", "Б"], "hints": ["", ""], "forests": [{"x": 0, "y": 40, "r": 34}],
+		"army0": [{"type": "arquebus", "x": 0, "y": 40, "stance": "hold"}], "army1": [{"type": "battaglia", "x": 0, "y": 150}]}
+	seed(3)
+	var s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("_f")
+	for i in 20: s.tick()
+	ok(not s.known(s.forms[0]) and s.known(s.forms[1]), "у гаю не видно, у полі видно")
+	s.order_move(s.forms[1], Vector2(0, -40))
+	var m0: float = s.forms[1].morale
+	while s.t < 60.0 and s.forms[1].ambush_t < 0.0: s.tick()
+	ok(s.forms[1].ambush_t > 0.0 and s.forms[1].morale < m0 - 8.0, "залп із гаю — засідка (дух %d → %d)" % [m0, s.forms[1].morale])
+	for i in 10: s.tick()
+	ok(s.known(s.forms[0]), "постріл видав стрільців")
+	# туман
+	s.fog = 1.0
+	s.rain = 0.0
+	var far: float = s.sight(s.forms[1])
+	s.fog = 0.0
+	ok(far < 100.0 and s.sight(s.forms[1]) > 300.0, "у тумані видно на %.0f м" % far)
+	# полководець
+	Battle.BATTLES["_f"] = {"name": "", "sides": ["А", "Б"], "hints": ["", ""],
+		"army0": [{"type": "tercio", "x": 0, "y": 60}, {"type": "tercio", "x": 200, "y": 60}, {"type": "general", "name": "Г", "x": 0, "y": 110}], "army1": [{"type": "battaglia", "x": 0, "y": 270}]}
+	s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("_f")
+	s.forms[0].morale = 50.0
+	s.forms[1].morale = 50.0
+	for i in 200: s.tick()
+	ok(s.forms[0].led and not s.forms[1].led and s.forms[0].morale > s.forms[1].morale + 3.0, "поруч із полководцем дух росте швидше (%d проти %d)" % [s.forms[0].morale, s.forms[1].morale])
+	s.rout(s.forms[0])
+	for i in 300: s.tick()
+	ok(s.forms[0].active(), "полководець зібрав утікачів")
+	var g = s.forms[2]
+	var before: float = s.forms[1].morale
+	while g.men() > 0 and not g.gen_lost: s._kill(g.blocks[0], 0, "pike", 1.0, null)
+	ok(g.gen_lost and s.forms[1].morale < before - 10.0, "загинув полководець — дух упав (охорони лишилось %d)" % g.men())
+	# кілки проти кінноти, тури проти куль
+	var res := {}
+	for w in ["", "stakes"]:
+		s = duel({"type": "arquebus", "x": 0, "y": 40}, {"type": "gendarmes", "x": 0, "y": 60}, 0.1, func(q):
+			q.forms[0].work = w
+			q.forms[0].skirmish = false
+			q.place_works()
+			q.order_attack(q.forms[2], q.forms[0], true))
+		while s.t < 25.0: s.tick()
+		res[w] = [s.forms[0].men(), int(s.forms[2].losses.get("stakes", 0))]
+	ok(res["stakes"][1] > 5 and res["stakes"][0] > res[""][0], "кілки спиняють кінноту (%d на кілках, стрільців лишилось %d проти %d)" % [res["stakes"][1], res["stakes"][0], res[""][0]])
+	res = {}
+	for w in ["", "gabions"]:
+		s = duel({"type": "arquebus", "x": 0, "y": 30}, {"type": "arquebus", "x": 0, "y": 25}, 0.1, func(q):
+			q.forms[2].work = w
+			q.place_works())
+		while s.t < 60.0: s.tick()
+		res[w] = int(s.forms[2].losses.get("shot", 0))
+	ok(res["gabions"] < res[""] * 0.7, "тури спиняють кулі (%d проти %d)" % [res["gabions"], res[""]])
+	# мета
+	Battle.BATTLES["_f"] = {"name": "", "sides": ["А", "Б"], "hints": ["", ""], "goal": {"x": 0, "y": 0, "r": 26, "name": "Міст", "owner": 1, "limit": 400},
+		"army0": [{"type": "tercio", "x": 0, "y": 5}], "army1": [{"type": "battaglia", "x": 250, "y": 250}]}
+	s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("_f")
+	while s.t < 200.0 and not s.done: s.tick()
+	ok(s.done and s.winner == 0 and s.why_end == "goal", "утримали ціль — перемога (%.0f с)" % s.t)
+	# повільний відступ
+	s = duel({"type": "colunela", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 40, "mode": "ram"}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], false))
+	var f = s.forms[0]
+	while not f.engaged and s.t < 60.0: s.tick()
+	var at: Vector2 = f.c
+	var fc: Vector2 = f.face
+	s.order_give(f)
+	for i in 200: s.tick()
+	ok(f.active() and f.c.distance_to(at) > 3.0 and f.c.distance_to(at) < 14.0 and f.face.dot(fc) > 0.99, "поволі відступають лицем до ворога (%.1f м за 10 с, %s)" % [f.c.distance_to(at), f.state_label()])
+	# дощ
+	res = {}
+	for r in [0.0, 1.0]:
+		s = duel({"type": "arquebus", "x": 0, "y": 30}, {"type": "battaglia", "x": 0, "y": 25}, 0.1, func(q):
+			q.weather = [[0, r, 0]]
+			q.order_hold(q.forms[2]))
+		while s.t < 50.0: s.tick()
+		res[r] = int(s.forms[2].losses.get("shot", 0))
+	ok(res[1.0] < res[0.0] * 0.65, "у дощ аркебузи слабшають (%d проти %d)" % [res[1.0], res[0.0]])
+	# полонені
+	s = duel({"type": "gendarmes", "x": 0, "y": 40}, {"type": "colunela", "x": 0, "y": 20}, 0.2)
+	s.rout(s.forms[2])
+	s.forms[2].rallied = true
+	s.order_move(s.forms[0], Vector2(0, -230), Vector2.ZERO, true)
+	for i in 300: s.tick()
+	ok(int(s.forms[2].losses.get("taken", 0)) > 5 and s.ransom[0] > 0, "утікачів беруть у полон (%d, викуп %d)" % [int(s.forms[2].losses.get("taken", 0)), s.ransom[0]])
+	Battle.BATTLES.erase("_f")
+
+
 ## Гармати стоять, куди б не наказали стріляти; їдуть лише за наказом іти.
 func _artillery() -> void:
 	var s = duel({"type": "battery", "x": 0, "y": 120}, {"type": "battaglia", "x": 90, "y": 60}, 1.0)
@@ -414,7 +510,7 @@ func _artillery() -> void:
 	at = f.c
 	s.order_attack(f, s.forms[2], false)
 	for i in 200: s.tick()
-	ok(f.c.distance_to(at) < 0.1 and s.log.any(func(l): return "задалеко" in l["text"]), "ціль задалеко — кажуть, а не їдуть")
+	ok(f.c.distance_to(at) < 0.1 and s.log.any(func(l): return "задалеко" in l["text"] or "не видно" in l["text"]), "ціль задалеко — кажуть, а не їдуть")
 	# наказ іти
 	s.order_move(f, at + Vector2(0, -40))
 	for i in 100: s.tick()

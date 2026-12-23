@@ -22,6 +22,7 @@ func _ready() -> void:
 		var tm := 0.0
 		var cost := 0.0
 		var used: Array = []
+		var why := {}
 		for r in n:
 			seed(r + 1)
 			var b := Battle.new()
@@ -33,6 +34,11 @@ func _ready() -> void:
 				if k == "push" and not b.forms[1].engaged and b.forms[1].engage_t == 0.0 and b.t < 40.0:
 					down = b.forms[1].n0 - b.forms[1].men()
 				b.events.clear()
+			var gl := [false, false]
+			for f in b.forms:
+				if f.is_gen and f.gen_lost: gl[f.side] = true
+			var wk := "%s%s%s" % [b.why_end, " без полк.0" if gl[0] else "", " без полк.1" if gl[1] else ""]
+			why[wk] = int(why.get(wk, 0)) + 1
 			for f in b.forms:
 				for x in f.blocks:
 					if x.role in ["shot", "musket"]:
@@ -45,6 +51,7 @@ func _ready() -> void:
 		print("%-24s %s %d : %d %s, нічиїх %d, у середньому %d с" % [Battle.BATTLES[k]["name"], sd[0], w[0], w[1], sd[1], w[-1], tm])
 		used.sort()
 		print("   : набоїв вистріляно: половина стрільців до %d, десята частина понад %d" % [used[used.size() / 2], used[used.size() * 9 / 10]])
+		print("   : кінець ", why)
 		if k == "push":
 			print("   : баталія втрачає на підході %d" % cost)
 	get_tree().quit()

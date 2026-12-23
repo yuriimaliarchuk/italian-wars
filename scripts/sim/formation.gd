@@ -50,6 +50,16 @@ var refused_t := -9.0
 var stale := false             # перешикувались у бою не всі; довершити, коли скінчиться
 var break_t := 0.0
 var fled := 0              # скільки вже втекло поодинці
+var is_gen := false          # загін полководця
+var gen_lost := false
+var led := false             # полководець поруч
+var xp := 1                  # 0 рекрути, 1 звичайні, 2 досвідчені, 3 ветерани
+var xp_up := 0
+var taken := 0               # скільки взяли в полон
+var seen_t := -99.0          # коли ворог востаннє бачив
+var ambush_t := -99.0
+var work := ""               # укриття, поставлене перед боєм
+var pike_school := ""
 var pack := 0.0            # гармати: 0 — на позиції, 1 — причеплені й їдуть
 var pack_goal := 0.0
 var gun_note := ""
@@ -73,6 +83,7 @@ var free := true                # частини діють самі (battle_rea
 var routed := false
 var gone := false
 var shaky := false              # хитаються
+var rallies := 0
 var rallied := false            # уже раз збирались після втечі
 var rout_t := -1.0
 var radius := 20.0
@@ -104,7 +115,12 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 	face = Vector2(0, -1.0 if s == 0 else 1.0)
 	dest = c
 	morale0 = float(spec.get("morale", d["morale"]))
-	quality = randf_range(0.9, 1.1)
+	xp = int(spec.get("xp", 1))
+	is_gen = type == "general"
+	pike_school = str(spec.get("pikes", d.get("pikes", "")))
+	if not spec.has("morale") or xp != 1:
+		morale0 += 6.0 * (xp - 1)
+	quality = randf_range(0.9, 1.1) * (1.0 + 0.05 * (xp - 1))
 	morale = morale0
 	for bd in d["blocks"]:
 		var b := Block.new()
@@ -423,6 +439,8 @@ func state_label() -> String:
 		return "хитаються!"
 	if breaking:
 		return "відриваються"
+	if order == "give":
+		return "відступають"
 	if engaged:
 		return "рукопашна"
 	if evading:

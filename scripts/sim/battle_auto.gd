@@ -28,7 +28,7 @@ func _threat(f, cav: bool, far: float):
 	var best = null
 	var bd := far
 	for o in forms:
-		if o.side == f.side or not o.active() or o.is_guns() or o.is_cav() != cav or o.core_role() == "":
+		if o.side == f.side or not o.active() or not known(o) or o.is_guns() or o.is_cav() != cav or o.core_role() == "":
 			continue
 		if cav and o.caracoles() and not o.close_in:
 			continue
@@ -94,7 +94,7 @@ func _auto_face(f) -> void:
 				f.auto_turn = 0.0
 				return           # хтось уже стріляє — стоїмо, як поставлено
 			for o in forms:
-				if o.side == f.side or not o.active() or o.evading:
+				if o.side == f.side or not o.active() or not known(o) or o.evading:
 					continue
 				for e in o.blocks:
 					if e.n > 0:
@@ -121,7 +121,7 @@ func _auto_help(f) -> bool:
 	var best = null
 	var bd := 26.0
 	for o in forms:
-		if o.side == f.side or not o.active() or o.is_cav():
+		if o.side == f.side or not o.active() or not known(o) or o.is_cav():
 			continue
 		for e in o.blocks:
 			if e.n > 0 and e.contact:

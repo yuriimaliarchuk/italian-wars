@@ -28,8 +28,14 @@ func _ready() -> void:
 		Gfx.set_full(not Gfx.full)
 		Snd.play("click")
 		_look())
+	%Weather.pressed.connect(func():
+		var ks: Array = [""] + Battle.WEATHERS.keys()
+		Battle.weather_pick = ks[(ks.find(Battle.weather_pick) + 1) % ks.size()]
+		Snd.play("click")
+		_look())
 	_look()
 
 
 func _look() -> void:
 	%Look.text = "Картинка: %s" % ("повна, об'ємна" if Gfx.full else "проста, спрайти")
+	%Weather.text = "Погода: %s" % {"": "як у битві", "clear": "ясно", "rain": "дощ", "fog": "ранковий туман", "change": "мінлива"}[Battle.weather_pick]

@@ -9,6 +9,11 @@ func _process(_d: float) -> void:
 	queue_redraw()
 
 
+func _last(n: String) -> String:
+	var w := n.split(" ")
+	return w[-1] if w[-1].length() > 2 or w.size() < 2 else w[-2] + " " + w[-1]
+
+
 func _draw() -> void:
 	if view == null or view.sim == null:
 		return
@@ -30,7 +35,7 @@ func _draw() -> void:
 		draw_rect(r, Color(1, 0.95, 0.7, 0.8), false, 1.5)
 	var font := get_theme_font("font", "Label")
 	for f in view.sim.forms:
-		if not f.active():
+		if not f.active() or not view.shown(f):
 			continue
 		var s: Vector2 = view.on_screen(f.blocks[0].c, 10.5)
 		if s.x < -5000 or s.x < -60 or s.x > size.x + 60 or s.y < 40 or s.y > size.y - 150:
@@ -42,9 +47,17 @@ func _draw() -> void:
 		var blink: bool = f.shaky and int(Time.get_ticks_msec() / 260) % 2 == 0
 		draw_rect(r, Color.WHITE if blink else Color(Style.PAPER if mine else Color("#4a2620"), 0.88))
 		draw_rect(r, Style.GOLD if f in view.selected else Style.INK, false, 2.0 if f in view.selected else 1.0)
-		draw_string(font, r.position + Vector2(5, 14), "%s  %d" % [f.def["short"], f.men()], HORIZONTAL_ALIGNMENT_LEFT, w - 8, 12, Style.INK if mine or blink else Style.PAPER)
+		draw_string(font, r.position + Vector2(5, 14), ("%s  %d" % [f.def["short"], f.men()]) if not f.is_gen else "★ " + _last(f.name), HORIZONTAL_ALIGNMENT_LEFT, w - 8, 12, Style.INK if mine or blink else Style.PAPER)
 		var v := clampf(f.morale / f.morale0, 0.0, 1.0)
 		draw_rect(Rect2(r.position + Vector2(5, 18), Vector2((w - 10) * v, 4)), Style.bar_color(v))
+	if not view.sim.goal.is_empty():
+		var g: Dictionary = view.sim.goal
+		var gs: Vector2 = view.on_screen(Vector2(g["x"], g["y"]), 2.0)
+		if gs.x > -5000 and gs.y > 60 and gs.y < size.y - 150:
+			var gt := str(g["name"]) + ("  %d%%" % int(float(g["p"]) * 100.0) if float(g["p"]) > 0.01 else "")
+			var gw := font.get_string_size(gt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+			draw_rect(Rect2(gs - Vector2(gw / 2 + 7, 13), Vector2(gw + 14, 20)), Color(0.08, 0.055, 0.035, 0.7))
+			draw_string(font, gs + Vector2(-gw / 2, 2), gt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE if int(g["now"]) < 0 else (Color("#a5ef9a") if int(g["now"]) == view.player_side else Color("#ff9c8a")))
 	if view.hover != null and view.hover.n > 0:
 		# у кого саме влучить наказ
 		var at := get_local_mouse_position() + Vector2(18, 26)

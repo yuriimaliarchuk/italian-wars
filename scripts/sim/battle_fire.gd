@@ -22,7 +22,7 @@ func find_target(b):
 	var near: float = float(B["MIN_RANGE"]) if b.role in ["shot", "musket"] else 0.0
 	var arc := 0.55 if b.f.blocks.size() > 1 else -1.1      # формація стріляє вперед, окремий загін — куди розвернеться
 	for o in forms:
-		if o.side == b.f.side or not o.active():
+		if o.side == b.f.side or not o.active() or not known(o):
 			continue
 		if b.c.distance_to(o.c) > rng + o.radius:
 			continue
@@ -60,7 +60,7 @@ func _find_foot(b):
 	var rng := _range(b)
 	var rt := Vector2(-b.face.y, b.face.x)
 	for o in forms:
-		if o.side == b.f.side or not o.active() or b.c.distance_to(o.c) > rng + o.radius + b.hw + b.hd:
+		if o.side == b.f.side or not o.active() or not known(o) or b.c.distance_to(o.c) > rng + o.radius + b.hw + b.hd:
 			continue
 		for e in o.blocks:
 			if e.n == 0:
@@ -181,7 +181,7 @@ func _shoot(b, dt: float) -> void:
 		return
 	var d := _edge(b, tg)
 	var musket: bool = b.role == "musket"
-	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * (1.0 + f.fatigue * 0.004)
+	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1))
 	if how == "salvo":
 		# сальву бережуть, доки в зоні не буде бодай половина загону
 		var men := _ready_men(b, tg, 0, b.n)
@@ -248,6 +248,8 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 	acc *= clampf(1.0 + (height(b.c) - height(tg.c)) * 0.04, 0.8, 1.25)
 	if in_forest(tg.c):
 		acc *= 0.5
+	acc *= 1.0 - 0.45 * rain
+	acc *= 1.0 - cover_at(tg.c + tg.face * tg.hd * 0.9, b.c)
 	# рідкий стрій — у нього важче влучити
 	acc *= clampf(0.55 + tg.depth() * 0.06, 0.6, 1.25)
 	if tg.role == "cav":
@@ -257,6 +259,7 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 		acc *= 1.4
 	var dir: Vector2 = (tg.c - b.c).normalized()
 	events.append({"k": "volley", "b": b, "count": shooters, "who": who, "dir": dir, "salvo": fear > 1.5})
+	_ambush(tg.f, b.f)
 	b.last_fire = t
 	for i in 3:
 		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
@@ -280,13 +283,13 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 func _bullets(b, tg, who: Array, fear: float) -> void:
 	var s := PackedFloat32Array()
 	var v0: float = float(B["SPEED_BALL_MUSKET"] if b.role == "musket" else (B["SPEED_BALL_PISTOL"] if b.pistol else B["SPEED_BALL_SHOT"]))
-	var wob: float = float(B["SPREAD_PISTOL"] if b.pistol else B["SPREAD"]) * (1.0 + float(B["SMOKE_SPREAD"]) * smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006)
+	var wob: float = float(B["SPREAD_PISTOL"] if b.pistol else B["SPREAD"]) * (1.0 + float(B["SMOKE_SPREAD"]) * smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 - 0.08 * (b.f.xp - 1))
 	var pw := float(B["LETHAL_MUSKET"] if b.role == "musket" else (B["LETHAL_PISTOL"] if b.pistol else B["LETHAL"]))
 	var up0 := 2.0 if b.pistol else 1.45
 	for i in who:
 		if i >= b.n or tg.n == 0:
 			break
-		if randf() < float(B["MISFIRE"]):
+		if randf() < float(B["MISFIRE"]) + 0.45 * rain:
 			continue
 		var m: int = _pick(tg, b.pos[i])
 		if not b.pistol:

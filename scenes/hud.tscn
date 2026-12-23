@@ -292,6 +292,26 @@ script = ExtResource("icon")
 kind = "hold"
 key = "H"
 
+[node name="Give" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(37, 34)
+tooltip_text = "."
+script = ExtResource("icon")
+kind = "give"
+key = "J"
+
+[node name="Work" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(37, 34)
+tooltip_text = "."
+script = ExtResource("icon")
+kind = "work"
+key = "O"
+
 [node name="Run" type="Button" parent="Bottom/Row/Panel/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -392,6 +412,7 @@ text = "[b]Миша[/b]
 [b]Накази[/b]
 R — хода чи біг · F — у рукопашну · Backspace — стій · H — тримати місце · Y — вогонь · T — перестрілка · I — ініціатива частин
 U — самостійність: загін сам відповідає на загрозу
+J — поволі відступати, не перестаючи битись · O — укриття (лише на розстановці)
 B — роз'єднати · Z X C V — шикування · [lb] [rb] — глибше, ширше · L ; — повернути · ' / — крок уперед, назад
 [b]Вибір і час[/b]
 G — група · Ctrl+1–9 — дати номер · 1–9 — вибрати · Ctrl+A усі, I піхота, M стрільці, C кіннота, B гармати · Enter — зняти вибір

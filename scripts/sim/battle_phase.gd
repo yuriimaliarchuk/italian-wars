@@ -38,11 +38,14 @@ func settle(side: int) -> void:
 			b.rebuild()
 			b.snap()
 			b.drift = Vector2.ZERO
+	call("place_works")
 	_men_step()
 
 
 func begin() -> void:
 	deploying = false
+	call("place_works")
+	call("_spot")
 	say(0, "До бою!")
 	say(1, "До бою!")
 
@@ -69,7 +72,10 @@ func _phase(_dt: float) -> void:
 func _try_rally(f) -> void:
 	if f.rout_t < 0.0:
 		f.rout_t = t
-	if f.rallied or done or t - f.rout_t < float(B["RALLY_TIME"]) or f.men() < f.n0 * 0.35 or f.is_guns():
+	if f.is_gen:
+		return
+	var here: bool = f.men() > 0 and _near_general(f.side, f.blocks[0].c)
+	if (f.rallied and not (here and f.rallies < 2)) or done or t - f.rout_t < float(B["RALLY_TIME"]) * (0.5 if here else 1.0) or f.men() < f.n0 * 0.35 or f.is_guns():
 		return
 	var mid := Vector2.ZERO
 	for b in f.blocks:
@@ -77,13 +83,14 @@ func _try_rally(f) -> void:
 	if absf(mid.y) > HALF - 35.0:
 		return
 	for o in forms:
-		if o.side != f.side and o.active() and o.c.distance_to(mid) < 75.0 + o.radius * 0.5:
+		if o.side != f.side and o.active() and o.c.distance_to(mid) < (38.0 if here else 75.0) + o.radius * 0.5:
 			return
 	f.rallied = true
+	f.rallies += 1
 	f.routed = false
 	f.rout_t = -1.0
 	f.morale0 *= 0.75
-	f.morale = f.morale0 * 0.55
+	f.morale = f.morale0 * (0.75 if here else 0.55)
 	f.c = mid
 	var foe = nearest_foe(f)
 	if foe != null:
@@ -101,7 +108,7 @@ func _try_rally(f) -> void:
 		b.face = f.face
 		b.lock_t = 0.0
 		b.shake = 0.3
-	say(f.side, "%s: зібрались і вертаються в бій!" % f.name)
+	say(f.side, ("%s: полководець зібрав їх, вертаються в бій!" if here else "%s: зібрались і вертаються в бій!") % f.name)
 	events.append({"k": "rally", "p": f.c, "side": f.side})
 
 

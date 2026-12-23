@@ -127,7 +127,9 @@ func _build_units() -> void:
 				m.set_shader_parameter("hmap", hmap)
 			vis.append({"b": b, "mms": mms, "mats": mats})
 			_add_guns(b)
-		flags[f.id] = _flag_model(f.def["flag"], f.is_cav())
+		flags[f.id] = _flag_model(f.def["flag"], f.is_cav() and not f.is_gen)
+		if f.is_gen:
+			_gild(flags[f.id])
 		add_child(flags[f.id])
 	_puff_mat = _shader_mat("puff")
 	_puff_mat.set_shader_parameter("tex", SMOKE)
@@ -190,6 +192,28 @@ func _flag_model(look: Array, cav: bool) -> Node3D:
 	return n
 
 
+## Штандарт полководця: золоте навершя, облямівка, більший за інші.
+func _gild(n: Node3D) -> void:
+	n.scale = Vector3.ONE * 1.25
+	var gold := _mat("#e2b13c")
+	gold.metallic = 0.7
+	gold.roughness = 0.3
+	var ball := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.28
+	sp.height = 0.56
+	sp.material = gold
+	ball.mesh = sp
+	ball.position.y = 7.7
+	n.add_child(ball)
+
+
+## Полонений стає на коліна й лишається на полі.
+func kneel(p: Vector2, role: String, fid: int) -> void:
+	if Gfx.full:
+		_corpse3d(p, "sword" if role == "cav" else role, sim.by_id[fid], Vector3.ZERO, true)
+
+
 func _cannon_model(k: float) -> Node3D:
 	var g := Node3D.new()
 	var bronze := _mat("#8a6a35")
@@ -231,7 +255,7 @@ func _build_fallen() -> void:
 		_fallen.append([mm, m, 0])
 
 
-func _corpse3d(p: Vector2, role: String, f, v: Vector3) -> void:
+func _corpse3d(p: Vector2, role: String, f, v: Vector3, alive := false) -> void:
 	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "cav": 5}.get(role, 4)
 	if role == "cav" and f.orig[0].pistol:
 		k = 6
@@ -242,7 +266,7 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3) -> void:
 	mm.visible_instance_count = mini(d[2], mm.instance_count)
 	var fall := maxf(0.5, 2.0 * v.y / 9.8)
 	var yaw := (atan2(v.z, v.x) if v.length_squared() > 0.1 else randf() * TAU) + randf_range(-0.9, 0.9)
-	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, 1.0), Vector3(k, randf(), 0)), to3(p + Vector2(v.x, v.z) * fall)))
+	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, 1.0), Vector3(k, randf(), 1.0 if alive else 0.0)), to3(p + Vector2(v.x, v.z) * fall)))
 	mm.set_instance_custom_data(i, form_color(f).srgb_to_linear())
 
 
@@ -275,7 +299,7 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			m.set_shader_parameter("alpha", alpha)
 			m.set_shader_parameter("now", clock)
 		v["mats"][0].set_shader_parameter("sel", mark_color(b))
-		v["mms"][0].visible_instance_count = b.n if mark_color(b).a > 0.0 else 0
+		v["mms"][0].visible_instance_count = b.n if mark_color(b).a > 0.0 and call("shown", b.f) else 0
 		var um: ShaderMaterial = v["mats"][1]
 		um.set_shader_parameter("fear", b.fear if live else 0.0)
 		if b.role == "pike":
@@ -308,7 +332,7 @@ func _upload() -> void:
 	for v in vis:
 		var b = v["b"]
 		for mm in v["mms"]:
-			mm.visible_instance_count = b.n
+			mm.visible_instance_count = b.n if call("shown", b.f) else 0
 			if b.n > 0:
 				mm.buffer = b.buf
 		if Gfx.full and b.n > 0:
@@ -382,6 +406,7 @@ func _frame_units(alpha: float) -> void:
 		if true:
 			for i in mini(guns[b].size(), b.guns.size()):
 				var g: Node3D = guns[b][i]
+				g.visible = call("shown", b.f)
 				var gd: Dictionary = b.guns[i]
 				# кут і місце згладжуємо: симуляція рахує лише 20 разів на секунду
 				var yaw := lerp_angle(float(g.get_meta("yaw", gd["yaw"])), float(gd["yaw"]), 0.25)
@@ -407,7 +432,7 @@ func _frame_units(alpha: float) -> void:
 		fl.rotation.x = move_toward(fl.rotation.x, 0.0, 0.05)       # зібрались — корогву підняли
 		var tp := to3(pb.c - f.face * pb.hd * 0.3)
 		fl.position = fl.position.lerp(tp, 0.15) if fl.position != Vector3.ZERO else tp
-		fl.visible = f.men() > 0
+		fl.visible = f.men() > 0 and call("shown", f)
 
 
 func recoil(b, i: int) -> void:

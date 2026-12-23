@@ -1,4 +1,4 @@
-extends "res://scripts/view/battle_ground.gd"
+extends "res://scripts/view/battle_scene.gd"
 ## Показ бою: крутить симуляцію, розбирає її події (залпи, ядра, вибухи) на картинку й звук, приймає накази мишею.
 
 signal changed          # змінився вибір
@@ -33,6 +33,7 @@ func start(key: String, side: int) -> void:
 	_build_world()
 	_build_units()
 	_build_camera()
+	build_scene()
 	for f in sim.forms:
 		if f.side == side:
 			f.order = "hold" if f.stance == "hold" else "idle"
@@ -46,7 +47,9 @@ func start(key: String, side: int) -> void:
 func deploy() -> void:
 	sim.deploying = true
 	sim.settle(player_side)
+	sim._spot()
 	_upload()
+	draw_works()
 	show_zone(sim.deploy_zone(player_side))
 	changed.connect(_resettle)
 
@@ -55,11 +58,13 @@ func _resettle() -> void:
 	if sim != null and sim.deploying:
 		sim.settle(player_side)
 		_upload()
+		draw_works()
 
 
 func begin() -> void:
 	if sim.deploying:
 		sim.begin()
+		draw_works()
 		hide_zone()
 		Snd.play("horn")
 		changed.emit()
@@ -186,6 +191,8 @@ func _process(delta: float) -> void:
 		_frame_nature(cam, target, dist, clock)
 		if not sim.deploying or not paused:
 			_adapt(delta)
+	_frame_weather()
+	_frame_goal(delta)
 	_frame_shots()
 	_frame_marks(delta)
 	_frame_ground(delta, sim.side_forms(player_side) if show_all() else selected)
@@ -237,6 +244,16 @@ func _consume() -> void:
 			"rally":
 				Snd.play("cheer", _gain(e["p"]))
 				alert.emit(e["p"], e["side"], "rally")
+			"works":
+				draw_works()
+			"prisoner":
+				kneel(e["p"], e["role"], e["f"])
+			"general":
+				Snd.play("panic", _gain(e["p"]) + 3.0)
+				alert.emit(e["p"], e["side"], "rout")
+			"goal":
+				Snd.play("cheer", _gain(e["p"]) + 2.0)
+				alert.emit(e["p"], player_side, "clash")
 			"recoil":
 				recoil(e["b"], e["i"])
 			"rear":
@@ -419,13 +436,14 @@ func _ambience(delta: float) -> void:
 	Snd.loop("crowd", hum, delta)
 	Snd.loop("hooves", ride, delta)
 	Snd.loop("march", feet, delta)
+	Snd.loop("rain", -60.0 if quiet or sim.rain < 0.05 else -26.0 + 14.0 * sim.rain, delta)
 	Snd.loop("field", -60.0 if paused else -20.0, delta)
 
 
 func _exit_tree() -> void:
 	get_viewport().scaling_3d_scale = 1.0
 	Snd.loop("drums", -80.0, 100.0)
-	for s in ["melee", "crowd", "hooves", "march", "field"]:
+	for s in ["melee", "crowd", "hooves", "march", "field", "rain"]:
 		Snd.loop(s, -80.0, 100.0)
 
 
@@ -455,7 +473,7 @@ func form_at(w: Vector2, side := -1):
 	var best = null
 	var bd := 7.0
 	for f in sim.forms:
-		if not f.active() or (side >= 0 and f.side != side):
+		if not f.active() or not shown(f) or (side >= 0 and f.side != side):
 			continue
 		for b in f.blocks:
 			if b.n == 0:
@@ -746,6 +764,10 @@ func _key(ev: InputEventKey) -> void:
 			var i: int = [KEY_Z, KEY_X, KEY_C, KEY_V].find(kc)
 			if i < ms.size():
 				sim.order_mode(f, ms[i])
+	elif kc == KEY_J:
+		give_ground()
+	elif kc == KEY_O:
+		put_work()
 	elif kc == KEY_H:
 		commit()
 		for f in selected: sim.order_hold(f)
@@ -819,6 +841,29 @@ func toggle_fire() -> void:
 
 
 ## «В рукопашну»: найближчий ворог або вже обрана ціль, бігом.
+func selected_list() -> Array:
+	return selected
+
+
+## J: поволі відступати, не припиняючи битись.
+func give_ground() -> void:
+	if sim.deploying:
+		return
+	commit()
+	for f in selected:
+		sim.order_give(f)
+	changed.emit()
+
+
+## O, лише на розстановці: кілки чи тури перед строєм.
+func put_work() -> void:
+	if not sim.deploying:
+		return
+	for f in selected:
+		sim.cycle_work(f)
+	changed.emit()
+
+
 func order_charge() -> void:
 	if sim.deploying:
 		return

@@ -13,6 +13,10 @@ func _ready():
 	var v = m.view
 	v.sim.ai_sides = [true, true]
 	v.set_process(false)
+	if "--works" in OS.get_cmdline_user_args():
+		for f in v.my_forms():
+			v.sim.cycle_work(f)
+		v.changed.emit()
 	if not "--deploy" in OS.get_cmdline_user_args():
 		v.begin()
 	if "--charge" in OS.get_cmdline_user_args():
@@ -52,9 +56,15 @@ func _ready():
 		while v.sim.t < float(q[1]) and not v.sim.done:
 			v.sim.tick(); v.clock += v.sim.TICK
 			v._consume()
+		if "--kneel" in OS.get_cmdline_user_args():
+			for i in 12:
+				v.kneel(Vector2(i * 1.3 - 7, 100 + (i % 3) * 1.4), ["cav", "pike", "shot"][i % 3], v.sim.forms[i % 5].id)
+			v.clock += 3.0
 		v._upload()
 		v.dist = float(q[2]); v.pitch = float(q[3]); v.yaw += float(q[4])
-		if q.size() > 5 and q[5] == "guns":
+		if q.size() > 5 and q[5] == "gen":
+			v.target = v.sim.general_of(0).c; v.selected = [v.sim.general_of(0)]; v.changed.emit()
+		elif q.size() > 5 and q[5] == "guns":
 			v.target = v.sim.forms.filter(func(f): return f.is_guns())[0].c
 		elif q.size() > 5 and q[5] in ["cav", "sword", "pike"]:
 			# сутичка, де є такий рід військ

@@ -16,6 +16,8 @@ func _ready() -> void:
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
+	if args.has("weather"):
+		View.Battle.weather_pick = args["weather"]
 	if args.has("battle"):
 		start(args["battle"], int(args.get("side", "0")))
 

@@ -53,6 +53,14 @@ func _draw() -> void:
 			for a in [-1.2, -0.6, 0.0]:
 				var d := Vector2.from_angle(a)
 				draw_line(c + Vector2(-2, -1) + d * 9.5, c + Vector2(-2, -1) + d * 14.0, Style.GREEN if not disabled else ink, 2.0, true)
+		"give":       # щит і крок назад
+			draw_colored_polygon(_pts(c + Vector2(0, -4), [-6, -7, 6, -7, 6, 0, 0, 7, -6, 0]), ink)
+			for s in [-1.0, 1.0]:
+				_arrow(c + Vector2(9 * s, -4), c + Vector2(9 * s, 10), Style.RED if not disabled else ink)
+		"work":       # кілки
+			for i in 4:
+				draw_line(c + Vector2(-12 + i * 6, 9), c + Vector2(-6 + i * 6, -9), ink, 3.0, true)
+			draw_line(c + Vector2(-13, 5), c + Vector2(11, 5), Style.RED if not disabled else ink, 1.6)
 		"split":      # частини розходяться
 			for s in [-1.0, 1.0]:
 				draw_rect(Rect2(c + Vector2(11 * s - 3, -10), Vector2(6, 9)), ink)
