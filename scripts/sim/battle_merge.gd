@@ -109,6 +109,7 @@ func merge(f, g) -> void:
 	g.morale = minf(g.morale0, lerpf(g.morale, f.morale, q) + 8.0)
 	g.fatigue = lerpf(g.fatigue, f.fatigue, q)
 	g.xp = roundi(lerpf(g.xp, f.xp, q))
+	g.disc = lerpf(g.disc, f.disc, q)
 	g.rallied = g.rallied and f.rallied
 	g.rested = false
 	g.set_mode(g.mode)

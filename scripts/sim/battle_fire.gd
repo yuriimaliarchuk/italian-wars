@@ -222,7 +222,7 @@ func _shoot(b, dt: float) -> void:
 		return
 	var d := _edge(b, tg)
 	var musket: bool = b.role == "musket"
-	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1))
+	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 	if how == "salvo":
 		# сальву бережуть, доки в зоні не буде бодай половина загону
 		# спершу навмання питаємо кожного четвертого

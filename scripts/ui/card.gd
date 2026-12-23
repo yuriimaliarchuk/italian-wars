@@ -75,7 +75,7 @@ func _get_tooltip(at: Vector2) -> String:
 			var b = form.orig[i]
 			var st: String = "окремий загін: " + b.f.state_label() if b.f != form else "у строї. Вибери й дай наказ — відокремиться"
 			return "%s, %d із %d%s\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, ", набоїв %d" % b.ammo if b.is_shooter() else "", st]
-	return "%s%s, %s\n%s" % [form.name, " (%s)" % form.def["nation"] if form.def["nation"] != "" else "", ["рекрути: дух і влучність нижчі", "звичайні вояки", "досвідчені", "ветерани: міцний дух, влучні, швидко заряджають"][form.xp], form.def["desc"]]
+	return "%s%s, %s\n%s" % [form.name, " (%s)" % form.def["nation"] if form.def["nation"] != "" else "", ["рекрути: дух і влучність нижчі", "звичайні вояки", "досвідчені", "ветерани: міцний дух, влучні, швидко заряджають"][form.xp] + ". Дисципліна %s: %s" % [form.disc_name(), "швидко перешиковуються й збирають стрій" if form.disc >= 0.7 else ("після удару довго збираються" if form.disc < 0.56 else "тримають лад як усі")], form.def["desc"]]
 
 
 func _draw() -> void:

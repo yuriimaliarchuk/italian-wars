@@ -34,10 +34,40 @@ func build_scene() -> void:
 	_goal.material_override = _flat_mat()
 	add_child(_goal)
 	draw_works()
+	if not sim.sea.is_empty():
+		_build_sea()
 	_frame_weather()
 
 
+var _sea: MeshInstance3D
+var _sea_mat: ShaderMaterial
+
+## Вода лежить на висоті берега там, де зараз край припливу.
+func _build_sea() -> void:
+	_sea = MeshInstance3D.new()
+	var q := PlaneMesh.new()
+	q.size = Vector2(3200, 6000)
+	q.subdivide_width = 40
+	q.subdivide_depth = 40
+	_sea_mat = _shader_mat("sea")
+	q.material = _sea_mat
+	_sea.mesh = q
+	_sea.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	_sea.extra_cull_margin = 500.0
+	add_child(_sea)
+
+
+func _frame_sea() -> void:
+	if _sea == null:
+		return
+	var x: float = sim.sea_x()
+	_sea.position = Vector3(x - 1590.0, sim.height_exact(Vector2(x, 0.0)) + 0.05, 0.0)
+	_sea_mat.set_shader_parameter("edge", x)
+	_sea_mat.set_shader_parameter("tm", Time.get_ticks_msec() * 0.001)
+
+
 func _frame_weather() -> void:
+	_frame_sea()
 	var fg: float = sim.fog
 	var rn: float = sim.rain
 	var gray := Color("#b9bfc4").lerp(Color("#8f979f"), rn)

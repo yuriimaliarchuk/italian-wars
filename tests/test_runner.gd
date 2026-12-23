@@ -35,6 +35,7 @@ func _ready() -> void:
 	_rules()
 	_battles()
 	_horses()
+	_routes()
 	await _view()
 	print("ПОМИЛОК: %d" % bad)
 	get_tree().quit(1 if bad else 0)
@@ -1178,3 +1179,70 @@ func _horses() -> void:
 				all += 1
 				if absf(wrapf(v.angle() - b.st[k].x, -PI, PI)) > 0.8: side += 1
 	ok(all > 200 and side < all * 0.15, "коні йдуть туди, куди дивляться: боком %d%%" % (100 * side / maxi(1, all)))
+
+
+## Обхід перешкод, дисципліна, нідерландці й приплив.
+func _routes() -> void:
+	for q in [["breitenfeld", 0, Vector2(-10, 90), Vector2(0, -90), "село"], ["marignano", 0, Vector2(-135, 75), Vector2(-135, -60), "село Мариньяно"], ["pavia", 2, Vector2(-95, 85), Vector2(-95, -60), "гай"]]:
+		seed(2)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup(q[0])
+		for g in s.forms: g.auto = false
+		var f = s.forms[q[1]]
+		f.c = q[2]
+		for b in f.blocks: b.snap()
+		s.order_move(f, q[3])
+		var bad_t := 0.0
+		while s.t < 150.0 and f.order == "move" and not s.done:
+			s.tick()
+			if s.rough(f.c) > 0.3 or s.in_forest(f.c): bad_t += 0.05
+		ok(bad_t < 1.0 and f.c.distance_to(q[3]) < 6.0, "%s обходить: %s (%.1f с у ньому, за %.0f с)" % [f.name, q[4], bad_t, s.t])
+	# навпростець, коли перешкод нема; у саме село — теж іде
+	seed(2)
+	var v = Battle.new()
+	v.ai_sides = [false, false]
+	v.setup("breitenfeld")
+	for g in v.forms: g.auto = false
+	var m = v.forms[0]
+	v.order_move(m, m.c + Vector2(0, -20))
+	v.tick()
+	ok(m.route.is_empty(), "у чистому полі йде навпростець")
+	v.order_move(m, Vector2.ZERO)
+	while v.t < 120.0 and m.order == "move": v.tick()
+	ok(m.c.length() < 6.0, "наказ зайняти село виконує")
+	# дисципліна: той самий загін, різний вишкіл
+	var took := []
+	for d in [0.4, 0.9]:
+		seed(3)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("nieuwpoort")
+		for g in s.forms: g.auto = false
+		var f = s.forms[0]
+		f.disc = d
+		s.order_hold(f)
+		for i in 40: s.tick()
+		f.set_mode("line")
+		var t0: float = s.t
+		while f.lag() > 1.5 and s.t < t0 + 60.0: s.tick()
+		var a: float = s.t - t0
+		for b in f.blocks: b.shake = 0.6
+		t0 = s.t
+		while f.blocks[0].shake > 0.2 and s.t < t0 + 60.0: s.tick()
+		took.append([a, s.t - t0])
+	ok(took[0][0] > took[1][0] * 1.2 and took[0][1] > took[1][1] * 1.5, "дисципліна: подвоюють ряди за %.1f і %.1f с, збираються за %.1f і %.1f с" % [took[0][0], took[1][0], took[0][1], took[1][1]])
+	# приплив
+	seed(3)
+	var n = Battle.new()
+	n.ai_sides = [false, false]
+	n.setup("nieuwpoort")
+	for g in n.forms: g.auto = false
+	var w = n.forms[0]
+	w.c = Vector2(-160, 100)
+	for b in w.blocks: b.snap()
+	n.order_hold(w)
+	var x0: float = n.sea_x()
+	n.t = 400.0
+	for i in 100: n.tick()
+	ok(n.sea_x() > x0 + 60.0 and w.c.x > n.sea_x(), "приплив забирає пляж, загін відходить від води (вода %.0f, загін %.0f)" % [n.sea_x(), w.c.x])

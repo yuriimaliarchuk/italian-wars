@@ -17,6 +17,11 @@ func to3(p: Vector2, up := 0.0) -> Vector3:
 	return Vector3(p.x, ground(p) + up, p.y)
 
 
+## Пляж і вода: тут нічого не росте.
+func _shore(p: Vector2) -> bool:
+	return not sim.sea.is_empty() and p.x < float(sim.sea[1]) + 55.0
+
+
 func ground(p: Vector2) -> float:
 	return sim.height_exact(p) + _roll(p)
 
@@ -24,6 +29,8 @@ func ground(p: Vector2) -> float:
 ## Пологі хвилі за межами поля, щоб обрій не був пласким.
 func _roll(p: Vector2) -> float:
 	var out := maxf(0.0, maxf(absf(p.x), absf(p.y)) - 290.0) / 160.0
+	if not sim.sea.is_empty() and p.x < float(sim.sea[1]) + 60.0:
+		out *= clampf((p.x - float(sim.sea[1])) / 60.0, 0.0, 1.0)
 	return out * out * (9.0 + 6.0 * sin(p.x * 0.017) + 5.0 * cos(p.y * 0.021 + p.x * 0.006))
 
 
@@ -82,6 +89,8 @@ func _terrain() -> MeshInstance3D:
 			var v := noise.get_noise_2d(p.x, p.y)
 			var col := Color("#a59a58").lerp(Color("#74803f"), clampf(0.5 + v * 1.6, 0.0, 1.0))
 			col = col.lerp(Color("#c3ae6c"), clampf(sim.height_exact(p) / 14.0, 0.0, 0.5))
+			if not sim.sea.is_empty():
+				col = Color("#c9b98d").lerp(Color("#a3a068"), clampf((p.x - float(sim.sea[1]) - 45.0) / 60.0, 0.0, 1.0) * clampf(0.4 + v * 1.5, 0.0, 1.0))
 			# лани довкола поля
 			if maxf(absf(p.x), absf(p.y)) > 300.0:
 				var cell := Vector2(floorf(p.x / 70.0 + v), floorf(p.y / 55.0))
@@ -220,7 +229,8 @@ func _scatter() -> void:
 	for i in 170:
 		var a := rng.randf() * TAU
 		var p := Vector2(cos(a), sin(a)) * rng.randf_range(330, 440)
-		kinds[rng.randi() % 2].append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.9, 1.5)), to3(p, -0.1)))
+		if not _shore(p):
+			kinds[rng.randi() % 2].append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.9, 1.5)), to3(p, -0.1)))
 	for k in 2:
 		_scatter_mm(_card(TREES, Vector2(4.5, 9.0), Rect2(0.5 * k, 0, 0.5, 1)), kinds[k])
 	var grass: Array = []

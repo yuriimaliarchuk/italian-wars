@@ -3,7 +3,7 @@ render_mode cull_disabled;
 uniform vec3 tint : source_color = vec3(0.7, 0.2, 0.2);
 uniform vec3 field : source_color = vec3(0.93, 0.87, 0.72);
 uniform float phase = 0.0;
-uniform float kind = 1.0;      // 0 прямий хрест, 1 бургундський, 2 швейцарський
+uniform float kind = 1.0;      // 0 прямий хрест, 1 бургундський, 2 швейцарський, 3 нідерландська трибарва
 varying float wv;
 void vertex() {
 	float x = UV.x;
@@ -20,6 +20,8 @@ void fragment() {
 	float k = step(d, 0.055 + knots);
 	if (kind < 0.5) k = step(min(abs(q.x), abs(q.y)), 0.085);
 	else if (kind > 1.5) k = step(min(abs(q.x), abs(q.y)), 0.09) * step(max(abs(q.x), abs(q.y)), 0.3);
-	ALBEDO = mix(tint, field, k) * (0.85 + wv * 0.22);
+	vec3 col = mix(tint, field, k);
+	if (kind > 2.5) col = UV.y < 0.333 ? tint : (UV.y < 0.667 ? field : vec3(0.045, 0.10, 0.27));
+	ALBEDO = col * (0.85 + wv * 0.22);
 	ROUGHNESS = 0.95; SPECULAR = 0.1; BACKLIGHT = ALBEDO * 0.4;
 }

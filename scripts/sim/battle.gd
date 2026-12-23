@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_merge.gd"
+extends "res://scripts/sim/battle_route.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -61,7 +61,7 @@ func _turn(f, want: Vector2, dt: float) -> float:
 		return 0.0
 	# великий поворот — не дугою: усі повертаються на місці й змикаються. Впритул до ворога так не можна.
 	if absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
-		f.face_t = 3.0
+		f.face_t = 3.0 / f.drill(1.2)
 		f.reface(want)
 		return 0.0
 	var rate: float = float(B["TURN"]) * (2.6 if f.is_cav() else 1.0) * (0.5 if f.engaged else 1.0) * (clampf(30.0 / f.body, 0.6, 1.2))
@@ -117,10 +117,15 @@ func _move(f, dt: float) -> void:
 			goal = f.c
 	var d: Vector2 = goal - f.c
 	var l := d.length()
+	if not f.route.is_empty() and (f.engaged or not f.order in ["move", "attack"]):
+		f.route = []
+	if l > maxf(stop, 40.0) and f.order in ["move", "attack"] and not charge and not f.engaged and not f.evading:
+		# обхід перешкод: ідемо до найближчого повороту, а спиняємось і гальмуємо лише біля цілі
+		d = route_step(f, goal) - f.c
 	var walking: bool = charge or (f.order in ["move", "attack"] and l > stop)
 	var spd := 0.0
 	if walking:
-		var dir := d / l
+		var dir := d.normalized()
 		# недалеко назад чи вбік — не розвертаючи всієї формації
 		var side_step: bool = f.order == "move" and l < 32.0 and f.dest_face != Vector2.ZERO and not f.is_cav()
 		if f.evading:
@@ -135,14 +140,14 @@ func _move(f, dt: float) -> void:
 			f.morale -= float(B["BREAK_FEAR"]) * dt
 			for b in f.blocks:
 				if b.contact:
-					b.shake = minf(0.7, b.shake + float(B["BREAK_SHAKE"]) * dt)
+					b.shake = minf(0.7, b.shake + float(B["BREAK_SHAKE"]) / f.drill(1.2) * dt)
 		if f.run and f.fatigue < 85.0 and not f.breaking:
 			spd *= float(B["RUN"])
 			f.fatigue = minf(100.0, f.fatigue + dt * 1.6)
 			# бігом щільного ряду не втримаєш
 			for b in f.blocks:
 				if b.role == "pike":
-					b.shake += float(B["RUN_SHAKE"]) * (1.0 - b.shake) * dt
+					b.shake += float(B["RUN_SHAKE"]) / f.drill(1.2) * (1.0 - b.shake) * dt
 		else:
 			f.fatigue = minf(100.0, f.fatigue + dt * 0.25)
 		# не тікати від власних бійців: розладнаний стрій іде повільніше
@@ -201,10 +206,10 @@ func _move(f, dt: float) -> void:
 			_turn(f, look, dt)
 	if f.is_cav() and f.engaged and not charge and f.order != "move":
 		f.c = f.c.lerp(f.blocks[0].mean, 0.06)
-	f.c = f.c.clamp(Vector2(-HALF + 15, -HALF + 15), Vector2(HALF - 15, HALF - 15))
+	f.c = f.c.clamp(Vector2(maxf(-HALF + 15, sea_x() + 8.0 + f.body * 0.5), -HALF + 15), Vector2(HALF - 15, HALF - 15))
 	# частини йдуть на свої місця у формації: перешикування займає справжній час
 	var rt: Vector2 = f.right()
-	var bs := base_speed(f) * 1.7 + 1.0
+	var bs: float = (base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
 	for b in f.blocks:
 		var g: Vector2 = f.c + rt * b.off.x + f.face * b.off.y
 		var look2: Vector2 = f.face

@@ -4,7 +4,7 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, shad
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 uniform sampler2D scr : hint_screen_texture, filter_linear, repeat_disable;
-uniform vec3 ink : source_color = vec3(0.055, 0.035, 0.022);
+uniform vec3 ink : source_color = vec3(0.085, 0.060, 0.045);
 uniform float night = 0.0;
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
 float lin(vec2 uv, mat4 ip) { float z = textureLod(depth_tex, uv, 0.0).r; vec4 v = ip * vec4(uv * 2.0 - 1.0, z, 1.0); return -v.z / v.w; }
@@ -48,10 +48,10 @@ void fragment() {
 		float c1 = flat_ ? p.z * 0.94 + p.x * 0.34 : p.y + (p.x + p.z) * 0.30;
 		float c2 = flat_ ? p.x * 0.90 - p.z * 0.44 : p.y - (p.x - p.z) * 0.75;
 		float f1 = length(vec2(dFdx(c1), dFdy(c1))), f2 = length(vec2(dFdx(c2), dFdy(c2)));
-		float lim = flat_ ? 0.455 : 0.46;
+		float lim = flat_ ? 0.37 : 0.42;
 		float h = strokes(c1, f1, clamp((lim - t) * 2.2 + 0.08, 0.0, 0.60), 5.0) * smoothstep(lim, lim - 0.10, t);
 		h = max(h, strokes(c2, f2, clamp((lim - 0.17 - t) * 2.4 + 0.06, 0.0, 0.55), 5.0) * smoothstep(lim - 0.17, lim - 0.27, t));
-		h *= mix(mix(0.80, 0.70, smoothstep(18.0, 60.0, d)), 0.66, smoothstep(100.0, 380.0, d)) * mix(1.0, 0.65, night);
+		h *= mix(mix(0.62, 0.56, smoothstep(18.0, 60.0, d)), 0.66, smoothstep(100.0, 380.0, d)) * mix(1.0, 0.65, night);
 		if (!flat_ && d < 200.0) h *= mix(0.55, 0.85, smoothstep(40.0, 200.0, d));      // одяг лише притінюємо: чорне — контурам і тіням на землі
 		a = max(edge, h);
 	}

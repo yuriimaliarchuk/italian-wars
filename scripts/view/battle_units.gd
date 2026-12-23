@@ -191,7 +191,7 @@ func _flag_model(look: Array, cav: bool) -> Node3D:
 	var m := _shader_mat("flag")
 	m.set_shader_parameter("tint", Color(look[0]))
 	m.set_shader_parameter("field", Color(look[1]))
-	m.set_shader_parameter("kind", {"saltire": 1.0, "cross": 0.0, "swiss": 2.0}[look[2]])
+	m.set_shader_parameter("kind", {"saltire": 1.0, "cross": 0.0, "swiss": 2.0, "triband": 3.0}[look[2]])
 	m.set_shader_parameter("phase", randf() * 6.0)
 	q.material = m
 	cloth.mesh = q

@@ -49,6 +49,10 @@ var auto_home: Array = []      # звідки пішли помагати: [мі
 var refused_t := -9.0
 var stale := false             # перешикувались у бою не всі; довершити, коли скінчиться
 var break_t := 0.0
+var disc := 0.6               # дисципліна 0…1: як швидко перешиковуються, збирають розхитаний стрій і заряджають. На втечу не впливає — то дух
+var route: Array = []          # повороти обходу (battle_route.gd)
+var route_to := Vector2.INF
+var route_t := -1.0
 var bounced := false           # щойно налетіли на піки
 var again: Array = []          # кіннота відійшла на розгін: [ціль, частина]
 var fled := 0              # скільки вже втекло поодинці
@@ -109,6 +113,15 @@ var losses := {}                # причина → скільки впало
 var kills := 0
 
 
+## Множник від дисципліни: 1 для звичайного вишколу 0,6. k — наскільки вона тут важить.
+func drill(k: float) -> float:
+	return maxf(0.35, 1.0 + (disc - 0.6) * k)
+
+
+func disc_name() -> String:
+	return "розхлябані" if disc < 0.42 else ("посередня" if disc < 0.56 else ("добра" if disc < 0.7 else ("висока" if disc < 0.84 else "зразкова")))
+
+
 func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 	id = i
 	side = s
@@ -127,6 +140,7 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 	morale0 = float(spec.get("morale", d["morale"]))
 	xp = int(spec.get("xp", 1))
 	is_gen = type == "general"
+	disc = clampf(float(spec.get("disc", d.get("disc", 0.6))) + 0.08 * (xp - 1), 0.1, 1.0)
 	pike_school = str(spec.get("pikes", d.get("pikes", "")))
 	if not spec.has("morale") or xp != 1:
 		morale0 += 6.0 * (xp - 1)

@@ -213,6 +213,24 @@ func _ai_foot(f, foe) -> void:
 			else:
 				_ai_mode(f, "battle", 4.0)
 				_hit(f, foe, false, d < 24.0 or foe.morale <= 35.0)
+		"dutch":
+			# сила голландців — безперервний вогонь тонкими рядами; у рукопашну йдуть добивати
+			if f.engaged:
+				_ai_mode(f, "battle", 5.0)
+				_hit(f, foe)
+			elif (foe.morale < foe.morale0 * 0.45 or foe.cohesion() < 0.5 or not f.has_shot()) and not foe.is_cav() and d < 80.0:
+				_ai_mode(f, "battle", 3.0)
+				_hit(f, foe, d < 30.0)
+			elif d < 20.0:
+				_ai_mode(f, "battle", 4.0)
+				_halt(f, look)
+			elif d < 80.0 or f.stance == "hold":
+				if not _cav_near(f):
+					_ai_mode(f, "line", 6.0)
+				_halt(f, look)
+			else:
+				_ai_mode(f, "battle")
+				_hit(f, foe, false, false)
 		"brigade":
 			if f.engaged:
 				_ai_mode(f, "battle", 5.0)

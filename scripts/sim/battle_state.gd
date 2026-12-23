@@ -45,6 +45,7 @@ var why_end := ""
 static var weather_pick := ""   # меню: "" — як у битві, clear, rain, fog, change, dusk, night
 const WEATHERS := {"clear": [[0, 0, 0]], "rain": [[0, 0.9, 0.25]], "fog": [[0, 0, 1], [150, 0, 0.9], [230, 0, 0.15]], "change": [[0, 0, 0], [50, 0, 0.1], [75, 1, 0.3], [150, 0.9, 0.3], [190, 0, 0.1], [260, 0, 0]], "dusk": [[0, 0, 0, 0.1], [70, 0, 0.05, 0.4], [150, 0, 0.1, 1]], "night": [[0, 0, 0.05, 1]]}
 
+var sea: Array = []              # [x краю води спершу, x наприкінці, за скільки секунд]. Вода — ліворуч від x
 static var use_native := true   # false — рахувати по-старому, на GDScript (для порівняння й запасний шлях)
 var nat = null                  # модуль native/: бійці й політ куль. null — модуль не завантажився
 
@@ -62,6 +63,7 @@ func setup(k: String) -> void:
 	spec = BATTLES[k]
 	smoke.resize(GN * GN)
 	smoke.fill(0.0)
+	sea = spec.get("sea", [])
 	if spec.has("ditch"):
 		var d: Dictionary = spec["ditch"]
 		ditch = [Vector2(d["ax"], d["ay"]), Vector2(d["bx"], d["by"]), float(d["w"])]
@@ -125,7 +127,7 @@ var _hg := PackedFloat32Array()
 
 ## Висоти поля рахуємо раз на битву: далі всі питають сітку.
 func _ground_cache() -> void:
-	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch")])
+	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch"), spec.get("sea")])
 	if not _hcache.has(id):
 		var h := PackedFloat32Array()
 		h.resize(HGRID * HGRID)
@@ -275,6 +277,9 @@ func height(p: Vector2) -> float:
 
 func height_exact(p: Vector2) -> float:
 	var z := 0.0
+	if not sea.is_empty() and p.x < sea[1]:
+		# пляж полого сходить під воду
+		z -= 1.4 * clampf((sea[1] - p.x) / (sea[1] - sea[0]), 0.0, 1.0) + 0.05 * maxf(0.0, sea[0] - p.x)
 	for h in spec.get("hills", []):
 		if h.has("x2"):
 			# гряда: пагорб, витягнутий уздовж відрізка

@@ -387,7 +387,7 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way 
 
 func _morale(f, dt: float) -> void:
 	for b in f.blocks:
-		b.shake = maxf(0.0, b.shake - float(B["SHAKE_DECAY"]) * dt)
+		b.shake = maxf(0.0, b.shake - float(B["SHAKE_DECAY"]) * b.f.drill(1.6) * dt)
 		var slop: float = float(B["SLOP"]) * (6.0 if b.role == "cav" else (3.0 if b.role != "pike" else 1.0))
 		b.order = clampf(1.0 - maxf(0.0, b.dev - slop) / float(B["BREAK_DEV"]) - b.shake, 0.0, 1.0)
 		if not b.contact:

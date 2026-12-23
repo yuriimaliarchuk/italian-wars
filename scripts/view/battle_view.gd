@@ -36,6 +36,7 @@ func start(key: String, side: int) -> void:
 	sim = Battle.new()
 	sim.ai_sides = [side != 0, side != 1]
 	sim.setup(key)
+	sim.warm_routes()
 	_build_world()
 	_build_units()
 	_build_camera()
@@ -606,6 +607,12 @@ func _frame_marks(delta: float) -> void:
 
 
 func mark_color(b) -> Color:
+	var c := _mark(b)
+	# на папері яскраві кільця ріжуть око: там вони наче обведені сангіною
+	return Color(c.lerp(Color(0.42, 0.26, 0.16), 0.45), c.a * 0.55) if Gfx.ink and Gfx.full and c.a > 0.0 else c
+
+
+func _mark(b) -> Color:
 	if b in parts:
 		return Color(0.45, 1.0, 0.55, 1.0)
 	if b.f in selected:

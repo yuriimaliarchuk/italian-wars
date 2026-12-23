@@ -83,7 +83,7 @@ func _lines() -> void:
 			continue
 		var foe = f.target if f.order == "attack" else null
 		if f.order == "move" and (sel or all and mine):
-			var pts: Array = [f.c, f.dest]
+			var pts: Array = [f.c] + f.route + [f.dest]
 			for w in f.path:
 				pts.append(w[0])
 			for i in pts.size() - 1:
@@ -186,6 +186,9 @@ func _banner(font: Font, r: Rect2, f, k: float, foot: Vector2) -> void:
 		"saltire":
 			draw_line(h.position + Vector2(1, 1), h.end - Vector2(1, 1), mark, w * 0.8, true)
 			draw_line(Vector2(h.end.x - 1, h.position.y + 1), Vector2(h.position.x + 1, h.end.y - 1), mark, w * 0.8, true)
+		"triband":
+			draw_rect(Rect2(h.position + Vector2(0, h.size.y / 3.0), Vector2(h.size.x, h.size.y / 3.0)), mark)
+			draw_rect(Rect2(h.position + Vector2(0, h.size.y / 1.5), Vector2(h.size.x, h.size.y / 3.0)), Color("#2d4a86"))
 		"swiss":
 			var m := h.get_center()
 			draw_rect(Rect2(m - Vector2(w * 0.6, h.size.y * 0.32), Vector2(w * 1.2, h.size.y * 0.64)), mark)

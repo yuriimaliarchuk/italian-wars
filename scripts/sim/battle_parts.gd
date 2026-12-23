@@ -54,6 +54,7 @@ func split_part(b):
 	g.home = f.orig.find(b)
 	g.stance = f.stance
 	g.quality = f.quality
+	g.disc = f.disc
 	g.fatigue = f.fatigue
 	g.fire = f.fire
 	g.skirmish = f.skirmish

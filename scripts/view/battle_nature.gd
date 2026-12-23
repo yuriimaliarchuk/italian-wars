@@ -108,6 +108,13 @@ func _paint_macro() -> void:
 				var hsh := fposmod(sin(cell.dot(Vector2(12.9, 78.2))) * 43758.5, 1.0)
 				c = c.lerp([Color("#b39a4c"), Color("#56682f"), Color("#7d6238"), Color("#8f9148")][int(hsh * 4.0) % 4], 0.6)
 				g = [0.75, 0.9, 0.12, 0.8][int(hsh * 4.0) % 4]
+			if not sim.sea.is_empty():
+				# мокрий пісок біля води, сухий на пляжі, у дюнах — жмути очерету
+				var sx: float = p.x - float(sim.sea[1])
+				c = Color("#75684c").lerp(Color("#a39168"), clampf(0.55 + v * 0.8 + sx * 0.012, 0.0, 1.0))
+				var reed := clampf((sx - 45.0) / 50.0, 0.0, 1.0) * clampf(0.30 + w * 1.5 + v * 0.9, 0.0, 1.0)
+				c = c.lerp(Color("#7f8250"), reed * 0.75)
+				g = reed
 			if not sim.ditch.is_empty():
 				var dd: float = sim.seg_dist(p, sim.ditch[0], sim.ditch[1]) / float(sim.ditch[2])
 				g *= clampf(dd - 1.7, 0.0, 1.0)
@@ -178,6 +185,10 @@ func _land() -> void:
 			var far := clampf((float(radii[r]) - 470.0) / 1500.0, 0.0, 1.0)
 			var h := edge * (1.0 - far) - (3.0 if r == 0 else 0.0) + far * (40.0 + 330.0 * maxf(0.0, hz.get_noise_2d(p.x, p.y) + 0.35)) + absf(hz.get_noise_2d(p.y * 3.0, p.x * 3.0)) * 34.0 * minf(1.0, far * 5.0)
 			var c := Color("#6f7a3c").lerp(Color("#4c5b34"), clampf(0.5 + hz.get_noise_2d(p.x * 5.0, p.y * 5.0) * 1.6, 0.0, 1.0)).lerp(Color("#6d7478"), smoothstep(110.0, 230.0, h))
+			if not sim.sea.is_empty():
+				c = c.lerp(Color("#a89c70"), 0.6 * (1.0 - far))
+				if p.x < float(sim.sea[1]):
+					h = -30.0 * clampf((float(sim.sea[1]) - p.x) / 200.0, 0.0, 1.0)
 			st.set_color(c)
 			st.add_vertex(Vector3(p.x, h, p.y))
 	for r in radii.size() - 1:
@@ -306,7 +317,7 @@ func _woods() -> void:
 		var d := Vector2.RIGHT.rotated(rng.randf() * TAU)
 		for i in rng.randi_range(4, 11):
 			var p: Vector2 = c + (d * i * 7.0 if row else Vector2(rng.randfn(), rng.randfn()) * 13.0)
-			if maxf(absf(p.x), absf(p.y)) > 440.0 or maxf(absf(p.x), absf(p.y)) < 304.0:
+			if maxf(absf(p.x), absf(p.y)) > 440.0 or maxf(absf(p.x), absf(p.y)) < 304.0 or _shore(p):
 				continue
 			kinds[1 if row else 0].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.4)), to3(p, -0.1)))
 	for k in 2:
@@ -315,7 +326,7 @@ func _woods() -> void:
 	var bush: Array = []
 	for i in 46:
 		var p := Vector2(rng.randf_range(-300, 300), rng.randf_range(-300, 300))
-		if not sim.over_ditch(p, 6.0) and absf(p.x) > 60.0:
+		if not sim.over_ditch(p, 6.0) and absf(p.x) > 60.0 and not _shore(p):
 			bush.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(0.28, 0.17, 0.28) * rng.randf_range(0.8, 1.6)), to3(p, -0.55)))
 	_scatter_mm(_tree_mesh(0), bush)
 	_farms(rng)
@@ -335,6 +346,8 @@ func _farms(rng: RandomNumberGenerator) -> void:
 		var c := Vector2(cos(a), sin(a)) * rng.randf_range(325, 390)
 		for i in rng.randi_range(2, 4):
 			var p := c + Vector2(rng.randf_range(-18, 18), rng.randf_range(-18, 18))
+			if _shore(p):
+				continue
 			var b := Basis(Vector3.UP, rng.randf() * TAU)
 			ws.append(Transform3D(b, to3(p, 2.2)))
 			rs.append(Transform3D(b, to3(p, 6.0)))

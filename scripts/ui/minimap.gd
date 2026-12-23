@@ -60,6 +60,10 @@ func _draw() -> void:
 	draw_set_transform(size / 2.0, 0.0 if view.player_side == 0 else PI)
 	draw_texture_rect(_relief, Rect2(-size / 2.0, size), false)
 	draw_set_transform(Vector2.ZERO)
+	if not s.sea.is_empty():
+		var q0 := _at(Vector2(-s.HALF, -s.HALF))
+		var q1 := _at(Vector2(s.sea_x(), s.HALF))
+		draw_rect(Rect2(q0, q1 - q0).abs(), Color(0.30, 0.42, 0.47, 0.95))
 	for h in s.spec.get("forests", []):
 		draw_circle(_at(Vector2(h["x"], h["y"])), float(h["r"]) / 600.0 * size.x, Color(0.27, 0.34, 0.18, 0.9))
 	for v in s.spec.get("villages", []):
