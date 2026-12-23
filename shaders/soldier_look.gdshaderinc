@@ -12,7 +12,7 @@ vec3 look(out float rough, out float metal) {
 	vec3 c = pow(v_col.rgb, vec3(2.2));
 	// армії ще без одностроїв: кольори загону видно, але кожен убраний по-своєму
 	vec3 own = fract(v_seed * 19.0) < 0.5 ? vec3(0.115, 0.070, 0.036) : (fract(v_seed * 23.0) < 0.5 ? vec3(0.235, 0.180, 0.105) : vec3(0.045, 0.046, 0.055));
-	vec3 dye = mix(v_tint, own, 0.10 + 0.55 * step(0.68, fract(v_seed * 7.7))) * (0.82 + 0.42 * fract(v_seed * 31.0));
+	vec3 dye = mix(v_tint, own, 0.04 + 0.50 * step(0.84, fract(v_seed * 7.7))) * (0.95 + 0.45 * fract(v_seed * 31.0));
 	if (pat == 1) {
 		float st = smoothstep(0.35, 0.65, abs(fract((atan(v_obj.z, v_obj.x) * 1.9) + v_obj.y * 0.6) - 0.5) * 2.0);
 		dye = mix(dye, mix(vec3(0.52, 0.42, 0.24), dye * 0.30, step(0.5, fract(v_seed * 11.0))), st * 0.75);
@@ -33,7 +33,7 @@ vec3 look(out float rough, out float metal) {
 	c *= 0.86 + 0.28 * n;
 	c *= mix(0.72, 1.0, smoothstep(0.0, 0.75, v_obj.y));       // пил і бруд знизу
 	rough = clamp(v_rough + (n - 0.5) * 0.25 * v_metal, 0.12, 1.0);
-	metal = v_metal * 0.72;
+	metal = v_metal * 0.38;          // повний метал без неба над собою чорніє
 	if (v_metal > 0.5) { c = mix(c, vec3(dot(c, vec3(0.333))) * vec3(1.12, 1.06, 0.98), 0.7) * 1.25; rough = max(rough, 0.34); }
 	return c;
 }

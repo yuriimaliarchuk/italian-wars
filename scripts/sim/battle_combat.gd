@@ -119,6 +119,8 @@ func _clash(att, vict) -> void:
 				events.append({"k": "rear", "p": x.c})
 				return
 			att.charge_t = float(B["CHARGE_TIME"])
+			att.clash_t = t
+			events.append({"k": "impact", "p": x.c.lerp(y.c, 0.5), "side": x.face.orthogonal(), "w": minf(x.hw, y.hw + y.hd), "dir": att.face})
 			_shock(x, y, (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1))
 			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * float(att.md()["push"]))
 			vict.morale -= 9.0
@@ -379,7 +381,8 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way 
 		bodies.resize(400 * 400)
 	bodies[cell] = 1
 	events.append({"k": "dead", "p": p, "v": push, "role": b.role, "f": b.f.id, "who": who})
-	b.f.losses[cause] = int(b.f.losses.get(cause, 0)) + 1
+	if b.staff == "":          # капітани й музика в силі загону не рахуються
+		b.f.losses[cause] = int(b.f.losses.get(cause, 0)) + 1
 	b.f.morale -= float(B["LOSS"]) / b.f.n0 * fear
 	if by != null:
 		by.kills += 1

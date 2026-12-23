@@ -323,6 +323,13 @@ func _consume() -> void:
 				_yell(e["p"], 2.0)
 				for i in 6:
 					puff(to3(e["p"] + Vector2(randf_range(-9, 9), randf_range(-5, 5)), 0.5), 4.0, 3.0, 2)
+			"impact":
+				# удар лави: земля летить уздовж усього фронту, камера здригається
+				for i in 34:
+					var q: Vector2 = e["p"] + e["side"] * randf_range(-e["w"], e["w"]) + e["dir"] * randf_range(-2.0, 5.0)
+					puff(to3(q, randf_range(0.2, 1.2)), randf_range(2.0, 4.6), randf_range(1.2, 2.6), 2, randf() * 0.5)
+				shake = maxf(shake, 1.1 * clampf(1.0 - cam.position.distance_to(to3(e["p"])) / 160.0, 0.0, 1.0))
+				Snd.play("clash", _gain(e["p"]) + 7.0, 0.8)
 			"charge":
 				Snd.play("neigh", _gain(e["p"]) + 2.0)
 				_yell(e["p"], 3.0)

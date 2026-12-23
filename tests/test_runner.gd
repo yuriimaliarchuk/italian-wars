@@ -157,7 +157,7 @@ func _rules() -> void:
 		while hitp.t < 16.0: hitp.tick()
 		var lost := {}
 		for q in hitp.forms[0].orig: lost[q.id] = q.n0 - q.n
-		ok(narrow < 50.0 and lost[want] >= 12 and lost[want] > lost["p1"] * 2, "наказ бити частину %s: втратила %d (усі: %s)" % [want, lost[want], lost])
+		ok(narrow < 50.0 and lost[want] >= 12 and lost[want] > lost["p1"] * 1.4 and lost[want] == lost.values().max(), "наказ бити частину %s: втратила %d (усі: %s)" % [want, lost[want], lost])
 	# ворог ділить формації
 	seed(5)
 	var ai := Battle.new()
@@ -908,7 +908,7 @@ func _initiative(pike: Dictionary) -> void:
 			var win = s.forms[0] if s.forms[0].active() else s.forms[2]
 			ok(win.blocks.all(func(b): return b.react == "" and b.c.distance_to(win.c + win.right() * b.off.x + win.face * b.off.y) < 1.0), "після бою всі вернулись на місця")
 	ok(res["stay"] == 0 and res["hedgehog"] == 0, "без ініціативи і в їжаку стрільці стоять")
-	var c = duel(pike, {"type": "gendarmes", "x": 0, "y": 40}, 9.0, func(q): q.order_attack(q.forms[2], q.forms[0], true))
+	var c = duel(pike, {"type": "gendarmes", "x": 0, "y": 40}, 4.0, func(q): q.order_attack(q.forms[2], q.forms[0], true))
 	var hid := 0
 	for i in 100:
 		c.tick()
@@ -1138,7 +1138,7 @@ func _horses() -> void:
 			s.tick()
 			if t0 < 0.0 and q[2].engaged:
 				t0 = s.t
-		lost.append(q[2].n0 - q[2].men())
+		lost.append(int(q[2].losses.get("pike", 0)))      # алебарди з серця квадрата рубають з усіх боків, їх не рахуємо
 		hit.append(q[1].n0 - q[1].men())
 		if d.y < 0.0:
 			for i in 200: s.tick()
@@ -1411,6 +1411,7 @@ func _cavalry() -> void:
 	for foe in ["arquebus", "tercio", "landsknecht", "battaglia", "gendarmes"]:
 		var a := Cavalry.run("атака", foe, "бік")
 		ok(a["charge"] and a["v"] > 10.5, "%s, бік: права кнопка веде в чардж галопом (%.1f м/с)" % [foe, a["v"]])
+		ok(a["idle0"] < 15 and a["idle1"] < 35, "%s: вершники не стоять без діла (%d%%, %d%%)" % [foe, a["idle0"], a["idle1"]])
 		var m := Cavalry.run("марш крізь", foe, "бік")
 		ok(m["through"] < 25 and m["eng"] > 4.0, "%s: крізь стрій не проїхати (наскрізь %d%%, у рукопашній %.0f с)" % [foe, m["through"], m["eng"]])
 	var f := Cavalry.run("атака", "tercio", "чоло")

@@ -94,7 +94,7 @@ func _lines() -> void:
 			n[foe] = k + 1
 			var to: Vector2 = foe.c if f.tpart == null else f.tpart.c
 			var col := Color(1.0, 0.62, 0.20) if mine else Color(0.95, 0.22, 0.14)
-			_arc_line(f.c, to, Color(col, 0.95 if sel else 0.6), 2.6 if sel else 1.6, 0.10 + 0.05 * k, not f.close_in or not f.moved > 0.0)
+			_arc_line(f.c, to, Color(col, 0.5 if sel else 0.22), 1.8 if sel else 1.2, 0.03 + 0.03 * k, not f.close_in or not f.moved > 0.0)
 		# хто зараз стріляє — тонка пунктирна від рукава до того, в кого б'є
 		if sel or all:
 			for b in f.blocks:

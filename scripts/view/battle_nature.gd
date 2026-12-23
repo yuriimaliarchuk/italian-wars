@@ -52,14 +52,14 @@ func _light() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.75
+	env.ambient_light_energy = 1.15
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 5.0
 	env.ssao_enabled = true
 	env.ssao_radius = 1.1
-	env.ssao_intensity = 2.2
+	env.ssao_intensity = 1.5
 	env.fog_enabled = true
 	env.fog_light_color = Color("#a9b8c6")
 	env.fog_sun_scatter = 0.08

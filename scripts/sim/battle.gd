@@ -146,7 +146,7 @@ func _move(f, dt: float) -> void:
 		if f.is_cav() and f.order == "attack" and f.close_in and not f.run and not f.engaged:
 			spd *= 0.8           # підходять риссю, бережуть коней для галопу
 		if f.run and f.fatigue < 85.0 and not f.breaking:
-			spd *= float(B["RUN"])
+			spd *= float(B["GALLOP_RUN"] if f.gallop else B["RUN"])
 			f.fatigue = minf(100.0, f.fatigue + dt * 1.6 * f.tire_k)
 			# бігом щільного ряду не втримаєш
 			for b in f.blocks:
@@ -188,7 +188,7 @@ func _move(f, dt: float) -> void:
 		# рушає й спиняється не вмить
 		if not charge and not f.evading:
 			spd = minf(spd, maxf(0.7, sqrt(2.0 * 3.0 * maxf(0.0, l - stop))))
-			f.pace = move_toward(f.pace, spd, (5.0 if f.is_cav() else 3.2) * dt)
+			f.pace = move_toward(f.pace, spd, ((9.0 if f.gallop else 5.0) if f.is_cav() else 3.2) * dt)
 			spd = f.pace
 		else:
 			f.pace = spd

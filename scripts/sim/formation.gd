@@ -53,6 +53,7 @@ var disc := 0.6               # дисципліна 0…1: як швидко п
 var route: Array = []          # повороти обходу (battle_route.gd)
 var route_to := Vector2.INF
 var route_t := -1.0
+var clash_t := -99.0          # коли врізались з розгону
 var gallop := false            # кіннота пішла в чардж: галоп, списи донизу
 var bounced := false           # щойно налетіли на піки
 var again: Array = []          # кіннота відійшла на розгін: [ціль, частина]

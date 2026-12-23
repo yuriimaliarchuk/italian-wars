@@ -96,7 +96,7 @@
 		}
 	},
 	"landsknecht": {
-		"staff": "landsknecht", "pikes": "landsknecht", "name": "Гевальтгауфен", "card": "Ландскнехти", "short": "ЛАН", "nation": "Німеччина, 1490–1550", "color": "#b8862b", "flag": ["#c9a227", "#1e1a17", "saltire"], "morale": 139,
+		"staff": "landsknecht", "pikes": "landsknecht", "name": "Гевальтгауфен", "card": "Ландскнехти", "short": "ЛАН", "nation": "Німеччина, 1490–1550", "color": "#7a4f9a", "flag": ["#c9a227", "#1e1a17", "saltire"], "morale": 139,
 		"desc": "Ландскнехти: великий квадрат пік, алебарди подвійних найманців і жменя аркебуз на крилах.",
 		"blocks": [{"id": "pike", "role": "pike", "n": 380}, {"id": "dopp", "role": "halberd", "n": 70}, {"id": "l", "role": "shot", "n": 35}, {"id": "r", "role": "shot", "n": 35}],
 		"modes": {

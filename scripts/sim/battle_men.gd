@@ -60,6 +60,8 @@ func _men_step() -> void:
 func _prepare(b) -> void:
 	var f = b.f
 	var spd: float = base_speed(f) * (float(B["RUN"]) * float(f.md()["speed"]) * 1.35 if f.run and not f.routed else 1.45) + 0.8
+	if f.gallop:
+		spd = maxf(spd, base_speed(f) * float(B["GALLOP_RUN"]) * 1.2)
 	b.sh = sh
 	b.gait = fmod(b.gait + PI * b.drift.length() * TICK / (0.45 + 0.15 * b.drift.length()), TAU * 100.0)
 	if f.routed:
@@ -85,6 +87,8 @@ func _prepare(b) -> void:
 	b.j_flee = f.evading or b.react == "shelter"
 	if b.aim != Vector2.ZERO and t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
 		b.j_lane = 2 if f.is_cav() else (1 if f.counter else 0)
+	b.j_fury = f.is_cav() and f.active() and t - f.clash_t < 5.0
+	_aim_strays(b)
 	b.j_rocks = false
 	for h: Vector3 in sh.rocks:
 		if b.c.distance_to(Vector2(h.x, h.y)) < b.hw + b.hd + h.z + (60.0 if f.routed or f.engaged else 8.0):
@@ -94,6 +98,30 @@ func _prepare(b) -> void:
 		b.j_da = ditch[0]
 		b.j_dab = Vector2(ditch[1]) - Vector2(ditch[0])
 		b.j_dw = float(ditch[2]) * float(ditch[2])
+
+
+## Ворожа частина, з якою зчепились: у кінноти — замовлена, інакше найближча. Хто відходить чи тікає, той ні за ким не женеться.
+func _aim_strays(b) -> void:
+	b.j_has_foe = false
+	var f = b.f
+	if not b.contact or not f.active() or f.order in ["move", "give"] or b.role in ["pike", "gun", "lightgun"] or f.md().get("closed", false):
+		return
+	var best = null
+	var bd := INF
+	for ct in contacts:
+		var y = ct[1] if ct[0] == b else (ct[0] if ct[1] == b else null)
+		if y == null or y.n == 0 or not y.f.active():
+			continue
+		var d: float = y.c.distance_to(b.c) - (100.0 if y == f.tpart else 0.0)
+		if d < bd:
+			bd = d
+			best = y
+	if best != null:
+		b.j_has_foe = true
+		b.j_foe = best.c
+		b.j_foe_pike = best.role == "pike" and best.lowered > 0.5
+		b.j_foe_face = best.face
+		b.j_foe_half = Vector2(best.hw, best.hd)
 
 
 ## Першими тікають одинаки із задніх рядів. Дух вернувся — вертаються й вони; хто відбіг далеко, того вже нема.

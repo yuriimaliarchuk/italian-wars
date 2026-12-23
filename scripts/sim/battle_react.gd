@@ -74,7 +74,7 @@ func _react(f, b, cav) -> void:
 		b.foe = cav
 		return
 	var shooter: bool = b.is_shooter()
-	if f.knows("shelter") and f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or _gap(cav.blocks[0], b.c) < float(B["SHELTER"])):
+	if f.knows("shelter") and f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or _gap(cav.blocks[0], b.c) < float(B["SHELTER"]) * (2.6 if cav.gallop else 1.0)):
 		b.react = "shelter"
 		b.foe = cav
 		return

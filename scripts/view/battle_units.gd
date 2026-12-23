@@ -53,6 +53,8 @@ func _mm(mesh: Mesh, mat: Material, count: int, colors := false, order := 0) -> 
 
 func form_color(f) -> Color:
 	var c := Color(f.def["color"])
+	# темні барви війська здалеку зливаються в чорне: піднімаємо, не міняючи відтінку
+	c = Color.from_hsv(c.h, minf(1.0, c.s * 1.08), maxf(c.v, 0.82))
 	# однакові формації з різних боків не мають зливатись
 	return c if f.side == 0 else c.lerp(Color("#4a2f2a"), 0.28)
 
@@ -277,7 +279,7 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 	mm.visible_instance_count = mini(d[2], mm.instance_count)
 	# лишається тим самим: дивиться туди ж, та сама одежа; падає від удару — назад або вперед
 	var fall := maxf(0.5, 2.0 * v.y / 9.8) if v.y >= 1.0 else 1.05
-	var yaw := float(who[0])
+	var yaw := float(who[0]) + randf_range(-0.9, 0.9)        # ніхто не падає рівно в ряд
 	var way_n: int = who[3] if who.size() > 3 else 0
 	var push := v.x * cos(yaw) + v.z * sin(yaw)
 	var way := (1.0 if push > 0.0 else -1.0) if absf(push) > 0.3 and randf() < 0.8 else (1.0 if randf() < 0.45 else -1.0)
