@@ -92,6 +92,14 @@ func _build_block3d(b, col: Color) -> void:
 
 
 func _build_units() -> void:
+	# усі моделі наперед: інакше перше наближення камери смикає
+	if Gfx.full:
+		for f in sim.forms:
+			for b in f.blocks:
+				for l in 4:
+					Sculpt.make(_kind(b)[1], l)
+					if b.role in ["shot", "musket"]:
+						Sculpt.make("sword", l)
 	for f in sim.forms:
 		var col := form_color(f)
 		for b in f.blocks:
@@ -209,9 +217,9 @@ func _gild(n: Node3D) -> void:
 
 
 ## Полонений стає на коліна й лишається на полі.
-func kneel(p: Vector2, role: String, fid: int) -> void:
+func kneel(p: Vector2, role: String, fid: int, who := [0.0, 0.5, 0.0]) -> void:
 	if Gfx.full:
-		_corpse3d(p, "sword" if role == "cav" else role, sim.by_id[fid], Vector3.ZERO, true)
+		_corpse3d(p, "sword" if role == "cav" else role, sim.by_id[fid], Vector3.ZERO, who, true)
 
 
 func _cannon_model(k: float) -> Node3D:
@@ -255,7 +263,7 @@ func _build_fallen() -> void:
 		_fallen.append([mm, m, 0])
 
 
-func _corpse3d(p: Vector2, role: String, f, v: Vector3, alive := false) -> void:
+func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := false) -> void:
 	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "cav": 5}.get(role, 4)
 	if role == "cav" and f.orig[0].pistol:
 		k = 6
@@ -264,9 +272,12 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, alive := false) -> void:
 	var i: int = d[2] % mm.instance_count
 	d[2] += 1
 	mm.visible_instance_count = mini(d[2], mm.instance_count)
-	var fall := maxf(0.5, 2.0 * v.y / 9.8)
-	var yaw := (atan2(v.z, v.x) if v.length_squared() > 0.1 else randf() * TAU) + randf_range(-0.9, 0.9)
-	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, 1.0), Vector3(k, randf(), 1.0 if alive else 0.0)), to3(p + Vector2(v.x, v.z) * fall)))
+	# лишається тим самим: дивиться туди ж, та сама одежа; падає від удару — назад або вперед
+	var fall := maxf(0.5, 2.0 * v.y / 9.8) if v.y >= 1.0 else 1.05
+	var yaw := float(who[0])
+	var push := v.x * cos(yaw) + v.z * sin(yaw)
+	var way := (1.0 if push > 0.0 else -1.0) if absf(push) > 0.3 and randf() < 0.8 else (1.0 if randf() < 0.45 else -1.0)
+	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, way * (1.0 + float(who[2]))), Vector3(k, float(who[1]), 1.0 if alive else 0.0)), to3(p + Vector2(v.x, v.z) * fall + (Vector2(fposmod(float(who[1]) * 7.3, 1.0), fposmod(float(who[1]) * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.38)))
 	mm.set_instance_custom_data(i, form_color(f).srgb_to_linear())
 
 
@@ -301,11 +312,19 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		v["mats"][0].set_shader_parameter("sel", mark_color(b))
 		v["mms"][0].visible_instance_count = b.n if mark_color(b).a > 0.0 and call("shown", b.f) else 0
 		var um: ShaderMaterial = v["mats"][1]
-		um.set_shader_parameter("fear", b.fear if live else 0.0)
+		var fr := _ease(v, "fear", b.fear if live else 0.0)
+		um.set_shader_parameter("fear", fr)
 		if b.role == "pike":
-			v["mats"][2].set_shader_parameter("fear", b.fear if live else 0.0)
-		um.set_shader_parameter("rank", 0.0 if str(b.f.md()["fire"]) == "salvo" else float(b.turn))
-		um.set_shader_parameter("aim", 1.0 if live and b.aim != Vector2.ZERO and (b.role in ["shot", "musket"] or b.pistol) else 0.0)
+			v["mats"][2].set_shader_parameter("fear", fr)
+		# ряди міняються плавно: один підіймає аркебузу, другий опускає
+		var rk := 0.0 if str(b.f.md()["fire"]) == "salvo" else float(b.turn)
+		if rk != float(v.get("rk1", rk)):
+			v["rk0"] = v["rk1"]
+			v["rkt"] = 0.0
+		v["rk1"] = rk
+		v["rkt"] = minf(1.0, float(v.get("rkt", 1.0)) + get_process_delta_time() * 1.6)
+		um.set_shader_parameter("aim_rank", Vector3(float(v.get("rk0", rk)), rk, smoothstep(0.0, 1.0, float(v["rkt"]))))
+		um.set_shader_parameter("aim", _ease(v, "aim", 1.0 if live and b.aim != Vector2.ZERO and (b.role in ["shot", "musket"] or b.pistol) else 0.0))
 		if b.role == "pike":
 			for m in [um, v["mats"][2]]:
 				_pike_look(m, b, live)
@@ -314,11 +333,22 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			um.set_shader_parameter("couch", v["couch"])
 
 
+## Числа частини симуляція міняє 10 разів на секунду; картинка веде їх плавно.
+func _ease(v: Dictionary, k: String, to: float) -> float:
+	var x := float(v.get("e_" + k, to))
+	x = lerpf(x, to, 1.0 - exp(-get_process_delta_time() * 7.0))
+	v["e_" + k] = x
+	return x
+
+
+var _pikes_eased := {}
+
 ## Хват піки: школа війська, похід на плечі, упертий тильник проти кінноти.
 func _pike_look(m: ShaderMaterial, b, live: bool) -> void:
-	m.set_shader_parameter("lowered", b.lowered if live else 0.0)
-	m.set_shader_parameter("brace", b.brace if live else 0.0)
-	m.set_shader_parameter("carry", b.carry if live else 0.0)
+	var e: Dictionary = _pikes_eased.get_or_add(m, {})
+	m.set_shader_parameter("lowered", _ease(e, "low", b.lowered if live else 0.0))
+	m.set_shader_parameter("brace", _ease(e, "br", b.brace if live else 0.0))
+	m.set_shader_parameter("carry", _ease(e, "ca", b.carry if live else 0.0))
 	var s: Dictionary = b.style
 	if s.is_empty() or m.has_meta("styled"):
 		return
@@ -357,6 +387,8 @@ func show_ghosts(plan: Array) -> void:
 			var w: Vector2 = p[1] + rt * s.x + fw * s.y
 			var o := k * 16
 			buf[o] = w.x
+			buf[o + 1] = w.x
+			buf[o + 9] = w.y
 			buf[o + 3] = w.x
 			buf[o + 8] = w.y
 			buf[o + 11] = w.y
@@ -450,9 +482,9 @@ func puff(p: Vector3, size: float, life: float, kind := 0, delay := 0.0) -> void
 
 
 ## v — швидкість, з якою відкидає тіло (y — вгору).
-func corpse(p: Vector2, role: String, fid: int, v := Vector3.ZERO) -> void:
+func corpse(p: Vector2, role: String, fid: int, v := Vector3.ZERO, who := [0.0, 0.5, 0.0]) -> void:
 	if Gfx.full:
-		_corpse3d(p, role, sim.by_id[fid], v)
+		_corpse3d(p, role, sim.by_id[fid], v, who)
 		return
 	var i := _dead_i % DEAD
 	_dead_i += 1

@@ -35,12 +35,11 @@ func _place_cam() -> void:
 	var p := t3 + off
 	p.y = maxf(p.y, ground(Vector2(p.x, p.z)) + 1.6)
 	cam.look_at_from_position(p, t3)
-	if shake > 0.01:
-		cam.h_offset = randf_range(-1, 1) * shake
-		cam.v_offset = randf_range(-1, 1) * shake
-	else:
-		cam.h_offset = 0.0
-		cam.v_offset = 0.0
+	# здригається плавно, а не стрибає щокадру; зблизька слабше
+	var k: float = shake * shake * clampf(dist * 0.012, 0.04, 0.6)
+	var w := Time.get_ticks_msec() * 0.001
+	cam.h_offset = (sin(w * 31.0) + 0.6 * sin(w * 47.0 + 1.3)) * k * 0.6
+	cam.v_offset = (sin(w * 37.0 + 0.7) + 0.6 * sin(w * 53.0)) * k * 0.6
 
 
 func _frame_camera(dt: float) -> void:

@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled;
 // Аркебуза — 3D, як і піка: перший ряд цілиться точно туди, куди стріляє, решта тримає на плечі.
+#include "motion.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform float alpha = 1.0;
 uniform float now = 0.0;
@@ -8,8 +9,8 @@ uniform float aim = 0.0;
 uniform float show = 1.0;
 varying float along;
 void vertex() {
-	vec2 p = mix(vec2(MODEL_MATRIX[0].x, MODEL_MATRIX[0].z), vec2(MODEL_MATRIX[3].x, MODEL_MATRIX[3].z), alpha);
-	vec4 cd = INSTANCE_CUSTOM;
+	vec2 p = m_pos(MODEL_MATRIX, alpha);
+	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
 	p += (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x));

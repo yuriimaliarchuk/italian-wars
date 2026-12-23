@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode cull_disabled, skip_vertex_transform;
 // Піка: жердина на два трикутники, завжди повернута до ока, але освітлена як кругла. Руки бійця тримають саме її.
+#include "motion.gdshaderinc"
 #include "soldier_pose.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform float alpha = 1.0;
@@ -9,9 +10,8 @@ uniform float fear = 0.0;
 uniform float len = 5.4;
 varying float along;
 void vertex() {
-	vec4 cd = INSTANCE_CUSTOM;
-	vec2 a = vec2(MODEL_MATRIX[0].x, MODEL_MATRIX[0].z), b2 = vec2(MODEL_MATRIX[3].x, MODEL_MATRIX[3].z);
-	vec2 p = mix(a, b2, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
+	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
+	vec2 p = m_pos(MODEL_MATRIX, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	cd = smooth_act(cd, alpha);
 	vec3 b, d, hr, hl; pike_line(cd, now, b, d, hr, hl);

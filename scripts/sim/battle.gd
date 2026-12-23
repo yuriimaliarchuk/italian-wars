@@ -40,6 +40,7 @@ func tick() -> void:
 				if b.is_shooter() or b.pistol:
 					_shoot(b, TICK)
 			_morale(f, TICK)
+	_fire_queue()
 	_blast()
 	_phase(TICK)
 	_men_step()
@@ -163,9 +164,17 @@ func _move(f, dt: float) -> void:
 					f.moved = 0.0
 				break
 		spd *= clampf(1.0 - (height(f.c + dir * 6.0) - height(f.c)) * 0.12, 0.7, 1.15)
+		# рушає й спиняється не вмить
+		if not charge and not f.evading:
+			spd = minf(spd, maxf(0.7, sqrt(2.0 * 3.0 * maxf(0.0, l - stop))))
+			f.pace = move_toward(f.pace, spd, (5.0 if f.is_cav() else 3.2) * dt)
+			spd = f.pace
+		else:
+			f.pace = spd
 		f.c += dir * minf(l, spd * dt)
 		f.moved = minf(3.0, f.moved + dt)
 	else:
+		f.pace = 0.0
 		f.moved = maxf(0.0, f.moved - dt * 2.0)
 		if f.order == "move" and not _hauls(f):
 			f.order = "idle"

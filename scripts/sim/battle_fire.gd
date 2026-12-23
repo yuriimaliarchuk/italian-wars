@@ -95,6 +95,8 @@ func can_hit(b, p: Vector2, e, rng: float) -> bool:
 	var rt := Vector2(-e.face.y, e.face.x)
 	var x := clampf(d.dot(rt), -e.hw, e.hw)
 	var y := clampf(d.dot(e.face), -e.hd, e.hd)
+	if _on_top(p, e):
+		return false
 	# найближчий край строю, далі середина й дальші кути: з флангу дістати можна не лише найближчого
 	for q: Vector2 in [e.c + rt * x + e.face * y, e.c, e.c + rt * x - e.face * e.hd * 0.8, e.c + rt * x + e.face * e.hd * 0.8]:
 		var v := q - p
@@ -104,11 +106,28 @@ func can_hit(b, p: Vector2, e, rng: float) -> bool:
 	return false
 
 
+## Хто йде просто на тебе й уже за кілька кроків — не до ґнота. У бік зчепленому ворогу бити можна й зблизька.
+func _on_top(p: Vector2, e) -> bool:
+	var d: Vector2 = p - e.c
+	var rt := Vector2(-e.face.y, e.face.x)
+	var v: Vector2 = p - (e.c + rt * clampf(d.dot(rt), -e.hw, e.hw) + e.face * clampf(d.dot(e.face), -e.hd, e.hd))
+	var l := v.length()
+	return l < float(B["MIN_RANGE"]) and (e.role == "cav" or v.dot(e.face) > l * 0.4)
+
+
 ## Хто з бійців from…to-1 може стріляти: {частина ворога: [номери]}. Спершу по цілі загону, інакше — по кому дістає.
 func _ready_men(b, tg, from: int, to: int) -> Dictionary:
 	var out := {}
 	var rng := _range(b)
+	var close: Array = []
+	for o in forms:
+		if o.side != b.f.side and o.active() and o.c.distance_to(b.c) < o.radius + b.hw + b.hd + 10.0:
+			for x in o.blocks:
+				if x.n > 0 and x.c.distance_to(b.c) < x.hw + x.hd + b.hw + b.hd + 10.0:
+					close.append(x)
 	for i in range(from, mini(to, b.n)):
+		if close.any(func(x): return _on_top(b.pos[i], x)):
+			continue
 		for e in [tg] + b.seen:
 			if e.n > 0 and can_hit(b, b.pos[i], e, rng):
 				if not out.has(e):
@@ -126,14 +145,29 @@ func _clear(b, e) -> bool:
 
 
 func _clear_line(b, a: Vector2, z: Vector2) -> bool:
-	var l2 := a.distance_squared_to(z)
-	for o in forms:
-		if o.side != b.f.side or not o.active() or a.distance_squared_to(o.c) > (sqrt(l2) + o.radius) * (sqrt(l2) + o.radius):
-			continue
-		for x in o.blocks:
-			if x != b and x.n > 0 and blocks_line(x, a, z, 1.06 if b.role in ["shot", "musket"] else 0.85):
-				return false
+	var wide := 1.06 if b.role in ["shot", "musket"] else 0.85
+	var l := a.distance_to(z)
+	for x in _own_near(b):
+		if x.n > 0 and a.distance_to(x.c) < l + x.hw + x.hd and blocks_line(x, a, z, wide):
+			return false
 	return true
+
+
+var _own := {}          # частина → [коли порахували, свої довкола]: лінію вогню питають сотні разів за тик
+
+func _own_near(b) -> Array:
+	var q: Array = _own.get(b, [])
+	if not q.is_empty() and t - float(q[0]) < 0.2 and t >= float(q[0]):
+		return q[1]
+	var r := _range(b) + 12.0
+	var out: Array = []
+	for o in forms:
+		if o.side == b.f.side and o.active():
+			for x in o.blocks:
+				if x != b and x.n > 0 and x.c.distance_to(b.c) < r + x.hw + x.hd + b.hw:
+					out.append(x)
+	_own[b] = [t, out]
+	return out
 
 
 ## Перевизначає battle_skirmish.
@@ -184,6 +218,15 @@ func _shoot(b, dt: float) -> void:
 	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1))
 	if how == "salvo":
 		# сальву бережуть, доки в зоні не буде бодай половина загону
+		# спершу навмання питаємо кожного четвертого
+		var can := 0
+		for i in range(b.turn % 4, b.n, 4):
+			if can_hit(b, b.pos[i], tg, _range(b)):
+				can += 1
+		if can * 4 < b.n * 0.45:
+			b.turn += 1
+			b.fire_t = 0.4
+			return
 		var men := _ready_men(b, tg, 0, b.n)
 		var cnt := 0
 		for e in men:
@@ -265,7 +308,9 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
 		add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
 	if nat != null:
-		_bullets(b, tg, who, fear)
+		# залп тріщить кілька десятих секунди, а не лунає однією миттю
+		for i in range(0, who.size(), 10):
+			_queue.append([b, tg, who.slice(i, i + 10), fear])
 		return
 	var hits := 0
 	for i in shooters:
@@ -276,6 +321,17 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 			break
 		_kill(tg, _pick(tg, b.c), "shot", fear, b.f, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 1.8))
 	tg.shake = minf(0.75, tg.shake + float(hits) / maxf(20.0, tg.n) * float(B["SHOT_SHAKE"]) * fear)
+
+
+var _queue: Array = []          # хто ще має вистрілити
+
+func _fire_queue() -> void:
+	var left := maxi(5, _queue.size() / 5)
+	while left > 0 and not _queue.is_empty():
+		left -= 1
+		var q: Array = _queue.pop_front()
+		if q[0].n > 0 and q[1].n > 0 and q[0].f.active():
+			_bullets(q[0], q[1], q[2], q[3])
 
 
 ## Кожен стрілець пускає справжню кулю. Влучність — це розкид: віддаль, глибина строю, пагорб, ліс і свої на шляху

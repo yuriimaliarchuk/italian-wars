@@ -1,0 +1,32 @@
+extends Node
+## Стрічка кадрів одного місця бою: --battle=… --t=… --dist= --pitch= --yaw= --at=sword|pike|cav|x:y --n=8 --step=0.1 --out=/tmp/strip
+func _ready():
+	var a := {}
+	for q in OS.get_cmdline_user_args():
+		var kv := q.trim_prefix("--").split("="); a[kv[0]] = kv[1] if kv.size() > 1 else ""
+	var m = load("res://scenes/main.tscn").instantiate(); add_child(m)
+	await get_tree().process_frame
+	var v = m.view; v.sim.ai_sides = [true, true]; v.set_process(false); v.begin(); m.get_node("%Hud").hide()
+	while v.sim.t < float(a.get("t", "45")): v.sim.tick(); v.clock += 0.1; v._consume()
+	v.selected = []
+	var at: String = a.get("at", "pike")
+	if ":" in at: v.target = Vector2(float(at.split(":")[0]), float(at.split(":")[1]))
+	else:
+		for ct in v.sim.contacts:
+			if ct[0].role == at or ct[1].role == at:
+				var best := INF
+				for i in ct[0].n:
+					for j in range(0, ct[1].n, 3):
+						var dd: float = ct[0].pos[i].distance_squared_to(ct[1].pos[j])
+						if dd < best: best = dd; v.target = (ct[0].pos[i] + ct[1].pos[j]) / 2.0
+	v.dist = float(a.get("dist", "9")); v.pitch = float(a.get("pitch", "0.2")); v.yaw = float(a.get("yaw", "0.6"))
+	var acc := 0.0
+	for k in int(a.get("n", "8")):
+		var d := float(a.get("step", "0.1"))
+		v.clock += d; acc += d * 0.5
+		while acc >= 0.05: acc -= 0.05; v.sim.tick(); v._consume()
+		v._upload(); v._puff_mat.set_shader_parameter("now", v.clock)
+		v._frame_units(acc / 0.05); v.shake = 0.0; v._place_cam(); v._frame_nature(v.cam, v.target, v.dist, v.clock); v._frame_weather()
+		await get_tree().process_frame; await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [a.get("out", "/tmp/strip"), k])
+	get_tree().quit()

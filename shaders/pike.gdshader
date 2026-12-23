@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled;
 // Піка — окрема 3D-жердина. Перші ряди опускають її вперед, задні тримають дедалі вище.
+#include "motion.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform float alpha = 1.0;
 uniform float now = 0.0;
@@ -12,9 +13,9 @@ uniform float carry = 0.0;
 uniform float len = 5.4;
 varying float along;
 void vertex() {
-	vec2 p = mix(vec2(MODEL_MATRIX[0].x, MODEL_MATRIX[0].z), vec2(MODEL_MATRIX[3].x, MODEL_MATRIX[3].z), alpha);
+	vec2 p = m_pos(MODEL_MATRIX, alpha);
 	p += (fract(vec2(INSTANCE_CUSTOM.w * 7.3, INSTANCE_CUSTOM.w * 13.7)) - 0.5) * 0.38;    // живий стрій, не шахівниця
-	vec4 cd = INSTANCE_CUSTOM;
+	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	float up = mix(0.0, pike_mo.w - 1.52, carry) + 1.52 + (cd.w - 0.5) * 0.10 + sin(now * 2.2 + cd.w * 30.0) * 0.02 * (1.0 + (cd.y > 0.5 && cd.y < 2.0 ? 2.0 : 0.0));
 	float low = cd.z < pike_mo.x ? pike_st.z + cd.z * pike_st.w : min(1.30, 0.62 + (cd.z - pike_mo.x) * 0.16);
@@ -25,7 +26,7 @@ void vertex() {
 	float pitch = mix(up, low, k);
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x));
 	vec3 d = f * cos(pitch) + vec3(0.0, 1.0, 0.0) * sin(pitch);
-	vec2 mvd = vec2(MODEL_MATRIX[3].x - MODEL_MATRIX[0].x, MODEL_MATRIX[3].z - MODEL_MATRIX[0].z);
+	vec2 mvd = m_vel(MODEL_MATRIX, alpha);
 	d = normalize(d - vec3(mvd.x, 0.0, mvd.y) * 0.35);     // древко відстає від руки
 	along = VERTEX.y + 0.5;
 	vec3 b = vec3(p.x, h, p.y) + f * 0.35 + vec3(0.0, mix(mix(0.15, 0.62, carry), mix(pike_st.x, 0.02, br), k), 0.0) + d * (jab * (1.0 - br) - pike_st.y * k * (1.0 - br));

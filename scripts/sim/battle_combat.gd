@@ -300,12 +300,13 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO) -> v
 	# полководець падає не першим: доки є охорона, його заступають
 	if b.f.is_gen and not b.f.gen_lost and b.n <= 12 and randf() < 1.0 / b.n:
 		_lose_general(b.f, "dead")
+	var who := [b.st[i].x, b.seeds[i], b.slot_dep[i] if i < b.slot_dep.size() else 9.0]
 	var p: Vector2 = b.kill_at(i)
 	var cell := clampi(int((p.y + 300.0) / 1.5), 0, 399) * 400 + clampi(int((p.x + 300.0) / 1.5), 0, 399)
 	if bodies.is_empty():
 		bodies.resize(400 * 400)
 	bodies[cell] = 1
-	events.append({"k": "dead", "p": p, "v": push, "role": b.role, "f": b.f.id})
+	events.append({"k": "dead", "p": p, "v": push, "role": b.role, "f": b.f.id, "who": who})
 	b.f.losses[cause] = int(b.f.losses.get(cause, 0)) + 1
 	b.f.morale -= float(B["LOSS"]) / b.f.n0 * fear
 	if by != null:

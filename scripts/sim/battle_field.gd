@@ -340,7 +340,7 @@ func quarter(vict, by) -> bool:
 
 func _capture(b, i: int, by) -> void:
 	var f = b.f
-	events.append({"k": "prisoner", "p": b.pos[i], "role": b.role, "f": f.id})
+	events.append({"k": "prisoner", "p": b.pos[i], "role": b.role, "f": f.id, "who": [b.st[i].x, b.seeds[i], b.slot_dep[i]]})
 	if f.is_gen and not f.gen_lost and b.n <= 10:
 		_lose_general(f, "taken")
 		ransom[by.side] += 2000

@@ -1,5 +1,6 @@
 shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled;
+#include "motion.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform float alpha = 1.0;
 uniform vec2 quad = vec2(1.5, 1.0);
@@ -7,7 +8,7 @@ uniform vec4 sel : source_color = vec4(0.0);     // позначка під но
 uniform bool ring = false;             // повна картинка: тонке кільце замість плями
 uniform float dot_size = 1.15;
 void vertex() {
-	vec2 p = mix(vec2(MODEL_MATRIX[0].x, MODEL_MATRIX[0].z), vec2(MODEL_MATRIX[3].x, MODEL_MATRIX[3].z), alpha);
+	vec2 p = m_pos(MODEL_MATRIX, alpha);
 	p += (fract(vec2(INSTANCE_CUSTOM.w * 7.3, INSTANCE_CUSTOM.w * 13.7)) - 0.5) * 0.38;    // живий стрій, не шахівниця
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	vec2 q = sel.a > 0.0 ? vec2(max(dot_size, length(CAMERA_POSITION_WORLD - vec3(p.x, h, p.y)) * 0.006)) : quad;

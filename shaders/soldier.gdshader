@@ -1,6 +1,7 @@
 shader_type spatial;
 render_mode skip_vertex_transform, cull_front;
 // Об'ємний боєць. Екземпляр — ті самі дані, що й у спрайтів: де був, де є, куди дивиться, що робить.
+#include "motion.gdshaderinc"
 #include "soldier_pose.gdshaderinc"
 #include "soldier_look.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
@@ -11,17 +12,19 @@ uniform float now = 0.0;
 uniform float aim = 0.0;
 uniform float couch = 0.0;
 uniform float fear = 0.0;
-uniform float rank = 0.0;          // котрий ряд зараз цілиться
+uniform vec3 aim_rank = vec3(0.0, 0.0, 1.0);          // котрий ряд цілився, котрий цілиться, наскільки вже помінялись
 void vertex() {
-	vec4 cd = INSTANCE_CUSTOM;
-	vec2 a = vec2(MODEL_MATRIX[0].x, MODEL_MATRIX[0].z), b = vec2(MODEL_MATRIX[3].x, MODEL_MATRIX[3].z);
-	vec2 p = mix(a, b, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
-	float speed = length(b - a) / 0.05;
+	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
+	vec2 mv = m_vel(MODEL_MATRIX, alpha), hd = vec2(cos(cd.x), sin(cd.x));
+	vec2 p = m_pos(MODEL_MATRIX, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
+	float speed = length(mv) / 0.05;
+	// крок: фаза від пройденої відстані, стійка, скільки руху вперед і вбік
+	vec4 gt = vec4(m_gait(MODEL_MATRIX, alpha), m_guard(MODEL_MATRIX, alpha), dot(mv, hd) / max(length(mv), 1e-4), dot(mv, vec2(-hd.y, hd.x)) / max(length(mv), 1e-4));
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	cd = smooth_act(cd, alpha);
 	vec4 pc = cd;
-	if (kind == 1) pc.z = abs(cd.z - rank);
-	Pose q = bone_pose(id, kind, pc, now, speed, aim, couch, 0.0, fear);
+	if (kind == 1) pc.z = 1.0 - mix(step(abs(cd.z - aim_rank.x), 0.5), step(abs(cd.z - aim_rank.y), 0.5), aim_rank.z);      // 0 — цілиться, 1 — заряджає
+	Pose q = bone_pose(id, kind, pc, gt, now, speed, aim, couch, 0.0, fear);
 	q = mul(body(kind, cd, now, speed, fear), q);
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
 	float size = 0.95 + cd.w * 0.10;

@@ -79,11 +79,11 @@ void pike_line(vec4 cd, float now, out vec3 b, out vec3 d, out vec3 rh, out vec3
 	rh = mix(rh, vec3(0.16, 0.92, 0.20), br); lh = mix(lh, bb + db * 1.32, br);
 }
 
-Hold hold_of(int kind, vec4 cd, float now, float aim, float couch) {
+Hold hold_of(int kind, vec4 cd, float gw, float still, float now, float aim, float couch) {
 	Hold h; h.side = 0.0;
 	float s = cd.w;
 	float ck = floor(cd.y + 0.004), cf = cd.y - ck;
-	bool parry = ck == 5.0, guard = ck == 2.0 || parry || ck == 6.0, hit = ck == 3.0;
+	bool parry = ck == 5.0, hit = ck == 3.0;
 	// замах, удар, назад у стійку
 	float wi = smoothstep(0.0, 0.36, cf), cut = smoothstep(0.42, 0.60, cf), back = smoothstep(0.74, 1.0, cf), sw = mix(-0.4, 1.0, cut), pa = parry ? pulse(cf) : 0.0;
 	if (kind == 0) {
@@ -91,8 +91,7 @@ Hold hold_of(int kind, vec4 cd, float now, float aim, float couch) {
 		return h;
 	}
 	if (kind == 1) {
-		float k = aim * step(cd.z, 0.5) * step(cd.y, 0.5);
-		float load = aim * step(0.5, cd.z) * step(cd.y, 0.5);
+		float rk = clamp(1.0 - cd.z, 0.0, 1.0), k = aim * rk * still, load = aim * (1.0 - rk) * still;
 		float ram = 0.5 + 0.5 * sin(now * 3.1 + s * 40.0);
 		vec3 g0 = vec3(0.17, 1.02, 0.20), d0 = normalize(vec3(0.10, 0.80, -0.62));
 		vec3 g1 = vec3(0.13, 1.43, 0.10), d1 = normalize(vec3(-0.05, 0.03 + (s - 0.5) * 0.06, 1.0));
@@ -100,7 +99,7 @@ Hold hold_of(int kind, vec4 cd, float now, float aim, float couch) {
 		h.g = mix(mix(g0, g2, load), g1, k); h.d = normalize(mix(mix(d0, d2, load), d1, k));
 		vec3 rl = vec3(0.10, 1.42 + ram * 0.28, 0.42);
 		h.rh = mix(mix(h.g + h.d * 0.04, rl, load), h.g + h.d * 0.30 + vec3(0.0, -0.03, 0.0), k);
-		h.lh = mix(mix(vec3(-0.25, 0.93, 0.08 + 0.10 * sin(now * 4.0 + s * 9.0) * step(0.5, cd.y)), h.g + h.d * 1.05, load), h.g + h.d * 0.72 + vec3(0.0, -0.03, 0.0), k);
+		h.lh = mix(mix(vec3(-0.25, 0.93, 0.08 + 0.10 * sin(now * 4.0 + s * 9.0) * (1.0 - still)), h.g + h.d * 1.05, load), h.g + h.d * 0.72 + vec3(0.0, -0.03, 0.0), k);
 		return h;
 	}
 	if (kind == 2) {
@@ -108,18 +107,18 @@ Hold hold_of(int kind, vec4 cd, float now, float aim, float couch) {
 		vec3 g1 = vec3(0.32, 1.22, 0.26), d1 = normalize(vec3(-0.15, 0.95, 0.45));
 		float u = cut;
 		vec3 g2 = mix(vec3(0.34, 1.62, 0.02), vec3(0.10, 1.12, 0.52), u), d2 = normalize(mix(vec3(0.15, 0.85, -0.5), vec3(-0.25, -0.10, 1.0), u));
-		if (hit) { float m = wi * (1.0 - back); h.g = mix(g1, g2, m); h.d = normalize(mix(d1, d2, m)); }
-		else { h.g = guard ? g1 : g0; h.d = guard ? d1 : d0; }
+		float m = hit ? wi * (1.0 - back) : 0.0;
+		h.g = mix(mix(g0, g1, gw), g2, m); h.d = normalize(mix(mix(d0, d1, gw), d2, m));
 		// відбиває: щит угору або клинок упоперек
 		h.g = mix(h.g, vec3(0.12, 1.42, 0.36), pa * 0.8); h.d = normalize(mix(h.d, vec3(-0.9, 0.35, 0.25), pa * 0.8));
-		h.rh = h.g; h.lh = (guard || hit) ? mix(vec3(-0.16, 1.20, 0.40), vec3(-0.02, 1.50, 0.46), pa) : vec3(-0.27, 1.05, 0.20);
+		h.rh = h.g; h.lh = mix(mix(vec3(-0.27, 1.05, 0.20), vec3(-0.16, 1.20, 0.40), gw), vec3(-0.02, 1.50, 0.46), pa);
 		return h;
 	}
 	if (kind == 3) {
 		float u = cut;
 		vec3 g = vec3(0.16, 0.98, 0.26), d = normalize(vec3(0.02, 1.0, 0.05 + (s - 0.5) * 0.06));
-		if (guard) { g = vec3(0.16, 1.05, 0.22); d = normalize(vec3(-0.05, 0.62, 0.8)); }
-		if (hit) { float m = wi * (1.0 - back); g = mix(vec3(0.16, 1.05, 0.22), mix(vec3(0.20, 1.32, 0.06), vec3(0.08, 1.08, 0.48), u), m); d = normalize(mix(vec3(-0.05, 0.62, 0.8), mix(vec3(0.1, 1.0, -0.45), vec3(-0.1, 0.02, 1.0), u), m)); }
+		g = mix(g, vec3(0.16, 1.05, 0.22), gw); d = normalize(mix(d, normalize(vec3(-0.05, 0.62, 0.8)), gw));
+		if (hit) { float m = wi * (1.0 - back); g = mix(g, mix(vec3(0.20, 1.32, 0.06), vec3(0.08, 1.08, 0.48), u), m); d = normalize(mix(d, mix(vec3(0.1, 1.0, -0.45), vec3(-0.1, 0.02, 1.0), u), m)); }
 		g = mix(g, vec3(0.28, 1.12, 0.34), pa); d = normalize(mix(d, vec3(-0.85, 0.75, 0.25), pa * 0.8));
 		h.g = g; h.d = d; h.rh = g; h.lh = g + d * 0.38;
 		return h;
@@ -131,7 +130,7 @@ Hold hold_of(int kind, vec4 cd, float now, float aim, float couch) {
 	if (kind == 5) {
 		vec3 g0 = vec3(0.30, 1.02, 0.22), d0 = normalize(vec3(0.04 + (s - 0.5) * 0.08, 1.0, 0.12));
 		vec3 g1 = vec3(0.26, 1.16, 0.12), d1 = normalize(vec3(-0.06, 0.04 + (s - 0.5) * 0.10, 1.0));
-		float k = max(couch, hit || guard ? 1.0 : 0.0);
+		float k = max(couch, gw);
 		h.g = mix(g0, g1, k); h.d = normalize(mix(d0, d1, k));
 		if (hit) h.g.z += 0.18 * sw;
 		h.rh = h.g; h.lh = vec3(-0.08, 1.02, 0.34); return h;
@@ -139,7 +138,7 @@ Hold hold_of(int kind, vec4 cd, float now, float aim, float couch) {
 	float a = aim * step(cd.z, 0.8);
 	vec3 g0 = vec3(0.27, 1.16, 0.26), d0 = normalize(vec3(0.05, 0.95, 0.35)), g1 = vec3(0.20, 1.42, 0.50), d1 = normalize(vec3(0.0, 0.02, 1.0));
 	float u = cut;
-	if (hit || guard) { g0 = mix(vec3(0.34, 1.62, 0.05), vec3(0.26, 1.15, 0.52), hit ? u : 0.3); d0 = normalize(mix(vec3(0.1, 0.9, -0.4), vec3(0.0, -0.1, 1.0), hit ? u : 0.3)); }
+	{ float q = hit ? mix(0.3, u, wi * (1.0 - back)) : 0.3; g0 = mix(g0, mix(vec3(0.34, 1.62, 0.05), vec3(0.26, 1.15, 0.52), q), gw); d0 = normalize(mix(d0, mix(vec3(0.1, 0.9, -0.4), vec3(0.0, -0.1, 1.0), q), gw)); }
 	h.g = mix(g0, g1, a); h.d = normalize(mix(d0, d1, a)); h.rh = h.g; h.lh = vec3(-0.08, 1.02, 0.34);
 	return h;
 }
@@ -155,20 +154,20 @@ Pose arm(vec3 sh, vec3 hand, float sd, bool fore) {
 }
 
 // limp > 0 — полеглий: руки й ноги розкидані
-Pose bone_pose(int id, int kind, vec4 cd, float now, float speed, float aim, float couch, float limp, float fear) {
+// gt: фаза кроку, стійка 0…1, рух уперед і вбік (−1…1)
+Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float aim, float couch, float limp, float fear) {
 	bool cav = kind >= 5;
-	float s = cd.w, mv = limp > 0.0 ? 0.0 : clamp(speed / 1.2, 0.0, 1.0), run = smoothstep(4.6, 6.4, speed);
-	float rate = cav ? mix(6.0, 11.0, smoothstep(5.0, 9.0, speed)) : mix(5.61, 11.5, run);
-	// хода — в ногу з барабаном, лише трохи врізнобій; бігом — хто як
-	float ph = now * rate + (cav ? s * 40.0 : mix(s * 1.3 - cd.z * 0.25, s * 40.0, run));
+	float s = cd.w, alive = 1.0 - limp, mv = clamp(speed / 1.0, 0.0, 1.0) * alive, run = smoothstep(5.2, 8.0, speed);
+	float ph = gt.x + (cav ? s * 40.0 : s * 0.5), gw = gt.y;
+	float rk = kind == 1 ? clamp(1.0 - cd.z, 0.0, 1.0) : step(cd.z, 0.5);
 	bool high = cd.y > 1.3 && cd.y < 1.7;          // переступає
-	float amp = mix(0.52, 0.85, run) * mv * (high ? 1.7 : 1.0);
-	bool act = cd.y > 1.9;
-	float lean = (0.03 + 0.05 * mv + 0.16 * run) + (cd.y >= 3.0 && cd.y < 5.0 ? 0.08 : 0.0) + (kind == 0 && limp <= 0.0 ? 0.10 * pike_down(cd) : 0.0);
-	float br = kind == 0 && limp <= 0.0 ? pike_brace(cd) * (1.0 - mv) : 0.0;
+	// розмах ноги — рівно такий, щоб ступня стояла на землі, а не ковзала
+	float amp = min(0.92, 0.55 * (0.45 + 0.15 * speed)) * mv * (high ? 1.5 : 1.0);
+	float lean = (0.03 + 0.05 * mv + 0.16 * run) + 0.05 * gw + (kind == 0 ? 0.10 * pike_down(cd) * alive : 0.0);
+	float br = kind == 0 ? pike_brace(cd) * (1.0 - mv) * alive : 0.0;
 	lean += 0.30 * br;
-	float stance = max(act ? 1.0 : 0.0, max(kind == 0 && limp <= 0.0 ? pike_down(cd) : 0.0, aim * step(cd.z, 0.5))) * (1.0 - mv);
-	vec3 bob = vec3(0.0, abs(sin(ph)) * 0.035 * mv - stance * 0.05 - br * 0.17, 0.0);
+	float stance = max(gw, max(kind == 0 ? pike_down(cd) : 0.0, aim * rk)) * (1.0 - mv) * alive;
+	vec3 bob = vec3(0.0, (1.0 - abs(sin(ph))) * (0.02 + 0.05 * run) * mv - stance * 0.05 - br * 0.17, 0.0);
 	float idle = sin(now * 1.3 + s * 50.0) * 0.015;
 	Pose root = Pose(mat3(1.0), vec3(0.0));
 	if (cav) {
@@ -184,7 +183,7 @@ Pose bone_pose(int id, int kind, vec4 cd, float now, float speed, float aim, flo
 			float off = gal > 0.5 ? (fr ? 0.0 : 2.6) + float(leg % 2) * 0.55 : (leg == 0 || leg == 3 ? 0.0 : 3.1416);
 			float A = mix(0.36, 0.78, gal) * mv;
 			float a = -sin(ph + off) * A, bend = max(0.0, cos(ph + off)) * mix(0.7, 1.35, gal) * mv;
-			if (limp > 0.0) { a = (s - 0.5) * 1.2 * (fr ? 1.0 : -1.0); bend = 0.5; }
+			a = mix(a, (s - 0.5) * 1.2 * (fr ? 1.0 : -1.0), limp); bend = mix(bend, 0.5, limp);
 			vec3 hip = vec3(0.0, 1.15, fr ? 0.50 : -0.58);
 			Pose up = mul(hr, about(rx(a), hip, vec3(0.0)));
 			if (!low) return up;
@@ -196,26 +195,29 @@ Pose bone_pose(int id, int kind, vec4 cd, float now, float speed, float aim, flo
 	}
 	// наляканий озирається: спершу голова, за нею плечі
 	float look = fear > 0.0 && limp <= 0.0 ? smoothstep(1.0 - 0.75 * fear, 1.15 - 0.6 * fear, sin(now * 0.9 + s * 63.0)) * (fract(s * 19.0) < 0.5 ? -1.0 : 1.0) * (cd.y < 3.0 ? 1.0 : 0.0) : 0.0;
-	Pose torso = mul(root, about(rx(lean + idle) * ry(look * 0.55 + sin(ph) * 0.10 * mv + (stance > 0.5 && kind != 1 ? -0.25 : 0.0)), vec3(0.0, 0.95, 0.0), bob));
+	Pose torso = mul(root, about(rx(lean + idle) * ry(look * 0.55 + sin(ph) * 0.10 * mv + (kind != 1 ? -0.25 * stance : 0.0)), vec3(0.0, 0.95, 0.0), bob));
 	if (id == 0) return torso;
-	if (id == 1) return mul(torso, about(ry(look * 1.15 + (s - 0.5) * 0.5 * (1.0 - stance) + sin(now * 0.4 + s * 60.0) * 0.25 * (1.0 - stance) * (1.0 - mv)) * rx(-lean * 0.8 + aim * step(cd.z, 0.5) * 0.12 * (kind == 1 ? 1.0 : 0.0)), vec3(0.0, 1.55, 0.0), vec3(0.0)));
+	if (id == 1) return mul(torso, about(ry(look * 1.15 + (s - 0.5) * 0.5 * (1.0 - stance) + sin(now * 0.4 + s * 60.0) * 0.25 * (1.0 - stance) * (1.0 - mv)) * rx(-lean * 0.8 + aim * rk * 0.12 * (kind == 1 ? 1.0 : 0.0)), vec3(0.0, 1.55, 0.0), vec3(0.0)));
 	if (id >= 2 && id <= 5) {
 		float sd = id < 4 ? -1.0 : 1.0; bool low = id % 2 == 1;
 		float w = ph + (sd > 0.0 ? 3.1416 : 0.0);
 		float a = sin(w) * amp, bend = max(0.0, cos(w)) * mix(0.55, 1.25, run) * mv;
-		mat3 th = rx(-a);
-		if (stance > 0.01) { th = rx(sd < 0.0 ? -0.42 * stance : 0.34 * stance) * rz(sd * 0.10 * stance); bend = sd < 0.0 ? 0.30 * stance : 0.12 * stance; th = th * rx(sd < 0.0 ? -0.55 * br : 0.30 * br); bend += sd < 0.0 ? 0.75 * br : 0.10 * br; }
-		else if (mv < 0.05) th = rz(sd * (0.05 + s * 0.05)) * rx((s - 0.5) * 0.12 * sd);
-		if (cav && limp <= 0.0) { th = rz(sd * 0.42) * rx(-1.05); bend = 1.15; }
-		if (limp > 0.0) { th = rx((fract(s * 13.0 + sd) - 0.6) * 0.9) * rz(sd * (0.10 + 0.35 * fract(s * 29.0))); bend = fract(s * 37.0 + sd * 0.3) * 1.2; }
+		// нахил стегна вперед (hx) і вбік (hz): хода, стійка, відпочинок і падіння переходять одне в одне без ривка
+		float rest = (1.0 - mv) * (1.0 - stance);
+		float hx = -a * (0.35 + 0.65 * abs(gt.z)) + stance * (sd < 0.0 ? -0.42 - 0.55 * br : 0.34 + 0.30 * br) + rest * (s - 0.5) * 0.12 * sd;
+		float hz = a * gt.w * 0.45 + sd * (0.10 * stance + (0.05 + s * 0.05) * rest);
+		bend = bend * (0.6 + 0.4 * abs(gt.z)) + stance * (sd < 0.0 ? 0.30 + 0.75 * br : 0.12 + 0.10 * br);
+		if (cav) { hx = -1.05; hz = sd * 0.42; bend = 1.15; }
+		hx = mix(hx, (fract(s * 13.0 + sd) - 0.5) * 0.35, limp); hz = mix(hz, sd * (0.10 + 0.35 * fract(s * 29.0)), limp); bend = mix(bend, fract(s * 37.0 + sd * 0.3) * 0.45, limp);
+		mat3 th = rz(hz) * rx(hx);
 		Pose hip = mul(Pose(mat3(1.0), root.o + (cav ? vec3(0.0) : bob)), about(th, vec3(0.105 * sd, 0.93, 0.0), vec3(0.0)));
 		if (!low) return hip;
 		return mul(hip, about(rx(bend), vec3(0.105 * sd, 0.52, 0.0), vec3(0.0)));
 	}
-	Hold h = hold_of(kind, cd, now, aim, couch);
+	Hold h = hold_of(kind, cd, gw, 1.0 - mv, now, aim, couch);
 	if (limp > 0.0) {
-		h.rh = vec3(0.35 + 0.25 * fract(s * 17.0), 1.45 + 0.35 * (fract(s * 23.0) - 0.5), 0.06); h.lh = vec3(-0.40 - 0.2 * fract(s * 7.0), 1.30 + 0.5 * (fract(s * 31.0) - 0.5), 0.05);
-		h.g = vec3(0.75, 0.9, 0.02); h.d = normalize(vec3(0.3 - s * 0.8, 1.0, 0.0));
+		h.rh = mix(h.rh, vec3(0.35 + 0.25 * fract(s * 17.0), 1.45 + 0.35 * (fract(s * 23.0) - 0.5), 0.06), limp); h.lh = mix(h.lh, vec3(-0.40 - 0.2 * fract(s * 7.0), 1.30 + 0.5 * (fract(s * 31.0) - 0.5), 0.05), limp);
+		h.g = mix(h.g, vec3(0.75, 0.9, 0.02), limp); h.d = normalize(mix(h.d, normalize(vec3(0.3 - s * 0.8, 1.0, 0.0)), limp));
 	}
 	vec3 shR = torso.r * vec3(0.205, 1.41, 0.0) + torso.o, shL = torso.r * vec3(-0.205, 1.41, 0.0) + torso.o;
 	vec3 wo = root.o + bob;

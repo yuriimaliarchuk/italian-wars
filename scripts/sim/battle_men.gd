@@ -56,6 +56,7 @@ func _prepare(b) -> void:
 	var f = b.f
 	var spd: float = base_speed(f) * (float(B["RUN"]) * float(f.md()["speed"]) * 1.35 if f.run and not f.routed else 1.45) + 0.8
 	b.sh = sh
+	b.gait = fmod(b.gait + PI * b.drift.length() * TICK / (0.45 + 0.15 * b.drift.length()), TAU * 100.0)
 	if f.routed:
 		b.rout_e += TICK
 	else:
@@ -275,7 +276,7 @@ func _apply_hits() -> void:
 				if not dead.has(e):
 					dead[e] = [b, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 2.0)]
 			else:
-				_shove(e, dir * randf_range(0.4, 1.8), b, b.strikes[i + 2] == 1)
+				_shove(e, dir * randf_range(0.3, 1.0), b, b.strikes[i + 2] == 1)
 	if dead.is_empty():
 		return
 	var ids := dead.keys()
@@ -314,7 +315,7 @@ func _apply_native() -> void:
 				if not dead.has(gi * 100000 + m):
 					dead[gi * 100000 + m] = [b, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 2.0)]
 			else:
-				_jolt(v, m, dir * randf_range(0.4, 1.8), b, b.strikes[i + 3] == 1)
+				_jolt(v, m, dir * randf_range(0.3, 1.0), b, b.strikes[i + 3] == 1)
 	var ids := dead.keys()
 	ids.sort()
 	ids.reverse()

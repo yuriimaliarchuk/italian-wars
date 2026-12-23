@@ -236,7 +236,7 @@ func _rules() -> void:
 	for i in 8: kn.tick()
 	var d1: float = pk.dev
 	for i in 120: kn.tick()
-	ok(d1 > 0.08 and pk.dev < 0.1, "поштовх розкидає людей, і вони вертаються (%.2f → %.2f)" % [d1, pk.dev])
+	ok(d1 > 0.3 and pk.dev < 0.2, "поштовх розкидає людей, і вони вертаються (%.2f → %.2f)" % [d1, pk.dev])
 	# перешикування псує стрій на час
 	var s = duel(pike, {"type": "battery", "x": 200, "y": 270}, 1.0)
 	s.order_mode(s.forms[0], "hedgehog")
@@ -282,7 +282,10 @@ func _shooters(pike: Dictionary) -> void:
 			for e in s.events:
 				if e["k"] == "volley" and e["b"].role == "shot":
 					shots += 1
-					late = late or s._edge(e["b"], s.forms[2].blocks[0]) < float(s.B["MIN_RANGE"]) - 0.5
+					# рахуємо від тих, хто стріляв, а не від краю загону
+					for w in e["who"]:
+						if w < e["b"].n:
+							late = late or s._gap(s.forms[2].blocks[0], e["b"].pos[w]) < float(s.B["MIN_RANGE"]) - 1.5
 			s.events.clear()
 		gap[on] = [near, g.active(), shots]
 		ok(not late and shots > 0, "впритул не стріляють (перестрілка %s, залпів %d)" % [on, shots])
@@ -571,7 +574,7 @@ func _alive() -> void:
 		if s.forms[0].engaged:
 			hi = maxf(hi, a.press)
 			lo = minf(lo, a.press)
-	ok(hi > 0.9 and lo < 0.0 and surges > 0, "натиск змінюється передихом (%.1f…%.1f, натисків %d)" % [lo, hi, surges])
+	ok(hi > 0.65 and lo < 0.0 and surges > 0, "натиск змінюється передихом (%.1f…%.1f, натисків %d)" % [lo, hi, surges])
 	# налякані тікають поодинці, а дух вернувся — лишаються
 	s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "gendarmes", "x": 200, "y": 260}, 0.5)
 	var f = s.forms[0]

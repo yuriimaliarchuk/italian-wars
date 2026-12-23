@@ -36,6 +36,9 @@ var pos := PackedVector2Array()
 var prev := PackedVector2Array()
 var vel := PackedVector2Array()        # швидкість кожного: інерція й поштовхи
 var cd := PackedFloat32Array()         # за скільки боєць ударить знову
+var st := PackedVector4Array()         # пам'ять тіла: куди дивиться, фаза кроку, стійка 0…1, швидкість повороту
+var pp := PackedVector2Array()         # де був два тики тому: з трьох точок картинка малює плавну криву
+var gait := 0.0                        # спільний крок строю
 var pk := PackedByteArray()            # стан бійця: 0 звичайний, 3–4 довів удар, 5 відбив, 6 здригнувся, 7 збитий, 8 кінь дибки, 9 вагається, 10 тікає сам
 var pt := PackedFloat32Array()         # скільки цей стан іще триває
 var uid := PackedInt32Array()          # незмінний номер бійця на весь бій
@@ -126,6 +129,8 @@ func setup(owner, d: Dictionary) -> void:
 	cd.resize(n)
 	hot.resize(n)
 	pk.resize(n)
+	st.resize(n)
+	pp.resize(n)
 	pt.resize(n)
 	uid.resize(n)
 	duel.resize(n)
@@ -257,6 +262,8 @@ func snap() -> void:
 	for i in n:
 		pos[i] = c + rt * slots[i].x + fw * slots[i].y
 		prev[i] = pos[i]
+		pp[i] = pos[i]
+		st[i] = Vector4(fw.angle(), 0.0, 0.0, 0.0)
 	placed = true
 
 
@@ -299,6 +306,8 @@ func _move_man(a: int, b: int) -> void:
 	cd[b] = cd[a]
 	hot[b] = hot[a]
 	pk[b] = pk[a]
+	st[b] = st[a]
+	pp[b] = pp[a]
 	pt[b] = pt[a]
 	uid[b] = uid[a]
 	duel[b] = duel[a]
@@ -313,6 +322,8 @@ func _permute(ord: PackedInt32Array) -> void:
 	var c0 := cd.duplicate()
 	var h := hot.duplicate()
 	var k0 := pk.duplicate()
+	var m0 := st.duplicate()
+	var p2 := pp.duplicate()
 	var t0 := pt.duplicate()
 	var u := uid.duplicate()
 	var d := duel.duplicate()
@@ -325,6 +336,8 @@ func _permute(ord: PackedInt32Array) -> void:
 		cd[k] = c0[o]
 		hot[k] = h[o]
 		pk[k] = k0[o]
+		st[k] = m0[o]
+		pp[k] = p2[o]
 		pt[k] = t0[o]
 		uid[k] = u[o]
 		duel[k] = d[o]
@@ -443,9 +456,61 @@ func on_body(p: Vector2) -> bool:
 	return sh.bodies[clampi(int((p.y + 300.0) / 1.5), 0, 399) * 400 + clampi(int((p.x + 300.0) / 1.5), 0, 399)] > 0
 
 
+## Записати бійця для картинки. Те саме, що emit у native/src/men.cpp.
+func emit(i: int, p: Vector2, q: Vector2, want: float, act: float, beat: float) -> void:
+	var m: Vector4 = st[i]
+	var a0: float = m.x
+	var w0: float = m.z
+	var da: float = wrapf(want - m.x, -PI, PI)
+	m.w += (clampf(da * 0.26, -0.34, 0.34) - m.w) * 0.42
+	if absf(da) < 0.03 and absf(m.w) < 0.02:
+		m.w = 0.0
+	m.x += m.w
+	var d: Vector2 = q - p
+	var dist: float = d.length()
+	var sp: float = dist * 20.0
+	var dph: float = TAU * dist / (1.6 + 0.14 * sp) if j_role == 5 else PI * dist / (0.45 + 0.15 * sp)
+	if sp > 0.4 and d.x * cos(m.x) + d.y * sin(m.x) < -0.35 * dist:
+		dph = -dph
+	if sp < 0.5:
+		dph += clampf(absf(m.w) * (0.5 if j_role == 5 else 1.3), 0.0, 0.35)
+	if beat > -999.0 and sp > 1.0:
+		dph += clampf(wrapf(beat + seeds[i] * 0.9 - slot_dep[i] * 0.12 - m.y, -PI, PI) * 0.05, -0.09, 0.09)
+	m.y += dph
+	if absf(m.y) > 200.0:
+		m.y -= signf(m.y) * TAU * 30.0
+	m.z += ((1.0 if act >= 1.9 else 0.0) - m.z) * 0.16
+	st[i] = m
+	var k: int = i * STRIDE
+	buf[k] = p.x
+	buf[k + 1] = pp[i].x
+	buf[k + 2] = m.z
+	buf[k + 3] = q.x
+	buf[k + 4] = a0
+	buf[k + 6] = m.y
+	buf[k + 7] = dph
+	buf[k + 8] = p.y
+	buf[k + 9] = pp[i].y
+	buf[k + 10] = w0
+	buf[k + 11] = q.y
+	buf[k + 12] = m.x
+	buf[k + 13] = act
+	buf[k + 14] = slot_dep[i]
+	buf[k + 15] = seeds[i]
+	pp[i] = p
+
+
+func soft(dv: Vector2, lim: float) -> Vector2:
+	var l: float = dv.length()
+	return dv * (lim / l) if l > lim else dv
+
+
 ## Крок бійців далеко від ворога: тримають стрій або тікають.
 func tick_men() -> void:
 	var dt: float = DT
+	# стрій повзе поволі — люди не ковзають за ним, а час від часу ступають
+	var creep: bool = drift.length_squared() < 0.42 and not j_routed
+	var dr: Vector2 = Vector2.ZERO if creep else drift
 	var routed: bool = j_routed
 	var speed: float = j_speed
 	var away: Vector2 = Vector2(0.0, 1.0 if j_side == 0 else -1.0)
@@ -484,7 +549,7 @@ func tick_men() -> void:
 			u0 *= 0.8
 			q = p + u0 * dt
 			mv = pose_code(7, pt[i])
-			ang = buf[k + 12]
+			ang = st[i].x
 		elif routed and pz != 10 and rout_e < (1.0 - slot_dep[i] / maxd) * 1.6 + seeds[i] * 0.9:
 			u0 *= 0.7                 # тікати починають задні, перші ще стоять
 			q = p + u0 * dt
@@ -522,7 +587,7 @@ func tick_men() -> void:
 			var over: bool = on_body(p)
 			if over:
 				lim *= 0.75
-			var want := drift + d * 3.2
+			var want := dr + d * 3.2
 			if wait:
 				want = Vector2.ZERO
 			if pz == 6:
@@ -530,8 +595,13 @@ func tick_men() -> void:
 			var wl := want.length()
 			if wl > lim:
 				want *= lim / wl
-			u0 += (want - u0) * (0.2 + seeds[i] * 0.22)
-			if l < 0.05 and u0.length_squared() < 0.04:
+			if creep and not wait:
+				if (l < 0.32 + seeds[i] * 0.4 if u0.length_squared() < 0.12 else l < 0.1):
+					want = Vector2.ZERO          # став — стоїть, а не доповзає
+				elif l < 0.5:
+					want = d * (1.25 / maxf(l, 0.01))
+			u0 += soft((want - u0) * (0.16 + seeds[i] * 0.16), 0.85)
+			if l < 0.12 and u0.length_squared() < 0.02:
 				u0 = Vector2.ZERO
 			q = p + u0 * dt
 			mv = pose_code(pz, pt[i]) if pz == 6 or pz == 8 else ((1.5 if over else 1.0) if u0.length_squared() > 0.35 else 0.0)
@@ -541,14 +611,7 @@ func tick_men() -> void:
 		vel[i] = u0
 		prev[i] = p
 		pos[i] = q
-		buf[k] = p.x
-		buf[k + 3] = q.x
-		buf[k + 8] = p.y
-		buf[k + 11] = q.y
-		buf[k + 12] = ang
-		buf[k + 13] = mv
-		buf[k + 14] = slot_dep[i]
-		buf[k + 15] = seeds[i]
+		emit(i, p, q, ang, mv, -9999.0 if routed or flee or j_role == 5 else gait)
 		k += STRIDE
 	dev = sum / maxf(1.0, n)
 
@@ -569,6 +632,9 @@ func tick_fight() -> void:
 	ask_me.clear()
 	ask_he.clear()
 	var dt: float = DT
+	# стрій повзе поволі — люди не ковзають за ним, а час від часу ступають
+	var creep: bool = drift.length_squared() < 0.42 and not j_routed
+	var dr: Vector2 = Vector2.ZERO if creep else drift
 	var fw: Vector2 = face
 	var rt: Vector2 = Vector2(-fw.y, fw.x)
 	var base: float = atan2(fw.y, fw.x)
@@ -629,7 +695,7 @@ func tick_fight() -> void:
 			else:
 				u0 *= 0.8
 				if pz == 7:
-					ang = buf[k + 12]
+					ang = st[i].x
 				sum += minf(l, 4.0) * 0.3
 			duel[i] = -1
 			var w := p + u0 * dt
@@ -637,14 +703,7 @@ func tick_fight() -> void:
 			vel[i] = u0
 			prev[i] = p
 			pos[i] = w
-			buf[k] = p.x
-			buf[k + 3] = w.x
-			buf[k + 8] = p.y
-			buf[k + 11] = w.y
-			buf[k + 12] = ang
-			buf[k + 13] = pose_code(7, pt[i]) if pz == 7 else (1.0 if pz == 10 else 0.0)
-			buf[k + 14] = slot_dep[i]
-			buf[k + 15] = seeds[i]
+			emit(i, p, w, ang, pose_code(7, pt[i]) if pz == 7 else (1.0 if pz == 10 else 0.0), -9999.0)
 			k += STRIDE
 			continue
 		# натиск і передих: лінія відходить на крок не вся разом, а хвилею
@@ -664,7 +723,8 @@ func tick_fight() -> void:
 		if paired:
 			hot[i] = 1
 		elif hot[i] == 1 or ((i + tick) & 3) == 0:
-			var best: float = 36.0 if not single else 70.0
+			var best: float = 40.0 if not single else 74.0
+			var head := Vector2(cos(st[i].x), sin(st[i].x))
 			var gx := clampi(int((p.x + 300.0) / 3.0), 1, 198)
 			var gy := clampi(int((p.y + 300.0) / 3.0), 1, 198)
 			for yy in range(gy - 1, gy + 2):
@@ -676,13 +736,14 @@ func tick_fight() -> void:
 						var score := q2 if not single or gduel[j] < 0 else q2 + 30.0
 						if gb[j] == tgid:
 							score -= 14.0        # наказано бити саме цих
+						score -= (gp[j] - p).dot(head) / sqrt(q2 + 0.01) * 3.0      # хто перед очима, той кращий
 						if q2 < 36.0 and score < best:
 							best = score
 							el = q2
 							e = j
 						j = en[j]
 			hot[i] = 1 if e >= 0 else 0
-		var want := drift + d * 3.2
+		var want := dr + d * 3.2
 		var grip: float = 0.2 + seeds[i] * 0.22
 		if e >= 0:
 			var to := gp[e] - p
@@ -735,9 +796,8 @@ func tick_fight() -> void:
 					strikes.append(e)
 					strikes.append(sv)
 					strikes.append(1 if paired else 0)
-					u0 += dir * rng.randf_range(0.8, 2.2)          # випад
 				if not charging:
-					want = drift + d * (1.6 if l < leash else 3.2)
+					want = dr + d * (1.6 if l < leash else 3.2)
 			if el < reach + 0.8:
 				var cc: float = cd[i]
 				if pz >= 3 and pz <= 6:
@@ -756,15 +816,21 @@ func tick_fight() -> void:
 					want = want.normalized() * 1.8
 			elif paired:
 				# кружляють один довкола одного, тримаючи відстань меча
-				var turn: float = 0.55 if (mini(uid[i], duel[i]) & 1) == 0 else -0.55
-				want = dir * (el - arm) * 2.6 + Vector2(-dir.y, dir.x) * turn + d * 0.08
+				var pr: int = mini(uid[i], duel[i])
+				var turn: float = 1.15 if (pr & 1) == 0 else -1.15
+				if sin(tick * 0.05 + pr * 1.7) < 0.45:
+					turn = 0.0                # придивляються, тоді крок убік
+				var gapv: float = el - arm
+				if absf(gapv) < 0.22:
+					gapv = 0.0
+				want = dir * gapv * 2.6 + Vector2(-dir.y, dir.x) * turn + d * 0.08
 			elif busy and el < 5.0:
-				want = drift + dir * (el - 2.8) * 1.5
+				want = dr + dir * (el - 2.8) * 1.5
 			elif charging:
 				want = (fw * 0.75 + dir * 0.5) * lim0
 				grip *= 0.5
 			elif el > reach * 0.8 and l < leash:
-				want = drift + dir * minf(lim0 * 0.7, (el - reach * 0.7) * 2.6)
+				want = dr + dir * minf(lim0 * 0.7, (el - reach * 0.7) * 2.6)
 			# --- тіла не проходять одне крізь одного ---
 			var sx := clampi(int((p.x + 300.0) / 1.5), 1, 398)
 			var sy := clampi(int((p.y + 300.0) / 1.5), 1, 398)
@@ -788,33 +854,39 @@ func tick_fight() -> void:
 								a2 = sqrt(a2) + 0.001
 								push += a / a2 * (r - a2) * (0.35 if cav and gcav[j] == 0 else (2.0 if gcav[j] == 1 else 1.0))
 						j = fnx[j]
-			u0 += push * 3.0
+			u0 += push * 1.1
+			want += push * 7.0
+			# бій — це стояти, ступити й знову стати, а не совгатись
+			if not charging and not cav and creep:
+				var w2: float = want.length_squared()
+				if (w2 < 0.72 if u0.length_squared() < 0.12 else w2 < 0.10):
+					want = Vector2.ZERO
+					grip = 0.34
 		elif charging:
 			want = fw * lim0
 			grip *= 0.5
+		elif creep and not cav:
+			if (l < 0.32 + seeds[i] * 0.4 if u0.length_squared() < 0.12 else l < 0.1):
+				want = Vector2.ZERO
+			elif l < 0.5:
+				want = d * (1.25 / maxf(l, 0.01))
 		var wl := want.length()
 		if wl > lim0:
 			want *= lim0 / wl
-		u0 += (want - u0) * grip
+		u0 += soft((want - u0) * grip, 1.6 if charging else (0.8 if cav else 0.75))
 		var ul := u0.length()
 		if ul > 16.0:
 			u0 *= 16.0 / ul
-		elif ul < 0.15 and l < 0.05:
+		elif ul < 0.09:
 			u0 = Vector2.ZERO
+			ul = 0.0
 		var q := p + u0 * dt
 		sum += (minf(l, 8.0) if pike else minf(l, 4.0) * 0.5) * (0.4 if lull else 1.0)
 		tot += q
 		vel[i] = u0
 		prev[i] = p
 		pos[i] = q
-		buf[k] = p.x
-		buf[k + 3] = q.x
-		buf[k + 8] = p.y
-		buf[k + 11] = q.y
-		buf[k + 12] = ang
-		buf[k + 13] = act if act >= 5.0 or ul <= (2.6 if act > 0.0 else 0.6) else 1.0
-		buf[k + 14] = slot_dep[i]
-		buf[k + 15] = seeds[i]
+		emit(i, p, q, ang, act if act >= 5.0 or ul <= (2.6 if act > 0.0 else 0.6) else 1.0, -9999.0)
 		k += STRIDE
 	dev = sum / maxf(1.0, n)
 	mean = tot / maxf(1.0, n)

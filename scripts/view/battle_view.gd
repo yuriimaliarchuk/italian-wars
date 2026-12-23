@@ -220,7 +220,7 @@ func _consume() -> void:
 	for e in sim.events:
 		match e["k"]:
 			"dead":
-				corpse(e["p"], e["role"], e["f"], e["v"])
+				corpse(e["p"], e["role"], e["f"], e["v"], e["who"])
 			"volley":
 				_fx_volley(e)
 			"cannon":
@@ -247,7 +247,7 @@ func _consume() -> void:
 			"works":
 				draw_works()
 			"prisoner":
-				kneel(e["p"], e["role"], e["f"])
+				kneel(e["p"], e["role"], e["f"], e["who"])
 			"general":
 				Snd.play("panic", _gain(e["p"]) + 3.0)
 				alert.emit(e["p"], e["side"], "rout")
