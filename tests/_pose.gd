@@ -2,13 +2,19 @@ extends Node3D
 ## Студія поз. --what=duel|fall|cav
 const Sculpt := preload("res://scripts/view/soldier_mesh.gd")
 var hm: ImageTexture
-func mk(kind, name, buf: PackedFloat32Array, sh := "soldier", tint := Color("#a8262c"), nw := 0.0):
+func mk(kind, name, buf: PackedFloat32Array, sh := "soldier", tint := Color("#a8262c"), nw := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % sh)
 	m.set_shader_parameter("kind", kind); m.set_shader_parameter("hmap", hm); m.set_shader_parameter("tint", tint); m.set_shader_parameter("now", nw)
 	m.set_shader_parameter("anim", load("res://assets/anim/men.res")); m.set_shader_parameter("mocap", not "--old" in OS.get_cmdline_user_args())
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Sculpt.make(name, 0)
 	mm.instance_count = buf.size() / 16; mm.buffer = buf; mm.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 40, 400))
+	m.set_shader_parameter("lowered", 1.0)
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = m; add_child(n)
+	if name == "pike" and sh == "soldier":
+		var p := ShaderMaterial.new(); p.shader = load("res://shaders/pike3d.gdshader"); p.set_shader_parameter("hmap", hm); p.set_shader_parameter("lowered", 1.0)
+		var pm := MultiMesh.new(); pm.transform_format = MultiMesh.TRANSFORM_3D; pm.use_custom_data = true; pm.mesh = QuadMesh.new(); pm.instance_count = mm.instance_count; pm.buffer = buf; pm.custom_aabb = mm.custom_aabb
+		var pn := MultiMeshInstance3D.new(); pn.multimesh = pm; pn.material_override = p; add_child(pn)
+	return m
 func man(x, z, ang, act, how, s): return PackedFloat32Array([x, x, 1, x, ang, how, 0, 0, z, z, 1, z, ang, act, 0.0, s])
 func gait(x, z, ang, act, d, ph, rank := 0.0):
 	var v: Vector2 = Vector2.from_angle(ang) * d
@@ -46,8 +52,16 @@ func _ready():
 		for row in 4:
 			for i in 8: A.append_array(gait((i - 3.5) * 1.8 - 8.0, (row - 1.5) * 2.6, 0.6, [0.0, 0.0, 1.0, 1.0][row], [0.0, 0.0, 0.075, 0.33][row], i * 0.7854, 0.0 if row == 0 else 1.0))
 			for i in 8: B.append_array(gait((i - 3.5) * 1.8 + 8.0, (row - 1.5) * 2.6, 0.6, [0.0, 0.0, 1.0, 1.0][row], [0.0, 0.0, 0.075, 0.33][row], i * 0.7854, 0.0 if row == 0 else 1.0))
-		mk(1, "shot", A); mk(0, "pike", B, "soldier", Color("#33489a"))
+		var sh := mk(1, "shot", A); sh.set_shader_parameter("aim", 1.0); sh.set_shader_parameter("shot_t", -0.18); mk(0, "pike", B, "soldier", Color("#33489a"))
 		cam.position = Vector3(0, 7, 17); cam.look_at(Vector3(0, 0.6, 0.0)); cam.fov = 52
+	elif what == "stab":
+		# укол алебардою і пікою, стовпці — час
+		for i in 8:
+			var x: float = (i - 3.5) * 2.4
+			var a: PackedFloat32Array = man(x, -2.2, PI / 2 - 0.9, 3.01 + i * 0.13, 2, 0.5); A.append_array(a)
+			B.append_array(man(x, 1.4, PI / 2 - 0.9, 4.01 + i * 0.13, 0, 0.5))
+		mk(3, "halberd", A); mk(0, "pike", B, "soldier", Color("#33489a"))
+		cam.position = Vector3(0, 4.5, 13); cam.look_at(Vector3(0, 0.7, 0.0)); cam.fov = 45
 	elif what == "fall":
 		for way in 5:
 			for i in 8:

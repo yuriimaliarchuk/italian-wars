@@ -198,7 +198,10 @@ func _clip(path: String, q: Dictionary, rows: Array) -> float:
 		var fa: Vector3 = (_pt("LeftHand") - _pt("LeftForeArm")).normalized()
 		var sx := fa.cross(out).normalized()
 		joints.append([Basis(sx, out.cross(sx), out), hand["Left"]])
+		var yaw := Basis(Vector3.UP, deg_to_rad(float(q.get("yaw", 0.0))))
 		for j in joints:
+			j[0] = yaw * j[0]
+			j[1] = yaw * j[1]
 			var qt := Quaternion((j[0] as Basis).orthonormalized())
 			var p: Vector3 = j[1]
 			row.append(Color(qt.x, qt.y, qt.z, qt.w))

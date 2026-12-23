@@ -455,6 +455,10 @@ func _fx_volley(e: Dictionary) -> void:
 	var b = e["b"]
 	var dir: Vector2 = e["dir"]
 	var salvo: bool = e["salvo"]
+	for v in vis:
+		if v["b"] == b:
+			v["mats"][1].set_shader_parameter("shot_t", clock)
+			break
 	Snd.play("salvo" if salvo else "shot", _gain(b.c))
 	night_flash(b.c + dir * (b.hd + 1.0), 1.6 if salvo else 0.8)
 	var fw: Vector2 = b.face

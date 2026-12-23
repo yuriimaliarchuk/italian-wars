@@ -1,5 +1,5 @@
 {
-	"_як_це_працює": "Анімації бійців із Mixamo. file — тека/назва FBX; from, to — який шматок брати, с; loop — кругова; hit — частка кліпу, коли влучає (нема — найшвидша мить клинка); weapon: two — дворучна, gun — рушниця; travel — лишити зсув тіла. Після змін: tools/bake_anims.gd",
+	"_як_це_працює": "Анімації бійців із Mixamo. file — тека/назва FBX; from, to — який шматок брати, с; loop — кругова; hit — частка кліпу, коли влучає (нема — найшвидша мить клинка); weapon: two — дворучна, gun — рушниця; travel — лишити зсув тіла; yaw — довернути праворуч-уперед, градусів. Після змін: tools/bake_anims.gd",
 	"clips": {
 		"s_idle": {"file": "Sword/sword and shield idle", "loop": true},
 		"s_rest": {"file": "Sword/sword and shield idle (4)", "loop": true},
@@ -17,8 +17,10 @@
 		"h_run": {"file": "Great/great sword run", "loop": true, "weapon": "two"},
 		"h_a1": {"file": "Great/great sword slash", "weapon": "two", "hit": 0.55},
 		"h_a2": {"file": "Great/great sword slash (3)", "weapon": "two", "hit": 0.5},
+		"stab": {"file": "Extra/Bayonet Stab", "weapon": "gun", "to": 2.1, "hit": 0.57, "yaw": 24},
 		"h_hit1": {"file": "Great/great sword impact", "weapon": "two"},
-		"g_aim": {"file": "Slim_/rifle aiming idle", "loop": true, "weapon": "gun"},
+		"g_aim": {"file": "Slim_/rifle aiming idle", "loop": true, "weapon": "gun", "yaw": 17},
+		"g_fire": {"file": "Extra/Firing Rifle", "weapon": "gun", "yaw": 17},
 		"g_walk": {"file": "Slim_/walking", "loop": true, "weapon": "gun"},
 		"g_run": {"file": "Slim_/rifle run", "loop": true, "weapon": "gun"},
 		"d1": {"file": "Sword/sword and shield death", "travel": true},

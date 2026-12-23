@@ -111,7 +111,7 @@ void pike_line(vec4 cd, float now, float mo, out vec3 b, out vec3 d, out vec3 rh
 	float low = pike_st.z + z * pike_st.w + (s - 0.5) * 0.06;
 	if (z >= pike_mo.x) low = min(1.30, 0.62 + (z - pike_mo.x) * 0.16) + (s - 0.5) * 0.08;
 	float jab = sin(now * 1.6 + s * 50.0) * 0.08 * step(z, 2.5);
-	float hy = 0.0;
+	float hy = 0.0, lunge = 0.0;
 	if (ck == 4.0 && cf > 0.004) {
 		jab = -0.42 * smoothstep(0.0, 0.40, cf) * (1.0 - smoothstep(0.42, 0.60, cf)) + 0.62 * pike_mo.y * smoothstep(0.42, 0.60, cf) * (1.0 - smoothstep(0.66, 1.0, cf));
 		// чотири уколи: повний, два короткі, згори через щит, знизу під руку
@@ -119,6 +119,8 @@ void pike_line(vec4 cd, float now, float mo, out vec3 b, out vec3 d, out vec3 rh
 		if (how == 1) jab = (0.40 * pulse((cf - 0.22) / 0.26) + 0.55 * pulse((cf - 0.48) / 0.40)) * pike_mo.y - 0.18 * on;
 		if (how == 2) { hy = 0.22 * on; low -= 0.09 * on; }
 		if (how == 3) { hy = -0.26 * on; low += 0.09 * on; }
+		// у випаді тулуб сідає нижче — піка йде за руками
+		lunge = smoothstep(0.20, 0.58, cf) * (1.0 - smoothstep(0.62, 0.95, cf)); hy -= 0.16 * lunge;
 	}
 	low += pike_mo.z * 0.10 * clamp(-jab, 0.0, 0.4);
 	vec3 dl = vec3(0.0, sin(low), cos(low));
@@ -128,7 +130,7 @@ void pike_line(vec4 cd, float now, float mo, out vec3 b, out vec3 d, out vec3 rh
 	vec3 db = vec3(0.0, sin(bp), cos(bp)), bb = vec3(0.12, 0.02, -0.34);
 	dl = normalize(mix(dl, db, br)); vec3 bd = mix(rl - vec3(0.0, sin(low), cos(low)) * pike_st.y, bb, br);
 	d = normalize(mix(du, dl, k)); b = mix(bu, bd, k);
-	rh = mix(b + d * mix(0.98, 0.50, carry), b + d * pike_st.y, k); lh = mix(b + d * mix(1.28, 0.95, carry), b + d * (pike_st.y + 0.62), k);
+	rh = mix(b + d * mix(0.98, 0.50, carry), b + d * pike_st.y, k); lh = mix(b + d * mix(1.28, 0.95, carry), b + d * (pike_st.y + 0.62 - 0.16 * lunge), k);
 	// проти кінноти піку тримає ліва, права — на руків'ї меча
 	rh = mix(rh, vec3(0.16, 0.92, 0.20), br); lh = mix(lh, bb + db * 1.32, br);
 }
@@ -219,6 +221,35 @@ Pose arm(vec3 sh, vec3 hand, float sd, bool fore) {
 	return Pose(along_y(normalize(a - b), vec3(0.0, 0.0, 1.0)), a);
 }
 
+// ---------- Записані рухи (tools/bake_anims.gd) ----------
+// Меч і алебарда рухаються за записами цілком; пікінери й стрільці беруть із них ходу, а стрільці ще й прицілювання.
+uniform sampler2D anim : filter_nearest, repeat_disable;
+uniform bool mocap = false;
+uniform float shot_t = -100.0;      // коли загін вистрілив востаннє
+struct Key { vec4 q; vec3 p; };
+Key mixk(Key a, Key b, float w) { return Key(normalize(mix(a.q, dot(a.q, b.q) < 0.0 ? -b.q : b.q, w)), mix(a.p, b.p, w)); }
+Key clip_at(vec4 c, int id, float u) {
+	float x = c.w > 0.5 ? fract(u) * c.y : clamp(u, 0.0, 1.0) * (c.y - 1.0), i = floor(x);
+	int r0 = int(c.x + i), r1 = int(c.x + (c.w > 0.5 ? mod(i + 1.0, c.y) : min(i + 1.0, c.y - 1.0)));
+	return mixk(Key(texelFetch(anim, ivec2(id * 2, r0), 0), texelFetch(anim, ivec2(id * 2 + 1, r0), 0).xyz), Key(texelFetch(anim, ivec2(id * 2, r1), 0), texelFetch(anim, ivec2(id * 2 + 1, r1), 0).xyz), x - i);
+}
+Pose key_pose(Key k, int id) {
+	vec3 piv = id == 0 ? vec3(0.0, 0.95, 0.0) : (id == 1 ? vec3(0.0, 1.50, 0.0) : vec3(0.0));
+	if (id >= 2 && id <= 5) piv = vec3(id < 4 ? -0.105 : 0.105, id % 2 == 0 ? 0.93 : 0.52, 0.0);
+	vec4 q = k.q; vec3 a = q.xyz * 2.0;
+	float xx = a.x * q.x, yy = a.y * q.y, zz = a.z * q.z, xy = a.x * q.y, xz = a.x * q.z, yz = a.y * q.z, wx = a.x * q.w, wy = a.y * q.w, wz = a.z * q.w;
+	mat3 r = mat3(vec3(1.0 - yy - zz, xy + wz, xz - wy), vec3(xy - wz, 1.0 - xx - zz, yz + wx), vec3(xz + wy, yz - wx, 1.0 - xx - yy));
+	return Pose(r, k.p - r * piv);
+}
+Pose mixp(Pose a, Pose b, float w) {
+	if (w <= 0.0) return a;
+	mat3 m = mat3(mix(a.r[0], b.r[0], w), mix(a.r[1], b.r[1], w), mix(a.r[2], b.r[2], w));
+	vec3 y = normalize(m[1]), x = normalize(m[0] - y * dot(m[0], y));
+	return Pose(mat3(x, y, cross(x, y)), mix(a.o, b.o, w));
+}
+// Укол двома руками (запис багнетного випаду): піка й алебарда. Стійка — перший кадр, f — хід дії, за 0.58 влучає.
+Pose stab_pose(int id, float f) { return key_pose(clip_at(STAB, id, f < 0.58 ? f / 0.58 * STAB.z : STAB.z + (f - 0.58) / 0.42 * (1.0 - STAB.z)), id); }
+
 // limp > 0 — полеглий: руки й ноги розкидані
 // gt: фаза кроку, стійка 0…1, рух уперед і вбік (−1…1)
 Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float aim, float couch, float limp, float fear, float mo, float kn, float clutch) {
@@ -262,7 +293,11 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 	// наляканий озирається: спершу голова, за нею плечі
 	float look = fear > 0.0 && limp <= 0.0 ? smoothstep(1.0 - 0.75 * fear, 1.15 - 0.6 * fear, sin(now * 0.9 + s * 63.0)) * (fract(s * 19.0) < 0.5 ? -1.0 : 1.0) * (cd.y < 3.0 ? 1.0 : 0.0) : 0.0;
 	Pose torso = mul(root, about(rx(lean + idle) * ry(look * 0.55 + sin(ph) * 0.10 * mv + (kind != 1 ? -0.25 * stance : 0.0)), vec3(0.0, 0.95, 0.0), bob));
+	// піка опущена: тулуб і ноги — із запису, руки самі дотягуються до древка
+	float st = mocap && kind == 0 ? pike_down(cd) * (1.0 - mv) * (1.0 - pike_brace(cd)) * alive * (1.0 - kn) : 0.0, sf = floor(cd.y + 0.004) == 4.0 ? fract(cd.y + 0.004) : 0.0;
+	if (st > 0.0 && id != 10 && id != 11) torso = mixp(torso, stab_pose(0, sf), st);
 	if (id == 0) return torso;
+	if (id == 1 && st > 0.99) return stab_pose(1, sf);
 	if (id == 1) return mul(torso, about(ry(look * 1.15 + (s - 0.5) * 0.5 * (1.0 - stance) + sin(now * 0.4 + s * 60.0) * 0.25 * (1.0 - stance) * (1.0 - mv)) * rx(-lean * 0.8 + aim * rk * 0.12 * (kind == 1 ? 1.0 : 0.0)), vec3(0.0, 1.55, 0.0), vec3(0.0)));
 	if (id >= 2 && id <= 5) {
 		float sd = id < 4 ? -1.0 : 1.0; bool low = id % 2 == 1;
@@ -278,8 +313,9 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 		hx = mix(hx, (fract(s * 13.0 + sd) - 0.5) * 0.35, limp); hz = mix(hz, sd * (0.10 + 0.35 * fract(s * 29.0)), limp); bend = mix(bend, fract(s * 37.0 + sd * 0.3) * 0.45, limp);
 		mat3 th = rz(hz) * rx(hx);
 		Pose hip = mul(Pose(mat3(1.0), root.o + (cav ? vec3(0.0) : bob)), about(th, vec3(0.105 * sd, 0.93, 0.0), vec3(0.0)));
-		if (!low) return hip;
-		return mul(hip, about(rx(bend), vec3(0.105 * sd, 0.52, 0.0), vec3(0.0)));
+		if (low) hip = mul(hip, about(rx(bend), vec3(0.105 * sd, 0.52, 0.0), vec3(0.0)));
+		if (st > 0.0) hip = mixp(hip, stab_pose(id, sf), st);
+		return hip;
 	}
 	Hold h = hold_of(kind, cd, gw, 1.0 - mv, now, aim, couch, mo);
 	// рана: ліва рука затискає бік, права спирається на зброю
@@ -297,31 +333,6 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 	return arm(shL, h.lh + wo, -1.0, id == 7);
 }
 
-// ---------- Записані рухи (tools/bake_anims.gd) ----------
-// Меч і алебарда рухаються за записами цілком; пікінери й стрільці беруть із них ходу, а стрільці ще й прицілювання.
-uniform sampler2D anim : filter_nearest, repeat_disable;
-uniform bool mocap = false;
-struct Key { vec4 q; vec3 p; };
-Key mixk(Key a, Key b, float w) { return Key(normalize(mix(a.q, dot(a.q, b.q) < 0.0 ? -b.q : b.q, w)), mix(a.p, b.p, w)); }
-Key clip_at(vec4 c, int id, float u) {
-	float x = c.w > 0.5 ? fract(u) * c.y : clamp(u, 0.0, 1.0) * (c.y - 1.0), i = floor(x);
-	int r0 = int(c.x + i), r1 = int(c.x + (c.w > 0.5 ? mod(i + 1.0, c.y) : min(i + 1.0, c.y - 1.0)));
-	return mixk(Key(texelFetch(anim, ivec2(id * 2, r0), 0), texelFetch(anim, ivec2(id * 2 + 1, r0), 0).xyz), Key(texelFetch(anim, ivec2(id * 2, r1), 0), texelFetch(anim, ivec2(id * 2 + 1, r1), 0).xyz), x - i);
-}
-Pose key_pose(Key k, int id) {
-	vec3 piv = id == 0 ? vec3(0.0, 0.95, 0.0) : (id == 1 ? vec3(0.0, 1.50, 0.0) : vec3(0.0));
-	if (id >= 2 && id <= 5) piv = vec3(id < 4 ? -0.105 : 0.105, id % 2 == 0 ? 0.93 : 0.52, 0.0);
-	vec4 q = k.q; vec3 a = q.xyz * 2.0;
-	float xx = a.x * q.x, yy = a.y * q.y, zz = a.z * q.z, xy = a.x * q.y, xz = a.x * q.z, yz = a.y * q.z, wx = a.x * q.w, wy = a.y * q.w, wz = a.z * q.w;
-	mat3 r = mat3(vec3(1.0 - yy - zz, xy + wz, xz - wy), vec3(xy - wz, 1.0 - xx - zz, yz + wx), vec3(xz + wy, yz - wx, 1.0 - xx - yy));
-	return Pose(r, k.p - r * piv);
-}
-Pose mixp(Pose a, Pose b, float w) {
-	if (w <= 0.0) return a;
-	mat3 m = mat3(mix(a.r[0], b.r[0], w), mix(a.r[1], b.r[1], w), mix(a.r[2], b.r[2], w));
-	vec3 y = normalize(m[1]), x = normalize(m[0] - y * dot(m[0], y));
-	return Pose(mat3(x, y, cross(x, y)), mix(a.o, b.o, w));
-}
 bool recorded(int kind) { return mocap && (kind == 2 || kind == 3); }
 
 Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float mo) {
@@ -336,7 +347,7 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 	}
 	float a = floor(cd.y + 0.004), f = cd.y - a; int how = how_of(mo); float pick = fract(s * 47.0);
 	if (a == 3.0) {
-		vec4 c = two ? (how == 0 || how == 2 ? H_A2 : H_A1) : (how == 1 ? S_A1 : (how == 3 ? S_A2 : (how == 2 ? S_A5 : S_A4)));
+		vec4 c = two ? (how == 2 ? STAB : (how == 0 ? H_A2 : H_A1)) : (how == 1 ? S_A1 : (how == 3 ? S_A2 : (how == 2 ? S_A5 : S_A4)));
 		float u = f < 0.58 ? f / 0.58 * c.z : c.z + (f - 0.58) / 0.42 * (1.0 - c.z);
 		k = mixk(k, clip_at(c, id, u), smoothstep(0.0, 0.16, f) * (1.0 - smoothstep(0.84, 0.98, f)));
 	} else if (a == 5.0) k = mixk(k, clip_at(two ? H_HIT1 : S_HIT1, id, f), smoothstep(0.0, 0.14, f) * (1.0 - smoothstep(0.70, 0.98, f)));
@@ -357,7 +368,18 @@ Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float 
 		Key w = clip_at(G_WALK, id, ph); if (run > 0.0) w = mixk(w, clip_at(G_RUN, id, ph), run);
 		p = mixp(p, key_pose(w, id), mv);
 	}
-	if (kind == 1) p = mixp(p, key_pose(clip_at(G_AIM, id, now * 0.2 + cd.w * 5.0), id), aim * clamp(1.0 - cd.z, 0.0, 1.0) * (1.0 - mv) * step(cd.y, 2.9));
+	if (kind == 1) {
+		float k = aim * clamp(1.0 - cd.z, 0.0, 1.0) * (1.0 - mv) * step(cd.y, 2.9), age = now - shot_t - fract(cd.w * 91.0) * 0.2;
+		if (k > 0.0) {
+			Key a = clip_at(G_AIM, id, now * 0.2 + cd.w * 5.0);
+			if (age > 0.0 && age < 1.2) a = mixk(a, clip_at(G_FIRE, id, age / 1.2), 1.0 - smoothstep(0.9, 1.2, age));
+			Pose q = key_pose(a, id);
+			// аркебуза б'є дужче за гвинтівку із запису: плечі назад, дуло вгору
+			float r = smoothstep(0.0, 0.05, age) * (1.0 - smoothstep(0.07, 0.60, age)) * (0.7 + 0.6 * fract(cd.w * 23.0));
+			if (id < 2 || id > 5) q = mul(about(rx(-0.15 * r), vec3(0.0, 0.95, 0.0), vec3(0.0, 0.0, -0.05 * r)), q);
+			p = mixp(p, q, k);
+		}
+	}
 	return p;
 }
 
