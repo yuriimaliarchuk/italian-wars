@@ -609,7 +609,7 @@ func _frame_marks(delta: float) -> void:
 func mark_color(b) -> Color:
 	var c := _mark(b)
 	# на папері яскраві кільця ріжуть око: там вони наче обведені сангіною
-	return Color(c.lerp(Color(0.42, 0.26, 0.16), 0.45), c.a * 0.55) if Gfx.ink and Gfx.full and c.a > 0.0 else c
+	return Color(c.lerp(Color(0.30, 0.17, 0.11), 0.82), c.a * 0.5) if Gfx.ink and Gfx.full and c.a > 0.0 else c
 
 
 func _mark(b) -> Color:
