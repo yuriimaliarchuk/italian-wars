@@ -440,6 +440,7 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	f.merge_to = null
 	f.evading = false
 	f.auto_home = []
+	f.again = []
 	f.dest = to.clamp(Vector2(-285, -285), Vector2(285, 285))
 	f.dest_face = look
 	f.target = null
@@ -456,6 +457,8 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 	f.merge_to = null
 	f.in_place = false
 	f.auto_home = []
+	f.again = []
+	f.bounced = false
 	f.path = []
 	f.want_range = 0.85
 	f.target = foe
@@ -521,11 +524,49 @@ func order_halt(f) -> void:
 		f.run = false
 
 
+## Кіннота не грузне в піках: удар видихся — вийти, розігнатися й ударити знову. У чоло на опущені піки вдруге не йде.
+func _auto_cav(f) -> bool:
+	if f.engaged:
+		if f.order != "attack" or f.charge_t > 0.0 or f.target == null or not f.target.active():
+			return false
+		var stuck: bool = f.bounced
+		for ct in contacts:
+			if ct[0].f == f and ct[1].role == "pike" or ct[1].f == f and ct[0].role == "pike":
+				stuck = true
+		if not stuck:
+			return false
+		var foe = f.target
+		var part = f.tpart
+		var d: Vector2 = (f.c - foe.c).normalized()
+		say(f.side, "%s: відходить на розгін" % f.name)
+		order_move(f, f.c + d * 70.0, -d, true)
+		f.again = [foe, part]
+		return true
+	if f.again.is_empty() or f.order != "idle":
+		return false
+	var foe2 = f.again[0]
+	if not foe2.active():
+		f.again = []
+		return false
+	if f.lag() > 6.0:
+		return true
+	for b in foe2.blocks:
+		if b.role == "pike" and b.n > 0 and b.order > 0.45 and (f.again[1] == null or f.again[1] == b) and side_hit(b, f.blocks[0]) == "front":
+			if f.bounced:
+				f.bounced = false
+				say(f.side, "%s: у чоло на піки не піде — веди в бік чи в тил" % f.name)
+			return false
+	var part2 = f.again[1]
+	order_attack(f, foe2, true, part2 if part2 != null and part2.n > 0 else null)
+	return true
+
+
 func order_hold(f) -> void:
 	if f.active():
 		f.merge_to = null
 		f.order = "hold"
 		f.auto_home = []
+		f.again = []
 		f.path = []
 		f.evading = false
 		f.dest = f.c

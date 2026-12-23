@@ -107,6 +107,7 @@ var front_contact := false
 var style := {}            # школа піки: _pikes у formations.json
 var brace := 0.0           # проти кінноти: піки вперті в землю
 var carry := 0.0           # похід: піки на плечі
+var j_tip: float = 4.6     # скільки піки стирчить уперед: на цю лінію й налітають коні
 var j_reach: float = 1.0   # на скільки далі чи ближче дістає піка: залежить від хвату
 var lowered := 0.0         # піки: 0 — вгору, 1 — опущені
 var fire_t := 0.0
@@ -514,7 +515,8 @@ func emit(i: int, p: Vector2, q: Vector2, want: float, act: float, beat: float, 
 	var a0: float = m.x
 	var w0: float = m.z
 	var da: float = wrapf(want - m.x, -PI, PI)
-	m.w += (clampf(da * 0.26, -0.34, 0.34) - m.w) * 0.42
+	var tm: float = 0.17 if j_role == 5 else 0.34
+	m.w += (clampf(da * 0.26, -tm, tm) - m.w) * 0.42
 	if absf(da) < 0.03 and absf(m.w) < 0.02:
 		m.w = 0.0
 	m.x += m.w
@@ -551,6 +553,22 @@ func emit(i: int, p: Vector2, q: Vector2, want: float, act: float, beat: float, 
 	buf[k + 14] = slot_dep[i]
 	buf[k + 15] = seeds[i]
 	pp[i] = p
+
+
+## Кінь не їздить боком: він повертає туди, куди йде, і лише підступає на крок убік чи назад. Кут — у rein_a.
+var rein_a: float = 0.0
+
+func rein(i: int, u: Vector2, want: Vector2, l: float, going: float) -> Vector2:
+	var f1: Vector2 = Vector2(cos(st[i].x), sin(st[i].x))
+	var wl: float = want.length()
+	var go: bool = wl > 1.5 and (l > 3.0 or going > 1.0)
+	if go:
+		rein_a = want.angle()
+	var uf: float = u.dot(f1)
+	var lat: Vector2 = (u - f1 * uf).limit_length(0.45 if go else 0.9)
+	if go and want.dot(f1) < 0.35 * wl:
+		uf = minf(uf, 1.6)
+	return f1 * maxf(uf, -0.2 if go else -1.3) + lat
 
 
 func soft(dv: Vector2, lim: float) -> Vector2:
@@ -674,12 +692,17 @@ func tick_men() -> void:
 			u0 += soft((want - u0) * (0.16 + seeds[i] * 0.16), 0.85)
 			if l < 0.12 and u0.length_squared() < 0.02:
 				u0 = Vector2.ZERO
+			if j_role == 5:
+				rein_a = base + slot_ang[i]
+				u0 = rein(i, u0, want, l, going)
 			if j_rocks:
 				u0 = around(p, u0, going > 0.4, seeds[i])
 			q = p + u0 * dt
 			mv = pose_code(pz, pt[i]) if pz == 6 or pz == 8 or (pz == 12 and u0.length_squared() < 1.0) else ((1.5 if over else 1.0) if u0.length_squared() > 0.35 else 0.0)
 			ang = base + slot_ang[i]
-			if (turned or flee) and u0.length_squared() > 0.5:
+			if j_role == 5:
+				ang = rein_a
+			elif (turned or flee) and u0.length_squared() > 0.5:
 				ang = u0.angle()               # хто відстрілявся, іде назад обличчям у тил
 		vel[i] = u0
 		prev[i] = p
@@ -692,7 +715,7 @@ func tick_men() -> void:
 # за родом військ (CODE): досяжність зброї, як далеко боєць відходить від свого місця, шанс коня збити насмерть
 const REACH: Array[float] = [3.0, 1.4, 1.4, 1.5, 1.9, 2.3, 1.3, 1.3]
 const LEASH: Array[float] = [0.9, 3.0, 3.0, 5.0, 4.5, 11.0, 0.5, 0.5]
-const TRAMPLE: Array[float] = [0.4, 0.5, 0.5, 0.4, 0.35, 0.22, 0.5, 0.5]
+const TRAMPLE: Array[float] = [0.24, 0.5, 0.5, 0.4, 0.35, 0.22, 0.5, 0.5]
 
 
 ## Крок бійців, біля яких є ворог: кожен сам знаходить противника, штовхається, б'є й ухиляється.
@@ -736,8 +759,13 @@ func tick_fight() -> void:
 	var gmo: PackedByteArray = sh.mo
 	var gluck: PackedFloat32Array = sh.luck
 	var bkill: PackedFloat32Array = sh.kill
+	var blow: PackedFloat32Array = sh.low
+	var bbrace: PackedFloat32Array = sh.brace
+	var btip: PackedFloat32Array = sh.tip
+	var ghead: PackedFloat32Array = sh.head
+	var gdep: PackedFloat32Array = sh.dep
+	var gvel: PackedVector2Array = sh.vel
 	var away: float = 1.0 if j_side == 0 else -1.0
-	var arm: float = 2.3 if cav else 1.45     # відстань поєдинку
 	var reach: float = REACH[j_role] * j_reach
 	var leash: float = LEASH[j_role]
 	var charging: bool = j_charge
@@ -764,6 +792,7 @@ func tick_fight() -> void:
 				pz = 0
 		if pz == 7 or pz == 9 or pz == 10:
 			# лежить, вагається або вже тікає
+			cd[i] = maxf(cd[i], 0.6)
 			var home := p + d
 			if pz == 10:
 				var run := Vector2(0.0, away).rotated((seeds[i] - 0.5) * 1.6)
@@ -816,6 +845,11 @@ func tick_fight() -> void:
 				paired = true
 			else:
 				duel[i] = -1
+		if paired and el > (reach + 0.9) * (reach + 0.9) and rng.randf() < 0.02:
+			duel[i] = -1                  # не пробився до супротивника — шукає іншого
+			paired = false
+			e = -1
+			el = 36.0
 		if paired:
 			hot[i] = 1
 		elif hot[i] == 1 or ((i + tick) & 3) == 0:
@@ -841,6 +875,8 @@ func tick_fight() -> void:
 			hot[i] = 1 if e >= 0 else 0
 		var want := dr + d * 3.2
 		var grip: float = 0.2 + seeds[i] * 0.22
+		if e < 0:
+			cd[i] = maxf(cd[i], WIND)      # без ворога зброя не занесена: перший удар теж починається із замаху
 		if e >= 0:
 			var to := gp[e] - p
 			el = sqrt(el)
@@ -851,7 +887,19 @@ func tick_fight() -> void:
 			var facing := -dir.dot(Vector2(cos(va), sin(va)))      # 1 — дивиться на мене, −1 — спиною
 			var sp := u0.length()
 			ang = dir.angle()
-			if el > reach and cd[i] < WIND:
+			# п'ятиметрову піку в тісному ряду не розвернеш: дістане лише того, хто перед вістрям
+			var aside: bool = false
+			if pike and vr == 5:
+				var home: float = base + slot_ang[i]
+				var off1: float = wrapf(ang - home, -PI, PI)
+				aside = absf(off1) > 0.5 or el < 1.8 or slot_dep[i] > 3.5 or absf(dir.cross(gvel[e])) > 2.5
+				ang = home + clampf(off1, -0.4, 0.4)
+			if paired:
+				lull = false              # двобій передиху лінії не чекає
+			var arm: float = minf(reach, REACH[vr]) * 0.86     # відстань поєдинку
+			var hit: float = reach + 0.25 if paired else reach
+			var second: bool = (uid[i] & 1) == 0
+			if el > hit and cd[i] < WIND:
 				cd[i] = WIND          # замах — лише коли дістає
 			# один на один: вільний викликає вільного; зайнятого чекають осторонь
 			var busy := false
@@ -861,12 +909,14 @@ func tick_fight() -> void:
 				elif el < 4.5:
 					ask_me.append(gbase + i)
 					ask_he.append(e)
-			if cav and sp > 4.0 and el < 2.1 and u0.dot(dir) > 0.0:
+			if cav and pz == 8:
+				pass                      # дибки: ні вперед, ні рубати
+			elif cav and sp > 4.0 and el < 2.1 and u0.dot(dir) > 0.0:
 				# кінь на повному ходу
-				if (vr == 0 or vr == 4) and facing > 0.3 and border[vg] > 0.3 + rng.randf() * 0.25:
+				if vr == 4 and facing > 0.3 and border[vg] > 0.35 + rng.randf() * 0.3 and rng.randf() < 0.35:
 					pk[i] = 8
 					pt[i] = DUR[8]
-					if rng.randf() < 0.32:
+					if rng.randf() < 0.22:
 						hit_who.append(-1 - i)
 						hit_v.append(Vector3(u0.x, 2.5, u0.y) * 0.5)
 					u0 = -u0 * 0.12
@@ -899,13 +949,13 @@ func tick_fight() -> void:
 										shove_v.append(wv)
 									j = en[j]
 					u0 *= 0.45 if vr == 5 else 0.80
-			elif el <= reach:
+			elif el <= hit:
 				if cd[i] < WIND and cd[i] >= WIND - dt * 1.01:
 					# замахується: який це буде удар і чи влучить — вирішено вже зараз
-					luck[i] = rng.randf()
+					luck[i] = rng.randf() * (10.0 if aside else (1.6 if pike and vr == 5 else 1.0))
 					var r1: float = rng.randf()
 					mo[i] = 4 if paired and gpk[e] == 11 else (0 if r1 < 0.34 else (1 if r1 < 0.62 else (2 if r1 < 0.84 else 3)))
-				if cd[i] <= WIND and (busy or (lull and rng.randf() < 0.9)):
+				if cd[i] <= WIND and ((busy and (not second or rng.randf() < 0.5)) or (aside and el > 1.8) or (lull and rng.randf() < 0.9)):
 					cd[i] = rng.randf_range(0.8, 1.6)
 				elif cd[i] <= 0.0:
 					cd[i] = rng.randf_range(0.6, 1.3)
@@ -926,7 +976,7 @@ func tick_fight() -> void:
 					act = pose_code(pz, pt[i])
 					if pz <= 4:
 						show = float(mo[i])
-				elif not busy and cc > 0.0 and cc < WIND and el <= reach:
+				elif (not busy or second) and cc > 0.0 and cc < WIND and el <= hit:
 					act = (4.0 if pike else 3.0) + (WIND - cc) / WIND * 0.58
 					show = float(mo[i])
 				elif paired and gcd[e] > 0.0 and gcd[e] < 0.3 and el <= REACH[vr]:
@@ -937,22 +987,27 @@ func tick_fight() -> void:
 					act = 4.0 if pike else 2.0
 			if pk[i] == 8:
 				act = pose_code(8, pt[i])
-			if lull and vr != 5:
+			if cav and not charging and vr == 0 and blow[vg] > 0.55 and facing > 0.4 and sp < 5.0 and el < btip[vg] + 1.2:
+				# коня на стіну вістрів не заженеш: вершники крутяться перед нею, поки не відведуть
+				want = dir * ((el - btip[vg] - 1.2) * 1.6)
+				if el > 1.8:
+					act = 0.0
+			elif lull and vr != 5:
 				want = dir * (el - (arm + 1.3 if paired else reach + 1.1)) * 1.5 + d * (0.08 if paired else 0.4)
 				if want.length() > 1.8:
 					want = want.normalized() * 1.8
 			elif paired:
 				# кружляють один довкола одного, тримаючи відстань меча
 				var pr: int = mini(uid[i], duel[i])
-				var turn: float = 1.15 if (pr & 1) == 0 else -1.15
-				if sin(tick * 0.05 + pr * 1.7) < 0.45:
+				var turn: float = 0.55 if (pr & 1) == 0 else -0.55
+				if sin(tick * 0.03 + pr * 1.7) < 0.80 or cd[i] < WIND + 0.1:
 					turn = 0.0                # придивляються, тоді крок убік
 				var gapv: float = el - arm
-				if absf(gapv) < 0.22:
+				if absf(gapv) < 0.14:
 					gapv = 0.0
 				want = dir * gapv * 2.6 + Vector2(-dir.y, dir.x) * turn + d * 0.08
 			elif busy and el < 5.0:
-				want = dr + dir * (el - 2.8) * 1.5
+				want = dr + dir * (el - (reach * 0.86 if second else 2.6)) * 1.5      # один допомагає збоку, решта чекає нагоди
 			elif charging:
 				want = (fw * 0.75 + dir * 0.5) * lim0
 				grip *= 0.5
@@ -986,7 +1041,7 @@ func tick_fight() -> void:
 			# бій — це стояти, ступити й знову стати, а не совгатись
 			if not charging and not cav and creep:
 				var w2: float = want.length_squared()
-				if (w2 < 0.72 if u0.length_squared() < 0.12 else w2 < 0.10):
+				if (w2 < (0.10 if paired else 0.72) if u0.length_squared() < 0.12 else w2 < 0.10):
 					want = Vector2.ZERO
 					grip = 0.34
 		elif charging:
@@ -997,10 +1052,49 @@ func tick_fight() -> void:
 				want = Vector2.ZERO
 			elif l < 0.5:
 				want = d * (1.25 / maxf(l, 0.01))
+		# налетів на вістря: рахуємо кожну піку, чию лінію вістря кінь перетинає саме в цю мить
+		if cav and u0.length_squared() > 9.0 and pk[i] != 8:
+			var hx := clampi(int((p.x + 300.0) / 3.0), 2, 197)
+			var hy := clampi(int((p.y + 300.0) / 3.0), 2, 197)
+			var stop: bool = false
+			for yy in range(hy - 2, hy + 3):
+				for xx in range(hx - 2, hx + 3):
+					var j := eh[yy * 200 + xx]
+					while j >= 0 and not stop:
+						var vj: int = gb[j]
+						if brole[vj] == 0 and blow[vj] >= 0.55 and gdep[j] <= 3.5 and not (gpk[j] in [7, 9, 10, 11]):
+							var f2: Vector2 = Vector2(cos(ghead[j]), sin(ghead[j]))
+							var a2v: Vector2 = p - gp[j]
+							var vin: float = -u0.dot(f2)
+							var lt: float = btip[vj] * (1.0 - 0.2 * bbrace[vj])
+							var al2: float = a2v.dot(f2)
+							if vin >= 3.0 and al2 <= lt and al2 + vin * dt > lt and absf(f2.cross(a2v)) <= 0.55:
+								if rng.randf() > (0.40 + 0.45 * bbrace[vj]) * (0.35 + 0.65 * border[vj]) * clampf(vin / 7.0, 0.6, 1.15):
+									u0 *= 0.88
+									if rng.randf() < 0.5:
+										shove_who.append(j)
+										shove_v.append(u0 * 0.22)
+								else:
+									stop = true
+									pk[i] = 8
+									pt[i] = DUR[8]
+									if rng.randf() < (0.34 + 0.26 * bbrace[vj]) * clampf(vin / 8.0, 0.5, 1.2):
+										hit_who.append(-1 - i)
+										hit_v.append(Vector3(u0.x, 2.5, u0.y) * 0.5)
+									u0 *= -0.10
+									want = Vector2.ZERO
+						j = en[j]
 		var wl := want.length()
 		if wl > lim0:
 			want *= lim0 / wl
 		u0 += soft((want - u0) * grip, 1.6 if charging else (0.8 if cav else 0.75))
+		if cav and pk[i] != 8:
+			rein_a = ang
+			var u2: Vector2 = rein(i, u0, want, l, drift.length_squared())
+			if e < 0:
+				ang = rein_a
+			if not charging:
+				u0 = u2
 		var ul := u0.length()
 		if ul > 16.0:
 			u0 *= 16.0 / ul

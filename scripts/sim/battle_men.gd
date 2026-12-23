@@ -3,7 +3,7 @@ extends "res://scripts/sim/battle_skirmish.gd"
 ## Хто поруч — діє сам (block.tick_fight): тут для них будуються сітки сусідів, а потім рахуються вбиті.
 
 const Shared := preload("res://scripts/sim/men_shared.gd")
-const DUEL := 1.8       # у парі б'ється лише один на одного, тож удари важать більше
+const DUEL := 1.2       # у парі б'ється лише один на одного, тож удари важать більше
 
 var threads := true
 var sh := Shared.new()
@@ -139,6 +139,15 @@ func _grids() -> void:
 	gmo.resize(m)
 	glu.resize(m)
 	var kill := PackedFloat32Array()
+	var low := PackedFloat32Array()
+	var brc := PackedFloat32Array()
+	var tip := PackedFloat32Array()
+	var hdg := PackedFloat32Array()
+	var dep := PackedFloat32Array()
+	var vl := PackedVector2Array()
+	vl.resize(m)
+	hdg.resize(m)
+	dep.resize(m)
 	var next := PackedInt32Array()
 	var fnext := PackedInt32Array()
 	blk.resize(m)
@@ -165,6 +174,9 @@ func _grids() -> void:
 		var b = glist[gi]
 		role.append(b.j_role)
 		kill.append(b.kill_p)
+		low.append(b.lowered)
+		brc.append(b.brace)
+		tip.append(b.j_tip)
 		order.append(b.order)
 		single.append(1 if b.is_single() else 0)
 		var h: PackedInt32Array = heads[b.f.side]
@@ -185,6 +197,9 @@ func _grids() -> void:
 			gpk[i] = b.pk[i - g0]
 			gmo[i] = b.mo[i - g0]
 			glu[i] = b.luck[i - g0]
+			hdg[i] = b.st[i - g0].x
+			dep[i] = b.slot_dep[i - g0]
+			vl[i] = b.vel[i - g0]
 			where[bu[i - g0]] = i
 			var x := p.x + 300.0
 			var y := p.y + 300.0
@@ -205,6 +220,12 @@ func _grids() -> void:
 	sh.mo = gmo
 	sh.luck = glu
 	sh.kill = kill
+	sh.low = low
+	sh.brace = brc
+	sh.tip = tip
+	sh.head = hdg
+	sh.dep = dep
+	sh.vel = vl
 	sh.where = where
 	sh.role = role
 	sh.order = order
@@ -268,7 +289,7 @@ func _jolt(b, i: int, v: Vector2, by, pair: bool, how := -1) -> void:
 		b.strike_pose(i, 5 if b.role in ["sword", "halberd", "shot", "musket"] else 6, 0.5 if pair else 1.0, how)
 		# у парі б'ють по черзі: відбив — тепер його хід
 		if pair:
-			b.cd[i] = clampf(b.cd[i], 0.4, 0.6)
+			b.cd[i] = randf_range(0.42, 0.85)
 
 
 ## Хто лежить, того добивають легше.
@@ -313,6 +334,9 @@ func _apply_hits() -> void:
 				power[key] = strike_power(b, glist[sh.blk[e]], sv)
 			var dir: Vector2 = (sh.pos[e] - b.c).normalized()
 			var pair: bool = b.strikes[i + 2] == 1
+			var who2: int = b.strikes[i + 3]
+			if pair and b.pk[who2] in [5, 6]:
+				continue                  # замахнулись разом: вдарив той, хто перший
 			var pw: float = float(power[key]) * (DUEL if pair else 1.0)
 			if pair:
 				b.kill_p = pw
@@ -321,7 +345,9 @@ func _apply_hits() -> void:
 				if not dead.has(e):
 					dead[e] = [b, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 1.6), way]
 			elif way == -1:
-				_shove(e, dir * randf_range(0.3, 1.0), b, pair, b.mo[b.strikes[i + 3]])
+				_shove(e, dir * randf_range(0.3, 1.0), b, pair, b.mo[who2])
+				if pair:
+					b.cd[who2] = maxf(b.cd[who2], glist[sh.blk[e]].cd[e - glist[sh.blk[e]].gbase] + 0.45)
 	if dead.is_empty():
 		return
 	var ids := dead.keys()
@@ -357,6 +383,10 @@ func _apply_native() -> void:
 				power[gi * 3 + sv] = strike_power(b, v, sv)
 			var dir: Vector2 = (v.pos[m] - b.c).normalized()
 			var pair: bool = b.strikes[i + 3] == 1
+			var who: int = b.strikes[i + 4]
+			# замахнулись разом: хто перший, той і вдарив, другий відбиває. Інакше обоє вічно б'ють в один тик і удару не видно
+			if pair and b.pk[who] in [5, 6]:
+				continue
 			var pw: float = float(power[gi * 3 + sv]) * (DUEL if pair else 1.0)
 			if pair:
 				b.kill_p = pw
@@ -365,7 +395,9 @@ func _apply_native() -> void:
 				if not dead.has(gi * 100000 + m):
 					dead[gi * 100000 + m] = [b, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 1.6), way]
 			elif way == -1:
-				_jolt(v, m, dir * randf_range(0.3, 1.0), b, pair, b.mo[b.strikes[i + 4]])
+				_jolt(v, m, dir * randf_range(0.3, 1.0), b, pair, b.mo[who])
+				if pair:
+					b.cd[who] = maxf(b.cd[who], v.cd[m] + 0.45)
 	var ids := dead.keys()
 	ids.sort()
 	ids.reverse()

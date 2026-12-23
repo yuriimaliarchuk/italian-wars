@@ -4,7 +4,7 @@ render_mode unshaded, depth_test_disabled, depth_draw_never, cull_disabled, shad
 uniform sampler2D depth_tex : hint_depth_texture, filter_nearest, repeat_disable;
 uniform sampler2D normal_tex : hint_normal_roughness_texture, filter_nearest, repeat_disable;
 uniform sampler2D scr : hint_screen_texture, filter_linear, repeat_disable;
-uniform vec3 ink : source_color = vec3(0.13, 0.085, 0.05);
+uniform vec3 ink : source_color = vec3(0.055, 0.035, 0.022);
 uniform float night = 0.0;
 void vertex() { POSITION = vec4(VERTEX.xy, 1.0, 1.0); }
 float lin(vec2 uv, mat4 ip) { float z = textureLod(depth_tex, uv, 0.0).r; vec4 v = ip * vec4(uv * 2.0 - 1.0, z, 1.0); return -v.z / v.w; }
@@ -18,7 +18,7 @@ float strokes(float c, float fw, float dark, float gap) {
 	return mix(la, max(lb, la * (1.0 - k)), k);
 }
 float wn_up(vec3 n, mat4 iv) { return normalize((iv * vec4(n, 0.0)).xyz).y; }
-float tone(vec3 c) { float l = dot(c, vec3(0.30, 0.59, 0.11)); return l / (l + 0.20); }
+float tone(vec3 c) { float l = dot(c, vec3(0.30, 0.59, 0.11)); return l / (l + 0.235); }
 void fragment() {
 	vec2 px = 1.0 / VIEWPORT_SIZE; vec2 uv = SCREEN_UV;
 	float raw = textureLod(depth_tex, uv, 0.0).r; vec3 col = textureLod(scr, uv, 0.0).rgb;
@@ -38,7 +38,7 @@ void fragment() {
 		vec3 n = nrm(uv);
 		float ne = (1.0 - dot(n, nrm(uv + ox))) + (1.0 - dot(n, nrm(uv + oy)));
 		float far = smoothstep(50.0, 220.0, d);
-		float edge = max(smoothstep(0.07 + d * 0.002, 0.18 + d * 0.006, e) * mix(mix(1.0, 0.62, smoothstep(12.0, 45.0, d)), 0.80, far), smoothstep(0.22, 0.75, ne) * mix(0.9, 0.0, smoothstep(25.0, 80.0, d)));
+		float edge = max(smoothstep(0.07 + d * 0.002, 0.18 + d * 0.006, e) * mix(mix(1.0, 0.85, smoothstep(12.0, 45.0, d)), 0.95, far), smoothstep(0.22, 0.75, ne) * mix(0.9, 0.0, smoothstep(25.0, 80.0, d)));
 		if (wn_up(n, INV_VIEW_MATRIX) > 0.55 && e < 0.9) edge *= 0.30;       // трава — тоненько
 		vec4 v = INV_PROJECTION_MATRIX * vec4(uv * 2.0 - 1.0, raw, 1.0); vec3 p = (INV_VIEW_MATRIX * vec4(v.xyz / v.w, 1.0)).xyz;
 		vec3 wn = normalize((INV_VIEW_MATRIX * vec4(n, 0.0)).xyz);
@@ -48,10 +48,11 @@ void fragment() {
 		float c1 = flat_ ? p.z * 0.94 + p.x * 0.34 : p.y + (p.x + p.z) * 0.30;
 		float c2 = flat_ ? p.x * 0.90 - p.z * 0.44 : p.y - (p.x - p.z) * 0.75;
 		float f1 = length(vec2(dFdx(c1), dFdy(c1))), f2 = length(vec2(dFdx(c2), dFdy(c2)));
-		float lim = flat_ ? 0.45 : 0.50;
+		float lim = flat_ ? 0.455 : 0.46;
 		float h = strokes(c1, f1, clamp((lim - t) * 2.2 + 0.08, 0.0, 0.60), 5.0) * smoothstep(lim, lim - 0.10, t);
 		h = max(h, strokes(c2, f2, clamp((lim - 0.17 - t) * 2.4 + 0.06, 0.0, 0.55), 5.0) * smoothstep(lim - 0.17, lim - 0.27, t));
-		h *= mix(mix(0.62, 0.50, smoothstep(18.0, 60.0, d)), 0.52, smoothstep(100.0, 380.0, d)) * mix(1.0, 0.65, night);
+		h *= mix(mix(0.80, 0.70, smoothstep(18.0, 60.0, d)), 0.66, smoothstep(100.0, 380.0, d)) * mix(1.0, 0.65, night);
+		if (!flat_ && d < 200.0) h *= mix(0.55, 0.85, smoothstep(40.0, 200.0, d));      // одяг лише притінюємо: чорне — контурам і тіням на землі
 		a = max(edge, h);
 	}
 	ALBEDO = ink; ALPHA = a;

@@ -20,7 +20,13 @@ var mo := PackedByteArray()          # яким ударом замахнувс�
 var luck := PackedFloat32Array()     # жереб цього удару
 var rocks := PackedVector3Array()    # хати: x, y, радіус
 var where := PackedInt32Array()      # номер бійця → індекс у цих масивах або −1
+var head := PackedFloat32Array()     # куди справді повернутий
+var dep := PackedFloat32Array()      # котрий ряд
+var vel := PackedVector2Array()
 # на кожну частину
+var low := PackedFloat32Array()      # наскільки опущені піки
+var brace := PackedFloat32Array()    # чи вперті в землю
+var tip := PackedFloat32Array()      # як далеко вістря
 var kill := PackedFloat32Array()     # шанс смертельного удару в поєдинку
 var role := PackedInt32Array()
 var order := PackedFloat32Array()

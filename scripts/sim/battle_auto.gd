@@ -14,6 +14,8 @@ func _react_all(dt: float) -> void:
 
 
 func _auto(f) -> void:
+	if f.is_cav() and _auto_cav(f):
+		return
 	_auto_mode(f)
 	if f.evading or f.engaged or not f.order in ["idle", "hold"]:
 		f.auto_turn = 0.0
@@ -21,6 +23,11 @@ func _auto(f) -> void:
 	if f.order == "idle" and _auto_help(f):
 		return
 	_auto_face(f)
+
+
+## Є в battle.gd: там накази.
+func _auto_cav(_f) -> bool:
+	return false
 
 
 ## Хто загрожує: найближчий ворог потрібного роду, що йде на нас. far — з якої відстані (від краю до краю) зважати.

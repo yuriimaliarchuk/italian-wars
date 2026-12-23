@@ -34,6 +34,7 @@ func _ready() -> void:
 	_shape()
 	_rules()
 	_battles()
+	_horses()
 	await _view()
 	print("ПОМИЛОК: %d" % bad)
 	get_tree().quit(1 if bad else 0)
@@ -1099,3 +1100,81 @@ func _view() -> void:
 	print("      стрес-тест, процесор: %.1f мс на тик з усією картинкою" % ((Time.get_ticks_usec() - t0) / 200000.0))
 	m.to_menu()
 	ok(m.view == null, "повернення в меню")
+
+
+## Кіннота й піки, парні сутички, хода коней.
+func _duel(kind: String, dir: Vector2) -> Array:
+	seed(4)
+	Battle.BATTLES["_q"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": [], "army0": [{"type": kind, "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}], "army1": [{"type": "gendarmes", "x": 0, "y": 90}, {"type": "gendarmes", "x": 280, "y": 280}]}
+	var s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("_q")
+	var f = s.forms[0]
+	var c = s.forms[2]
+	c.c = dir * 90.0
+	c.face = -dir
+	for b in c.blocks:
+		b.face = c.face
+		b.snap()
+	f.auto = false
+	s.order_hold(f)
+	s.order_attack(c, f, true)
+	return [s, f, c]
+
+
+func _horses() -> void:
+	var lost := []
+	var hit := []
+	for d in [Vector2(0, -1), Vector2(0, 1)]:
+		var q := _duel("battaglia", d)
+		var s = q[0]
+		var t0 := -1.0
+		while s.t < 40.0 and (t0 < 0.0 or s.t < t0 + 4.0):
+			s.tick()
+			if t0 < 0.0 and q[2].engaged:
+				t0 = s.t
+		lost.append(q[2].n0 - q[2].men())
+		hit.append(q[1].n0 - q[1].men())
+		if d.y < 0.0:
+			for i in 200: s.tick()
+			ok(not q[2].engaged and q[2].men() > 30, "кіннота, що налетіла на піки, сама відходить на розгін (лишилось %d)" % q[2].men())
+	ok(lost[0] > lost[1] * 2 and lost[0] >= 8, "піки вбивають коней лише з чола: чоло −%d, тил −%d" % [lost[0], lost[1]])
+	ok(hit[1] > hit[0] * 3, "у тил кіннота топче: чоло −%d, тил −%d" % [hit[0], hit[1]])
+	# двоє в парі б'ють по черзі, а не в один тик
+	Battle.BATTLES["_q"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": [], "army0": [{"type": "arquebus", "x": 0, "y": 0}], "army1": [{"type": "arquebus", "x": 0, "y": 40}]}
+	seed(4)
+	var s2 = Battle.new()
+	s2.ai_sides = [false, false]
+	s2.setup("_q")
+	s2.order_attack(s2.forms[0], s2.forms[1], true)
+	s2.order_attack(s2.forms[1], s2.forms[0], true)
+	while s2.t < 40.0 and not s2.forms[0].engaged: s2.tick()
+	for i in 100: s2.tick()
+	var seen := {}
+	var pairs := {}
+	for i in 100:
+		s2.tick()
+		for b in s2.glist:
+			for k in b.n:
+				if b.duel[k] >= 0:
+					pairs[b.uid[k]] = int(pairs.get(b.uid[k], 0)) + 1
+					if b.pk[k] == 3: seen[b.uid[k]] = true
+	var full := pairs.keys().filter(func(u): return pairs[u] > 80)
+	var act := full.filter(func(u): return seen.has(u))
+	ok(full.size() > 20 and act.size() > full.size() * 0.8, "у парах справді б'ються: %d з %d" % [act.size(), full.size()])
+	# лава стає клином: коні не ковзають боком
+	var q3 := _duel("arquebus", Vector2(0, -1))
+	var g = q3[0].forms[1]
+	for i in 20: q3[0].tick()
+	g.set_mode("wedge")
+	var side := 0
+	var all := 0
+	for i in 100:
+		q3[0].tick()
+		var b = g.blocks[0]
+		for k in b.n:
+			var v: Vector2 = (b.pos[k] - b.prev[k]) / 0.05
+			if v.length() > 1.6:
+				all += 1
+				if absf(wrapf(v.angle() - b.st[k].x, -PI, PI)) > 0.8: side += 1
+	ok(all > 200 and side < all * 0.15, "коні йдуть туди, куди дивляться: боком %d%%" % (100 * side / maxi(1, all)))

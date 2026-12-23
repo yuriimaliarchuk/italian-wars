@@ -2,7 +2,6 @@
 .godot/
 *.import
 *.uid
-export_presets.cfg
 /android/
 # OS / IDE
 .DS_Store

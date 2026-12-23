@@ -109,10 +109,11 @@ func _clash(att, vict) -> void:
 			if lat > y.hw * 0.55 + x.hw * 0.3:
 				continue
 		if att.is_cav() and spd > 1.2 and not in_forest(y.c):
-			if y.role == "pike" and sh == "front" and y.order > 0.45:
+			if y.role == "pike" and sh == "front" and y.order > 0.45 and y.lowered > 0.55:
 				att.morale -= 22.0 + 6.0 * y.brace          # уперту піку кінь не відіб'є
 				x.shake = minf(0.8, x.shake + 0.45)
 				att.moved = 0.0
+				att.bounced = true
 				say(att.side, "%s: напоролись на піки!" % att.name)
 				events.append({"k": "rear", "p": x.c})
 				return
@@ -266,7 +267,8 @@ func strike_power(att, vict, sv: int) -> float:
 		m *= float(B["SWORD_FLANK"])       # меч проти піки, яку не розвернеш
 	elif att.role == "cav" and vict.role == "pike" and (sv != 0 or vict.order < 0.45):
 		m *= 4.0
-	m *= [1.0, float(B["FLANK"]), float(B["REAR"])][sv]
+	if att.role != "pike" or vict.role != "cav":       # проти піки кінь однаково великий з усіх боків
+		m *= [1.0, float(B["FLANK"]), float(B["REAR"])][sv]
 	if fa.charge_t > 0.0 and not fa.is_cav():
 		m *= 1.4 * float(fa.md()["push"])
 	if att.role == "cav" and in_forest(vict.c):

@@ -77,6 +77,7 @@ func setup(k: String) -> void:
 				if b.role == "pike":
 					b.style = FORMS["_pikes"][str(a.get("pikes", FORMS[a["type"]].get("pikes", "spanish")))]
 					b.j_reach = float(b.style["reach"])
+					b.j_tip = clampf(5.4 - float(b.style["behind"]), 3.6, 4.9)
 				b.fire_t = randf_range(1.0, 4.0)
 			forms.append(f)
 			by_id[f.id] = f
