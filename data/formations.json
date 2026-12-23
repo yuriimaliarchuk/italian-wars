@@ -85,7 +85,7 @@
 		}
 	},
 	"landsknecht": {
-		"pikes": "landsknecht", "name": "Гевальтгауфен", "card": "Ландскнехти", "short": "ЛАН", "nation": "Німеччина, 1490–1550", "color": "#b8862b", "flag": ["#c9a227", "#1e1a17", "saltire"], "morale": 110,
+		"pikes": "landsknecht", "name": "Гевальтгауфен", "card": "Ландскнехти", "short": "ЛАН", "nation": "Німеччина, 1490–1550", "color": "#b8862b", "flag": ["#c9a227", "#1e1a17", "saltire"], "morale": 135,
 		"desc": "Ландскнехти: великий квадрат пік, алебарди подвійних найманців і жменя аркебуз на крилах.",
 		"blocks": [{"id": "pike", "role": "pike", "n": 380}, {"id": "dopp", "role": "halberd", "n": 70}, {"id": "l", "role": "shot", "n": 35}, {"id": "r", "role": "shot", "n": 35}],
 		"modes": {
@@ -95,7 +95,7 @@
 		}
 	},
 	"brigade": {
-		"pikes": "swedish", "name": "Шведська бригада", "card": "Бригада", "short": "БРИ", "nation": "Швеція, 1630", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "morale": 113,
+		"pikes": "swedish", "name": "Шведська бригада", "card": "Бригада", "short": "БРИ", "nation": "Швеція, 1630", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "morale": 80,
 		"desc": "Тонкий клин із малих загонів: мушкетери між піками й легка гармата попереду. Багато вогню, мало глибини.",
 		"blocks": [
 			{"id": "p1", "role": "pike", "n": 96}, {"id": "p2", "role": "pike", "n": 96}, {"id": "p3", "role": "pike", "n": 96},

@@ -108,6 +108,7 @@ func _clash(att, vict) -> void:
 				x.shake = minf(0.8, x.shake + 0.45)
 				att.moved = 0.0
 				say(att.side, "%s: напоролись на піки!" % att.name)
+				events.append({"k": "rear", "p": x.c})
 				return
 			att.charge_t = float(B["CHARGE_TIME"])
 			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * float(att.md()["push"]))

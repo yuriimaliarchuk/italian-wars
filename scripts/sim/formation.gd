@@ -50,6 +50,8 @@ var refused_t := -9.0
 var stale := false             # перешикувались у бою не всі; довершити, коли скінчиться
 var break_t := 0.0
 var fled := 0              # скільки вже втекло поодинці
+var body := 8.0            # як radius, але без стрільців, що лишились на рубежі
+var spread := false        # стрільці лишились на рубежі, піки пішли вперед
 var breaking := false          # відриваються від ворога
 var evading := false           # саме відходять
 var was_target                 # по кому стріляли до відходу
@@ -218,8 +220,12 @@ func pivot_at(w: float) -> Vector2:
 
 func refresh_radius() -> void:
 	radius = 8.0
+	body = 8.0
 	for b in blocks:
-		radius = maxf(radius, b.off.length() + Vector2(b.hw, b.hd).length())
+		var r: float = b.off.length() + Vector2(b.hw, b.hd).length()
+		radius = maxf(radius, r)
+		if b.react != "post":
+			body = maxf(body, r)
 
 
 ## Чи можна міняти глибину: порожнисті квадрати й клин мають сталу форму.

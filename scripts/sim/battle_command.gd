@@ -57,14 +57,14 @@ func _send(f, b, job: String, foe, sd: float) -> void:
 
 func _enemy_cav_near(f, r: float) -> bool:
 	for o in forms:
-		if o.side != f.side and o.active() and o.is_cav() and o.c.distance_to(f.c) < r + f.radius:
+		if o.side != f.side and o.active() and o.is_cav() and o.c.distance_to(f.c) < r + f.body:
 			return true
 	return false
 
 
 func _stray_shooters(f, r: float):
 	for o in forms:
-		if o.side != f.side and o.active() and o.type == "part" and o.has_shot() and o.c.distance_to(f.c) < r + f.radius:
+		if o.side != f.side and o.active() and o.type == "part" and o.has_shot() and o.c.distance_to(f.c) < r + f.body:
 			return o
 	return null
 
@@ -84,10 +84,10 @@ func _ai_part(f) -> void:
 		if f.engaged and f.role() != "shot" and f.role() != "musket":
 			_hit(f, nearest_foe(f))
 			return
-		if f.c.distance_to(f.parent.c) < f.parent.radius + 22.0 and can_rejoin(f):
+		if f.c.distance_to(f.parent.c) < f.parent.body + 22.0 and can_rejoin(f):
 			rejoin(f)
 			return
-		_go(f, f.parent.c - f.parent.face * (f.parent.radius * 0.5), f.parent.face, true)
+		_go(f, f.parent.c - f.parent.face * (f.parent.body * 0.5), f.parent.face, true)
 		return
 	if foe == null:
 		foe = nearest_foe(f)
@@ -97,11 +97,11 @@ func _ai_part(f) -> void:
 		_hit(f, foe, f.c.distance_to(foe.c) < 60.0 and f.fatigue < 70.0)
 		return
 	# рукав в обході: стати збоку від ворога на добрий постріл
-	var d: float = f.c.distance_to(foe.c) - minf(foe.radius, 30.0)
+	var d: float = f.c.distance_to(foe.c) - minf(foe.body, 30.0)
 	if d < 16.0 and not f.engaged:
 		_go(f, f.c + (f.c - foe.c).normalized() * 28.0, (foe.c - f.c).normalized(), true)
 		return
-	var pt: Vector2 = foe.c + foe.right() * f.ai_side * (minf(foe.radius, 34.0) + FLANK_GAP) + foe.face * 6.0
+	var pt: Vector2 = foe.c + foe.right() * f.ai_side * (minf(foe.body, 34.0) + FLANK_GAP) + foe.face * 6.0
 	if f.order == "move" and f.c.distance_to(pt) > 14.0 and not (d < 55.0 and f.ai_wait > 14.0):
 		_go(f, pt, (foe.c - pt).normalized())
 	elif f.c.distance_to(pt) > 46.0 and f.ai_wait < 22.0:

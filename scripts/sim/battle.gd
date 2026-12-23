@@ -57,7 +57,7 @@ func _turn(f, want: Vector2, dt: float) -> float:
 		f.face_t = 3.0
 		f.reface(want)
 		return 0.0
-	var rate: float = float(B["TURN"]) * (2.6 if f.is_cav() else 1.0) * (0.5 if f.engaged else 1.0) * (clampf(30.0 / f.radius, 0.6, 1.2))
+	var rate: float = float(B["TURN"]) * (2.6 if f.is_cav() else 1.0) * (0.5 if f.engaged else 1.0) * (clampf(30.0 / f.body, 0.6, 1.2))
 	f.face = f.face.rotated(clampf(ang, -rate * dt, rate * dt)).normalized()
 	return absf(ang)
 
@@ -193,7 +193,7 @@ func _move(f, dt: float) -> void:
 							f.dest_face = b.aim
 							f.reface(b.aim)
 						look2 = f.face
-		if b.react != "":
+		if b.react != "" and b.react != "post":
 			b.aim = Vector2.ZERO
 		var ba: float = b.face.angle_to(look2)
 		b.face = b.face.rotated(clampf(ba, -2.2 * dt, 2.2 * dt)).normalized()
@@ -315,7 +315,7 @@ func _lane(f) -> Vector2:
 func _foe_close(f) -> bool:
 	for o in forms:
 		if o.side != f.side and o.active():
-			var r: float = o.radius + f.radius + (28.0 if o.is_cav() else 8.0)
+			var r: float = o.body + f.body + (28.0 if o.is_cav() else 8.0)
 			if f.c.distance_squared_to(o.c) < r * r:
 				return true
 	return false

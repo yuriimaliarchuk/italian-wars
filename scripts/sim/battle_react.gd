@@ -1,6 +1,7 @@
 extends "res://scripts/sim/battle_ai.gd"
 ## Ініціатива частин: коли формація зчепилась, рукави, мечники й вільні піки діють самі.
 ##   melee   — іти в рукопашну: пікам у бік, решті — в лоб;
+##   post    — рубіж вогню: піки йдуть в атаку, а стрільці стали, щойно дістають, і стріляють;
 ##   shelter — сховатись за свої піки (стрільці від кінноти, легка гармата від будь-кого).
 ## Хто схований у строї (шикування з "closed": true), той лишається на місці.
 ## Гравець може вимкнути це для формації: f.free = false.
@@ -19,14 +20,45 @@ func _react_all(dt: float) -> void:
 		f.think_t = THINK
 		if f.blocks.size() < 2:
 			continue
+		_post_all(f)
 		if not (f.free or f.skirmish) or f.md().get("closed", false) or f.order == "move":
 			for b in f.blocks:
-				_calm(b)
+				if b.react != "post":
+					_calm(b)
 			continue
 		var cav = _cav_close(f)
 		for b in f.blocks:
 			if b.n > 0:
 				_react(f, b, cav)
+
+
+## Наказано атакувати: піки йдуть, доки не впруться у ворога, а стрільці стають на рубежі вогню.
+## Ціль утекла із зони чи її заступили — доганяють своїх і стають знову.
+func _post_all(f) -> void:
+	var any := false
+	var go: bool = f.order == "attack" and f.close_in and f.fire and f.target != null and not f.is_cav() and not f.evading and not f.md().get("closed", false)
+	for b in f.blocks:
+		if not b.role in ["shot", "musket", "lightgun"]:
+			continue
+		if b.react == "post":
+			if not go or b.n == 0 or b.ammo <= 0 or b.contact or (t - b.last_fire > 9.0 and t - b.post_t > 9.0 and find_target(b) == null):
+				_calm(b)
+		elif go and b.react == "" and b.n > 0 and b.ammo > 0 and not b.contact and not f.engaged:
+			var tg = find_target(b)
+			if tg != null and _edge(b, tg) < _range(b) * float(B["POST_RANGE"]):
+				b.react = "post"
+				b.post = b.c
+				b.post_t = t
+				b.foe = null
+				b.fire_t = minf(b.fire_t, randf_range(0.5, 1.5))
+		any = any or b.react == "post"
+	# частини розійшлись: межі формації — за справжніми місцями
+	if any or f.spread:
+		f.refresh_radius()
+		for b in f.blocks:
+			if b.n > 0 and any:
+				f.radius = maxf(f.radius, f.c.distance_to(b.c) + Vector2(b.hw, b.hd).length())
+	f.spread = any
 
 
 func _calm(b) -> void:
@@ -36,6 +68,8 @@ func _calm(b) -> void:
 
 func _react(f, b, cav) -> void:
 	if b.role == "lightgun":
+		if b.react == "post" and cav == null and not b.contact:
+			return
 		b.react = "shelter" if f.engaged or cav != null else ""
 		b.foe = cav
 		return
@@ -49,6 +83,8 @@ func _react(f, b, cav) -> void:
 	if foot != null and (f.engage_t < float(B["JOIN_TIME"]) * 2.0 or not f.free or _pick_foe(f, b) == null):
 		b.react = "shelter"
 		b.foe = foot
+		return
+	if b.react == "post":
 		return
 	if not f.free:
 		_calm(b)
@@ -163,6 +199,11 @@ func _flank_side(b, e) -> float:
 ## Куди стати й куди дивитись частині, що діє сама: [місце, обличчя].
 func react_goal(b) -> Array:
 	var f = b.f
+	if b.react == "post":
+		var look: Vector2 = f.face
+		if b.target != null and b.target.n > 0:
+			look = (b.target.c - b.c).normalized()
+		return [b.post, look]
 	if b.react == "shelter":
 		var pike = null
 		for x in f.blocks:

@@ -106,7 +106,7 @@ func _cav_threat(f):
 	for o in forms:
 		if o.side != f.side and o.active() and o.is_cav():
 			var d: Vector2 = f.c - o.c
-			if d.length() < 75.0 + f.radius and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.radius) and o.order != "idle" and o.order != "hold" and not o.engaged:
+			if d.length() < 75.0 + f.body and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.body) and o.order != "idle" and o.order != "hold" and not o.engaged:
 				return o
 	return null
 
@@ -346,7 +346,7 @@ func _ai_cav(f) -> void:
 	# зайти збоку: точка на фланзі, звідти удар
 	var rt: Vector2 = best.right()
 	var sd := 1.0 if (f.c - best.c).dot(rt) >= 0.0 else -1.0
-	var pt: Vector2 = best.c + rt * sd * (best.radius + 60.0) - best.face * 12.0
+	var pt: Vector2 = best.c + rt * sd * (best.body + 60.0) - best.face * 12.0
 	if f.c.distance_to(pt) < 28.0 or (f.ai_state == "hit" and f.target == best) or absf((f.c - best.c).normalized().dot(best.face)) < 0.45:
 		f.ai_state = "hit"
 		_strike_part(f, best)

@@ -68,6 +68,14 @@ func _ready():
 		elif q.size() > 6: v.target = Vector2(float(q[5]), float(q[6]))
 		elif q.size() > 5:
 			v.target = v.sim.forms[int(q[5])].c
+		if "--tip" in OS.get_cmdline_user_args():
+			v.selected = [v.my_forms()[0]]; v.changed.emit()
+			await get_tree().process_frame
+			var btn = m.find_child("Auto", true, false)
+			Input.warp_mouse(btn.get_global_rect().get_center())
+			var ev := InputEventMouseMotion.new(); ev.position = btn.get_global_rect().get_center(); ev.global_position = ev.position
+			get_viewport().push_input(ev)
+			for i in 90: await get_tree().process_frame
 		if q.size() > 7:
 			v.sim.ai_sides = [false, false]
 			v.sim.order_mode(v.sim.forms[int(q[7])], q[8])

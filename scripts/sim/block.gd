@@ -20,7 +20,9 @@ var drift := Vector2.ZERO  # швидкість самої частини
 var off := Vector2.ZERO    # місце у формації: x праворуч, y вперед
 var face := Vector2(0, -1)  # зазвичай як у формації; частина, що діє сама, дивиться на свого ворога
 var aim := Vector2.ZERO     # куди цілимось; нуль — ніде
-var react := ""            # "", melee, shelter — див. battle_react.gd
+var react := ""            # "", melee, shelter, post — див. battle_react.gd
+var post_t := 0.0
+var post := Vector2.ZERO   # рубіж вогню: де стали стрільці, поки піки йдуть далі
 var foe                    # ворожа частина (melee) або кіннота (shelter)
 var flank := 0.0           # з якого боку ворога заходимо
 var layout := {}           # опис із formations.json → modes → at

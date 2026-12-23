@@ -1,10 +1,21 @@
 extends Node
-## Звуки бою з невеликого пулу плеєрів.
+## Звуки бою. Файли кладемо в assets/sounds за назвою зі списку: shot.ogg або кілька варіантів shot_1.ogg, shot_2.ogg …
+## Годиться ogg, wav, mp3. Коли варіантів кілька, щоразу грає інший. Нема файла — грає запасний звук або тиша.
+## Список із поясненнями — assets/sounds/СПИСОК.md.
 
-const SFX := {"shot": -9.0, "cannon": -2.0, "clash": -11.0, "battle": -5.0, "click": -14.0, "shout": -9.0, "shout2": -9.0, "groan": -12.0, "sad": -5.0, "built": -5.0}
+const DIR := "res://assets/sounds/"
+const OLD := "res://assets/audio/"
+## назва → [гучність у дБ, запасний звук: інша назва зі списку або старий файл "audio:…"]
+const SFX := {
+	"shot": [-9.0, "audio:shot"], "salvo": [-5.0, "shot"], "cannon": [-2.0, "audio:cannon"], "clash": [-11.0, "audio:clash"],
+	"shout": [-7.0, ""], "groan": [-10.0, ""], "panic": [-6.0, ""], "cheer": [-6.0, ""], "neigh": [-9.0, ""], "horn": [-8.0, ""],
+	"win": [-5.0, "audio:built"], "lose": [-5.0, "audio:sad"], "click": [-14.0, "audio:click"],
+}
+const LOOPS := {"drums": "audio:drums", "march": "", "melee": "", "crowd": "", "hooves": "", "field": ""}
 
 var on := true
-var _streams := {}
+var _streams := {}          # назва → варіанти
+var _was := {}
 var _pool: Array = []
 var _last := {}
 var _loops := {}            # фонові звуки: назва → плеєр
@@ -12,14 +23,28 @@ var _loops := {}            # фонові звуки: назва → плеєр
 
 func _ready() -> void:
 	for s in SFX:
-		_streams[s] = load("res://assets/audio/%s.ogg" % s)
-	for i in 14:
+		_streams[s] = _find(s)
+	for s in SFX:
+		var alt: String = SFX[s][1]
+		if _streams[s].is_empty() and alt != "":
+			_streams[s] = [load(OLD + alt.trim_prefix("audio:") + ".ogg")] if alt.begins_with("audio:") else _streams[alt]
+	for i in 20:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)
-	for n in ["drums", "melee", "crowd", "hooves"]:
-		var st: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
-		st.loop = true
+	for n in LOOPS:
+		var v := _find(n)
+		if v.is_empty() and LOOPS[n] != "":
+			v = [load(OLD + str(LOOPS[n]).trim_prefix("audio:") + ".ogg")]
+		if v.is_empty():
+			continue
+		var st: AudioStream = v[0]
+		if st is AudioStreamWAV:
+			st.loop_mode = AudioStreamWAV.LOOP_FORWARD
+			st.loop_begin = 0
+			st.loop_end = int(st.get_length() * st.mix_rate)
+		else:
+			st.set("loop", true)
 		var l := AudioStreamPlayer.new()
 		l.stream = st
 		l.volume_db = -60.0
@@ -27,28 +52,46 @@ func _ready() -> void:
 		_loops[n] = l
 
 
+func _find(n: String) -> Array:
+	var out: Array = []
+	for i in 13:
+		for e in ["ogg", "wav", "mp3"]:
+			var p: String = DIR + (n if i == 0 else "%s_%d" % [n, i]) + "." + e
+			if ResourceLoader.exists(p):
+				out.append(load(p))
+	return out
+
+
 ## Фоновий звук плавно йде до потрібної гучності; нижче −55 дБ — мовчить.
 func loop(n: String, db: float, delta: float) -> void:
+	if not _loops.has(n):
+		return
 	var l: AudioStreamPlayer = _loops[n]
 	l.volume_db = move_toward(l.volume_db, db if on else -60.0, delta * 28.0)
 	if l.volume_db > -55.0 and not l.playing:
-		l.play()
+		l.play(randf() * l.stream.get_length())
 	elif l.volume_db <= -55.0 and l.playing:
 		l.stop()
 
 
 ## gain — поправка гучності в дБ (далекі звуки тихіші).
 func play(n: String, gain := 0.0, pitch := 1.0) -> void:
-	if not on or gain < -30.0:
+	var v: Array = _streams[n]
+	if not on or gain < -30.0 or v.is_empty():
 		return
 	var now := Time.get_ticks_msec()
 	if now - int(_last.get(n, -1000)) < 45:
 		return
 	_last[n] = now
+	# не той самий варіант двічі поспіль
+	var k := randi() % v.size()
+	if v.size() > 1 and k == int(_was.get(n, -1)):
+		k = (k + 1) % v.size()
+	_was[n] = k
 	for p in _pool:
 		if not p.playing:
-			p.stream = _streams[n]
-			p.volume_db = float(SFX[n]) + gain
-			p.pitch_scale = pitch * randf_range(0.88, 1.12)
+			p.stream = v[k]
+			p.volume_db = float(SFX[n][0]) + gain
+			p.pitch_scale = pitch * randf_range(0.94, 1.06)
 			p.play()
 			return

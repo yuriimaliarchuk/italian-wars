@@ -33,7 +33,7 @@ func _threat(f, cav: bool, far: float):
 		if cav and o.caracoles() and not o.close_in:
 			continue
 		var v: Vector2 = f.c - o.c
-		var d: float = v.length() - f.radius - o.radius * 0.6
+		var d: float = v.length() - f.body - o.body * 0.6
 		if d < bd and (d < 14.0 or (o.moved > 0.3 and o.face.dot(v.normalized()) > 0.6)):
 			bd = d
 			best = o
@@ -125,7 +125,7 @@ func _auto_help(f) -> bool:
 			continue
 		for e in o.blocks:
 			if e.n > 0 and e.contact:
-				var d: float = _gap(e, f.c) - f.radius * 0.5
+				var d: float = _gap(e, f.c) - f.body * 0.5
 				if d < bd:
 					bd = d
 					best = e

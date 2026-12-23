@@ -61,7 +61,7 @@ func begin() -> void:
 	if sim.deploying:
 		sim.begin()
 		hide_zone()
-		Snd.play("built")
+		Snd.play("horn")
 		changed.emit()
 
 
@@ -221,7 +221,6 @@ func _consume() -> void:
 			"clash":
 				alert.emit(e["p"], player_side, "clash")
 				Snd.play("clash", _gain(e["p"]))
-				Snd.play("battle", _gain(e["p"]) - 6.0)
 				_yell(e["p"], 2.0)
 				for i in 6:
 					puff(to3(e["p"] + Vector2(randf_range(-9, 9), randf_range(-5, 5)), 0.5), 4.0, 3.0, 2)
@@ -231,11 +230,15 @@ func _consume() -> void:
 			"groan":
 				Snd.play("groan", _gain(e["p"]) + minf(4.0, float(e["n"]) * 0.3))
 			"rout":
-				Snd.play("sad" if e["side"] == player_side else "built")
+				Snd.play("panic", _gain(e["p"]))
+				if e["side"] != player_side:
+					Snd.play("cheer", _gain(e["p"]) - 3.0)
 				alert.emit(e["p"], e["side"], "rout")
 			"rally":
-				Snd.play("built")
+				Snd.play("cheer", _gain(e["p"]))
 				alert.emit(e["p"], e["side"], "rally")
+			"rear":
+				Snd.play("neigh", _gain(e["p"]))
 			"ping":
 				alert.emit(e["p"], e["side"], e["why"])
 			"canister":
@@ -262,7 +265,7 @@ func _yell(p: Vector2, loud: float) -> void:
 	if clock - _yelled < 0.7:
 		return
 	_yelled = clock
-	Snd.play("shout" if randf() < 0.5 else "shout2", _gain(p) + loud)
+	Snd.play("shout", _gain(p) + loud)
 
 
 ## Кулі й ядра, що зараз у повітрі: короткі риски за рухом.
@@ -327,9 +330,7 @@ func _fx_volley(e: Dictionary) -> void:
 	var b = e["b"]
 	var dir: Vector2 = e["dir"]
 	var salvo: bool = e["salvo"]
-	Snd.play("shot", _gain(b.c) + (5.0 if salvo else 0.0), 0.75 if salvo else 1.0)
-	if salvo:
-		Snd.play("cannon", _gain(b.c) - 9.0, 1.7)
+	Snd.play("salvo" if salvo else "shot", _gain(b.c))
 	var fw: Vector2 = b.face
 	var rt := Vector2(-fw.y, fw.x)
 	var cnt := mini(int(e["count"]), 40)
@@ -393,6 +394,7 @@ func _ambience(delta: float) -> void:
 	var roar := -60.0
 	var hum := -60.0
 	var ride := -60.0
+	var feet := -60.0
 	if not quiet:
 		for f in sim.forms:
 			if not f.active():
@@ -400,6 +402,8 @@ func _ambience(delta: float) -> void:
 			var g := _gain(f.c)
 			if f.moved > 0.4 and not f.is_cav() and not f.engaged and f.blocks.size() > 1:
 				drums = maxf(drums, -13.0 + g * 0.8)
+			if f.moved > 0.4 and not f.is_cav() and not f.engaged:
+				feet = maxf(feet, -12.0 + g * 1.2)
 			if not f.is_cav() and not f.is_guns():
 				hum = maxf(hum, -17.0 + g * 1.3 + (3.0 if f.engaged else 0.0))
 			elif f.is_cav() and f.moved > 0.4:
@@ -412,12 +416,14 @@ func _ambience(delta: float) -> void:
 	Snd.loop("melee", roar, delta)
 	Snd.loop("crowd", hum, delta)
 	Snd.loop("hooves", ride, delta)
+	Snd.loop("march", feet, delta)
+	Snd.loop("field", -60.0 if paused else -20.0, delta)
 
 
 func _exit_tree() -> void:
 	get_viewport().scaling_3d_scale = 1.0
 	Snd.loop("drums", -80.0, 100.0)
-	for s in ["melee", "crowd", "hooves"]:
+	for s in ["melee", "crowd", "hooves", "march", "field"]:
 		Snd.loop(s, -80.0, 100.0)
 
 

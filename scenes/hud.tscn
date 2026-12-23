@@ -9,11 +9,11 @@
 [ext_resource type="Script" path="res://scripts/ui/power.gd" id="power"]
 
 [sub_resource type="StyleBoxFlat" id="logbg"]
-content_margin_left = 10.0
-content_margin_top = 6.0
-content_margin_right = 10.0
-content_margin_bottom = 6.0
-bg_color = Color(0.11, 0.075, 0.045, 0.62)
+content_margin_left = 7.0
+content_margin_top = 4.0
+content_margin_right = 7.0
+content_margin_bottom = 4.0
+bg_color = Color(0.08, 0.055, 0.035, 0.72)
 corner_radius_top_left = 4
 corner_radius_top_right = 4
 corner_radius_bottom_right = 4
@@ -136,14 +136,14 @@ anchor_right = 0
 anchor_bottom = 0
 offset_left = 14
 offset_top = 54
-offset_right = 404
+offset_right = 244
 offset_bottom = 60
 mouse_filter = 2
 bbcode_enabled = true
 fit_content = true
 scroll_active = false
 theme_override_styles/normal = SubResource("logbg")
-theme_override_font_sizes/normal_font_size = 14
+theme_override_font_sizes/normal_font_size = 11
 
 [node name="Mini" type="Control" parent="."]
 unique_name_in_owner = true

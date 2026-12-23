@@ -106,6 +106,7 @@ func _rules() -> void:
 	_ground()
 	_support()
 	_autonomy()
+	_posts()
 	_alive()
 	_bound(pike)
 	var gal = duel({"type": "gendarmes", "x": 0, "y": 200}, {"type": "gendarmes", "x": 0, "y": 200}, 1.0)
@@ -391,6 +392,31 @@ func _bound(pike: Dictionary) -> void:
 	ok(f.breaking and f.c.distance_to(at) < 2.6 and f.face.dot(fc) > 0.99, "відриваються поволі й обличчям до ворога (%.1f м за секунду)" % f.c.distance_to(at))
 	for i in 700: s.tick()
 	ok(not f.engaged and f.c.distance_to(at) > 25.0, "відірвались і пішли")
+
+
+## Наказ атакувати: піки йдуть до ворога, стрільці стають на рубежі й стріляють.
+func _posts() -> void:
+	for ty in ["tercio", "colunela", "landsknecht", "brigade"]:
+		var s = duel({"type": ty, "x": 0, "y": 90}, {"type": "battaglia", "x": 0, "y": 30}, 0.5, func(q):
+			q.order_hold(q.forms[2])
+			q.order_attack(q.forms[0], q.forms[2], false))
+		var f = s.forms[0]
+		var n := 0
+		var early := 0
+		while s.t < 60.0 and not f.engaged:
+			s.events.clear()
+			s.tick()
+			early += s.events.filter(func(e): return e["k"] == "volley" and e["b"].f == f).size()
+		for i in 60: s.tick()
+		var gap := INF
+		for b in f.blocks:
+			if b.is_shooter() and b.n > 0:
+				n += 1 if b.react == "post" else 0
+				gap = minf(gap, b.c.distance_to(f.core().c))
+		ok(f.engaged and early >= 3 and n >= 2, "%s: піки дійшли, стрільці лишились на рубежі (%d частин, %d залпів до сутички, %.0f м позаду)" % [ty, n, early, gap])
+		s.order_move(f, f.c + Vector2(0, 30))
+		for i in 12: s.tick()
+		ok(not f.blocks.any(func(b): return b.react == "post"), "%s: новий наказ знімає з рубежу" % ty)
 
 
 ## Живі люди: хвиля наказу, натиск і передих, одинаки-втікачі, збиті з ніг, уперта піка.

@@ -73,7 +73,7 @@ func bind(v) -> void:
 		c.pick_part.connect(func(b): view.select_part(b, Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_META) or Input.is_key_pressed(KEY_CTRL)))
 		cards.add_child(c)
 		_cards.append(c)
-	_say(view.sim.spec["desc"], "#efe2c0")
+	_say(view.sim.spec["desc"], "#ffffff")
 	_say("Порада: " + view.sim.spec["hints"][view.player_side], "#f0c860")
 	refresh()
 
@@ -94,9 +94,10 @@ func _each(fn: Callable) -> void:
 ## У журналі — лише останні вісім записів.
 func _say(text: String, color: String) -> void:
 	_lines.append("[color=%s]%s[/color]" % [color, text])
-	if _lines.size() > 8:
+	if _lines.size() > 4:
 		_lines.pop_front()
 	log_box.text = "\n".join(_lines)
+	log_box.visible = true
 
 
 func refresh() -> void:
@@ -181,7 +182,14 @@ func _process(_d: float) -> void:
 		%Speeds.get_child(i).button_pressed = view.speed == SPEEDS[i]
 	while _seen_log < s.log.size():
 		var l: Dictionary = s.log[_seen_log]
-		_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, l["text"]], "#a9d08a" if l["side"] == view.player_side else "#f0a08a")
+		if l["text"] == "До бою!":
+			# опис і порада потрібні лише на розстановці
+			_lines = []
+			log_box.text = ""
+			log_box.visible = false
+			_seen_log += 1
+			continue
+		_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, l["text"]], "#c4eba2" if l["side"] == view.player_side else "#ffb8a4")
 		_seen_log += 1
 	if panel.visible and (not view.selected.is_empty() or not view.parts.is_empty()):
 		var f = view.selected[0] if view.parts.is_empty() else view.parts[0].f
@@ -195,6 +203,7 @@ const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike
 func _show_result() -> void:
 	var s: Dictionary = view.sim.summary()
 	var me: int = view.player_side
+	Snd.play("win" if s["winner"] == view.player_side else "lose")
 	%ResTitle.text = "Нічия" if s["winner"] < 0 else ("Перемога!" if s["winner"] == me else "Поразка")
 	var bb := ""
 	for side in [me, 1 - me]:

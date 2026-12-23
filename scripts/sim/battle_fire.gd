@@ -154,7 +154,7 @@ func _shoot(b, dt: float) -> void:
 	if b.contact and b.role in ["shot", "musket"]:
 		b.fire_t = maxf(b.fire_t, 2.0)     # ворог уже тут: не до ґнота
 		return
-	if b.react != "" and not (b.react == "shelter" and b.drift.length() < 0.5):
+	if b.react != "" and not (b.react in ["shelter", "post"] and b.drift.length() < 0.5):
 		b.fire_t = maxf(b.fire_t, 0.6)    # меч у руці або ще біжить в укриття
 		return
 	var how: String = f.md()["fire"]
@@ -168,7 +168,7 @@ func _shoot(b, dt: float) -> void:
 		_gun(b)
 		return
 	# на марші стріляти ніяк; коли стрій ще перешиковується — теж
-	if f.moved > 0.8 or b.order < 0.35:
+	if f.moved > 0.8 and b.react != "post" or b.order < 0.35:
 		b.fire_t = 0.3
 		return
 	var tg = find_target(b)
@@ -317,7 +317,7 @@ func _aim(s: PackedFloat32Array, b, from: Vector2, up0: float, at: Vector2, up1:
 ## Гармата: ядро оре все на своїй лінії. У глибокому строю воно проходить крізь десятки людей.
 func _gun(b) -> void:
 	var light: bool = b.role == "lightgun"
-	if b.f.moved > 0.3:
+	if b.f.moved > 0.3 and b.react != "post":
 		b.fire_t = 0.5
 		return
 	var tg = find_target(b)
