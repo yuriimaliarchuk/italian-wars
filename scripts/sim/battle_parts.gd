@@ -47,6 +47,8 @@ func split_part(b):
 		return f
 	var d := _solo_def(b)
 	var keep := float(d["morale"])
+	if b.crew.has("captain") and b.crew["captain"].n > 0:
+		keep = minf(1.0, keep * float(f.culture.get("part", 1.05)))
 	d["color"] = f.def["color"]
 	d["flag"] = f.def["flag"]
 	d["nation"] = f.name
@@ -66,6 +68,7 @@ func split_part(b):
 	g.fire = f.fire
 	g.skirmish = f.skirmish
 	g.auto = f.auto
+	g.culture = f.culture
 	g.doctrine = f.doctrine
 	g.perks = null if f.perks == null else f.perks.filter(func(p): return p in ["countermarch", "shelter"])
 	g.counter = f.counter

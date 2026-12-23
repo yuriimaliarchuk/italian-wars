@@ -10,6 +10,7 @@ const Perk := preload("res://scripts/ui/perk_button.gd")
 
 var _key := ""
 var _side := 0
+var _year := 9999            # перки, яких тоді ще не знали, закриті
 
 
 func _ready() -> void:
@@ -21,6 +22,7 @@ func _ready() -> void:
 func open(key: String, side: int) -> bool:
 	_key = key
 	_side = side
+	_year = int(Battle.BATTLES[key].get("year", 9999))
 	for c in %Rows.get_children():
 		%Rows.remove_child(c)
 		c.queue_free()
@@ -30,6 +32,10 @@ func open(key: String, side: int) -> bool:
 			_row(i, army[i])
 	if %Rows.get_child_count() == 0:
 		return false
+	# більше двох загонів — гортаємо, щоб кнопки лишались на екрані
+	var need: Vector2 = %Rows.get_combined_minimum_size()
+	%Scroll.custom_minimum_size = Vector2(need.x + 14.0, minf(need.y, 570.0))
+	%Scroll.scroll_vertical = 0
 	%Title.text = "%s: %s" % [Battle.BATTLES[key]["name"], Battle.BATTLES[key]["sides"][side]]
 	show()
 	return true
@@ -56,6 +62,8 @@ func _row(i: int, a: Dictionary) -> void:
 		var b := Perk.new()
 		b.setup(p, d["perks"][p]["name"], "")
 		b.describe(d["perks"][p])
+		if not Doctrine.known(doc, p, _year):
+			b.locked = "ще не придумали: з %d" % int(d["perks"][p]["from"])
 		b.pressed.connect(func(): _toggle(i, a, p); _mark(h, head, i, a))
 		h.add_child(b)
 	%Rows.add_child(box)
@@ -63,10 +71,10 @@ func _row(i: int, a: Dictionary) -> void:
 
 
 func _toggle(i: int, a: Dictionary, p: String) -> void:
-	var list: Array = Doctrine.chosen(_key, _side, i, a)
+	var list: Array = Doctrine.chosen(_key, _side, i, a, _year)
 	if p in list:
 		list.erase(p)
-	elif Doctrine.can_add(a["doctrine"], list, p):
+	elif Doctrine.can_add(a["doctrine"], list, p, _year):
 		list.append(p)
 	Doctrine.picks[Doctrine.key(_key, _side, i)] = list
 	Snd.play("click")
@@ -75,11 +83,11 @@ func _toggle(i: int, a: Dictionary, p: String) -> void:
 func _mark(h: HBoxContainer, head: Label, i: int, a: Dictionary) -> void:
 	var doc: String = a["doctrine"]
 	var d: Dictionary = Doctrine.ALL[doc]
-	var list: Array = Doctrine.chosen(_key, _side, i, a)
+	var list: Array = Doctrine.chosen(_key, _side, i, a, _year)
 	var act := list.filter(func(p): return Doctrine.is_active(doc, p)).size()
 	head.text = "%s  ·  %s  ·  перків %d із %d, активних %d із %d" % [a.get("name", d["name"]), ["рекрути", "звичайні", "досвідчені", "ветерани"][int(a.get("xp", 1))], list.size(), int(d["slots"]), act, int(d["active"])]
 	for b in h.get_children():
 		b.on = b.id in list
-		b.disabled = not b.on and not Doctrine.can_add(doc, list, b.id)
-		b.tooltip_text = "Місця нема: спершу зніми інший перк" if b.disabled else ""
+		b.disabled = not b.on and not Doctrine.can_add(doc, list, b.id, _year)
+		b.tooltip_text = b.locked if b.locked != "" else ("Місця нема: спершу зніми інший перк" if b.disabled else "")
 		b.queue_redraw()

@@ -34,6 +34,9 @@ func _men_step() -> void:
 				else:
 					b.near = false
 					b.duel.fill(-1)
+	for s in get("staff"):
+		if s.n > 0:
+			jobs.append(s)
 	for b in jobs:
 		_prepare(b)
 	if nat != null:
@@ -454,4 +457,4 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 
 
 func base_speed(f) -> float:
-	return (1.0 - 0.10 * rain - (0.22 if f.is_cav() or f.is_guns() else 0.12) * mud) * float(B["SPEED_HORSE"] if f.is_cav() else (B["SPEED_GUN"] if f.is_guns() else B["SPEED_FOOT"]))
+	return f.speed_k * (1.0 - 0.10 * rain - (0.22 if f.is_cav() or f.is_guns() else 0.12) * mud) * float(B["SPEED_HORSE"] if f.is_cav() else (B["SPEED_GUN"] if f.is_guns() else B["SPEED_FOOT"]))

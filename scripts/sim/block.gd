@@ -54,6 +54,10 @@ var slot_dep := PackedFloat32Array()     # котрий він від краю (
 var buf := PackedFloat32Array()
 var _slots_n := 0
 var turn := 0              # котрий ряд стріляє наступним
+var staff := ""            # captain, music: частина з однієї людини при host (battle_staff.gd)
+var host                   # чий він
+var look := ""             # яку фігуру малювати
+var crew := {}             # captain, music → їхні частини
 var load_k := 1.0          # перезарядка від перків: більше — довше
 var edge := 1.0            # удар по піках від перків
 var spent := 0.0           # яку частку набою вже вистріляно (стріляють не всі ряди)
@@ -283,6 +287,17 @@ func snap() -> void:
 		prev[i] = pos[i]
 		pp[i] = pos[i]
 		st[i] = Vector4(fw.angle(), 0.0, 0.0, 0.0)
+	placed = true
+
+
+## Поставити на місце просто зараз, не питаючи формації (капітан, барабанщик).
+func snap_here() -> void:
+	var rt := Vector2(-face.y, face.x)
+	for i in n:
+		pos[i] = c + rt * slots[i].x + face * slots[i].y
+		prev[i] = pos[i]
+		pp[i] = pos[i]
+		st[i] = Vector4(face.angle(), 0.0, 0.0, 0.0)
 	placed = true
 
 

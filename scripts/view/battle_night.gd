@@ -142,6 +142,8 @@ func _frame_night(alpha: float) -> void:
 	var k := 0
 	var spots: Array = []
 	for v in vis:
+		if v["b"].staff != "":
+			continue
 		var b = v["b"]
 		var m := _torches(b)
 		var was: Array = _at.get(b, [])

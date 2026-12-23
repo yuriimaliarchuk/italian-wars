@@ -16,24 +16,29 @@ static func key(battle: String, side: int, i: int) -> String:
 
 
 ## Перки загону номер i зі списку військ: вибір гравця, а нема — типові з битви.
-static func chosen(battle: String, side: int, i: int, entry: Dictionary) -> Array:
-	return fit(entry["doctrine"], picks.get(key(battle, side, i), entry.get("perks", [])))
+static func chosen(battle: String, side: int, i: int, entry: Dictionary, year := 9999) -> Array:
+	return fit(entry["doctrine"], picks.get(key(battle, side, i), entry.get("perks", [])), year)
 
 
 ## Лишити тільки дозволене: відомі перки, не більше slots і не більше active активних.
-static func fit(doc: String, list: Array) -> Array:
+static func fit(doc: String, list: Array, year := 9999) -> Array:
 	var out: Array = []
 	for p in list:
-		if not p in out and can_add(doc, out, p):
+		if not p in out and can_add(doc, out, p, year):
 			out.append(p)
 	return out
 
 
-static func can_add(doc: String, list: Array, p: String) -> bool:
+static func can_add(doc: String, list: Array, p: String, year := 9999) -> bool:
 	var d: Dictionary = ALL[doc]
-	if not d["perks"].has(p) or list.size() >= int(d["slots"]):
+	if not d["perks"].has(p) or list.size() >= int(d["slots"]) or not known(doc, p, year):
 		return false
 	return not is_active(doc, p) or list.filter(func(q): return is_active(doc, q)).size() < int(d["active"])
+
+
+## Чи вже придумали цей перк у рік битви.
+static func known(doc: String, p: String, year: int) -> bool:
+	return year >= int(ALL[doc]["perks"][p].get("from", 0))
 
 
 static func is_active(doc: String, p: String) -> bool:
@@ -47,6 +52,8 @@ static func apply(def: Dictionary, doc: String, list: Array) -> Dictionary:
 	for p in perks:
 		var q: Dictionary = perks[p]
 		if not p in list:
+			if q.has("adds"):
+				d["blocks"] = d["blocks"].filter(func(b): return b["id"] != q["adds"])
 			if q.has("mode"):
 				d["modes"].erase(q["mode"])      # цього шикування їх не вчили
 			continue
@@ -61,6 +68,17 @@ static func apply(def: Dictionary, doc: String, list: Array) -> Dictionary:
 				for id in at[m]:
 					d["modes"][m]["at"][id].merge(at[m][id], true)
 	return d
+
+
+## Те, що перк міняє в усьому загоні: крок, втома, укриття.
+static func train_all(f) -> void:
+	for p in f.perks:
+		var q: Dictionary = ALL[f.doctrine]["perks"][p]
+		f.speed_k *= float(q.get("speed", 1.0))
+		f.tire_k *= float(q.get("tire", 1.0))
+		if q.has("work"):
+			f.work = q["work"]
+			f.own_work = true
 
 
 ## Вишкіл частини: перезарядка й удар по піках.

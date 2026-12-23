@@ -8,6 +8,8 @@ func _ready():
 		if a.begins_with("--shots="): spec = a.trim_prefix("--shots=")
 	await get_tree().process_frame
 	if m.view == null:
+		for a in OS.get_cmdline_user_args():
+			if a.begins_with("--tab="): m.get_node("%Menu").open_tab(a.trim_prefix("--tab="))
 		for i in 6: await get_tree().process_frame
 		get_viewport().get_texture().get_image().save_png("/tmp/menu.png"); get_tree().quit(); return
 	var v = m.view
@@ -28,6 +30,14 @@ func _ready():
 		v.sim.forms[0].free = false
 		cavf.c = v.sim.forms[0].c + Vector2(0, -90); cavf.blocks[0].snap()
 		v.sim.order_attack(cavf, v.sim.forms[0], true)
+	if "--gallop" in OS.get_cmdline_user_args():         # чардж у бік стрільцям, як за правою кнопкою гравця
+		v.sim.ai_sides = [false, false]
+		var hc = v.my_forms().filter(func(f): return f.is_cav())[0]
+		var vic = v.sim.forms.filter(func(f): return f.side == 1 and not f.is_cav())[0]
+		hc.c = vic.c + Vector2(110, 0); hc.face = Vector2(-1, 0)
+		for b in hc.blocks: b.face = hc.face; b.snap()
+		v.sim.order_attack(hc, vic, false); hc.run = false
+		v.selected = [hc]
 	if "--split" in OS.get_cmdline_user_args():
 		v.sim.ai_sides = [false, true]
 		var br = v.my_forms()[0]

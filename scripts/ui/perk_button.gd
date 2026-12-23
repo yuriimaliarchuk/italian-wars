@@ -10,6 +10,7 @@ var label := ""
 var key := ""
 var on := false
 var info := {}
+var locked := ""             # чому цього перка ще не існує
 
 
 func setup(p: String, n: String, k: String) -> void:
@@ -38,7 +39,7 @@ func _draw() -> void:
 		draw_string(f, Vector2(size.x - 13, size.y - 5), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Color(ink, ink.a * 0.8))
 	if info.is_empty():
 		return
-	draw_string(f, Vector2(46, 38), KIND[info["kind"]], HORIZONTAL_ALIGNMENT_LEFT, size.x - 50, 12, Color(ink, ink.a * 0.75))
+	draw_string(f, Vector2(46, 38), KIND[info["kind"]] if locked == "" else locked, HORIZONTAL_ALIGNMENT_LEFT, size.x - 50, 12, Color(ink, ink.a * 0.75))
 	var y := 64.0
 	for q in [["+ ", info["gain"], Style.GREEN.darkened(0.35)], ["− ", info["cost"], Style.RED]]:
 		var s: String = q[0] + str(q[1])
@@ -54,6 +55,31 @@ func _icon(c: Vector2, ink: Color, a: float) -> void:
 				var y := 0.0 if id == "muskets" else i * 7.0 - 7.0
 				draw_line(c + Vector2(-13, y + 3), c + Vector2(6, y - 1), ink, 5.0 if id == "muskets" else 3.0, true)
 				draw_line(c + Vector2(9, y - 2), c + Vector2(15, y - 3), red, 2.5, true)
+		"ram":                   # вузька колона вперед
+			draw_colored_polygon(PackedVector2Array([c + Vector2(0, -14), c + Vector2(7, -4), c + Vector2(-7, -4)]), red)
+			draw_rect(Rect2(c + Vector2(-5, -3), Vector2(10, 16)), ink)
+		"halberds", "swords":    # квадрат і загони збоку
+			draw_rect(Rect2(c + Vector2(-7, -7), Vector2(11 if id == "halberds" else 14, 15)), ink)
+			for x in ([11.0] if id == "halberds" else [-13.0, 13.0]):
+				draw_line(c + Vector2(x, 8), c + Vector2(x, -10), red, 3.0, true)
+		"march":                 # подвійний крок
+			for y in [6.0, -4.0]:
+				draw_polyline(PackedVector2Array([c + Vector2(-9, y + 6), c + Vector2(0, y - 3), c + Vector2(9, y + 6)]), red if y < 0.0 else ink, 3.5, true)
+		"trench":                # тури
+			for x in [-10.0, 0.0, 10.0]:
+				draw_rect(Rect2(c + Vector2(x - 4, -4), Vector2(8, 13)), ink)
+			draw_line(c + Vector2(-14, -8), c + Vector2(14, -8), red, 2.5, true)
+		"line", "salvo":         # тонка шеренга, над сальвою — вогонь
+			for x in 5:
+				draw_rect(Rect2(c + Vector2(-14 + x * 6, 0), Vector2(4, 7)), ink)
+				draw_line(c + Vector2(-12 + x * 6, -4), c + Vector2(-12 + x * 6, -12 if id == "salvo" else -7), red, 2.0, true)
+		"wall":                  # стіна пік
+			for x in 6:
+				draw_line(c + Vector2(-13 + x * 5, 10), c + Vector2(-13 + x * 5, -11), ink, 2.0, true)
+			draw_line(c + Vector2(-15, 2), c + Vector2(14, 2), red, 3.0, true)
+		"gun":
+			draw_line(c + Vector2(-10, 4), c + Vector2(12, -7), ink, 5.0, true)
+			draw_arc(c + Vector2(-3, 6), 6.0, 0.0, TAU, 18, red, 2.5, true)
 		"shelter":               # стрілець під схрещеними піками
 			for s in [-1.0, 1.0]:
 				draw_line(c + Vector2(-13 * s, 10), c + Vector2(9 * s, -12), ink, 2.0, true)

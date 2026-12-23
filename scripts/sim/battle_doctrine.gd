@@ -24,9 +24,8 @@ func abilities(f) -> Array:
 func ability_on(f, p: String) -> bool:
 	match p:
 		"countermarch": return f.counter
-		"hedgehog": return f.mode == "hedgehog"
 		"sleeves": return not _sent(f).is_empty()
-	return false
+	return f.mode == p
 
 
 ## Чому зараз не можна. Порожньо — можна.
@@ -36,11 +35,6 @@ func _why_not(f, p: String) -> String:
 	if deploying and p in ["sleeves", "forlorn"]:
 		return "спершу почни бій"
 	match p:
-		"hedgehog":
-			if f.engaged:
-				return "у сутичці так не перешикуватись"
-			if not f.has_mode("hedgehog"):
-				return "для їжака потрібен цілий стрій"
 		"sleeves":
 			if _sent(f).is_empty() and _sleeves(f).is_empty():
 				return "нема кого вислати"
@@ -51,7 +45,17 @@ func _why_not(f, p: String) -> String:
 				return "нема кого вислати"
 			if _near_foot(f, 400.0) == null:
 				return "ворога не видно"
+	if _perk_mode(f, p):
+		if not f.has_mode(p):
+			return "для цього потрібен цілий стрій"
+		if f.engaged and f.mode != p and f.def["modes"][p].get("closed", false):
+			return "у сутичці так не перешикуватись"
 	return ""
+
+
+## Чи цей перк — окреме шикування.
+func _perk_mode(f, p: String) -> bool:
+	return Doctrine.ALL[f.doctrine]["perks"][p].has("mode")
 
 
 func use_ability(f, p: String) -> void:
@@ -65,11 +69,6 @@ func use_ability(f, p: String) -> void:
 		"countermarch":
 			f.counter_hand = true          # гравець вирішив сам: самостійність більше не чіпає
 			set_counter(f, not f.counter)
-		"hedgehog":
-			if f.mode == "hedgehog":
-				call("order_mode", f, "battle")
-			else:
-				call("order_mode", f, "hedgehog")
 		"sleeves":
 			var out := _sent(f)
 			if out.is_empty():
@@ -80,6 +79,8 @@ func use_ability(f, p: String) -> void:
 				say(f.side, "%s: рукави вертаються до пік" % f.name)
 		"forlorn":
 			_send_forlorn(f)
+		_:
+			call("order_mode", f, "battle" if f.mode == p else p)
 
 
 ## Є в battle.gd.

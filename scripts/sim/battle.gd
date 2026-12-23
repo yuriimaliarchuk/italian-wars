@@ -45,6 +45,7 @@ func tick() -> void:
 	_phase(TICK)
 	_shock_step(TICK)
 	_merging()
+	_staff_step(TICK)
 	_men_step()
 	_hunt(TICK)
 	_smoke_step(TICK)
@@ -104,6 +105,7 @@ func _move(f, dt: float) -> void:
 					stop = INF
 				if f.is_cav() and f.tpart != null and not f.on_part and f.close_in:
 					goal = _lane(f)
+	_gallop(f)
 	var charge: bool = f.is_cav() and f.charge_t > 0.0 and f.engaged
 	if charge:
 		# удар не спиняється на першому ряду: лава врізається й грузне
@@ -141,15 +143,17 @@ func _move(f, dt: float) -> void:
 			for b in f.blocks:
 				if b.contact:
 					b.shake = minf(0.7, b.shake + float(B["BREAK_SHAKE"]) / f.drill(1.2) * dt)
+		if f.is_cav() and f.order == "attack" and f.close_in and not f.run and not f.engaged:
+			spd *= 0.8           # підходять риссю, бережуть коней для галопу
 		if f.run and f.fatigue < 85.0 and not f.breaking:
 			spd *= float(B["RUN"])
-			f.fatigue = minf(100.0, f.fatigue + dt * 1.6)
+			f.fatigue = minf(100.0, f.fatigue + dt * 1.6 * f.tire_k)
 			# бігом щільного ряду не втримаєш
 			for b in f.blocks:
 				if b.role == "pike":
 					b.shake += float(B["RUN_SHAKE"]) / f.drill(1.2) * (1.0 - b.shake) * dt
 		else:
-			f.fatigue = minf(100.0, f.fatigue + dt * 0.25)
+			f.fatigue = minf(100.0, f.fatigue + dt * 0.25 * f.tire_k)
 		# не тікати від власних бійців: розладнаний стрій іде повільніше
 		if not f.is_cav() and not f.engaged:
 			spd *= 0.55 + 0.45 * f.cohesion()
@@ -189,6 +193,8 @@ func _move(f, dt: float) -> void:
 		else:
 			f.pace = spd
 		f.c += dir * minf(l, spd * dt)
+		if f.is_cav() and f.engaged:
+			_sink(f, dir)
 		f.moved = minf(3.0, f.moved + dt)
 	else:
 		f.pace = 0.0
@@ -269,6 +275,58 @@ func _move(f, dt: float) -> void:
 			var still: bool = not walking and f.moved < 0.4
 			b.brace = move_toward(b.brace, 1.0 if still and not _foot_near(b) and _cav_close(f) != null else 0.0, dt * 1.4)
 			b.carry = move_toward(b.carry, 1.0 if want == 0.0 and f.moved > 1.0 and not f.engaged else 0.0, dt * 0.8)
+
+
+## Чардж: з GALLOP метрів до ворога кіннота сама переходить у галоп і опускає списи.
+func _gallop(f) -> void:
+	if not f.is_cav():
+		return
+	var go: bool = f.order == "attack" and f.close_in and f.target != null and not f.engaged
+	if not go:
+		if f.gallop and not (f.engaged and f.charge_t > 0.0):
+			f.gallop = false
+			if f.order == "attack":
+				f.run = f.hurry
+		return
+	if f.gallop:
+		return
+	var near := INF
+	for b in f.target.blocks:
+		if b.n > 0:
+			near = minf(near, _gap(b, f.c))
+	if near < float(B["GALLOP"]) + f.staff_gallop and f.fatigue < 85.0 and f.face.dot((f.target.c - f.c).normalized()) > 0.7:
+		f.gallop = true
+		f.run = true
+		events.append({"k": "charge", "p": f.c, "side": f.side})
+		say(f.side, "%s: у чардж!" % f.name)
+
+
+## Кіннота вгрузає в стрій, а не проїжджає крізь нього: далі ніж на SINK метрів углиб (чи до середини тонкої лінії) не зайде.
+## Хто на марші наїхав на ворога, той уже б'ється з ним.
+func _sink(f, dir: Vector2) -> void:
+	for ct in contacts:
+		var y = ct[1] if ct[0].f == f else (ct[0] if ct[1].f == f else null)
+		if y == null or y.n == 0 or not y.f.active():
+			continue
+		if f.order == "attack" and f.tpart != null and y != f.tpart and y.f == f.tpart.f and not f.on_part:
+			continue             # черкнули сусідів дорогою до замовленої частини
+		var rt := Vector2(-y.face.y, y.face.x)
+		var d: Vector2 = y.c - f.c
+		var ext: float = y.hw * absf(rt.dot(dir)) + y.hd * absf(y.face.dot(dir))
+		var across: float = y.hw * absf(rt.cross(dir)) + y.hd * absf(y.face.cross(dir))
+		if absf(d.cross(dir)) > across + f.blocks[0].hw * 0.6 or d.dot(dir) < -ext:
+			continue             # повз них або вже геть від них
+		var stop: float = d.dot(dir) - maxf(0.0, ext - float(B["SINK"]))      # скільки ще можна проїхати
+		if stop < 0.0:
+			f.c += dir * maxf(stop, -0.6)
+		if stop < 1.0 or (y.c - f.blocks[0].mean).dot(dir) < maxf(0.0, ext - float(B["SINK"])):
+			f.charge_t = 0.0      # удар видихся: далі рубанина
+		if f.order == "move" and not f.evading and d.dot(dir) > 0.0:
+			var foe = y.f
+			order_attack(f, foe, true)
+			f.run = false
+			say(f.side, "%s: зчепились із ворогом на дорозі" % f.name)
+			return
 
 
 ## На якій відстані від цілі ставати до стрільби (від центру до центру). Стали — тримаємось, доки ворог не вийде із зони.

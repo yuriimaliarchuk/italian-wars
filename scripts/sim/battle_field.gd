@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_doctrine.gd"
+extends "res://scripts/sim/battle_staff.gd"
 ## Усе, що довкола зіткнення: хто кого бачить, полководці, погода, укриття, мета битви, досвід і полонені.
 
 var _look_t := 0.0
@@ -13,6 +13,8 @@ func _field(dt: float) -> void:
 		for s in 2:
 			if ai_sides[s] and spec.has("works%d" % s):
 				_ai_works(s)
+		if forms.any(func(f): return f.own_work):
+			place_works()
 		events.append({"k": "works"})
 	_weather(dt)
 	_cross_works()
@@ -247,7 +249,7 @@ func work_kinds(f) -> Array:
 
 
 func works_left(side: int) -> int:
-	return int(spec.get("works%d" % side, 2)) - forms.filter(func(f): return f.side == side and f.work != "").size()
+	return int(spec.get("works%d" % side, 2)) - forms.filter(func(f): return f.side == side and f.work != "" and not f.own_work).size()
 
 
 ## Кнопка «укриття» на розстановці: нема → кілки → тури → нема.

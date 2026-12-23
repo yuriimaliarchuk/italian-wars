@@ -3,7 +3,7 @@ extends RefCounted
 ## Перегляд нічого не рахує: він кладе записане назад у ту саму симуляцію, а показ малює її, як завжди.
 
 const LIMIT := 7000             # більші битви не пишемо: забракне пам'яті
-const FF := ["c", "face", "morale", "morale0", "fatigue", "moved", "charge_t", "engaged", "routed", "gone", "shaky", "run", "order", "target", "tpart", "mode", "def", "breaking", "evading", "fire", "led", "kills", "xp", "merged", "close_in", "dest", "wide", "pack"]
+const FF := ["c", "face", "morale", "morale0", "fatigue", "moved", "charge_t", "engaged", "routed", "gone", "shaky", "run", "gallop", "order", "target", "tpart", "mode", "def", "breaking", "evading", "fire", "led", "kills", "xp", "merged", "close_in", "dest", "wide", "pack"]
 const BF := ["f", "n", "c", "face", "aim", "hw", "hd", "lowered", "brace", "carry", "fear", "turn", "contact", "near", "react", "ammo", "gone_n", "last_fire", "target", "order", "cols"]
 const SF := ["t", "rain", "fog", "night", "mud", "done"]
 
@@ -21,6 +21,7 @@ func _init(s) -> void:
 	ok = s.nat != null and s.nat.has_method("pack") and s.forms.reduce(func(a, f): return a + f.men(), 0) <= LIMIT
 	for f in s.forms:
 		blocks.append_array(f.blocks)
+	blocks.append_array(s.staff)
 
 
 func seconds() -> float:

@@ -1,10 +1,13 @@
 extends Control
-## Головне меню: битви з data/battles.json і вибір сторони.
+## Головне меню: битви з data/battles.json за вкладками (_tabs) і вибір сторони.
 
 signal play(key: String, side: int)
 
 const Gfx := preload("res://scripts/view/gfx.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
+
+
+static var _tab := "italy"
 
 
 func _ready() -> void:
@@ -15,6 +18,7 @@ func _ready() -> void:
 		var d: Dictionary = Battle.BATTLES[k]
 		var c: Control = %Template.duplicate()
 		c.show()
+		c.set_meta("tab", d.get("tab", "test"))
 		%List.add_child(c)
 		c.get_node("M/V/Name").text = d["name"]
 		c.get_node("M/V/Desc").text = d["desc"]
@@ -23,6 +27,16 @@ func _ready() -> void:
 			b.text = "Грати за: " + d["sides"][s]
 			b.pressed.connect(func(): Snd.play("click"); play.emit(k, s))
 	%Template.hide()
+	for q in Battle.BATTLES["_tabs"]:
+		var b := Button.new()
+		b.text = q[1]
+		b.toggle_mode = true
+		b.focus_mode = Control.FOCUS_NONE
+		b.custom_minimum_size = Vector2(240, 44)
+		b.set_meta("tab", q[0])
+		b.pressed.connect(func(): Snd.play("click"); open_tab(q[0]))
+		%Tabs.add_child(b)
+	open_tab(_tab)
 	Gfx.load_settings()
 	%Look.pressed.connect(func():
 		# об'ємна → гравюра → проста
@@ -40,6 +54,19 @@ func _ready() -> void:
 		Snd.play("click")
 		_look())
 	_look()
+
+
+## Показати битви однієї вкладки. Вибір пам'ятається, доки гра відкрита.
+func open_tab(id: String) -> void:
+	_tab = id
+	for b in %Tabs.get_children():
+		b.button_pressed = b.get_meta("tab") == id
+	for c in %List.get_children():
+		if c != %Template:
+			c.visible = c.get_meta("tab") == id
+	for q in Battle.BATTLES["_tabs"]:
+		if q[0] == id:
+			%Sub.text = q[2]
 
 
 func _look() -> void:

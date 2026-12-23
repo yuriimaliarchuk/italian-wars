@@ -26,28 +26,31 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -690
-offset_top = -385
+offset_top = -390
 offset_right = 690
-offset_bottom = 385
-theme_override_constants/separation = 10
+offset_bottom = 375
+theme_override_constants/separation = 14
 
 [node name="Title" type="Label" parent="V"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.937, 0.886, 0.753, 1)
-theme_override_font_sizes/font_size = 42
+theme_override_font_sizes/font_size = 44
 text = "Італійські війни"
 horizontal_alignment = 1
 
 [node name="Sub" type="Label" parent="V"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.72, 0.45, 1)
 theme_override_font_sizes/font_size = 19
-text = "Полігон формацій: терція, баталія, колунела, ландскнехти, шведська бригада, доктрини"
+text = ""
 horizontal_alignment = 1
 
-[node name="Gap" type="Control" parent="V"]
+[node name="Tabs" type="HBoxContainer" parent="V"]
+unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(0, 0)
+size_flags_horizontal = 4
+theme_override_constants/separation = 8
 
 [node name="List" type="GridContainer" parent="V"]
 unique_name_in_owner = true
@@ -55,12 +58,12 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
-columns = 5
+columns = 4
 
 [node name="Template" type="PanelContainer" parent="V/List"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(238, 0)
+custom_minimum_size = Vector2(300, 0)
 
 [node name="M" type="MarginContainer" parent="V/List/Template"]
 layout_mode = 2
@@ -76,15 +79,15 @@ theme_override_constants/separation = 6
 [node name="Name" type="Label" parent="V/List/Template/M/V"]
 layout_mode = 2
 autowrap_mode = 3
-custom_minimum_size = Vector2(224, 0)
+custom_minimum_size = Vector2(286, 0)
 theme_override_font_sizes/font_size = 21
 
 [node name="Desc" type="Label" parent="V/List/Template/M/V"]
 layout_mode = 2
 size_flags_vertical = 3
 autowrap_mode = 3
-custom_minimum_size = Vector2(224, 0)
-theme_override_font_sizes/font_size = 14
+custom_minimum_size = Vector2(286, 0)
+theme_override_font_sizes/font_size = 15
 
 [node name="Side0" type="Button" parent="V/List/Template/M/V"]
 layout_mode = 2

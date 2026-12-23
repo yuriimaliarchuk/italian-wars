@@ -75,7 +75,8 @@ func setup(k: String) -> void:
 			var f := Formation.new()
 			if a.has("doctrine"):
 				f.doctrine = a["doctrine"]
-				f.perks = Doctrine.chosen(k, s, i, a)
+				f.perks = Doctrine.chosen(k, s, i, a, int(spec.get("year", 9999)))
+				Doctrine.train_all(f)
 				f.counter = "countermarch" in f.perks
 			f.setup(forms.size(), s, a, FORMS[a["type"]] if f.perks == null else Doctrine.apply(FORMS[a["type"]], f.doctrine, f.perks))
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
@@ -106,6 +107,7 @@ func setup(k: String) -> void:
 		goal.merge({"now": int(goal.get("owner", -1)), "p": 0.0, "score": 0.0, "by": -1})
 	_ground_cache()
 	number_men()
+	muster_staff()
 	_plant()
 	_build_houses()
 	if use_native and ClassDB.class_exists("BattleNative"):
@@ -253,6 +255,15 @@ func over_work(p: Vector2, r: float) -> bool:
 		if w["kind"] != "stakes" and seg_dist(p, w["a"], w["b"]) < r:
 			return true
 	return false
+
+
+## Перевизначає battle_staff: капітани й музика.
+func muster_staff() -> void:
+	pass
+
+
+func _horn(_att, _vict) -> void:
+	pass
 
 
 ## Перевизначає battle_men: роздає бійцям номери.

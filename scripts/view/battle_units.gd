@@ -58,6 +58,8 @@ func form_color(f) -> Color:
 
 
 func _kind(b) -> Array:
+	if b.staff != "":
+		return [2 if b.role != "cav" else (6 if b.look == "trumpeter" else 5), b.look]
 	match b.role:
 		"pike": return [0, "pike"]
 		"shot", "musket": return [1, "shot"]
@@ -95,14 +97,14 @@ func _build_units() -> void:
 	# усі моделі наперед: інакше перше наближення камери смикає
 	if Gfx.full:
 		for f in sim.forms:
-			for b in f.blocks:
+			for b in f.blocks + sim.staff.filter(func(q): return q.f == f):
 				for l in 4:
 					Sculpt.make(_kind(b)[1], l)
 					if b.role in ["shot", "musket"]:
 						Sculpt.make("sword", l)
 	for f in sim.forms:
 		var col := form_color(f)
-		for b in f.blocks:
+		for b in f.blocks + sim.staff.filter(func(q): return q.f == f):
 			if Gfx.full:
 				_build_block3d(b, col)
 				_add_guns(b)

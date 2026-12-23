@@ -92,6 +92,7 @@ func x_contact(a, b) -> bool:
 func _clash(att, vict) -> void:
 	events.append({"k": "clash", "p": (att.c + vict.c) / 2.0})
 	_ambush(vict, att)
+	_horn(att, vict)
 	var spd: float = att.moved
 	var order: Array = contacts
 	if att.tpart != null:
@@ -118,7 +119,7 @@ func _clash(att, vict) -> void:
 				events.append({"k": "rear", "p": x.c})
 				return
 			att.charge_t = float(B["CHARGE_TIME"])
-			_shock(x, y, 3.4 if y.role != "pike" else 2.2)
+			_shock(x, y, (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1))
 			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * float(att.md()["push"]))
 			vict.morale -= 9.0
 			say(att.side, "%s: удар з розгону по %s" % [att.name, _part_name(y)])
@@ -402,7 +403,7 @@ func _morale(f, dt: float) -> void:
 	elif f.engaged and f.fatigue > 50.0:
 		f.morale -= (f.fatigue - 50.0) * 0.012 * dt
 	if not f.engaged:
-		f.morale = minf(f.morale0, f.morale + float(B["RECOVER"]) * dt)
+		f.morale = minf(f.morale0, f.morale + float(B["RECOVER"]) * f.staff_rec * dt)
 		if f.order in ["idle", "hold"]:
 			f.fatigue = maxf(0.0, f.fatigue - dt * 1.2)
 	if f.morale <= 0.0 or f.men() < f.n0 * 0.22:

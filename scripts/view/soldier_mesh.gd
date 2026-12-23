@@ -26,6 +26,7 @@ var tint := 0.0
 var metal := 0.0
 var rough := 0.9
 var pat := 0
+var who := ""       # captain, drummer, fifer, horner, captain_horse, trumpeter: замість зброї — своє
 var q := 0          # 0 — зблизька … 3 — дуже далеко
 
 
@@ -146,9 +147,13 @@ static func make(kind: String, lod: int) -> ArrayMesh:
 	if not _cache.has(key):
 		var m = load("res://scripts/view/soldier_mesh.gd").new()
 		m.q = lod
-		if kind in ["gendarme", "reiter"]:
-			m._horse(kind == "gendarme")
-		m._man(kind)
+		var base: String = {"captain": "halberd", "drummer": "sword", "fifer": "sword", "horner": "sword", "captain_horse": "gendarme", "trumpeter": "reiter"}.get(kind, kind)
+		m.who = kind if base != kind else ""
+		if base in ["gendarme", "reiter"]:
+			m._horse(base == "gendarme")
+		m._man(base)
+		if m.who != "":
+			m._staff_dress(kind)
 		_cache[key] = m.commit()
 	return _cache[key]
 
@@ -249,7 +254,61 @@ func _man(kind: String) -> void:
 	_weapon(kind)
 
 
+## Капітан: шарф через плече, капелюх із великим пером, клинок. Музика: барабан, флейта, ріг, сурма з прапорцем.
+func _staff_dress(kind: String) -> void:
+	var gold := Color("#d9a93a")
+	if kind != "captain_horse" and kind != "trumpeter":
+		brush(HEAD, Color("#2c211a"), 0.0, 0.0, 0.95)
+		lathe(Vector3(0, 1.74, 0), Vector3(0, 1.93, -0.02), [[0, 0.0], [0, 0.25], [0.05, 0.245], [0.10, 0.11], [0.75, 0.098], [0.97, 0.08], [1, 0.0]], 12)
+	brush(HEAD, Color(1, 1, 1) if kind.begins_with("captain") else Color(0.95, 0.95, 0.95), 0.0 if kind.begins_with("captain") else 1.0, 0.0, 1.0)
+	var up := 0.12 if kind == "captain_horse" else 0.0
+	lathe(Vector3(0.09, 1.82 + up, 0.05), Vector3(0.11, 2.12 + up, -0.42), [[0, 0.015], [0.3, 0.085], [0.75, 0.08], [1, 0.0]], 7, 0.6, 1.5)
+	if kind.begins_with("captain"):
+		brush(BODY, gold, 0.0, 0.0, 0.7)
+		for i in 9:
+			var a := i / 8.0
+			box(Vector3(lerpf(0.17, -0.19, a), lerpf(1.46, 1.0, a), 0.185 - absf(a - 0.5) * 0.10), Vector3(0.085, 0.10, 0.03), Basis(Vector3.BACK, -0.9))
+		ball(Vector3(-0.22, 0.96, 0.06), Vector3(0.07, 0.10, 0.06), 6, 4)
+	if kind == "captain":
+		brush(WEAPON, WOOD, 0.0, 0.0, 0.7)
+		tube(Vector3(0, -0.10, 0), Vector3(0, 0.05, 0), 0.017, 0.017, 5)
+		brush(WEAPON, gold, 0.0, 0.9, 0.3)
+		tube(Vector3(0, 0.055, -0.12), Vector3(0, 0.055, 0.12), 0.014, 0.014, 5)
+		brush(WEAPON, STEEL.lightened(0.2), 0.0, 0.95, 0.22)
+		lathe(Vector3(0, 0.05, 0), Vector3(0, 1.10, 0), [[0, 0.026], [0.85, 0.018], [1, 0.0]], 4, 0.3, 1.0)
+	elif kind in ["drummer", "fifer"]:
+		var r := 0.21 if kind == "drummer" else 0.29          # у ландскнехтів барабан завбільшки з бочку
+		var c := Vector3(-0.06, 0.92, 0.13 + r)
+		var h := 0.20 if kind == "drummer" else 0.27
+		brush(BODY, Color(0.95, 0.95, 0.95), 1.0, 0.0, 0.8)
+		tube(c - Vector3(0, h, 0), c + Vector3(0, h, 0), r, r, 14)
+		brush(BODY, LINEN.lightened(0.2), 0.0, 0.0, 0.8)
+		tube(c + Vector3(0, h, 0), c + Vector3(0, h + 0.015, 0), r * 0.94, r * 0.94, 14)
+		brush(BODY, WOOD, 0.0, 0.0, 0.7)
+		for y in [-h, h]:
+			lathe(c + Vector3(0, y - 0.025, 0), c + Vector3(0, y + 0.025, 0), [[0, r * 1.05], [1, r * 1.05]], 14)
+		brush(WEAPON, WOOD.lightened(0.3), 0.0, 0.0, 0.7)
+		tube(Vector3(0, -0.05, 0), Vector3(0, 0.36, 0), 0.013, 0.010, 5)
+	elif kind == "horner":
+		# ріг дикого бика через плече
+		brush(BODY, Color("#d8c9a0"), 0.0, 0.0, 0.5)
+		for i in 7:
+			var a0 := lerpf(-1.1, 1.7, i / 7.0)
+			var a1 := lerpf(-1.1, 1.7, (i + 1) / 7.0)
+			tube(Vector3(0.10 + cos(a0) * 0.30, 1.28 + sin(a0) * 0.30, 0.24), Vector3(0.10 + cos(a1) * 0.30, 1.28 + sin(a1) * 0.30, 0.24), lerpf(0.095, 0.02, i / 7.0), lerpf(0.095, 0.02, (i + 1) / 7.0), 8)
+		brush(BODY, gold, 0.0, 0.9, 0.3)
+		ball(Vector3(0.236, 1.013, 0.24), Vector3(0.10, 0.05, 0.10), 9, 4)
+	elif kind == "trumpeter":
+		brush(WEAPON, gold, 0.0, 0.9, 0.28)
+		tube(Vector3(0, -0.05, 0), Vector3(0, 0.80, 0), 0.014, 0.018, 7)
+		lathe(Vector3(0, 0.80, 0), Vector3(0, 1.0, 0), [[0, 0.018], [0.6, 0.045], [1, 0.10]], 9)
+		brush(WEAPON, Color(1, 1, 1), 1.0, 0.0, 0.95)
+		blade([Vector2(0.15, 0.02), Vector2(0.15, 0.42), Vector2(0.68, 0.42), Vector2(0.68, 0.02)], 0.008)
+
+
 func _headgear(kind: String) -> void:
+	if who in ["captain", "drummer", "fifer", "horner"]:
+		return
 	if kind == "gendarme":
 		brush(HEAD, STEEL, 0.0, 0.9, 0.3)
 		ball(Vector3(0, 1.67, 0.0), Vector3(0.115, 0.145, 0.135), 11, 7)
@@ -287,6 +346,8 @@ func _headgear(kind: String) -> void:
 
 
 func _weapon(kind: String) -> void:
+	if who != "" and who != "captain_horse":
+		return
 	brush(WEAPON, WOOD, 0.0, 0.0, 0.7)
 	match kind:
 		"shot":

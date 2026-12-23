@@ -53,6 +53,7 @@ var disc := 0.6               # дисципліна 0…1: як швидко п
 var route: Array = []          # повороти обходу (battle_route.gd)
 var route_to := Vector2.INF
 var route_t := -1.0
+var gallop := false            # кіннота пішла в чардж: галоп, списи донизу
 var bounced := false           # щойно налетіли на піки
 var again: Array = []          # кіннота відійшла на розгін: [ціль, частина]
 var fled := 0              # скільки вже втекло поодинці
@@ -114,6 +115,15 @@ var perks = null                # обрані перки; null — загін �
 var counter := false            # контрмарш увімкнено
 var counter_hand := false       # гравець перемкнув його сам
 var forlorn := false            # пропащу ватагу вже вислано
+var culture := {}              # риси капітанів і музики (_staff у formations.json)
+var staff_disc := 0.0
+var staff_rec := 1.0
+var staff_load := 1.0
+var staff_gallop := 0.0
+var sang := false              # псалом уже співали
+var speed_k := 1.0              # крок і втома від перків
+var tire_k := 1.0
+var own_work := false           # укриття від перка: не з запасу сторони
 var lost := false               # це вона: у стрій не вертається
 var losses := {}                # причина → скільки впало
 var kills := 0
@@ -131,7 +141,7 @@ func menu_modes() -> Array:
 
 ## Множник від дисципліни: 1 для звичайного вишколу 0,6. k — наскільки вона тут важить.
 func drill(k: float) -> float:
-	return maxf(0.35, 1.0 + (disc - 0.6) * k)
+	return maxf(0.35, 1.0 + (disc + staff_disc - 0.6) * k)
 
 
 func disc_name() -> String:
@@ -485,6 +495,8 @@ func state_label() -> String:
 		return "відриваються"
 	if order == "give":
 		return "відступають"
+	if gallop:
+		return "чардж!"
 	if engaged:
 		return "рукопашна"
 	if evading:

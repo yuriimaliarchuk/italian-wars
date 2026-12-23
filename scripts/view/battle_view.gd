@@ -323,6 +323,12 @@ func _consume() -> void:
 				_yell(e["p"], 2.0)
 				for i in 6:
 					puff(to3(e["p"] + Vector2(randf_range(-9, 9), randf_range(-5, 5)), 0.5), 4.0, 3.0, 2)
+			"charge":
+				Snd.play("neigh", _gain(e["p"]) + 2.0)
+				_yell(e["p"], 3.0)
+				alert.emit(e["p"], e["side"], "clash")
+			"horn":
+				Snd.play("horn", _gain(e["p"]) + 3.0)
 			"surge":
 				_yell(e["p"], -2.0 + minf(3.0, float(e["n"]) / 80.0))
 				Snd.play("clash", _gain(e["p"]) - 2.0)
@@ -364,9 +370,10 @@ func _consume() -> void:
 		var ct: Array = sim.contacts.pick_random()
 		Snd.play("clash", _gain(ct[0].c) - 4.0)
 	for f in sim.forms:
-		if f.is_cav() and f.active() and f.moved > 0.5 and randf() < 0.35:
+		if f.is_cav() and f.active() and f.moved > 0.5 and (f.gallop or randf() < 0.35):
 			var b = f.blocks[0]
-			puff(to3(b.pos[randi() % int(b.n)], 0.3), 3.2, 2.6, 2)
+			for i in (4 if f.gallop else 1):
+				puff(to3(b.pos[randi() % int(b.n)], 0.3), 3.2, 2.6, 2)
 
 
 var _yelled := -9.0

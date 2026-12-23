@@ -37,6 +37,8 @@ func _ready() -> void:
 	_horses()
 	_routes()
 	_doctrines()
+	_cavalry()
+	_staff_men()
 	await _view()
 	await _muster()
 	print("ПОМИЛОК: %d" % bad)
@@ -1145,26 +1147,32 @@ func _horses() -> void:
 	ok(hit[1] > hit[0] * 3, "у тил кіннота топче: чоло −%d, тил −%d" % [hit[0], hit[1]])
 	# двоє в парі б'ють по черзі, а не в один тик
 	Battle.BATTLES["_q"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": [], "army0": [{"type": "arquebus", "x": 0, "y": 0}], "army1": [{"type": "arquebus", "x": 0, "y": 40}]}
-	seed(4)
-	var s2 = Battle.new()
-	s2.ai_sides = [false, false]
-	s2.setup("_q")
-	s2.order_attack(s2.forms[0], s2.forms[1], true)
-	s2.order_attack(s2.forms[1], s2.forms[0], true)
-	while s2.t < 40.0 and not s2.forms[0].engaged: s2.tick()
-	for i in 100: s2.tick()
-	var seen := {}
-	var pairs := {}
-	for i in 100:
-		s2.tick()
-		for b in s2.glist:
-			for k in b.n:
-				if b.duel[k] >= 0:
-					pairs[b.uid[k]] = int(pairs.get(b.uid[k], 0)) + 1
-					if b.pk[k] == 3: seen[b.uid[k]] = true
-	var full := pairs.keys().filter(func(u): return pairs[u] > 80)
-	var act := full.filter(func(u): return seen.has(u))
-	ok(full.size() > 20 and act.size() > full.size() * 0.8, "у парах справді б'ються: %d з %d" % [act.size(), full.size()])
+	# одна сутичка надто випадкова: рахуємо чотири
+	var full_n := 0
+	var act_n := 0
+	for sd in [4, 5, 6, 7]:
+		seed(sd)
+		var s2 = Battle.new()
+		s2.ai_sides = [false, false]
+		s2.setup("_q")
+		s2.order_attack(s2.forms[0], s2.forms[1], true)
+		s2.order_attack(s2.forms[1], s2.forms[0], true)
+		while s2.t < 40.0 and not s2.forms[0].engaged: s2.tick()
+		for i in 100: s2.tick()
+		var seen := {}
+		var pairs := {}
+		for i in 100:
+			s2.tick()
+			for b in s2.glist:
+				for k in b.n:
+					if b.duel[k] >= 0:
+						pairs[b.uid[k]] = int(pairs.get(b.uid[k], 0)) + 1
+						if b.pk[k] == 3: seen[b.uid[k]] = true
+		var full := pairs.keys().filter(func(u): return pairs[u] > 80)
+		var act := full.filter(func(u): return seen.has(u))
+		full_n += full.size()
+		act_n += act.size()
+	ok(full_n > 80 and act_n > full_n * 0.8, "у парах справді б'ються: %d з %d" % [act_n, full_n])
 	# лава стає клином: коні не ковзають боком
 	var q3 := _duel("arquebus", Vector2(0, -1))
 	var g = q3[0].forms[1]
@@ -1311,9 +1319,11 @@ func _doctrines() -> void:
 	# контрмарш справді міняє людей у першому ряду
 	var c = duel(_doc("tercio", ["countermarch"], 35.0), {"type": "landsknecht", "x": 0, "y": 35}, 0.0)
 	var first: int = c.forms[0].orig[1].uid[0]
+	var moved := false          # за повне коло перший вертається на своє місце, тож дивимось увесь час
 	while c.t < 30.0:
 		c.tick()
-	ok(c.forms[0].orig[1].uid[0] != first, "перший ряд відстрілявся й пішов назад")
+		moved = moved or c.forms[0].orig[1].uid[0] != first
+	ok(moved, "перший ряд відстрілявся й пішов назад")
 
 	# їжак і рукави — тільки в тих, кого вчили
 	var no = duel(_doc("tercio", []), {"type": "gendarmes", "x": 0, "y": 60}, 0.5)
@@ -1361,6 +1371,11 @@ func _muster() -> void:
 	m.get_node("%Menu").play.emit("doctrines", 0)
 	var mu = m.get_node("%Muster")
 	ok(mu.visible and m.view == null, "перед боєм відкрився вишкіл")
+	for q in [["doc_dutch", 0], ["doc_colunela", 0], ["doctrines", 0]]:
+		mu.open(q[0], q[1])
+		await get_tree().process_frame
+		await get_tree().process_frame
+		ok(mu.get_node("Center/V").get_combined_minimum_size().y <= 790.0, "%s: кнопка початку бою на екрані" % q[0])
 	var cards: Array = mu.get_node("%Rows").get_child(0).get_child(0).get_child(2).get_children()
 	cards[1].pressed.emit()          # місця нема: нічого не міняється
 	ok(D.chosen("doctrines", 0, 0, Battle.BATTLES["doctrines"]["army0"][0]).size() == 3 and cards[1].disabled, "четвертий перк не взяти")
@@ -1387,3 +1402,53 @@ func _muster() -> void:
 	ok(m.get_node("%Menu").visible and not mu.visible, "повернення з бою в меню")
 	m.queue_free()
 	D.picks = {}
+
+
+const Cavalry := preload("res://tests/cavalry.gd")
+
+## Скарги гравця: «чарджу не видно» і «кіннота проходить крізь загони».
+func _cavalry() -> void:
+	for foe in ["arquebus", "tercio", "landsknecht", "battaglia", "gendarmes"]:
+		var a := Cavalry.run("атака", foe, "бік")
+		ok(a["charge"] and a["v"] > 10.5, "%s, бік: права кнопка веде в чардж галопом (%.1f м/с)" % [foe, a["v"]])
+		var m := Cavalry.run("марш крізь", foe, "бік")
+		ok(m["through"] < 25 and m["eng"] > 4.0, "%s: крізь стрій не проїхати (наскрізь %d%%, у рукопашній %.0f с)" % [foe, m["through"], m["eng"]])
+	var f := Cavalry.run("атака", "tercio", "чоло")
+	ok(f["own"] > f["foe"], "у чоло на піки чардж і далі самогубство (коні −%d, піки −%d)" % [f["own"], f["foe"]])
+
+
+func _staff_men() -> void:
+	var still := func(s): for x in s.forms: x.auto = false
+	var s = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 100}, 3.0, still)
+	var f = s.forms[0]
+	ok(s.staff.filter(func(q): return q.f == f).size() == 10, "у терції капітан і барабанщик при піках та при кожному рукаві")
+	var cap = f.orig[0].crew["captain"]
+	ok(cap.pos[0].distance_to(f.orig[0].c) < f.orig[0].hd + 5.0 and (cap.pos[0] - f.orig[0].c).dot(f.face) > f.orig[0].hd, "капітан стоїть перед строєм")
+	var d0: float = f.drill(1.0)
+	s._kill(f.orig[0].crew["music"], 0, "shot", 1.0, null)
+	s.tick()
+	ok(f.drill(1.0) < d0, "барабан замовк — перешиковуються повільніше")
+	for i in 400:
+		s.tick()
+	ok(f.orig[0].crew["music"].n == 1 and f.drill(1.0) >= d0 - 0.001, "за чверть хвилини барабан підібрали")
+	var m0: float = f.morale
+	s._kill(cap, 0, "shot", 1.0, null)
+	s.tick()
+	ok(f.morale < m0 - 5.0, "капітан упав — удар по духу")
+	var g = s.split_part(f.orig[1])
+	s.tick()
+	ok(f.orig[1].crew["captain"].f == g, "рукав пішов — його капітан пішов із ним")
+	ok(f.men() == f.n0, "капітани й музика не рахуються в силі загону")
+	for k in Battle.FORMS["_staff"]:
+		if not k.begins_with("_"):
+			ok(Battle.FORMS["_staff"][k]["note"] != "", "культура %s має свою рису" % k)
+	# роки
+	ok(not D.can_add("dutch", [], "countermarch", 1580) and D.can_add("dutch", [], "countermarch", 1600), "контрмарш відомий лише з 1594-го")
+	for k in Battle.BATTLES:
+		if k.begins_with("_"):
+			continue
+		var b: Dictionary = Battle.BATTLES[k]
+		ok(Battle.BATTLES["_tabs"].any(func(q): return q[0] == b.get("tab", "")), "%s: є у вкладці" % k)
+		for a in b["army0"] + b["army1"]:
+			if a.has("doctrine"):
+				ok(D.fit(a["doctrine"], a["perks"], int(b.get("year", 9999))).size() == a["perks"].size(), "%s, %s: усі типові перки дозволені" % [k, a["name"]])

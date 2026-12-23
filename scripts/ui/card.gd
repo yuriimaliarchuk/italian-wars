@@ -75,7 +75,7 @@ func _get_tooltip(at: Vector2) -> String:
 			var b = form.orig[i]
 			var st: String = "окремий загін: " + b.f.state_label() if b.f != form else "у строї. Вибери й дай наказ — відокремиться"
 			return "%s, %d із %d%s\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, ", набоїв %d" % b.ammo if b.is_shooter() else "", st]
-	return "%s%s, %s\n%s" % [form.name, " (%s)" % form.def["nation"] if form.def["nation"] != "" else "", ["рекрути: дух і влучність нижчі", "звичайні вояки", "досвідчені", "ветерани: міцний дух, влучні, швидко заряджають"][form.xp] + ". Дисципліна %s: %s" % [form.disc_name(), "швидко перешиковуються й збирають стрій" if form.disc >= 0.7 else ("після удару довго збираються" if form.disc < 0.56 else "тримають лад як усі")], form.def["desc"]]
+	return "%s%s, %s\n%s" % [form.name, " (%s)" % form.def["nation"] if form.def["nation"] != "" else "", ["рекрути: дух і влучність нижчі", "звичайні вояки", "досвідчені", "ветерани: міцний дух, влучні, швидко заряджають"][form.xp] + ". Дисципліна %s: %s" % [form.disc_name(), "швидко перешиковуються й збирають стрій" if form.disc >= 0.7 else ("після удару довго збираються" if form.disc < 0.56 else "тримають лад як усі")], form.def["desc"] + ("" if form.culture.is_empty() else "\n%s, %s: %s" % [str(form.culture["captain"]).capitalize(), form.culture["music"], form.culture["note"]])]
 
 
 func _draw() -> void:
@@ -95,6 +95,22 @@ func _draw() -> void:
 	draw_string(f, Vector2(34, 96), form.state_label(), HORIZONTAL_ALIGNMENT_RIGHT, BIG.x - 39, 11, Style.RED if form.engaged or dead else Color(Style.INK, 0.75))
 	_bar(Rect2(5, 100, BIG.x - 10, 4), clampf(form.morale / form.morale0, 0.0, 1.0) if not dead else 0.0)
 	_bar(Rect2(5, 106, BIG.x - 10, 3), form.cohesion() if not dead else 0.0)
+	# капітан і музика: сірі — полягли
+	for i in (2 if not form.culture.is_empty() and not dead else 0):
+		var who: String = ["captain", "music"][i]
+		var ok: bool = form.orig[0].crew.has(who) and form.orig[0].crew[who].n > 0
+		var q := Vector2(12, 28 + i * 15)
+		var cc := Color(Style.INK, 0.95) if ok else Color(Style.RED, 0.8)
+		if i == 0:
+			draw_arc(q + Vector2(0, 2), 5.0, PI, TAU, 9, cc, 2.0, true)
+			draw_line(q + Vector2(-7, 2), q + Vector2(7, 2), cc, 2.0, true)
+			draw_line(q + Vector2(2, -3), q + Vector2(8, -6), Style.GOLD.darkened(0.2) if ok else cc, 2.5, true)
+		else:
+			draw_rect(Rect2(q - Vector2(5, 4), Vector2(10, 8)), cc, false, 2.0)
+			draw_line(q + Vector2(-5, -4), q + Vector2(5, 4), cc, 1.3, true)
+			draw_line(q + Vector2(5, -4), q + Vector2(-5, 4), cc, 1.3, true)
+		if not ok:
+			draw_line(q + Vector2(-7, 6), q + Vector2(7, -6), Style.RED, 2.0, true)
 	# нашивки: досвід
 	for i in form.xp - 1:
 		var q := Vector2(BIG.x - 14, 76 - i * 6)

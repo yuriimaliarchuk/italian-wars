@@ -235,7 +235,7 @@ func _shoot(b, dt: float) -> void:
 		return
 	var d := _edge(b, tg)
 	var musket: bool = b.role == "musket"
-	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 	if how == "salvo":
 		# сальву бережуть, доки в зоні не буде бодай половина загону
 		# спершу навмання питаємо кожного четвертого
@@ -294,7 +294,7 @@ const COUNTER_LOAD := 1.3      # на ходу заряджають довше
 
 func _reload_foot(b) -> float:
 	var f = b.f
-	return float(B["RELOAD_MUSKET"] if b.role == "musket" else B["RELOAD_SHOT"]) * b.load_k * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+	return float(B["RELOAD_MUSKET"] if b.role == "musket" else B["RELOAD_SHOT"]) * b.load_k * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 
 
 ## Вогонь загонів із доктриною. Контрмарш: перший ряд стріляє і йде назад між шеренгами. Без нього — залп трьох рядів і довга тиша.
