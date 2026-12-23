@@ -103,6 +103,12 @@ var j_charge := false
 var j_aim_gid := -1        # частина, яку наказано бити
 var j_lane := 0            # контрмарш: 1 — піші йдуть між шеренгами, 2 — вершники об'їздять колону
 var j_flee: bool = false          # відбігають: обличчям туди, куди біжать
+var j_back: bool = false          # задкують, не повертаючись спиною
+var loose: bool = false            # перебігають на нове місце врозсип, кожен сам
+var loose_t: float = 0.0
+var go := Vector2.ZERO             # де частина має стати
+var go_v := Vector2.ZERO           # і як швидко це місце рухається
+var j_walls := PackedFloat32Array()   # квадрати пік, які оббігають: x, y, лице x, y, пів ширини, пів глибини
 var j_ditch := false
 var j_da := Vector2.ZERO
 var j_dab := Vector2.ZERO
@@ -288,6 +294,8 @@ func snap() -> void:
 	var fw := face
 	var rt := Vector2(-fw.y, fw.x)
 	c = f.c + rt * off.x + fw * off.y
+	go = c
+	loose = false
 	for i in n:
 		pos[i] = c + rt * slots[i].x + fw * slots[i].y
 		prev[i] = pos[i]
@@ -602,6 +610,59 @@ func rein(i: int, u: Vector2, want: Vector2, l: float, going: float) -> Vector2:
 	return f1 * maxf(uf, -0.2 if go else -1.3) + lat
 
 
+## Куди бігти просто зараз: до свого місця або до рогу квадрата пік, що стоїть на дорозі. Те саме, що detour у native/src/men.cpp.
+func detour(p: Vector2, g: Vector2, s: float) -> Vector2:
+	var out: Vector2 = g
+	var bt: float = 2.0
+	for q: int in range(0, j_walls.size() - 5, 6):
+		var wc: Vector2 = Vector2(j_walls[q], j_walls[q + 1])
+		var f1: Vector2 = Vector2(j_walls[q + 2], j_walls[q + 3])
+		var r1: Vector2 = Vector2(-f1.y, f1.x)
+		var a: Vector2 = Vector2((p - wc).dot(r1), (p - wc).dot(f1))
+		var b: Vector2 = Vector2((g - wc).dot(r1), (g - wc).dot(f1))
+		var h: Vector2 = Vector2(j_walls[q + 4] + 0.3, j_walls[q + 5] + 0.3)
+		if absf(a.x) < h.x and absf(a.y) < h.y or absf(b.x) < h.x and absf(b.y) < h.y:
+			continue
+		var t0: float = 0.0
+		var t1: float = 1.0
+		for k: int in 2:
+			var dk: float = b[k] - a[k]
+			if absf(dk) < 0.0001:
+				if absf(a[k]) >= h[k]:
+					t0 = 2.0
+				continue
+			var u: float = (-h[k] - a[k]) / dk
+			var v: float = (h[k] - a[k]) / dk
+			t0 = maxf(t0, minf(u, v))
+			t1 = minf(t1, maxf(u, v))
+		if t0 >= t1 or t0 >= bt:
+			continue
+		bt = t0
+		var x: float = 1.0 if a.x >= 0.0 else -1.0
+		var y: float = 1.0 if a.y >= 0.0 else -1.0
+		if absf(a.x) < h.x:
+			x = 1.0 if a.x + b.x + (s - 0.5) * 2.0 >= 0.0 else -1.0
+		elif absf(a.y) < h.y:
+			y = 1.0 if a.y + b.y + (s - 0.5) * 2.0 >= 0.0 else -1.0
+		elif absf(b.y) > h.y and b.y * a.y < 0.0:
+			y = -y
+		else:
+			x = -x
+		var m: float = 0.5 + s * 2.4
+		out = wc + r1 * x * (h.x + m) + f1 * y * (h.y + m)
+	return out
+
+
+## Людина йде лицем уперед, а ставши — знову до фронту. Те саме, що stride у native/src/men.cpp.
+func stride(i: int, u: Vector2, home: float, l: float, going: float) -> float:
+	var v: float = u.length()
+	var on: bool = absf(wrapf(st[i].x - home, -PI, PI)) > 0.5
+	if v < (0.45 if on else 0.9) or (l < (0.5 if on else 1.1) and going < 0.6):
+		return home
+	var da: float = wrapf(u.angle() - home, -PI, PI)
+	return home + da * clampf((absf(da) - 0.35) / 0.5, 0.0, 1.0)
+
+
 func soft(dv: Vector2, lim: float) -> Vector2:
 	var l: float = dv.length()
 	return dv * (lim / l) if l > lim else dv
@@ -639,8 +700,8 @@ func tick_men() -> void:
 		base = aim.angle()          # люди дивляться на ціль, хоч би як стояв ряд
 	var sum: float = 0.0
 	var k: int = 0
-	var cx: float = c.x
-	var cy: float = c.y
+	var cx: float = go.x if loose else c.x
+	var cy: float = go.y if loose else c.y
 	var near_ditch: bool = j_ditch
 	var da: Vector2 = j_da
 	var dab: Vector2 = j_dab
@@ -688,8 +749,8 @@ func tick_men() -> void:
 			var l := d.length()
 			# наказ іде від прапора: перші рушають одразу, задні — слідом
 			var lag: float = minf(1.6, slot_dep[i] * 0.07 + absf(sl.x) * 0.025 + seeds[i] * 0.3)
-			var wait: bool = pz == 9 or (going > 0.16 and march < lag)
-			sum += minf(l, 8.0) * (0.3 if wait or (going > 0.16 and march < lag + 1.5) else 1.0)
+			var wait: bool = pz == 9 or (loose_t < seeds[i] * 1.1 and l > 1.5 if loose else going > 0.16 and march < lag)
+			sum += minf(l, 8.0) * (0.3 if wait or loose or (going > 0.16 and march < lag + 1.5) else 1.0)
 			var turned: bool = false
 			if lane == 1 and l > 1.7:
 				d += rt * 0.6                      # назад — проміжком між шеренгами
@@ -708,6 +769,9 @@ func tick_men() -> void:
 			if over:
 				lim *= 0.75
 			var want := dr + d * 3.2
+			if loose and l > 1.5:
+				lim = maxf(lim, 4.0) * (0.85 + 0.4 * seeds[i])
+				want = go_v + (detour(p, p + d, seeds[i]) - p) * 3.2
 			if wait:
 				want = Vector2.ZERO
 			if pz == 6:
@@ -735,6 +799,8 @@ func tick_men() -> void:
 				ang = rein_a
 			elif (turned or flee) and u0.length_squared() > 0.5:
 				ang = u0.angle()               # хто відстрілявся, іде назад обличчям у тил
+			elif not j_back:
+				ang = stride(i, u0, ang, l, going)
 		vel[i] = u0
 		prev[i] = p
 		pos[i] = q
@@ -810,7 +876,7 @@ func tick_fight() -> void:
 		var u0 := vel[i]
 		var sl := slots[i]
 		var ahead := sl.y + rag * (seeds[i] - 0.5) * 2.0
-		var d := c + rt * sl.x + fw * ahead - p
+		var d := (go if loose else c) + rt * sl.x + fw * ahead - p
 		var l := d.length()
 		var ang := base + slot_ang[i]
 		var act: float = 0.0
@@ -905,6 +971,8 @@ func tick_fight() -> void:
 						j = en[j]
 			hot[i] = 1 if e >= 0 else 0
 		var want := dr + d * 3.2
+		if loose and l > 1.5:
+			want = go_v + (detour(p, p + d, seeds[i]) - p) * 3.2
 		var grip: float = 0.2 + seeds[i] * 0.22
 		if e < 0:
 			cd[i] = maxf(cd[i], WIND)      # без ворога зброя не занесена: перший удар теж починається із замаху
@@ -1134,6 +1202,8 @@ func tick_fight() -> void:
 			ul = 0.0
 		if j_rocks:
 			u0 = around(p, u0, drift.length_squared() > 0.4, seeds[i])
+		if not cav and e < 0 and not j_back:
+			ang = stride(i, u0, ang, l, drift.length_squared())
 		var q := p + u0 * dt
 		sum += (minf(l, 8.0) if pike else minf(l, 4.0) * 0.5) * (0.4 if lull else 1.0)
 		tot += q

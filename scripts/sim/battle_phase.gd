@@ -38,6 +38,10 @@ func settle(side: int) -> void:
 			b.rebuild()
 			b.snap()
 			b.drift = Vector2.ZERO
+	for s in get("staff"):      # капітани й музиканти — разом зі своїми, а не навздогін через усе поле
+		if s.f.side == side and s.n > 0:
+			call("_station", s)
+			s.snap_here()
 	call("place_works")
 	_men_step()
 

@@ -85,6 +85,8 @@ func _prepare(b) -> void:
 	b.j_aim_gid = f.tpart.gid if f.tpart != null and f.tpart.near else -1
 	b.j_lane = 0
 	b.j_flee = f.evading or b.react == "shelter"
+	# задкують навмисне: відриваються, поступаються чи вже наставили піки
+	b.j_back = f.breaking or f.order == "give" or (b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move")
 	if b.aim != Vector2.ZERO and t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
 		b.j_lane = 2 if f.is_cav() else (1 if f.counter else 0)
 	b.j_fury = f.is_cav() and f.active() and t - f.clash_t < 5.0

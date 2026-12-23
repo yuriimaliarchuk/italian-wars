@@ -41,6 +41,7 @@ func _ready() -> void:
 	_staff_men()
 	await _view()
 	await _muster()
+	_walking()
 	print("ПОМИЛОК: %d" % bad)
 	get_tree().quit(1 if bad else 0)
 
@@ -1453,3 +1454,39 @@ func _staff_men() -> void:
 		for a in b["army0"] + b["army1"]:
 			if a.has("doctrine"):
 				ok(D.fit(a["doctrine"], a["perks"], int(b.get("year", 9999))).size() == a["perks"].size(), "%s, %s: усі типові перки дозволені" % [k, a["name"]])
+
+
+## Ніхто не ходить задом; рукави перебігають за піки врозсип, а не їдуть квадратом; капітани не відстають на розстановці.
+func _walking() -> void:
+	for ty in ["tercio", "brigade", "arquebus"]:
+		for away in [Vector2(0, 25), Vector2(25, 0), Vector2(0, 60)]:
+			seed(3)
+			var s = duel({"type": ty, "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}, 0.5)
+			var f = s.forms[0]
+			f.auto = false
+			s.order_move(f, f.c + away, f.face)
+			var steps := 0
+			var wrong := 0
+			for i in 500:
+				s.tick()
+				for b in f.blocks:
+					for k in range(0, b.n, 3):
+						var v: Vector2 = (b.pos[k] - b.prev[k]) / 0.05
+						if v.length() > 0.8:
+							steps += 1
+							wrong += int(absf(wrapf(v.angle() - b.st[k].x, -PI, PI)) > 0.9)
+			ok(steps > 0 and wrong < steps * 0.12 and f.c.distance_to(f.dest) < 1.5 and f.face.dot(Vector2(0, -1)) > 0.99, "%s на %s: ідуть лицем уперед, стали фронтом (не так %d%% кроків)" % [ty, away, 100 * wrong / maxi(1, steps)])
+	seed(3)
+	var q = duel({"type": "brigade", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 150}, 0.5)
+	var g = q.forms[0]
+	g.auto = true
+	q.order_attack(q.forms.filter(func(o): return o.side == 1)[0], g, true)
+	var ran := false
+	var through := 0
+	for i in 170:
+		q.tick()
+		for b in g.blocks:
+			ran = ran or b.loose
+	for b in g.blocks:
+		through += int(b.loose)
+	ok(ran and through == 0 and g.mode == "wall", "бригада: рукави перебігли за піки врозсип і вже стоять")

@@ -70,7 +70,28 @@ func _turn(f, want: Vector2, dt: float) -> float:
 	return absf(ang)
 
 
+## Як іти до місця: тримати один фронт усю дорогу чи розвернути стрій за ходом. Вирішуємо раз на наказ,
+## щоб загін не перешиковувався двічі — спершу за напрямком руху, а тоді знову біля місця.
+func _keep_front(f, dir: Vector2, l: float) -> Vector2:
+	if f.order != "move" or f.evading:
+		return Vector2.ZERO
+	var near: float = clampf(f.body * 2.5, 75.0, 100.0)
+	if f.leg == Vector2.INF or f.leg.distance_to(f.dest) > 8.0:
+		f.leg = f.dest
+		f.leg_face = Vector2.ZERO
+		if f.dest_face != Vector2.ZERO:
+			if l < near or absf(dir.angle_to(f.dest_face)) < 0.6:
+				f.leg_face = f.dest_face
+		elif l < 25.0:
+			f.leg_face = f.face
+	elif f.leg_face == Vector2.ZERO and f.dest_face != Vector2.ZERO and l < maxf(18.0, f.body * 0.8):
+		f.leg_face = f.dest_face      # далека дорога скінчилась: стаємо фронтом, доходячи останні метри
+	return f.leg_face
+
+
 func _move(f, dt: float) -> void:
+	if f.order != "move":
+		f.leg = Vector2.INF
 	if f.order == "give":
 		_give(f, dt)
 	var goal: Vector2 = f.c
@@ -128,15 +149,13 @@ func _move(f, dt: float) -> void:
 	var spd := 0.0
 	if walking:
 		var dir := d.normalized()
-		# недалеко назад чи вбік — не розвертаючи всієї формації
-		var side_step: bool = f.order == "move" and l < 32.0 and f.dest_face != Vector2.ZERO and not f.is_cav()
-		if f.evading:
-			side_step = false
+		# недалеко назад чи вбік — не розвертаючи всієї формації: кожен повертається за ходом сам
+		var front := _keep_front(f, dir, l)
 		# хто відбігає, той просто повертається спиною: загін не описує дуги
 		# зчеплені боєм не розвертаються й не біжать: задкують, тримаючи ворога на вістрі
 		f.breaking = f.order == "move" and f.break_t > 0.0 and not charge and not f.evading
-		var ang := 0.0 if f.evading or f.breaking else _turn(f, f.dest_face if side_step else dir, dt)
-		spd = base_speed(f) * float(f.md()["speed"]) * (0.6 if side_step else clampf(cos(ang), 0.12, 1.0))
+		var ang := 0.0 if f.evading or f.breaking else _turn(f, front if front != Vector2.ZERO else dir, dt)
+		spd = base_speed(f) * float(f.md()["speed"]) * (lerpf(0.85, 1.0, clampf(f.face.dot(dir), 0.0, 1.0)) if front != Vector2.ZERO else clampf(cos(ang), 0.12, 1.0))
 		if f.breaking:
 			spd *= float(B["BREAK_SPEED"]) * (1.7 if f.is_cav() else 1.0)
 			f.morale -= float(B["BREAK_FEAR"]) * dt
@@ -247,6 +266,7 @@ func _move(f, dt: float) -> void:
 			b.aim = Vector2.ZERO
 		var ba: float = b.face.angle_to(look2)
 		b.face = b.face.rotated(clampf(ba, -2.2 * dt, 2.2 * dt)).normalized()
+		_scatter(b, g, dt)
 		var v: Vector2 = g - b.c
 		var vl := v.length()
 		var c0: Vector2 = b.c
@@ -275,6 +295,27 @@ func _move(f, dt: float) -> void:
 			var still: bool = not walking and f.moved < 0.4
 			b.brace = move_toward(b.brace, 1.0 if still and not _foot_near(b) and _cav_close(f) != null else 0.0, dt * 1.4)
 			b.carry = move_toward(b.carry, 1.0 if want == 0.0 and f.moved > 1.0 and not f.engaged else 0.0, dt * 0.8)
+
+
+## Стрільці й мечники, яким змінилось місце у строю, не їдуть туди квадратом: кожен біжить сам, оббігаючи піки.
+## Центр частини (b.c) тим часом переходить, як і раніше: за ним рахуються вогонь і сутички.
+func _scatter(b, g: Vector2, dt: float) -> void:
+	b.go_v = (g - b.go) / dt if g.distance_to(b.go) < 0.5 else Vector2.ZERO
+	b.go = g
+	var can: bool = b.role in ["shot", "musket", "sword", "halberd"] and b.react != "melee" and b.staff == "" and not b.f.breaking and b.f.order != "give"
+	var far: float = g.distance_to(b.c)
+	if b.loose:
+		b.loose_t += dt
+		if not can or far < 0.3 and (b.dev < 0.35 or b.loose_t > 14.0):
+			b.loose = false
+	elif can and far > 3.5:
+		b.loose = true
+		b.loose_t = 0.0
+	if b.loose:
+		b.j_walls.clear()
+		for x in b.f.blocks:
+			if x.role == "pike" and x.n > 0:
+				b.j_walls.append_array([x.c.x, x.c.y, x.face.x, x.face.y, x.hw, x.hd])
 
 
 ## Чардж: з GALLOP метрів до ворога кіннота сама переходить у галоп і опускає списи.

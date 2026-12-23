@@ -1073,7 +1073,9 @@ func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 		for f in go:
 			mid += f.c / go.size()
 		for f in go:
-			_go(f, w + f.c - mid, f.face if w.distance_to(mid) < 32.0 or sim.deploying else Vector2.ZERO, dbl or f.hurry, queue)
+			# близько або назад — лишаються лицем туди, куди стояли: відійшли, а не показали ворогові спину
+			var keep: bool = w.distance_to(mid) < 32.0 or sim.deploying or (w - mid).normalized().dot(f.face) < -0.3
+			_go(f, w + f.c - mid, f.face if keep else Vector2.ZERO, dbl or f.hurry, queue)
 		marks.append({"p": w, "t": 0.0, "foe": false})
 	changed.emit()
 
