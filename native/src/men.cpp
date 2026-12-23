@@ -17,6 +17,8 @@ static const float REACH[8] = {3.0f, 1.4f, 1.4f, 1.5f, 1.9f, 2.3f, 1.3f, 1.3f};
 static const float LEASH[8] = {0.9f, 3.0f, 3.0f, 5.0f, 4.5f, 11.0f, 0.5f, 0.5f};
 static const float TRAMPLE[8] = {0.4f, 0.5f, 0.5f, 0.4f, 0.35f, 0.22f, 0.5f, 0.5f};
 static const int STRIDE = 16;
+// боєць повертається, а не перескакує: не більше третини оберту за такт
+static inline float turn_to(float was, float want, float lim) { float d = std::remainder(want - was, 6.2831853f); return std::fabs(d) <= lim ? want : was + (d > 0 ? lim : -lim); }
 
 // Знімок однієї частини: масиви беремо з block.gd, рахуємо й кладемо назад.
 struct B {
@@ -86,7 +88,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					if ((turned || b.flee) && u.l2() > 0.5f) ang = std::atan2(u.y, u.x);
 				}
 				b.v[i] = u; b.pv[i] = p; b.p[i] = q;
-				bf[0] = p.x; bf[3] = q.x; bf[8] = p.y; bf[11] = q.y; bf[12] = ang; bf[13] = mv; bf[14] = b.sz[i]; bf[15] = s;
+				bf[0] = p.x; bf[3] = q.x; bf[8] = p.y; bf[11] = q.y; bf[12] = turn_to(bf[12], ang, 0.42f); bf[13] = mv; bf[14] = b.sz[i]; bf[15] = s;
 			}
 			b.dev = sum / std::max(1, b.n); continue;
 		}
@@ -146,7 +148,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 			float wl = w.len(); if (wl > lim0) w *= lim0 / wl;
 			u += (w - u) * grip; float ul = u.len(); if (ul > 16) u *= 16 / ul; else if (ul < 0.15f && l < 0.05f) u = {0, 0};
 			V q = p + u * DT; sum += pike ? std::min(l, 8.f) : std::min(l, 4.f) * 0.5f; tot += q; b.v[i] = u; b.pv[i] = p; b.p[i] = q;
-			bf[0] = p.x; bf[3] = q.x; bf[8] = p.y; bf[11] = q.y; bf[12] = ang; bf[13] = ul > (act > 0 ? 2.6f : 0.6f) ? 1.f : act; bf[14] = b.sz[i]; bf[15] = s;
+			bf[0] = p.x; bf[3] = q.x; bf[8] = p.y; bf[11] = q.y; bf[12] = turn_to(bf[12], ang, 0.42f); bf[13] = ul > (act > 0 ? 2.6f : 0.6f) ? 1.f : act; bf[14] = b.sz[i]; bf[15] = s;
 		}
 		b.dev = sum / std::max(1, b.n); b.mean = tot * (1.f / std::max(1, b.n));
 	}

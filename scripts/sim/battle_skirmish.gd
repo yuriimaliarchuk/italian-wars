@@ -101,6 +101,16 @@ func _spend(b) -> void:
 	if b.ammo > 0:
 		return
 	var f = b.f
+	# порожній рукав міняється місцями зі свіжим, що стоїть за ним
+	for x in f.blocks:
+		if x != b and x.role == b.role and x.ammo > 0 and x.n > b.n / 2 and x.off.y < b.off.y - 2.0 and not x.contact and not b.contact:
+			var i: String = b.id
+			b.id = x.id
+			x.id = i
+			for y in [b, x]:
+				y.set_layout(f.md()["at"][y.id], f.shape())
+				y.off -= f.pivot
+			break
 	say(f.side, "%s: %s" % [f.name, {"shot": "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "пістолі порожні"}.get(b.role, "ядра скінчились")])
 	if f.order == "attack" and not f.close_in and lone_shooters(f):
 		f.order = "idle"

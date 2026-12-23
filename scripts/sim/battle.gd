@@ -11,6 +11,7 @@ func tick() -> void:
 	for f in forms:
 		if f.active():
 			f.charge_t = maxf(0.0, f.charge_t - TICK)
+			f.face_t = maxf(0.0, f.face_t - TICK)
 			if f.target != null and not f.target.active():
 				f.target = null
 				if f.order == "attack":
@@ -46,6 +47,11 @@ func tick() -> void:
 
 func _turn(f, want: Vector2, dt: float) -> float:
 	var ang: float = f.face.angle_to(want)
+	# великий поворот — не дугою: усі повертаються на місці й змикаються. Впритул до ворога так не можна.
+	if absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
+		f.face_t = 3.0
+		f.reface(want)
+		return 0.0
 	var rate: float = float(B["TURN"]) * (2.6 if f.is_cav() else 1.0) * (0.5 if f.engaged else 1.0) * (clampf(30.0 / f.radius, 0.6, 1.2))
 	f.face = f.face.rotated(clampf(ang, -rate * dt, rate * dt)).normalized()
 	return absf(ang)
@@ -67,7 +73,8 @@ func _move(f, dt: float) -> void:
 					var co = f.core()
 					goal -= f.right() * co.off.x + f.face * co.off.y
 				if not f.close_in and f.has_shot() and not f.is_cav():
-					stop = 58.0 + f.target.blocks[0].hd
+					# стрільці стають, щойно дістають; поки ворог у зоні — ні кроку
+					stop = _fire_stop(f, (goal - f.c).length())
 				if f.caracoles() and not f.close_in:
 					var q = f.tpart if f.tpart != null else f.target.blocks[0]
 					var u: Vector2 = (f.c - q.c).normalized()
@@ -106,6 +113,7 @@ func _move(f, dt: float) -> void:
 		# не тікати від власних бійців: розладнаний стрій іде повільніше
 		if not f.is_cav() and not f.engaged:
 			spd *= 0.55 + 0.45 * f.cohesion()
+			spd *= clampf(1.6 - f.lag() * 0.12, 0.15, 1.0)     # чекаємо, поки частини стануть на місця
 		if charge:
 			spd *= f.charge_t / float(B["CHARGE_TIME"]) * 0.75
 		if in_forest(f.c):
@@ -149,9 +157,15 @@ func _move(f, dt: float) -> void:
 			if b.aim != Vector2.ZERO:
 				if walking or t - b.last_fire > 14.0 and t - b.target_t > 1.5:
 					b.aim = Vector2.ZERO
-				else:
-					var lim := 0.45 if f.blocks.size() > 1 else PI
-					look2 = f.face.rotated(clampf(f.face.angle_to(b.aim), -lim, lim))
+				elif f.blocks.size() == 1:
+					# окремий загін тримає шеренгу, доки ціль у секторі; людина цілиться сама (block)
+					look2 = b.face
+					if absf(b.face.angle_to(b.aim)) > 0.6:
+						if f.face_t <= 0.0 and not f.engaged:
+							f.face_t = 3.0
+							f.dest_face = b.aim
+							f.reface(b.aim)
+						look2 = f.face
 		if b.react != "":
 			b.aim = Vector2.ZERO
 		var ba: float = b.face.angle_to(look2)
@@ -177,6 +191,23 @@ func _move(f, dt: float) -> void:
 			elif f.order != "move" and _foe_close(f):
 				want = 0.9
 			b.lowered = move_toward(b.lowered, want, dt * 0.9)
+
+
+## На якій відстані від цілі ставати до стрільби (від центру до центру). Стали — тримаємось, доки ворог не вийде із зони.
+func _fire_stop(f, d: float) -> float:
+	var b = null
+	for x in f.blocks:
+		if x.role in ["shot", "musket"] and x.n > 0 and x.ammo > 0 and (b == null or x.c.distance_squared_to(f.target.c) < b.c.distance_squared_to(f.target.c)):
+			b = x
+	var tg = f.tpart if f.tpart != null else f.target.core()
+	for x in f.target.blocks:
+		if f.tpart == null and x.n > 0 and x.c.distance_squared_to(b.c) < tg.c.distance_squared_to(b.c):
+			tg = x
+	var k: float = 0.72 if f.md()["fire"] == "salvo" else f.want_range
+	var gap := _edge(b, tg)
+	var see: bool = _clear(b, tg)
+	f.in_place = gap < _range(b) * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0
+	return INF if f.in_place else d - 1.0
 
 
 ## Чи пора спинитись: основа вже зчепилась. Якщо ворога торкнулись лише рукави, піки йдуть далі.
@@ -231,7 +262,8 @@ func _friends_apart() -> void:
 			# хто йде — проходить крізь своїх, хто стоїть — не заважає (як у Total War)
 			var ma: bool = a.order in ["move", "attack"] and a.moved > 0.0 and not a.engaged
 			var mb: bool = b.order in ["move", "attack"] and b.moved > 0.0 and not b.engaged
-			if ma != mb:
+			# а двоє, що б'ють того самого ворога, стають поруч, а не один в одному
+			if ma != mb and not (a.order == "attack" and b.order == "attack"):
 				continue
 			for x in a.blocks:
 				for y in b.blocks:
@@ -302,6 +334,8 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 	if not f.active() or foe == null or not foe.active():
 		return
 	f.order = "attack"
+	f.in_place = false
+	f.want_range = 0.85
 	f.target = foe
 	f.evading = false
 	f.close_in = close or not (f.has_shot() or f.caracoles()) or (f.core_role() == "pike" and not stand_off)

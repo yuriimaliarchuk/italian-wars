@@ -39,17 +39,25 @@ func find_target(b):
 				s = l * 0.4 - minf(20.0, e.depth()) * 8.0
 			if b.f.target == o:
 				s -= 25.0
+			if b.target == e:
+				s -= 18.0            # не кидатись щоразу на іншого
 			if b.f.tpart == e:
 				s -= 60.0
 			if s < bs and _clear(b, e):
 				bs = s
 				best = e
+	b.target = best
 	return best
 
 
+## Чи є куди стріляти: досить, щоб вільною була пряма бодай до однієї третини ворожого строю.
 func _clear(b, e) -> bool:
-	var a: Vector2 = b.c
-	var z: Vector2 = e.c
+	var rt: Vector2 = Vector2(-e.face.y, e.face.x) * e.hw * 0.7
+	var own: Vector2 = Vector2(-b.face.y, b.face.x) * b.hw * 0.6
+	return _clear_line(b, b.c, e.c) or _clear_line(b, b.c + own, e.c + (rt if rt.dot(own) > 0.0 else -rt)) or _clear_line(b, b.c - own, e.c - (rt if rt.dot(own) > 0.0 else -rt))
+
+
+func _clear_line(b, a: Vector2, z: Vector2) -> bool:
 	var l2 := a.distance_squared_to(z)
 	for o in forms:
 		if o.side != b.f.side or not o.active() or a.distance_squared_to(o.c) > (sqrt(l2) + o.radius) * (sqrt(l2) + o.radius):
@@ -103,7 +111,7 @@ func _shoot(b, dt: float) -> void:
 	var musket: bool = b.role == "musket"
 	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * (1.0 + f.fatigue * 0.004)
 	if how == "salvo":
-		if d > _range(b) * 0.68:
+		if d > _range(b) * 0.78:
 			b.fire_t = 0.4
 			return
 		_volley(b, tg, b.n, d, float(B["SALVO_FEAR"]))
@@ -127,7 +135,7 @@ func _shoot(b, dt: float) -> void:
 func _turned(b, tg) -> bool:
 	b.aim = (tg.c - b.c).normalized()
 	b.target_t = t
-	var room := 0.75 if b.f.blocks.size() > 1 else 0.3
+	var room := 1.05 if b.f.blocks.size() > 1 else 0.65
 	if absf(b.face.angle_to(b.aim)) < room:
 		return true
 	b.fire_t = 0.25

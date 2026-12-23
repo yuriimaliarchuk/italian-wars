@@ -53,14 +53,19 @@ func _react(f, b, cav) -> void:
 	if not f.free:
 		_calm(b)
 		return
+	b.react_t = maxf(0.0, b.react_t - THINK)
 	# перший удар приймає стрій; за мить решта бачить, куди бити
-	if f.engage_t < float(B["JOIN_TIME"]) or (b.role == "pike" and (b == f.blocks[0] or (b.contact and b.react == ""))):
+	if f.engage_t < float(B["JOIN_TIME"]) or b.role == "pike":
 		_calm(b)
+		return
+	# піки тримають лінію; рішення частини живе кілька секунд, а не змінюється щомиті
+	if b.react == "melee" and b.react_t > 0.0 and b.foe != null and b.foe.n > 0 and b.foe.f.active():
 		return
 	var foe = _pick_foe(f, b)
 	if foe == null:
 		_calm(b)
 		return
+	b.react_t = 5.0
 	if b.react != "melee":
 		b.react = "melee"
 		if shooter:
@@ -111,7 +116,7 @@ func _pick_foe(f, b):
 			if b.is_shooter() and (e.role == "cav" or e.allround):
 				continue
 			var s: float = b.c.distance_to(e.c)
-			if s > 55.0:
+			if s > (38.0 if b.is_shooter() else 50.0):
 				continue
 			if e == b.foe:
 				s -= 12.0

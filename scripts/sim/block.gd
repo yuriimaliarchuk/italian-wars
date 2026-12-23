@@ -42,6 +42,9 @@ var slot_ang := PackedFloat32Array()     # куди дивиться боєць 
 var slot_dep := PackedFloat32Array()     # котрий він від краю (0 — перший)
 var buf := PackedFloat32Array()
 var _slots_n := 0
+var placed := false        # уже на полі: перешиковуючись, люди йдуть, а не з'являються
+var was_near := false
+var react_t := 0.0         # скільки ще триматися останнього рішення (battle_react)
 
 var dev := 0.0             # середнє відхилення від місця, м
 var shake := 0.0           # струс від тиску, ядер, залпів
@@ -131,6 +134,8 @@ func set_layout(d: Dictionary, w := 1.0) -> void:
 	off = Vector2(float(d["x"]) * w, float(d["y"]) / w)
 	allround = bool(d.get("allround", false))
 	rebuild()
+	if placed:
+		reslot()
 
 
 ## Перерахувати місця бійців під теперішню чисельність.
@@ -215,37 +220,138 @@ func snap() -> void:
 	for i in n:
 		pos[i] = c + rt * slots[i].x + fw * slots[i].y
 		prev[i] = pos[i]
+	placed = true
 
 
 func depth() -> float:
 	return float(n) / maxf(1.0, cols)
 
 
-## Один боєць падає; його місце заступає задній (він справді йде туди пішки).
+## Один боєць падає. Змикають ряди: з кожної шеренги позаду вперед ступає той, хто стояв у потилицю.
+## Рухаються лише номери, більші за i, тож убитих за тик можна знімати з кінця.
 func kill_at(i: int) -> Vector2:
 	var p := pos[i]
+	var last := n - 1
+	if layout.has("cols"):
+		var j := i
+		while j + cols < n:
+			_move_man(j + cols, j)
+			j += cols
+		_move_man(last, j)
+	else:
+		_move_man(last, i)
 	n -= 1
-	pos[i] = pos[n]
-	prev[i] = prev[n]
-	seeds[i] = seeds[n]
-	vel[i] = vel[n]
-	cd[i] = cd[n]
-	hot[i] = hot[n]
-	uid[i] = uid[n]
-	duel[i] = duel[n]
 	if _slots_n - n > maxi(4, _slots_n / 20):
 		rebuild()
+		if not layout.has("cols"):
+			reslot()
 	return p
 
 
-## Контрмарш: перший ряд відстрілявся й іде назад перезаряджати.
+func _move_man(a: int, b: int) -> void:
+	if a == b:
+		return
+	pos[b] = pos[a]
+	prev[b] = prev[a]
+	seeds[b] = seeds[a]
+	vel[b] = vel[a]
+	cd[b] = cd[a]
+	hot[b] = hot[a]
+	uid[b] = uid[a]
+	duel[b] = duel[a]
+
+
+## Переставити людей: на місце k стає той, хто був ord[k].
+func _permute(ord: PackedInt32Array) -> void:
+	var p := pos.duplicate()
+	var q := prev.duplicate()
+	var s := seeds.duplicate()
+	var v := vel.duplicate()
+	var c0 := cd.duplicate()
+	var h := hot.duplicate()
+	var u := uid.duplicate()
+	var d := duel.duplicate()
+	for k in ord.size():
+		var o := ord[k]
+		pos[k] = p[o]
+		prev[k] = q[o]
+		seeds[k] = s[o]
+		vel[k] = v[o]
+		cd[k] = c0[o]
+		hot[k] = h[o]
+		uid[k] = u[o]
+		duel[k] = d[o]
+
+
+## Роздати місця заново так, щоб кожен ішов найближчою дорогою й ніхто нікого не перетинав:
+## шеренги набираємо спереду назад, у шерензі — зліва направо. Порожнистий квадрат — кільцями й за кутом.
+func reslot() -> void:
+	if n < 2:
+		return
+	var fw := face
+	var rt := Vector2(-fw.y, fw.x)
+	var mid := Vector2.ZERO
+	for i in n:
+		mid += pos[i]
+	mid /= n
+	var men: Array = []
+	for i in n:
+		var d := pos[i] - mid
+		men.append([d.dot(rt), d.dot(fw), i])
+	var ord := PackedInt32Array()
+	ord.resize(n)
+	if layout.has("hollow"):
+		var sl: Array = []
+		for i in n:
+			sl.append([maxf(absf(slots[i].x), absf(slots[i].y)), slots[i].angle(), i])
+		for m in men:
+			var v := Vector2(m[0], m[1])
+			m[0] = maxf(absf(v.x), absf(v.y))
+			m[1] = v.angle()
+		sl.sort_custom(func(a, b): return a[0] > b[0] + 0.01 or (absf(a[0] - b[0]) <= 0.01 and a[1] < b[1]))
+		men.sort_custom(func(a, b): return a[0] > b[0])
+		var i := 0
+		while i < n:
+			var k := i
+			while k < n and absf(sl[k][0] - sl[i][0]) <= 0.01:
+				k += 1
+			var ring: Array = men.slice(i, k)
+			ring.sort_custom(func(a, b): return a[1] < b[1])
+			for q in ring.size():
+				ord[sl[i + q][2]] = ring[q][2]
+			i = k
+	else:
+		men.sort_custom(func(a, b): return a[1] > b[1])
+		var i := 0
+		while i < n:
+			var k := i
+			while k < n and absf(slots[k].y - slots[i].y) < 0.01:
+				k += 1
+			var row: Array = men.slice(i, k)
+			row.sort_custom(func(a, b): return a[0] < b[0])
+			for q in row.size():
+				ord[i + q] = row[q][2]
+			i = k
+	_permute(ord)
+
+
+## Контрмарш: перший ряд відстрілявся й іде назад перезаряджати, кожен — своїм проміжком.
 func countermarch() -> void:
 	var k := mini(cols, n)
 	if k <= 0 or n <= k:
 		return
-	pos = pos.slice(k, n) + pos.slice(0, k) + pos.slice(n)
-	prev = prev.slice(k, n) + prev.slice(0, k) + prev.slice(n)
-	vel = vel.slice(k, n) + vel.slice(0, k) + vel.slice(n)
+	var ord := PackedInt32Array()
+	for i in range(k, n):
+		ord.append(i)
+	# задні місця можуть лежати у двох неповних шеренгах: роздаємо їх за збігом у ряду
+	var back: Array = range(n - k, n)
+	back.sort_custom(func(a, b): return slots[a].x < slots[b].x)
+	var at := {}
+	for i in k:
+		at[back[i]] = i
+	for i in range(n - k, n):
+		ord.append(at[i])
+	_permute(ord)
 
 
 ## Поштовх довкола точки: ядро, кінь, вибух. Людей відкидає, і стрій розходиться сам собою.

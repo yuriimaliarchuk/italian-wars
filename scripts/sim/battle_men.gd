@@ -20,6 +20,9 @@ func _men_step() -> void:
 		for b in f.blocks:
 			if b.n > 0:
 				jobs.append(b)
+				if b.was_near and not b.near and f.active():
+					b.reslot()          # бій скінчився: стаємо до ладу найкоротшою дорогою
+				b.was_near = b.near
 				if b.near and f.active() and not done:
 					b.gid = glist.size()
 					glist.append(b)

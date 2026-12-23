@@ -40,7 +40,16 @@ func nearest_foe(f, skip_guns := true):
 	for o in forms:
 		if o.side == f.side or not o.active():
 			continue
-		var d: float = f.c.distance_squared_to(o.c) * (4.0 if skip_guns and o.is_guns() else 1.0)
+		var v: Vector2 = o.c - f.c
+		var d: float = v.length() * (2.0 if skip_guns and o.is_guns() else 1.0)
+		if ai_sides[f.side] and not f.is_cav() and f.type != "part":
+			# битися з тим, хто навпроти, не кидаючись на чужу ціль: так армія йде лінією
+			d += absf(v.x) * 0.7
+			if f.target == o:
+				d -= 35.0
+			for a in forms:
+				if a != f and a.side == f.side and a.active() and a.type != "part" and not a.is_cav() and a.target == o:
+					d += 70.0
 		if d < bd:
 			bd = d
 			best = o
@@ -63,12 +72,15 @@ func _go(f, to: Vector2, look: Vector2, run := false) -> void:
 
 
 func _hit(f, foe, run := false, close := true) -> void:
+	if f.target != foe or f.close_in != close:
+		f.in_place = false
 	f.order = "attack"
 	f.target = foe
 	if f.tpart != null and f.tpart.f != foe:
 		f.tpart = null
 	f.run = run
 	f.close_in = close
+	f.want_range = 0.74
 
 
 func _halt(f, look: Vector2) -> void:
@@ -134,7 +146,7 @@ func _ai_foot(f, foe) -> void:
 			if f.engaged or d < 24.0:
 				_ai_mode(f, "battle", 4.0)
 				_hit(f, foe)
-			elif f.stance == "hold" or d < (92.0 if not foe.has_shot() else 62.0):
+			elif f.stance == "hold" or d < (92.0 if not foe.has_shot() else 70.0):
 				_halt(f, look)
 				if not _cav_near(f):
 					_ai_mode(f, "front" if d > 42.0 else "battle", 4.0)
@@ -144,7 +156,7 @@ func _ai_foot(f, foe) -> void:
 				if foe.has_shot():
 					f.ai_wait += AI_STEP
 			# перестрілку терція програє — за чверть хвилини йде тиснути масою
-			if f.stance != "hold" and d < 70.0 and not f.engaged and (f.ai_wait > 14.0 or foe.cohesion() < 0.45 or foe.morale < 35.0 or not f.has_shot() or f.ai_state == "press"):
+			if f.stance != "hold" and d < 76.0 and not f.engaged and (f.ai_wait > 14.0 or foe.cohesion() < 0.45 or foe.morale < 35.0 or not f.has_shot() or f.ai_state == "press"):
 				f.ai_state = "press"
 				_ai_mode(f, "battle", 4.0)
 				_hit(f, foe)
@@ -165,7 +177,7 @@ func _ai_foot(f, foe) -> void:
 			if f.engaged:
 				_ai_mode(f, "battle", 5.0)
 				_hit(f, foe)
-			elif d > 66.0:
+			elif d > 76.0:
 				_ai_mode(f, "battle")
 				if f.stance == "hold":
 					_halt(f, look)

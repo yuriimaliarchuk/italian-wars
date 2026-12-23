@@ -34,6 +34,9 @@ var run := false
 var close_in := false           # атака врукопашну, а не вогнем
 var fire := true
 var skirmish := true           # стрільці не чекають ворога впритул (battle_skirmish.gd)
+var want_range := 0.85         # на якій частці дальності ставати до стрільби
+var in_place := false          # уже стали на постріл
+var face_t := 0.0              # коли знову можна повернути всю формацію одразу
 var evading := false           # саме відходять
 var was_target                 # по кому стріляли до відходу
 
@@ -100,6 +103,7 @@ func set_mode(m: String) -> void:
 		return
 	mode = m
 	var at: Dictionary = def["modes"][m]["at"]
+	_trade_places(at)
 	for b in blocks:
 		b.set_layout(at[b.id], shape())
 		b.react = ""
@@ -110,6 +114,61 @@ func set_mode(m: String) -> void:
 	for b in blocks:
 		b.off -= pivot
 	refresh_radius()
+
+
+## Однакові частини міняються місцями в шикуванні, якщо так ближче: лівий рукав не побіжить праворуч навколо пік.
+func _trade_places(at: Dictionary) -> void:
+	var w := shape()
+	for r in ["pike", "shot", "musket"]:
+		var g: Array = blocks.filter(func(b): return b.role == r and b.n > 0 and b.placed)
+		if g.size() < 2 or g.size() > 4:
+			continue
+		var ids: Array = g.map(func(b): return b.id)
+		var best: Array = ids
+		var cost := INF
+		for p in _perms(ids):
+			var s := 0.0
+			for i in g.size():
+				var a: Dictionary = at[p[i]]
+				var o := Vector2(float(a["x"]) * w, float(a["y"]) / w) - pivot
+				s += g[i].c.distance_squared_to(c + right() * o.x + face * o.y)
+			if s < cost - 0.5:
+				cost = s
+				best = p
+		for i in g.size():
+			g[i].id = best[i]
+
+
+static func _perms(a: Array) -> Array:
+	if a.size() < 2:
+		return [a]
+	var out: Array = []
+	for i in a.size():
+		var rest := a.duplicate()
+		rest.remove_at(i)
+		for p in _perms(rest):
+			out.append([a[i]] + p)
+	return out
+
+
+## Поворот на місці, як у Total War: формація не описує дуги, а кожен повертається й стає на найближче місце.
+func reface(dir: Vector2) -> void:
+	face = dir.normalized()
+	for b in blocks:
+		if b.react == "":
+			b.face = face
+	set_mode(mode)
+	for b in blocks:
+		b.fire_t = minf(b.fire_t, 2.5)
+
+
+## Наскільки найдальша частина відстала від свого місця, м.
+func lag() -> float:
+	var m := 0.0
+	for b in blocks:
+		if b.n > 0 and b.react == "":
+			m = maxf(m, b.c.distance_to(c + right() * b.off.x + face * b.off.y))
+	return m
 
 
 ## Коли частини йдуть чи вертаються, центр переїжджає до середини решти, а люди лишаються, де стояли.

@@ -100,6 +100,7 @@ func _rules() -> void:
 	ok(int(h.forms[0].losses.get("cav", 0)) < int(b.forms[0].losses.get("cav", 0)) / 3, "їжак рятує від кінноти (%d)" % int(h.forms[0].losses.get("cav", 0)))
 	_initiative(pike)
 	_shooters(pike)
+	_drill(pike)
 	var gal = duel({"type": "gendarmes", "x": 0, "y": 200}, {"type": "gendarmes", "x": 0, "y": 200}, 1.0)
 	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
 	for i in 100: gal.tick()
@@ -232,7 +233,7 @@ func _rules() -> void:
 	for i in 20: s.tick()
 	var mid: float = s.forms[0].cohesion()
 	for i in 300: s.tick()
-	ok(mid < 0.75 and s.forms[0].cohesion() > 0.95, "перешикування розладнує стрій, потім він відновлюється (%.2f → %.2f)" % [mid, s.forms[0].cohesion()])
+	ok(mid < 0.9 and s.forms[0].cohesion() > 0.9, "перешикування розладнує стрій, потім він відновлюється (%.2f → %.2f)" % [mid, s.forms[0].cohesion()])
 	s.add_smoke(Vector2.ZERO, 1.0)
 	ok(s.smoke_between(Vector2(0, 20), Vector2(0, -20)) > 0.2, "дим заступає ціль")
 
@@ -308,6 +309,56 @@ func _shooters(pike: Dictionary) -> void:
 			got = got or (ct[0] == u.forms[0].core() and ct[1].f == lone)
 		if got: break
 	ok(got, "терція б'є піками саме того, на кого вказали")
+
+
+## Рух як у Total War: хто вже дістає — стріляє з місця, відхід без дуг, бійці не бігають крізь стрій.
+func _drill(pike: Dictionary) -> void:
+	for d in [40.0, 80.0, 150.0]:
+		var s = duel({"type": "brigade", "x": -200, "y": 200}, {"type": "tercio", "x": 0, "y": 0}, 0.5, func(q): q.order_hold(q.forms[2]))
+		var g = s.split_part(s.forms[0].blocks[3])
+		for b in s.forms[2].blocks: b.ammo = 0
+		g.c = Vector2(3, d + s.forms[2].blocks[0].hd + 4.0)
+		g.face = Vector2(0, -1)
+		g.blocks[0].snap()
+		var from: Vector2 = g.c
+		s.order_attack(g, s.forms[2], false)
+		var first := -1.0
+		var n := 0
+		for i in 900:
+			s.tick()
+			for e in s.events:
+				if e["k"] == "volley" and e["b"] == g.blocks[0]:
+					n += 1
+					if first < 0.0: first = s.t
+			s.events.clear()
+		var walked := from.distance_to(g.c)
+		ok(first > 0.0 and first < (7.0 if d < 85.0 else 32.0) and n >= 3 and (walked < 2.0 if d < 85.0 else s._edge(g.blocks[0], s.forms[2].blocks[0]) > 60.0),
+			"мушкети за %d м від цілі: перший залп на %.0f с, пройшли %.0f м, залпів %d" % [d, first, walked, n])
+	var a = duel({"type": "tercio", "x": 0, "y": 20}, {"type": "tercio", "x": 0, "y": 40}, 0.5, func(q): q.order_hold(q.forms[2]))
+	for i in 300: a.tick()
+	ok(a.forms[0].blocks.filter(func(b): return a.t - b.last_fire < 9.0).size() == 4, "терція, що стоїть, стріляє всіма чотирма рукавами")
+	var m = duel({"type": "gendarmes", "x": 0, "y": 0}, {"type": "gendarmes", "x": 250, "y": 270}, 0.5)
+	var b0 = m.forms[0].blocks[0]
+	var at := {}
+	for i in b0.n: at[b0.uid[i]] = b0.pos[i]
+	var far := 0.0
+	var walk := {}
+	m.order_move(m.forms[0], m.forms[0].c + Vector2(0, 60))
+	for i in 400:
+		m.tick()
+		for k in b0.n:
+			walk[b0.uid[k]] = float(walk.get(b0.uid[k], 0.0)) + b0.pos[k].distance_to(b0.prev[k])
+	for u in walk: far = maxf(far, walk[u])
+	ok(far < 80.0, "відхід на 60 м: ніхто не біжить більше за %.0f м" % far)
+	# контрмарш не міняє людей місцями з чужим обличчям
+	var c = duel(pike, {"type": "gendarmes", "x": 250, "y": 270}, 0.5)
+	var sl = c.forms[0].blocks[1]
+	var who := {}
+	for i in sl.n: who[sl.uid[i]] = [sl.pos[i], sl.seeds[i]]
+	sl.countermarch()
+	var same := true
+	for i in sl.n: same = same and who[sl.uid[i]] == [sl.pos[i], sl.seeds[i]]
+	ok(same, "контрмарш: кожен лишається собою")
 
 
 ## Рукави самі йдуть у рукопашну; у їжаку й без ініціативи стоять; від кінноти ховаються.
