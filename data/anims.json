@@ -1,0 +1,31 @@
+{
+	"_як_це_працює": "Анімації бійців із Mixamo. file — тека/назва FBX; from, to — який шматок брати, с; loop — кругова; hit — частка кліпу, коли влучає (нема — найшвидша мить клинка); weapon: two — дворучна, gun — рушниця; travel — лишити зсув тіла. Після змін: tools/bake_anims.gd",
+	"clips": {
+		"s_idle": {"file": "Sword/sword and shield idle", "loop": true},
+		"s_rest": {"file": "Sword/sword and shield idle (4)", "loop": true},
+		"s_walk": {"file": "Sword/sword and shield walk", "loop": true},
+		"s_run": {"file": "Sword/sword and shield run", "loop": true},
+		"s_a1": {"file": "Sword/sword and shield slash", "hit": 0.41},
+		"s_a2": {"file": "Sword/sword and shield slash (3)", "hit": 0.5},
+		"s_a4": {"file": "Sword/sword and shield attack (4)", "hit": 0.5},
+		"s_a5": {"file": "Sword/sword and shield attack (2)", "hit": 0.46},
+		"s_hit1": {"file": "Sword/sword and shield impact"},
+		"s_hit2": {"file": "Sword/sword and shield impact (2)"},
+		"s_hit3": {"file": "Sword/sword and shield impact (3)"},
+		"h_idle": {"file": "Great/great sword idle", "loop": true, "weapon": "two"},
+		"h_walk": {"file": "Great/great sword walk", "loop": true, "weapon": "two"},
+		"h_run": {"file": "Great/great sword run", "loop": true, "weapon": "two"},
+		"h_a1": {"file": "Great/great sword slash", "weapon": "two", "hit": 0.55},
+		"h_a2": {"file": "Great/great sword slash (3)", "weapon": "two", "hit": 0.5},
+		"h_hit1": {"file": "Great/great sword impact", "weapon": "two"},
+		"g_aim": {"file": "Slim_/rifle aiming idle", "loop": true, "weapon": "gun"},
+		"g_walk": {"file": "Slim_/walking", "loop": true, "weapon": "gun"},
+		"g_run": {"file": "Slim_/rifle run", "loop": true, "weapon": "gun"},
+		"d1": {"file": "Sword/sword and shield death", "travel": true},
+		"d2": {"file": "Sword/sword and shield death (2)", "travel": true},
+		"d3": {"file": "Great/two handed sword death", "travel": true},
+		"d4": {"file": "Great/two handed sword death (2)", "travel": true},
+		"h_hit2": {"file": "Great/great sword impact (4)", "weapon": "two"},
+		"h_hit3": {"file": "Great/great sword impact (2)", "weapon": "two"}
+	}
+}

@@ -18,7 +18,12 @@ func _ready():
 	while v.sim.t < float(a.get("t", "45")): v.sim.tick(); v.clock += 0.1; v._consume()
 	v.selected = []
 	var at: String = a.get("at", "pike")
-	if ":" in at: v.target = Vector2(float(at.split(":")[0]), float(at.split(":")[1]))
+	if at.begins_with("unit:"):      # unit:shot:0 — перший загін цього роду на цьому боці
+		for f in v.sim.forms:
+			if f.side == int(at.split(":")[2]):
+				for b in f.blocks:
+					if b.role == at.split(":")[1] and b.n > 40: v.target = b.pos[0]
+	elif ":" in at: v.target = Vector2(float(at.split(":")[0]), float(at.split(":")[1]))
 	else:
 		for ct in v.sim.contacts:
 			if ct[0].role == at or ct[1].role == at:

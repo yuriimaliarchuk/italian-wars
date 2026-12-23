@@ -5,10 +5,14 @@ var hm: ImageTexture
 func mk(kind, name, buf: PackedFloat32Array, sh := "soldier", tint := Color("#a8262c"), nw := 0.0):
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % sh)
 	m.set_shader_parameter("kind", kind); m.set_shader_parameter("hmap", hm); m.set_shader_parameter("tint", tint); m.set_shader_parameter("now", nw)
+	m.set_shader_parameter("anim", load("res://assets/anim/men.res")); m.set_shader_parameter("mocap", not "--old" in OS.get_cmdline_user_args())
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Sculpt.make(name, 0)
 	mm.instance_count = buf.size() / 16; mm.buffer = buf; mm.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 40, 400))
 	var n := MultiMeshInstance3D.new(); n.multimesh = mm; n.material_override = m; add_child(n)
 func man(x, z, ang, act, how, s): return PackedFloat32Array([x, x, 1, x, ang, how, 0, 0, z, z, 1, z, ang, act, 0.0, s])
+func gait(x, z, ang, act, d, ph, rank := 0.0):
+	var v: Vector2 = Vector2.from_angle(ang) * d
+	return PackedFloat32Array([x, x - v.x, 1, x + v.x, ang, 0, ph, 0, z, z - v.y, 1, z + v.y, ang, act, rank, 0.5])
 func fal(x, z, t0, way, s, fw, vx := 0.0): return PackedFloat32Array([t0, 0, way, x, vx, 0.0, s, 0.05, 0, fw, 0, z, 0.66, 0.15, 0.17, 1])
 func _ready():
 	var im := Image.create(4, 4, false, Image.FORMAT_RF); hm = ImageTexture.create_from_image(im)
@@ -28,6 +32,22 @@ func _ready():
 				B.append_array(man(x + 0.72, z, PI, 11.4 if how == 4 else 5.0 + clampf((ph[i] - 0.3) * 1.9, 0.01, 0.9), how, 0.52))
 		mk(3 if what == "halb" else 2, "halberd" if what == "halb" else "sword", A); mk(2, "sword", B, "soldier", Color("#33489a"))
 		cam.position = Vector3(0, 9.5, 17); cam.look_at(Vector3(0, 0.3, 0.6))
+	elif what == "act":
+		# рядки: стоїть, крок, біг, захист, поранення, збитий; стовпці — час
+		for row in 6:
+			for i in 8:
+				var x: float = (i - 3.5) * 2.0; var z: float = (row - 2.5) * 2.4; var act: float = [0.0, 1.0, 1.0, 5.0, 6.0, 7.0][row]
+				if row > 2: act += 0.05 + i * 0.12
+				A.append_array(gait(x - 8.4, z, PI / 2, act, [0.0, 0.075, 0.33, 0.0, 0.0, 0.0][row], i * 0.7854))
+				B.append_array(gait(x + 8.4, z, PI / 2, act, [0.0, 0.075, 0.33, 0.0, 0.0, 0.0][row], i * 0.7854))
+		mk(2, "sword", A); mk(3, "halberd", B, "soldier", Color("#33489a"))
+		cam.position = Vector3(0, 9, 19); cam.look_at(Vector3(0, 0.3, 0.3)); cam.fov = 52
+	elif what == "gun":
+		for row in 4:
+			for i in 8: A.append_array(gait((i - 3.5) * 1.8 - 8.0, (row - 1.5) * 2.6, 0.6, [0.0, 0.0, 1.0, 1.0][row], [0.0, 0.0, 0.075, 0.33][row], i * 0.7854, 0.0 if row == 0 else 1.0))
+			for i in 8: B.append_array(gait((i - 3.5) * 1.8 + 8.0, (row - 1.5) * 2.6, 0.6, [0.0, 0.0, 1.0, 1.0][row], [0.0, 0.0, 0.075, 0.33][row], i * 0.7854, 0.0 if row == 0 else 1.0))
+		mk(1, "shot", A); mk(0, "pike", B, "soldier", Color("#33489a"))
+		cam.position = Vector3(0, 7, 17); cam.look_at(Vector3(0, 0.6, 0.0)); cam.fov = 52
 	elif what == "fall":
 		for way in 5:
 			for i in 8:

@@ -24,8 +24,8 @@ void vertex() {
 	cd = smooth_act(cd, alpha);
 	vec4 pc = cd; float mo = MODEL_MATRIX[1].y;
 	if (kind == 1) pc.z = 1.0 - mix(step(abs(cd.z - aim_rank.x), 0.5), step(abs(cd.z - aim_rank.y), 0.5), aim_rank.z);      // 0 — цілиться, 1 — заряджає
-	Pose q = bone_pose(id, kind, pc, gt, now, speed, aim, couch, 0.0, fear, mo, kneel_of(cd), 0.0);
-	q = mul(body(kind, cd, now, speed, fear, mo), q);
+	Pose q = any_pose(id, kind, pc, gt, now, speed, aim, couch, fear, mo);
+	if (!recorded(kind)) q = mul(body(kind, cd, now, speed, fear, mo), q);
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
 	float size = 0.95 + cd.w * 0.10;
 	w *= size;

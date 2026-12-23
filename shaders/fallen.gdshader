@@ -83,6 +83,13 @@ void vertex() {
 		limp -= 0.35 * w * (0.5 + 0.5 * sin(now * 1.9 + s * 60.0)); lay = lay * rz(0.10 * w * sin(now * 1.3 + s * 40.0));
 	}
 	Pose q = bone_pose(id, kind, cd, gt, up ? now : 0.0, speed, 0.0, 0.0, limp, 0.0, 0.0, kn, clutch);
+	// записані смерті: чотири різні, після останнього кадру так і лишається
+	if (mocap && kind < 5 && !up && fly < 0.5) {
+		float pk = fract(s * 37.0); vec4 c = pk < 0.27 ? D1 : (pk < 0.52 ? D2 : (pk < 0.76 ? D3 : D4));
+		float v = since * (pk >= 0.27 && pk < 0.52 ? 0.42 : 0.52); if (way == 4) { c = D4; v = 0.33 + since * 0.45; }
+		if (id < 12) q = key_pose(mixk(clip_at(kind == 3 ? H_IDLE : S_REST, id, s), clip_at(c, id, v), smoothstep(0.0, 0.16, since)), id);
+		lay = mat3(1.0); mv = vec3(0.0, 0.06, 0.0);
+	}
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
 	if (cav && !horse) w.y -= 0.66 * k;
 	w = lay * w + mv; n = lay * n;

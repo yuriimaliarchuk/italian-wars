@@ -1,5 +1,6 @@
 // Скелет бійця: куди стає кожна кістка. Модель: x — праворуч, y — вгору, z — вперед.
 // kind: 0 піка, 1 аркебуза, 2 меч і щит, 3 алебарда, 4 гармаш, 5 жандарм, 6 рейтар.
+#include "anim_clips.gdshaderinc"
 struct Pose { mat3 r; vec3 o; };         // точка p → r * p + o
 
 mat3 rx(float a) { float c = cos(a), s = sin(a); return mat3(vec3(1, 0, 0), vec3(0, c, s), vec3(0, -s, c)); }     // + нахиляє верх уперед
@@ -294,6 +295,70 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 	if (id == 11) return Pose(mat3(1.0), h.lh + wo);
 	if (id >= 8) return arm(shR, h.rh + wo, 1.0, id == 9);
 	return arm(shL, h.lh + wo, -1.0, id == 7);
+}
+
+// ---------- Записані рухи (tools/bake_anims.gd) ----------
+// Меч і алебарда рухаються за записами цілком; пікінери й стрільці беруть із них ходу, а стрільці ще й прицілювання.
+uniform sampler2D anim : filter_nearest, repeat_disable;
+uniform bool mocap = false;
+struct Key { vec4 q; vec3 p; };
+Key mixk(Key a, Key b, float w) { return Key(normalize(mix(a.q, dot(a.q, b.q) < 0.0 ? -b.q : b.q, w)), mix(a.p, b.p, w)); }
+Key clip_at(vec4 c, int id, float u) {
+	float x = c.w > 0.5 ? fract(u) * c.y : clamp(u, 0.0, 1.0) * (c.y - 1.0), i = floor(x);
+	int r0 = int(c.x + i), r1 = int(c.x + (c.w > 0.5 ? mod(i + 1.0, c.y) : min(i + 1.0, c.y - 1.0)));
+	return mixk(Key(texelFetch(anim, ivec2(id * 2, r0), 0), texelFetch(anim, ivec2(id * 2 + 1, r0), 0).xyz), Key(texelFetch(anim, ivec2(id * 2, r1), 0), texelFetch(anim, ivec2(id * 2 + 1, r1), 0).xyz), x - i);
+}
+Pose key_pose(Key k, int id) {
+	vec3 piv = id == 0 ? vec3(0.0, 0.95, 0.0) : (id == 1 ? vec3(0.0, 1.50, 0.0) : vec3(0.0));
+	if (id >= 2 && id <= 5) piv = vec3(id < 4 ? -0.105 : 0.105, id % 2 == 0 ? 0.93 : 0.52, 0.0);
+	vec4 q = k.q; vec3 a = q.xyz * 2.0;
+	float xx = a.x * q.x, yy = a.y * q.y, zz = a.z * q.z, xy = a.x * q.y, xz = a.x * q.z, yz = a.y * q.z, wx = a.x * q.w, wy = a.y * q.w, wz = a.z * q.w;
+	mat3 r = mat3(vec3(1.0 - yy - zz, xy + wz, xz - wy), vec3(xy - wz, 1.0 - xx - zz, yz + wx), vec3(xz + wy, yz - wx, 1.0 - xx - yy));
+	return Pose(r, k.p - r * piv);
+}
+Pose mixp(Pose a, Pose b, float w) {
+	if (w <= 0.0) return a;
+	mat3 m = mat3(mix(a.r[0], b.r[0], w), mix(a.r[1], b.r[1], w), mix(a.r[2], b.r[2], w));
+	vec3 y = normalize(m[1]), x = normalize(m[0] - y * dot(m[0], y));
+	return Pose(mat3(x, y, cross(x, y)), mix(a.o, b.o, w));
+}
+bool recorded(int kind) { return mocap && (kind == 2 || kind == 3); }
+
+Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float mo) {
+	bool two = kind == 3;
+	float s = cd.w, mv = clamp(speed, 0.0, 1.0), run = smoothstep(4.4, 7.0, speed), ph = (gt.x + s * 0.5) / (gt.z < -0.4 ? -6.2832 : 6.2832), tm = now * (0.24 + s * 0.05) + s * 7.0;
+	Key k;
+	if (mv < 1.0) { k = clip_at(two ? H_IDLE : S_IDLE, id, tm); if (!two) k = mixk(k, clip_at(S_REST, id, tm * 1.4), gt.y); }
+	if (mv > 0.0) {
+		Key w = clip_at(two ? H_WALK : S_WALK, id, ph);
+		if (run > 0.0) w = mixk(w, clip_at(two ? H_RUN : S_RUN, id, ph), run);
+		if (mv < 1.0) k = mixk(k, w, mv); else k = w;
+	}
+	float a = floor(cd.y + 0.004), f = cd.y - a; int how = how_of(mo); float pick = fract(s * 47.0);
+	if (a == 3.0) {
+		vec4 c = two ? (how == 0 || how == 2 ? H_A2 : H_A1) : (how == 1 ? S_A1 : (how == 3 ? S_A2 : (how == 2 ? S_A5 : S_A4)));
+		float u = f < 0.58 ? f / 0.58 * c.z : c.z + (f - 0.58) / 0.42 * (1.0 - c.z);
+		k = mixk(k, clip_at(c, id, u), smoothstep(0.0, 0.16, f) * (1.0 - smoothstep(0.84, 0.98, f)));
+	} else if (a == 5.0) k = mixk(k, clip_at(two ? H_HIT1 : S_HIT1, id, f), smoothstep(0.0, 0.14, f) * (1.0 - smoothstep(0.70, 0.98, f)));
+	else if (a == 6.0) k = mixk(k, clip_at(two ? (pick < 0.5 ? H_HIT2 : H_HIT3) : (pick < 0.5 ? S_HIT2 : S_HIT3), id, f), smoothstep(0.0, 0.10, f) * (1.0 - smoothstep(0.72, 0.98, f)));
+	else if (a == 7.0) k = mixk(k, clip_at(D1, id, mix(0.56, 0.80, smoothstep(0.0, 0.20, f))), smoothstep(0.0, 0.07, f) * (1.0 - smoothstep(0.60, 0.98, f)));      // збили з ніг: упав навзнак, тоді встає
+	else if (a == 11.0) k = mixk(k, clip_at(D2, id, 0.50 + 0.06 * sin(now * 1.7 + s * 9.0)), kneel_of(cd));
+	return key_pose(k, id);
+}
+
+// Поза кістки: запис, формула або їх суміш.
+Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float aim, float couch, float fear, float mo) {
+	if (recorded(kind)) return recorded_pose(id, kind, cd, gt, now, speed, mo);
+	Pose p = bone_pose(id, kind, cd, gt, now, speed, aim, couch, 0.0, fear, mo, kneel_of(cd), 0.0);
+	if (!mocap || kind > 1) return p;
+	float mv = clamp(speed, 0.0, 1.0);
+	if (mv > 0.0 && id >= 2 && id <= 5) {
+		float ph = (gt.x + cd.w * 0.5) / (gt.z < -0.4 ? -6.2832 : 6.2832), run = smoothstep(4.4, 7.0, speed);
+		Key w = clip_at(G_WALK, id, ph); if (run > 0.0) w = mixk(w, clip_at(G_RUN, id, ph), run);
+		p = mixp(p, key_pose(w, id), mv);
+	}
+	if (kind == 1) p = mixp(p, key_pose(clip_at(G_AIM, id, now * 0.2 + cd.w * 5.0), id), aim * clamp(1.0 - cd.z, 0.0, 1.0) * (1.0 - mv) * step(cd.y, 2.9));
+	return p;
 }
 
 // чи є ця деталь у цього бійця

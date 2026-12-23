@@ -6,6 +6,7 @@ const RIDERS := preload("res://assets/battle/riders.png")
 const CORPSES := preload("res://assets/battle/corpses.png")
 const SMOKE := preload("res://assets/battle/smoke.png")
 const ROW := {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "gun": 0, "lightgun": 0}
+const MEN := preload("res://assets/anim/men.res")     # записані рухи, запікає tools/bake_anims.gd
 const PUFFS := 1800
 const DEAD := 6000
 
@@ -80,6 +81,8 @@ func _build_block3d(b, col: Color) -> void:
 	var um := _shader_mat("soldier")
 	um.set_shader_parameter("kind", k[0])
 	um.set_shader_parameter("tint", col)
+	um.set_shader_parameter("anim", MEN)
+	um.set_shader_parameter("mocap", b.staff != "music")      # барабанщик не вимахує мечем
 	var mms: Array = [_mm(QuadMesh.new(), sm, b.n0, false, -20)]
 	var mm := _mm(Sculpt.make(k[1], 2), null, b.n0)
 	_last_mm.material_override = um
@@ -261,6 +264,8 @@ func _build_fallen() -> void:
 		var m := _shader_mat("fallen")
 		m.set_shader_parameter("kind", k)
 		m.set_shader_parameter("hmap", hmap)
+		m.set_shader_parameter("anim", MEN)
+		m.set_shader_parameter("mocap", true)
 		var mm := _mm(Sculpt.make(FALLEN[k], 1 if k < 5 else 2), null, 2600 if k < 2 else 900)
 		_last_mm.material_override = m
 		_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
