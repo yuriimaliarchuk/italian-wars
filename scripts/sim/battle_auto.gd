@@ -1,0 +1,142 @@
+extends "res://scripts/sim/battle_phase.gd"
+## Самостійність загонів гравця (f.auto, кнопка U): що робить командир на місці, поки гравець дивиться деінде.
+##   — кіннота летить на піки: стати їжаком чи стіною, а минеться — вернути шикування, яке було;
+##   — піхота підійшла до вогневої лінії: рукави на крила, піки вперед;
+##   — ворог у зоні чи суне збоку, а стріляти нікому: повернутись до нього;
+##   — окремі мечники, алебарди й піки: вдарити ворога, що рубається поруч зі своїми, і вернутись на місце.
+## Наказ гравця завжди старший. Комп'ютер має власну голову (battle_ai.gd).
+
+func _react_all(dt: float) -> void:
+	for f in forms:
+		if f.active() and f.think_t - dt <= 0.0 and f.auto and not ai_sides[f.side] and not deploying:
+			_auto(f)
+	super(dt)
+
+
+func _auto(f) -> void:
+	_auto_mode(f)
+	if f.evading or f.engaged or not f.order in ["idle", "hold"]:
+		f.auto_turn = 0.0
+		return
+	if f.order == "idle" and _auto_help(f):
+		return
+	_auto_face(f)
+
+
+## Хто загрожує: найближчий ворог потрібного роду, що йде на нас. far — з якої відстані (від краю до краю) зважати.
+func _threat(f, cav: bool, far: float):
+	var best = null
+	var bd := far
+	for o in forms:
+		if o.side == f.side or not o.active() or o.is_guns() or o.is_cav() != cav or o.core_role() == "":
+			continue
+		if cav and o.caracoles() and not o.close_in:
+			continue
+		var v: Vector2 = f.c - o.c
+		var d: float = v.length() - f.radius - o.radius * 0.6
+		if d < bd and (d < 14.0 or (o.moved > 0.3 and o.face.dot(v.normalized()) > 0.6)):
+			bd = d
+			best = o
+	return best
+
+
+func _auto_mode(f) -> void:
+	if f.auto_prev != "" and f.mode != f.auto_now:
+		f.auto_prev = ""          # гравець перешикував сам — так і лишаємо
+	if f.core_role() != "pike" or f.blocks.size() < 2:
+		return
+	var k := 1.35 if f.auto_prev != "" else 1.0
+	var busy: bool = f.order in ["move", "attack"]
+	var m := ""
+	var why := ""
+	if not f.engaged and _threat(f, true, (30.0 if busy else 62.0) * k) != null:
+		for q in ["hedgehog", "wall"]:
+			if f.has_mode(q) and not f.md().get("closed", false):
+				m = q
+				why = "кіннота! Піки на всі боки" if q == "hedgehog" else "кіннота! Стіна пік"
+				break
+		f.auto_t = 5.0
+	elif not f.engaged and not busy and _threat(f, false, 24.0 * k) != null:
+		if f.md().get("exposed", false) and f.has_mode("battle"):
+			m = "battle"
+			why = "ворог близько — рукави на крила"
+		f.auto_t = 5.0
+	if m != "" and m != f.mode:
+		if f.auto_prev == "":
+			f.auto_prev = f.mode
+		f.auto_now = m
+		f.set_mode(m)
+		say(f.side, "%s: %s" % [f.name, why])
+		return
+	if f.auto_prev != "" and not f.engaged:
+		f.auto_t -= THINK
+		if f.auto_t <= 0.0:
+			var was: String = f.auto_prev
+			f.auto_prev = ""
+			if f.has_mode(was):
+				f.set_mode(was)
+
+
+## Є кого стріляти, але всі дивляться не туди; або ворог суне збоку — повернутись до нього.
+func _auto_face(f) -> void:
+	if f.md().get("closed", false) or f.is_cav() or f.is_guns():
+		return
+	var to := Vector2.ZERO
+	var foe = _threat(f, false, 45.0)
+	if foe != null and f.face.dot((foe.c - f.c).normalized()) < 0.64:
+		to = foe.c - f.c
+	elif f.fire:
+		var bd := INF
+		for b in f.blocks:
+			if not b.role in ["shot", "musket"] or b.n == 0 or b.ammo <= 0:
+				continue
+			if t - b.last_fire < 6.0:
+				f.auto_turn = 0.0
+				return           # хтось уже стріляє — стоїмо, як поставлено
+			for o in forms:
+				if o.side == f.side or not o.active() or o.evading:
+					continue
+				for e in o.blocks:
+					if e.n > 0:
+						var d := _edge(b, e)
+						if d < _range(b) * 0.95 and d < bd and f.face.dot((e.c - f.c).normalized()) < 0.70:
+							bd = d
+							to = e.c - f.c
+	if to == Vector2.ZERO:
+		f.auto_turn = 0.0
+		return
+	f.auto_turn += THINK
+	if f.auto_turn > 1.4 and f.face_t <= 0.0:
+		f.auto_turn = 0.0
+		f.face_t = 3.0
+		f.dest_face = to.normalized()
+		if not call("_foe_close", f):
+			f.reface(to)
+
+
+## Окремий загін рукопашників помагає своїм, що б'ються поруч.
+func _auto_help(f) -> bool:
+	if f.blocks.size() != 1 or not f.blocks[0].role in ["sword", "halberd", "pike"]:
+		return false
+	var best = null
+	var bd := 26.0
+	for o in forms:
+		if o.side == f.side or not o.active() or o.is_cav():
+			continue
+		for e in o.blocks:
+			if e.n > 0 and e.contact:
+				var d: float = _gap(e, f.c) - f.radius * 0.5
+				if d < bd:
+					bd = d
+					best = e
+	if best != null:
+		var home: Array = f.auto_home if not f.auto_home.is_empty() else [f.c, f.face]
+		call("order_attack", f, best.f, true, best)
+		f.auto_home = home
+		say(f.side, "%s: б'ють загрузлого ворога" % f.name)
+		return true
+	if not f.auto_home.is_empty():
+		var h: Array = f.auto_home
+		call("order_move", f, h[0], h[1])
+		return true
+	return false

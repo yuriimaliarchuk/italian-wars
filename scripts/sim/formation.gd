@@ -40,6 +40,16 @@ var path: Array = []           # подальші точки шляху (Shift +
 var turning := false           # довертається до цілі
 var in_place := false          # уже стали на постріл
 var face_t := 0.0              # коли знову можна повернути всю формацію одразу
+var auto := true                # самостійність (battle_auto.gd)
+var auto_prev := ""            # яке шикування було до загрози
+var auto_now := ""
+var auto_t := 0.0
+var auto_turn := 0.0
+var auto_home: Array = []      # звідки пішли помагати: [місце, обличчя]
+var refused_t := -9.0
+var stale := false             # перешикувались у бою не всі; довершити, коли скінчиться
+var break_t := 0.0
+var breaking := false          # відриваються від ворога
 var evading := false           # саме відходять
 var was_target                 # по кому стріляли до відходу
 
@@ -101,13 +111,19 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 		b.snap()
 
 
-func set_mode(m: String) -> void:
+## lock — формація в сутичці: хто вже рубається, лишається на місці, переходять тільки вільні частини.
+func set_mode(m: String, lock := false) -> void:
 	if not def["modes"].has(m):
 		return
 	mode = m
 	var at: Dictionary = def["modes"][m]["at"]
-	_trade_places(at)
+	if lock:
+		stale = true
+	else:
+		_trade_places(at)
 	for b in blocks:
+		if lock and b.contact:
+			continue
 		b.set_layout(at[b.id], shape())
 		b.react = ""
 		b.foe = null
@@ -115,7 +131,10 @@ func set_mode(m: String) -> void:
 		b.fire_t = maxf(b.fire_t, 2.0)
 	pivot = pivot_at(shape())
 	for b in blocks:
-		b.off -= pivot
+		if lock and b.contact:
+			b.off = Vector2((b.c - c).dot(right()), (b.c - c).dot(face))
+		else:
+			b.off -= pivot
 	refresh_radius()
 
 
@@ -392,6 +411,8 @@ func state_label() -> String:
 		return "тікають!"
 	if shaky:
 		return "хитаються!"
+	if breaking:
+		return "відриваються"
 	if engaged:
 		return "рукопашна"
 	if evading:

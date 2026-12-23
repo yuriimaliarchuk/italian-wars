@@ -20,6 +20,7 @@ func duel(a: Dictionary, b: Dictionary, sec: float, prep := Callable()) -> Objec
 	s.setup("_t")
 	for f in s.forms:
 		f.quality = 1.0
+		f.auto = false      # самостійність перевіряємо окремо
 	if prep.is_valid():
 		prep.call(s)
 	while s.t < sec and not s.done:
@@ -102,6 +103,10 @@ func _rules() -> void:
 	_shooters(pike)
 	_drill(pike)
 	_stand(pike)
+	_ground()
+	_support()
+	_autonomy()
+	_bound(pike)
 	var gal = duel({"type": "gendarmes", "x": 0, "y": 200}, {"type": "gendarmes", "x": 0, "y": 200}, 1.0)
 	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
 	for i in 100: gal.tick()
@@ -362,6 +367,125 @@ func _drill(pike: Dictionary) -> void:
 	ok(same, "контрмарш: кожен лишається собою")
 
 
+## Зчеплений боєм загін не бігає й не перешиковується; відірватись можна, але поволі.
+func _bound(pike: Dictionary) -> void:
+	var s = duel({"type": "colunela", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 40, "mode": "ram"}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], false))
+	var f = s.forms[0]
+	while not f.engaged and s.t < 60.0: s.tick()
+	for i in 60: s.tick()
+	var w: float = f.wide
+	s.order_wide(f, w * 1.4)
+	ok(f.wide == w, "у сутичці ширина строю не міняється")
+	var pk = f.core()
+	var at: Vector2 = pk.c
+	s.order_mode(f, "swords")
+	for i in 60: s.tick()
+	ok(pk.c.distance_to(at) < 1.0 and f.mode == "swords", "у сутичці піки лишаються, переходять вільні частини (%.1f м)" % pk.c.distance_to(at))
+	ok(f.face.dot(Vector2(0, -1)) > 0.97 or f.face.dot(Vector2(0, 1)) > 0.97, "зчеплена формація не крутиться")
+	s.forms[2].order = "idle"
+	at = f.c
+	var fc: Vector2 = f.face
+	s.order_move(f, f.c - f.face * 60.0, Vector2.ZERO, true)
+	for i in 20: s.tick()
+	ok(f.breaking and f.c.distance_to(at) < 2.6 and f.face.dot(fc) > 0.99, "відриваються поволі й обличчям до ворога (%.1f м за секунду)" % f.c.distance_to(at))
+	for i in 700: s.tick()
+	ok(not f.engaged and f.c.distance_to(at) > 25.0, "відірвались і пішли")
+
+
+## Самостійність: їжак від кінноти, крила від піхоти, поворот до ворога, поміч сусідам. І нічого, коли вимкнено.
+func _autonomy() -> void:
+	for on in [true, false]:
+		var s = duel({"type": "colunela", "x": 0, "y": 0, "mode": "front"}, {"type": "gendarmes", "x": 0, "y": 150}, 0.5)
+		var f = s.forms[0]
+		f.auto = on
+		s.order_attack(s.forms[2], f, true)
+		s.forms[2].target = f
+		var turned := false
+		for i in 500:
+			s.tick()
+			turned = turned or f.md().get("closed", false)
+		ok(not turned, "колунела без їжака кінноти їжаком не стає")
+		s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 150}, 0.5)
+		f = s.forms[0]
+		f.auto = on
+		s.order_attack(s.forms[2], f, true)
+		for i in 500:
+			s.tick()
+			turned = turned or f.mode == "hedgehog"
+		ok(turned == on, "самостійність %s: від кінноти %s" % [on, "їжак" if turned else "без змін"])
+		s.forms[2].c = Vector2(250, -250)
+		s.order_hold(s.forms[2])
+		for i in 700: s.tick()
+		ok(f.mode == "battle", "кіннота відійшла — шикування вернулось")
+		# ворог у зоні, але за спиною
+		s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 65}, 0.5, func(q): q.order_hold(q.forms[2]))
+		f = s.forms[0]
+		f.auto = on
+		f.face = Vector2(0, 1)
+		for b in f.blocks:
+			b.face = f.face
+			b.snap()
+		var fired := 0
+		for i in 500:
+			s.tick()
+			for e in s.events:
+				if e["k"] == "volley": fired += 1
+			s.events.clear()
+		ok((fired > 0) == on, "самостійність %s: ворог за спиною, залпів %d" % [on, fired])
+	var h = duel({"type": "colunela", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 60, "mode": "ram"}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], false))
+	var sw = h.split_part(h.forms[0].blocks.filter(func(b): return b.role == "sword")[0])
+	h.order_halt(sw)
+	sw.auto = true
+	var went := false
+	for i in 900:
+		h.tick()
+		went = went or (sw.order == "attack" and sw.engaged)
+	ok(went, "окремі мечники самі помагають пікам")
+
+
+## Поки піки б'ються, стрільці не простоюють — і не стріляють крізь своїх.
+func _support() -> void:
+	for p in [["colunela", "battle"], ["colunela", "swords"], ["tercio", "battle"]]:
+		var s = duel({"type": p[0], "x": 0, "y": 0, "mode": p[1]}, {"type": "battaglia", "x": 0, "y": 60, "mode": "ram"}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], false))
+		var d = s.forms[0]
+		s.order_hold(d)
+		d.free = false
+		for f in [d, s.forms[2]]:
+			f.morale0 = 9000.0
+			f.morale = 9000.0
+		var n := 0
+		var bad := 0
+		var t0 := -1.0
+		for i in 1600:
+			s.tick()
+			if t0 < 0.0 and d.engaged: t0 = s.t
+			for e in s.events:
+				if e["k"] == "volley" and e["b"].f == d and t0 > 0.0:
+					n += e["who"].size()
+					for m in e["who"]:
+						if e["b"].seen.all(func(x): return not s.can_hit(e["b"], e["b"].pos[m], x, s._range(e["b"]) + 2.0)): bad += 1
+			s.events.clear()
+			if t0 > 0.0 and s.t > t0 + 40.0: break
+		ok(n >= 50 and bad < n / 10 and int(d.losses.get("own", 0)) <= n / 20 + 1, "%s/%s: у сутичці стрільці стріляють (%d пострілів за 40 с, від своїх куль %d)" % [p[0], p[1], n, int(d.losses.get("own", 0))])
+
+
+## У сутичці лінія стоїть: ніхто не сповзає назад, доки стрій цілий.
+func _ground() -> void:
+	for p in [["tercio", "battaglia"], ["colunela", "battaglia"], ["brigade", "tercio"]]:
+		for how in ["hold", "idle"]:
+			var s = duel({"type": p[0], "x": 0, "y": 0}, {"type": p[1], "x": 0, "y": 60}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], false))
+			var d = s.forms[0]
+			if how == "hold": s.order_hold(d)
+			var at: Vector2 = d.c
+			var slid := 0.0
+			for i in 900:
+				s.tick()
+				if not d.active() or not s.forms[2].active(): break
+				if how == "hold" or d.blocks.all(func(b): return b.role != "pike" or b.order > 0.5): slid = maxf(slid, d.c.distance_to(at))
+				else: break
+			ok(slid < 0.8, "%s (%s) під ударом: стоїть на місці (%.1f м)" % [p[0], how, slid])
+
+
 ## Стрільці тримають строй, який дано, а стріляє лише той, хто дістає.
 func _stand(pike: Dictionary) -> void:
 	var s = duel({"type": "brigade", "x": -200, "y": 200}, {"type": "tercio", "x": 0, "y": 0}, 0.5, func(q): q.order_hold(q.forms[2]))
@@ -421,8 +545,8 @@ func _initiative(pike: Dictionary) -> void:
 			q.order_attack(q.forms[2], q.forms[0], true))
 		res[how] = s.forms[0].blocks.filter(func(b): return b.react == "melee").size()
 		if how == "free":
-			var hit: int = s.forms[0].blocks.filter(func(b): return b.react == "melee" and b.contact).size()
-			ok(hit >= 2, "рукави терції дійшли до ворога й б'ються (%d)" % hit)
+			var hit: int = s.forms[0].blocks.filter(func(b): return b.react == "melee" and b.contact or b.role == "shot" and b.last_fire > 0.0).size()
+			ok(hit >= 2, "рукави терції не стоять без діла: рубаються чи стріляють (%d)" % hit)
 			ok(s.forms[2].blocks[1].react == "melee", "алебарди баталії самі вийшли з-за пік")
 			while s.t < 400.0 and s.forms[0].active() and s.forms[2].active():
 				s.tick()

@@ -46,7 +46,7 @@ func _react(f, b, cav) -> void:
 		return
 	# піхота впритул: стрільці за піки, основа приймає удар
 	var foot = _foot_close(f, b) if f.skirmish and shooter and not b.contact else null
-	if foot != null and (f.engage_t < float(B["JOIN_TIME"]) or not f.free or _pick_foe(f, b) == null):
+	if foot != null and (f.engage_t < float(B["JOIN_TIME"]) * 2.0 or not f.free or _pick_foe(f, b) == null):
 		b.react = "shelter"
 		b.foe = foot
 		return
@@ -57,6 +57,14 @@ func _react(f, b, cav) -> void:
 	# перший удар приймає стрій; за мить решта бачить, куди бити
 	if f.engage_t < float(B["JOIN_TIME"]) or b.role == "pike":
 		_calm(b)
+		return
+	# є набої й видно ворога — стріляти, а не бігти з мечем
+	if shooter and f.skirmish and f.fire and b.ammo > 0 and not b.contact and t - b.last_fire < 12.0:
+		if foot != null:
+			b.react = "shelter"
+			b.foe = foot
+		else:
+			_calm(b)
 		return
 	# піки тримають лінію; рішення частини живе кілька секунд, а не змінюється щомиті
 	if b.react == "melee" and b.react_t > 0.0 and b.foe != null and b.foe.n > 0 and b.foe.f.active():
@@ -162,6 +170,22 @@ func react_goal(b) -> Array:
 				pike = x
 		if pike == null:
 			return []
+		var pikes: Array = f.blocks.filter(func(x): return x.role == "pike" and x.n > 0)
+		if pikes.size() == 1 and b.foe != null and not "blocks" in b.foe and b.is_shooter() and b.role != "lightgun":
+			# від піхоти — уступом: назад і вбік від пік, щоб бити повз своїх
+			var ax: Vector2 = (b.foe.c - pike.c).normalized()
+			if ax.dot(f.face) < 0.5:
+				ax = f.face
+			var rt2 := Vector2(-ax.y, ax.x)
+			var sd2 := 1.0 if b.off.x >= 0.0 else -1.0
+			var out: float = pike.hw + 2.0 + b.hw
+			for x in f.blocks:
+				if x == b:
+					break
+				if x.is_shooter() and x.n > 0 and (x.off.x >= 0.0) == (b.off.x >= 0.0):
+					out += x.hw * 2.0 + 1.0
+			var at: Vector2 = pike.c + rt2 * sd2 * out - ax * (b.hd + 6.0)
+			return [at, (b.foe.c - at).normalized()]
 		var away: Vector2 = (pike.c - b.foe.c).normalized() if b.foe != null else -f.face
 		# по обидва боки від осі, щоб рукави не лізли один на одного
 		var side: Vector2 = away.orthogonal() * signf((b.off.x + 0.01)) * (b.hw + 0.5 if b.role != "lightgun" else 0.0)

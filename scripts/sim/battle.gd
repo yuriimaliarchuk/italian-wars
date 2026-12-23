@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_phase.gd"
+extends "res://scripts/sim/battle_auto.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -12,6 +12,11 @@ func tick() -> void:
 		if f.active():
 			f.charge_t = maxf(0.0, f.charge_t - TICK)
 			f.face_t = maxf(0.0, f.face_t - TICK)
+			f.breaking = false
+			f.break_t = 2.5 if f.engaged else maxf(0.0, f.break_t - TICK)
+			if f.stale and not f.engaged:
+				f.stale = false
+				f.set_mode(f.mode)
 			if f.target != null and not f.target.active():
 				f.target = null
 				if f.order == "attack":
@@ -106,9 +111,17 @@ func _move(f, dt: float) -> void:
 		if f.evading:
 			side_step = false
 		# хто відбігає, той просто повертається спиною: загін не описує дуги
-		var ang := 0.0 if f.evading else _turn(f, f.dest_face if side_step else dir, dt)
+		# зчеплені боєм не розвертаються й не біжать: задкують, тримаючи ворога на вістрі
+		f.breaking = f.order == "move" and f.break_t > 0.0 and not charge and not f.evading
+		var ang := 0.0 if f.evading or f.breaking else _turn(f, f.dest_face if side_step else dir, dt)
 		spd = base_speed(f) * float(f.md()["speed"]) * (0.6 if side_step else clampf(cos(ang), 0.12, 1.0))
-		if f.run and f.fatigue < 85.0:
+		if f.breaking:
+			spd *= float(B["BREAK_SPEED"]) * (1.7 if f.is_cav() else 1.0)
+			f.morale -= float(B["BREAK_FEAR"]) * dt
+			for b in f.blocks:
+				if b.contact:
+					b.shake = minf(0.7, b.shake + float(B["BREAK_SHAKE"]) * dt)
+		if f.run and f.fatigue < 85.0 and not f.breaking:
 			spd *= float(B["RUN"])
 			f.fatigue = minf(100.0, f.fatigue + dt * 1.6)
 			# бігом щільного ряду не втримаєш
@@ -143,6 +156,8 @@ func _move(f, dt: float) -> void:
 				order_move(f, nx[0], nx[1], nx[2])
 		if look == Vector2.ZERO:
 			look = f.dest_face
+		if f.engaged and not f.is_cav():
+			look = _facing_foe(f)
 		if look != Vector2.ZERO and not (f.engaged and f.order == "hold"):
 			_turn(f, look, dt)
 	if f.is_cav() and f.engaged and not charge and f.order != "move":
@@ -163,6 +178,8 @@ func _move(f, dt: float) -> void:
 				look2 = rg[1]
 		else:
 			b.flank = 0.0
+			if f.engaged and not walking and not f.breaking and f.blocks.size() > 1 and b.is_shooter() and b.ammo > 0 and not b.contact and f.fire:
+				look2 = _wheel(b)
 			# ряд стрільців розвертається до цілі: у формації трохи, окремий загін — повністю
 			if b.aim != Vector2.ZERO:
 				if walking or t - b.last_fire > 14.0 and t - b.target_t > 1.5:
@@ -191,6 +208,9 @@ func _move(f, dt: float) -> void:
 			rg2 = 5.0 * clampf(f.moved / 2.5, 0.0, 1.0) if f.run else 1.2
 		elif f.run and f.moved > 0.3:
 			rg2 = 1.3
+		# у сутичці рівних рядів не буває: лава розсипається, мечники й стрільці стоять врозбрід
+		if f.engaged:
+			rg2 = maxf(rg2, 3.0 if f.is_cav() else (0.8 if b.contact else 0.25))
 		b.rag = move_toward(b.rag, rg2 if b.role != "pike" else rg2 * 0.6, dt * 2.5)
 		if b.role == "pike":
 			var want := 0.0
@@ -218,6 +238,39 @@ func _fire_stop(f, d: float) -> float:
 	var see: bool = _clear(b, tg)
 	f.in_place = gap < _range(b) * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0
 	return INF if f.in_place else d - 1.0
+
+
+## Рукав біля сутички завертає плечем до ворога, щоб бити йому у бік, а не дивитись повз нього.
+func _wheel(b) -> Vector2:
+	var best = null
+	var bd := _range(b)
+	for o in forms:
+		if o.side == b.f.side or not o.active() or b.c.distance_to(o.c) > bd + o.radius:
+			continue
+		for e in o.blocks:
+			var d: float = b.c.distance_to(e.c)
+			if e.n > 0 and d < bd:
+				bd = d
+				best = e
+	if best == null:
+		return b.f.face
+	return b.f.face.rotated(clampf(b.f.face.angle_to(best.c - b.c), -0.9, 0.9))
+
+
+## Куди дивитись зчепленому загону. Велика формація не крутиться: до ворога збоку повертаються самі бійці.
+## Малий загін, якщо спереду нікого, поволі стає лицем до того, хто напав.
+func _facing_foe(f) -> Vector2:
+	if f.blocks.size() > 1 or f.men() > 150:
+		return f.face
+	var v := Vector2.ZERO
+	for ct in contacts:
+		var mine = ct[0] if ct[0].f == f else (ct[1] if ct[1].f == f else null)
+		if mine == null or mine.react != "":
+			continue
+		if mine.front_contact:
+			return f.face
+		v += ((ct[1] if mine == ct[0] else ct[0]).c - f.c).normalized()
+	return v.normalized() if v.length() > 0.2 else f.face
 
 
 ## Чи пора спинитись: основа вже зчепилась. Якщо ворога торкнулись лише рукави, піки йдуть далі.
@@ -331,6 +384,7 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 		return
 	f.order = "move"
 	f.evading = false
+	f.auto_home = []
 	f.dest = to.clamp(Vector2(-285, -285), Vector2(285, 285))
 	f.dest_face = look
 	f.target = null
@@ -345,6 +399,7 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 		return
 	f.order = "attack"
 	f.in_place = false
+	f.auto_home = []
 	f.path = []
 	f.want_range = 0.85
 	f.target = foe
@@ -365,6 +420,7 @@ func order_halt(f) -> void:
 	if f.active():
 		f.order = "idle"
 		f.path = []
+		f.auto_home = []
 		f.evading = false
 		f.dest = f.c
 		f.dest_face = Vector2.ZERO
@@ -376,6 +432,7 @@ func order_halt(f) -> void:
 func order_hold(f) -> void:
 	if f.active():
 		f.order = "hold"
+		f.auto_home = []
 		f.path = []
 		f.evading = false
 		f.dest = f.c
@@ -387,14 +444,28 @@ func order_hold(f) -> void:
 
 ## Змінити глибину строю: w — ширина відносно звичайної.
 func order_wide(f, w: float) -> void:
+	if f.engaged:
+		refuse(f, "у сутичці глибину строю не міняють")
+		return
 	f.keep_wide = 0.0
 	if f.active():
 		f.set_wide(w)
 
 
 func order_mode(f, m: String) -> void:
-	if f.active() and f.mode != m:
-		f.set_mode(m)
+	if not f.active() or f.mode == m:
+		return
+	if f.engaged and f.def["modes"][m].get("closed", false):
+		refuse(f, "у сутичці так не перешикуватись")
+		return
+	f.set_mode(m, f.engaged)
+
+
+## Наказ, якого зчеплений загін виконати не може: сказати про це, але не щомиті.
+func refuse(f, why: String) -> void:
+	if t - f.refused_t > 2.0:
+		f.refused_t = t
+		say(f.side, "%s: %s" % [f.name, why])
 
 
 # ---------- Кінець ----------

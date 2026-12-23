@@ -47,6 +47,12 @@ func _draw() -> void:
 			draw_rect(Rect2(c - Vector2(4, 5), Vector2(8, 10)), ink)
 			for s in [-1.0, 1.0]:
 				_arrow(c + Vector2(6 * s, 4), c + Vector2(12 * s, -7), ink)
+		"auto":       # голова з власною думкою
+			draw_circle(c + Vector2(-3, 1), 7.0, ink)
+			draw_rect(Rect2(c + Vector2(-6, 6), Vector2(7, 5)), ink)
+			for a in [-1.2, -0.6, 0.0]:
+				var d := Vector2.from_angle(a)
+				draw_line(c + Vector2(-2, -1) + d * 9.5, c + Vector2(-2, -1) + d * 14.0, Style.GREEN if not disabled else ink, 2.0, true)
 		"split":      # частини розходяться
 			for s in [-1.0, 1.0]:
 				draw_rect(Rect2(c + Vector2(11 * s - 3, -10), Vector2(6, 9)), ink)

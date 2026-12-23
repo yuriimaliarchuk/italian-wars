@@ -162,7 +162,8 @@ func _fight(dt: float) -> void:
 ## Чим закінчиться удар у бік: фланг лякає й розхитує всю формацію.
 func _strike(att, vict, _sa: String, sv: String, _dt: float) -> void:
 	if sv == "flank" and vict.role == "pike":
-		vict.f.flanked = maxf(vict.f.flanked, 0.35 if att.is_shooter() else 1.0)
+		# скільки їх збоку, стільки й страху: жменька алебардників великого квадрата не зламає
+		vict.f.flanked = maxf(vict.f.flanked, clampf(float(att.n) / maxf(1.0, vict.n) * 1.5, 0.15, 0.35 if att.is_shooter() else 1.0))
 	elif sv == "rear":
 		vict.f.flanked = 1.0
 
@@ -208,11 +209,15 @@ func _push(a, b, ax: Vector2, pen: float, sa: String, sb: String, dt: float) -> 
 	else:
 		var weak = b if net > 0.0 else a
 		weak.shake = minf(0.9, weak.shake + absf(net) * 0.15 * dt)
-	var mv := ax * net * float(B["PUSH_SPEED"]) * dt
-	if net > 0.0 or a.f.order != "hold":
-		b.f.c += mv if net > 0.0 or b.f.order != "hold" else mv * 0.3
-	if net < 0.0 or a.f.order != "hold":
-		a.f.c += mv
+	# Лінія стоїть. Задкує лише той, чий стрій уже зламано, і повільно; хто тримає місце — не задкує взагалі.
+	var back = b if net > 0.0 else a
+	var give := clampf((float(B["GIVE_ORDER"]) - back.order) / float(B["GIVE_ORDER"]), 0.0, 1.0)
+	if give > 0.0 and back.f.order != "hold":
+		var mv: Vector2 = ax * signf(net) * give * float(B["PUSH_SPEED"]) * dt
+		back.f.c += mv
+		var on = a if back == b else b
+		if on.f.order != "hold":
+			on.f.c += mv            # переможець іде слідом; хто тримає місце — лишається
 	_separate(a, b, ax, pen)
 
 
@@ -221,10 +226,11 @@ func _separate(a, b, ax: Vector2, pen: float) -> void:
 	var gap: float = 1.1 * minf(a.order, b.order) if a.role == "pike" and b.role == "pike" else 0.2
 	var over := pen - 2.4 + gap
 	if over > 0.0:
-		var ma: float = a.f.men()
-		var mb: float = b.f.men()
-		var k := mb / maxf(1.0, ma + mb)
-		var s := minf(over, 0.35)
+		# місце звільняє той, хто вліз: оборонець стоїть, де стояв
+		var ga: bool = a.f.order in ["attack", "move"]
+		var gb: bool = b.f.order in ["attack", "move"]
+		var k := 0.5 if ga == gb or a.role == "cav" or b.role == "cav" else (1.0 if ga else 0.0)
+		var s := minf(over, 0.02 if a.f.breaking or b.f.breaking else 0.35)     # хто відривається, того не виштовхує
 		a.f.c -= ax * s * k
 		b.f.c += ax * s * (1.0 - k)
 

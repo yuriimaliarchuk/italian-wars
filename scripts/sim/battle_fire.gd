@@ -93,12 +93,15 @@ const FIRE_ARC := 0.643        # косинус 50°: далі вбік боєц
 func can_hit(b, p: Vector2, e, rng: float) -> bool:
 	var d: Vector2 = p - e.c
 	var rt := Vector2(-e.face.y, e.face.x)
-	var q: Vector2 = e.c + rt * clampf(d.dot(rt), -e.hw, e.hw) + e.face * clampf(d.dot(e.face), -e.hd, e.hd)
-	var v := q - p
-	var l := v.length()
-	if l > rng or l < float(B["MIN_RANGE"]) or v.dot(b.face) < l * FIRE_ARC:
-		return false
-	return _clear_line(b, p, q)
+	var x := clampf(d.dot(rt), -e.hw, e.hw)
+	var y := clampf(d.dot(e.face), -e.hd, e.hd)
+	# найближчий край строю, далі середина й дальші кути: з флангу дістати можна не лише найближчого
+	for q: Vector2 in [e.c + rt * x + e.face * y, e.c, e.c + rt * x - e.face * e.hd * 0.8, e.c + rt * x + e.face * e.hd * 0.8]:
+		var v := q - p
+		var l := v.length()
+		if l <= rng and l >= float(B["MIN_RANGE"]) and v.dot(b.face) >= l * FIRE_ARC and _clear_line(b, p, q):
+			return true
+	return false
 
 
 ## Хто з бійців from…to-1 може стріляти: {частина ворога: [номери]}. Спершу по цілі загону, інакше — по кому дістає.
@@ -128,7 +131,7 @@ func _clear_line(b, a: Vector2, z: Vector2) -> bool:
 		if o.side != b.f.side or not o.active() or a.distance_squared_to(o.c) > (sqrt(l2) + o.radius) * (sqrt(l2) + o.radius):
 			continue
 		for x in o.blocks:
-			if x != b and x.n > 0 and blocks_line(x, a, z):
+			if x != b and x.n > 0 and blocks_line(x, a, z, 1.06 if b.role in ["shot", "musket"] else 0.85):
 				return false
 	return true
 
@@ -151,10 +154,13 @@ func _shoot(b, dt: float) -> void:
 	if b.contact and b.role in ["shot", "musket"]:
 		b.fire_t = maxf(b.fire_t, 2.0)     # ворог уже тут: не до ґнота
 		return
-	if b.react != "":
-		b.fire_t = maxf(b.fire_t, 1.5)    # меч у руці або біжить ховатись
+	if b.react != "" and not (b.react == "shelter" and b.drift.length() < 0.5):
+		b.fire_t = maxf(b.fire_t, 0.6)    # меч у руці або ще біжить в укриття
 		return
 	var how: String = f.md()["fire"]
+	# у шикуванні «без вогню» стрільці однаково б'ють, якщо видно ворога: чи не заступають свої, вирішує can_hit
+	if how == "hold" and b.role in ["shot", "musket"]:
+		how = "roll"
 	if not f.fire or how == "hold":
 		b.fire_t = 0.3
 		return
@@ -282,6 +288,14 @@ func _bullets(b, tg, who: Array, fear: float) -> void:
 		if randf() < float(B["MISFIRE"]):
 			continue
 		var m: int = _pick(tg, b.pos[i])
+		if not b.pistol:
+			# цілиться лише в того, до кого лінія чиста від своїх
+			var tries := 0
+			while tries < 5 and not ((tg.pos[m] - b.pos[i]).normalized().dot(b.face) > FIRE_ARC - 0.1 and _clear_line(b, b.pos[i], tg.pos[m])):
+				m = _pick(tg, b.pos[i])
+				tries += 1
+			if tries == 5:
+				continue
 		var at: Vector2 = tg.pos[m] + tg.drift * (b.pos[i].distance_to(tg.pos[m]) / v0)
 		_aim(s, b, b.pos[i], up0, at, 1.0, v0, wob, 0.02, pw, 3 if fear > 1.5 else 0)
 	nat.fire(s)

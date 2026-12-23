@@ -59,7 +59,9 @@ func nearest_foe(f, skip_guns := true):
 func _ai_mode(f, m: String, wait := 7.0) -> void:
 	if f.mode == m or not f.has_mode(m) or f.ai_mode_t > 0.0:
 		return
-	f.set_mode(m)
+	if f.engaged and f.def["modes"][m].get("closed", false):
+		return
+	f.set_mode(m, f.engaged)
 	f.ai_mode_t = wait
 
 

@@ -37,6 +37,7 @@ func _ready() -> void:
 	%Hold.pressed.connect(func(): _each(func(f): view.sim.order_hold(f)))
 	%Charge.pressed.connect(func(): view.order_charge())
 	%Run.pressed.connect(func(): view.toggle_run())
+	%Auto.pressed.connect(func(): view.toggle_auto())
 	%Free.pressed.connect(func(): view.toggle_free())
 	%Skirm.pressed.connect(func(): view.toggle_skirmish())
 	%Deeper.pressed.connect(func(): view.reshape(-1))
@@ -149,6 +150,8 @@ func refresh() -> void:
 	%Skirm.disabled = not f.blocks.any(func(b): return b.role in ["shot", "musket"])
 	%Run.off = not f.hurry
 	%Run.tooltip_text = "Біг: %s  [R]\nБігом швидше, але загін втомлюється, а піки розладнуються." % ("так" if f.hurry else "ні")
+	%Auto.off = not f.auto
+	%Auto.tooltip_text = "Самостійність: %s  [U]\nТак — загін сам відповідає на загрозу: від кінноти стає їжаком, перед піхотою прибирає стрільців на крила,\nповертається до ворога в зоні, окремі мечники й алебарди помагають сусідам. Минеться — вертає твоє шикування.\nТвій наказ завжди важливіший." % ("так" if f.auto else "ні")
 	%Free.off = not f.free
 	%Free.tooltip_text = "Ініціатива: %s  [I]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну на поміч." % ("так" if f.free else "ні")
 	%Free.disabled = f.blocks.size() < 2
@@ -156,7 +159,7 @@ func refresh() -> void:
 	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
 	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
 	%Charge.disabled = f.is_guns()
-	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run]:
+	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto]:
 		b.queue_redraw()
 
 

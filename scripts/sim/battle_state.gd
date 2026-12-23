@@ -222,7 +222,7 @@ func side_hit(v, a) -> String:
 
 
 ## Чи перекриває відрізок a→b прямокутник частини (трохи зменшений).
-func blocks_line(bl, a: Vector2, b: Vector2) -> bool:
+func blocks_line(bl, a: Vector2, b: Vector2, wide := 0.85) -> bool:
 	var fw: Vector2 = bl.face
 	var rt := Vector2(-fw.y, fw.x)
 	var la := Vector2((a - bl.c).dot(rt), (a - bl.c).dot(fw))
@@ -231,7 +231,7 @@ func blocks_line(bl, a: Vector2, b: Vector2) -> bool:
 	var t0 := 0.0
 	var t1 := 1.0
 	for i in 2:
-		var h: float = (bl.hw if i == 0 else bl.hd) * 0.85
+		var h: float = (bl.hw if i == 0 else bl.hd) * wide
 		if absf(d[i]) < 0.0001:
 			if absf(la[i]) > h:
 				return false

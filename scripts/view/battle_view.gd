@@ -105,6 +105,9 @@ func commit() -> void:
 				selected.append(f)
 			continue
 		for b in by[f]:
+			if b.contact:
+				sim.refuse(f, "ця частина зв'язана боєм")
+				continue
 			selected.append(sim.split_part(b))
 	changed.emit()
 
@@ -143,6 +146,9 @@ func do_split() -> void:
 				# ядро з корогвою лишається формацією, решта розходиться
 				out2.append(f)
 				for b in f.blocks.slice(1):
+					if b.contact:
+						sim.refuse(f, "зв'язані боєм частини лишаються")
+						continue
 					out2.append(sim.split_part(b))
 			selected = []
 			for g in out2:
@@ -722,6 +728,8 @@ func _key(ev: InputEventKey) -> void:
 		toggle_group()
 	elif kc == KEY_I:
 		toggle_free()
+	elif kc == KEY_U:
+		toggle_auto()
 	elif kc == KEY_T:
 		toggle_skirmish()
 	elif kc == KEY_Y:
@@ -755,6 +763,15 @@ func toggle_skirmish() -> void:
 	var on: bool = not selected.all(func(f): return f.skirmish)
 	for f in selected:
 		f.skirmish = on
+	changed.emit()
+
+
+## Самостійність: загін сам відповідає на загрозу.
+func toggle_auto() -> void:
+	commit()
+	var on: bool = not selected.all(func(f): return f.auto)
+	for f in selected:
+		f.auto = on
 	changed.emit()
 
 
