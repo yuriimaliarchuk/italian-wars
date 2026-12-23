@@ -62,10 +62,24 @@ func _ready():
 			B.append_array(man(x, 1.4, PI / 2 - 0.9, 4.01 + i * 0.13, 0, 0.5))
 		mk(3, "halberd", A); mk(0, "pike", B, "soldier", Color("#33489a"))
 		cam.position = Vector3(0, 4.5, 13); cam.look_at(Vector3(0, 0.7, 0.0)); cam.fov = 45
+	elif what == "new":
+		# рядки: прикладом (алебарда), вартові, пікінер напереваги, стрілець з аркебузою в руках
+		for i in 8:
+			var x: float = (i - 3.5) * 2.0
+			A.append_array(man(x, -4.5, 0.7, 3.01 + i * 0.13, 3, 0.4))
+			A.append_array(gait(x, -2.0, 1.2, 0.0, 0.0, 0.0)); A[-1] = 0.3 + i * 0.09; A[-6] = 0.0; A[-14] = 0.0
+			B.append_array(gait(x, 0.6, 0.6, 1.0, 0.06, i * 0.7854))
+		mk(3, "halberd", A); mk(0, "pike", B, "soldier", Color("#33489a"))
+		var C := PackedFloat32Array()
+		for i in 8:
+			var gg: PackedFloat32Array = gait((i - 3.5) * 2.0, 3.4, 0.9, 1.0 if i < 5 else 0.0, 0.07 if i < 5 else 0.0, i * 1.25, 1.0)
+			gg[2] = 1.0; gg[10] = 1.0; C.append_array(gg)
+		mk(1, "shot", C)
+		cam.position = Vector3(0, 6.5, 13); cam.look_at(Vector3(0, 0.5, 0.0)); cam.fov = 48
 	elif what == "fall":
 		for way in 5:
 			for i in 8:
-				A.append_array(fal((i - 3.5) * 2.3, (way - 2) * 3.0, 100.0 - i * 0.28, way, 0.1 + way * 0.17, 1.0))
+				A.append_array(fal((i - 3.5) * 2.3, (way - 2) * 3.0, 100.0 - i * 0.28, way, [0.05, 0.1, 0.3, 0.02, 0.17][way], 1.0))
 		mk(2, "sword", A, "fallen", Color.WHITE, 100.0)
 		cam.position = Vector3(0, 10, 17); cam.look_at(Vector3(0, 0.3, 0.6))
 	else:

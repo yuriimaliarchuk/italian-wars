@@ -85,8 +85,8 @@ void vertex() {
 	Pose q = bone_pose(id, kind, cd, gt, up ? now : 0.0, speed, 0.0, 0.0, limp, 0.0, 0.0, kn, clutch);
 	// записані смерті: чотири різні, після останнього кадру так і лишається
 	if (mocap && kind < 5 && !up && fly < 0.5) {
-		float pk = fract(s * 37.0); vec4 c = pk < 0.27 ? D1 : (pk < 0.52 ? D2 : (pk < 0.76 ? D3 : D4));
-		float v = since * (pk >= 0.27 && pk < 0.52 ? 0.42 : 0.52); if (way == 4) { c = D4; v = 0.33 + since * 0.45; }
+		float pk = fract(s * 37.0); vec4 c = pk < 0.27 ? D1 : (pk < 0.52 ? D2 : (pk < 0.68 ? D3 : (pk < 0.80 ? D4 : D5)));
+		float v = since * (pk >= 0.27 && pk < 0.52 ? 0.42 : (pk >= 0.80 ? 0.38 : 0.52)); if (way == 4) { c = D4; v = 0.33 + since * 0.45; }
 		if (id < 12) q = key_pose(mixk(clip_at(kind == 3 ? H_IDLE : S_REST, id, s), clip_at(c, id, v), smoothstep(0.0, 0.16, since)), id);
 		lay = mat3(1.0); mv = vec3(0.0, 0.06, 0.0);
 	}

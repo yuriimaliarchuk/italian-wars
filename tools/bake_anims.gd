@@ -145,6 +145,8 @@ func _clip(path: String, q: Dictionary, rows: Array) -> float:
 		var hip := _pt("Hips") * k
 		var drift := h0.lerp(h1, u) if not keep else h0
 		hip -= Vector3(drift.x, 0.0, drift.z)
+		var lunge := float(q.get("lunge", 1.0))
+		hip = Vector3(hip.x * lunge, hip.y, hip.z * lunge)
 		var pel := _dl("Hips")
 		# тулуб: від стегон до шиї, розворот — за плечима
 		var y := (_pt("Neck") - _pt("Hips")).normalized()
@@ -187,11 +189,16 @@ func _clip(path: String, q: Dictionary, rows: Array) -> float:
 		var wd: Vector3 = _dl("RightHand") * Vector3(0, 0, 1)
 		if q.get("weapon", "") == "gun":
 			wd = (_pt("LeftHand") - _pt("RightHand")).normalized()
+		elif q.get("weapon", "") == "up":
+			wd = Vector3(-0.06, 1.0, 0.10)
 		elif q.get("weapon", "") == "two":
 			var two := (_pt("RightHand") - _pt("LeftHand"))
 			if two.length() * k < 0.45:
 				wd = (two.normalized() * 1.5 + wd).normalized()
 		wd = wd.normalized()
+		# полеглий: клинок лягає на землю, а не крізь неї
+		if keep and hand["Right"].y + wd.y * 0.95 < 0.04:
+			wd = Vector3(wd.x, 0.0, wd.z).normalized() * sqrt(1.0 - pow(minf(0.9, absf((0.04 - hand["Right"].y) / 0.95)), 2.0)) + Vector3.UP * clampf((0.04 - hand["Right"].y) / 0.95, -0.9, 0.9)
 		joints.append([along(wd, Vector3.UP if absf(wd.y) < 0.75 else Vector3(0, 0, 1)), hand["Right"]])
 		# щит на передпліччі, лицем від нього
 		var out: Vector3 = (_dl("LeftForeArm") * Vector3(0, 1, 0)).normalized()

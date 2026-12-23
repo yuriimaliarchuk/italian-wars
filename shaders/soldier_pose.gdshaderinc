@@ -296,6 +296,8 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 	// піка опущена: тулуб і ноги — із запису, руки самі дотягуються до древка
 	float st = mocap && kind == 0 ? pike_down(cd) * (1.0 - mv) * (1.0 - pike_brace(cd)) * alive * (1.0 - kn) : 0.0, sf = floor(cd.y + 0.004) == 4.0 ? fract(cd.y + 0.004) : 0.0;
 	if (st > 0.0 && id != 10 && id != 11) torso = mixp(torso, stab_pose(0, sf), st);
+	float cr = mocap && kind == 0 ? pike_down(cd) * mv * (1.0 - smoothstep(2.4, 3.6, speed)) * alive * (1.0 - kn) : 0.0, cph = (gt.x + s * 0.5) / (gt.z < -0.4 ? -6.2832 : 6.2832);
+	if (cr > 0.0 && id != 10 && id != 11) torso = mixp(torso, key_pose(clip_at(CROUCH, 0, cph), 0), cr);
 	if (id == 0) return torso;
 	if (id == 1 && st > 0.99) return stab_pose(1, sf);
 	if (id == 1) return mul(torso, about(ry(look * 1.15 + (s - 0.5) * 0.5 * (1.0 - stance) + sin(now * 0.4 + s * 60.0) * 0.25 * (1.0 - stance) * (1.0 - mv)) * rx(-lean * 0.8 + aim * rk * 0.12 * (kind == 1 ? 1.0 : 0.0)), vec3(0.0, 1.55, 0.0), vec3(0.0)));
@@ -339,7 +341,7 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 	bool two = kind == 3;
 	float s = cd.w, mv = clamp(speed, 0.0, 1.0), run = smoothstep(4.4, 7.0, speed), ph = (gt.x + s * 0.5) / (gt.z < -0.4 ? -6.2832 : 6.2832), tm = now * (0.24 + s * 0.05) + s * 7.0;
 	Key k;
-	if (mv < 1.0) { k = clip_at(two ? H_IDLE : S_IDLE, id, tm); if (!two) k = mixk(k, clip_at(S_REST, id, tm * 1.4), gt.y); }
+	if (mv < 1.0) { k = clip_at(two ? H_IDLE : S_IDLE, id, tm); if (!two) k = mixk(k, clip_at(S_REST, id, tm * 1.4), gt.y); else if (s > 0.5) k = mixk(clip_at(H_IDLE2, id, tm * 0.8), k, gt.y); }      // поки спокійно, кожен другий спирається на алебарду
 	if (mv > 0.0) {
 		Key w = clip_at(two ? H_WALK : S_WALK, id, ph);
 		if (run > 0.0) w = mixk(w, clip_at(two ? H_RUN : S_RUN, id, ph), run);
@@ -347,11 +349,11 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 	}
 	float a = floor(cd.y + 0.004), f = cd.y - a; int how = how_of(mo); float pick = fract(s * 47.0);
 	if (a == 3.0) {
-		vec4 c = two ? (how == 2 ? STAB : (how == 0 ? H_A2 : H_A1)) : (how == 1 ? S_A1 : (how == 3 ? S_A2 : (how == 2 ? S_A5 : S_A4)));
+		vec4 c = two ? (how == 2 ? STAB : (how == 0 ? H_A2 : (how == 3 ? BUTT : H_A1))) : (how == 1 ? S_A1 : (how == 3 ? S_A2 : (how == 2 ? S_A5 : S_A4)));
 		float u = f < 0.58 ? f / 0.58 * c.z : c.z + (f - 0.58) / 0.42 * (1.0 - c.z);
 		k = mixk(k, clip_at(c, id, u), smoothstep(0.0, 0.16, f) * (1.0 - smoothstep(0.84, 0.98, f)));
 	} else if (a == 5.0) k = mixk(k, clip_at(two ? H_HIT1 : S_HIT1, id, f), smoothstep(0.0, 0.14, f) * (1.0 - smoothstep(0.70, 0.98, f)));
-	else if (a == 6.0) k = mixk(k, clip_at(two ? (pick < 0.5 ? H_HIT2 : H_HIT3) : (pick < 0.5 ? S_HIT2 : S_HIT3), id, f), smoothstep(0.0, 0.10, f) * (1.0 - smoothstep(0.72, 0.98, f)));
+	else if (a == 6.0) k = mixk(k, clip_at(two ? (pick < 0.5 ? H_HIT2 : H_HIT3) : (mv > 0.6 ? HIT_WALK : (pick < 0.5 ? S_HIT2 : S_HIT3)), id, f), smoothstep(0.0, 0.10, f) * (1.0 - smoothstep(0.72, 0.98, f)));
 	else if (a == 7.0) k = mixk(k, clip_at(D1, id, mix(0.56, 0.80, smoothstep(0.0, 0.20, f))), smoothstep(0.0, 0.07, f) * (1.0 - smoothstep(0.60, 0.98, f)));      // збили з ніг: упав навзнак, тоді встає
 	else if (a == 11.0) k = mixk(k, clip_at(D2, id, 0.50 + 0.06 * sin(now * 1.7 + s * 9.0)), kneel_of(cd));
 	return key_pose(k, id);
@@ -366,7 +368,15 @@ Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float 
 	if (mv > 0.0 && id >= 2 && id <= 5) {
 		float ph = (gt.x + cd.w * 0.5) / (gt.z < -0.4 ? -6.2832 : 6.2832), run = smoothstep(4.4, 7.0, speed);
 		Key w = clip_at(G_WALK, id, ph); if (run > 0.0) w = mixk(w, clip_at(G_RUN, id, ph), run);
+		if (kind == 0) { float cr = pike_down(cd) * (1.0 - smoothstep(2.4, 3.6, speed)); if (cr > 0.0) w = mixk(w, clip_at(CROUCH, id, ph), cr); }
 		p = mixp(p, key_pose(w, id), mv);
+	}
+	if (kind == 1 && cd.y < 2.9) {
+		// ворог близько: аркебуза вже не на плечі, а в руках
+		float al = max(gt.y, aim), run = smoothstep(4.4, 7.0, speed);
+		if (al * mv > 0.0) p = mixp(p, key_pose(clip_at(G_WALK2, id, (gt.x + cd.w * 0.5) / (gt.z < -0.4 ? -6.2832 : 6.2832)), id), al * mv * (1.0 - run));
+		float st = gt.y * (1.0 - aim) * (1.0 - mv);
+		if (st > 0.0) p = mixp(p, key_pose(clip_at(G_IDLE, id, now * 0.25 + cd.w * 5.0), id), st);
 	}
 	if (kind == 1) {
 		float k = aim * clamp(1.0 - cd.z, 0.0, 1.0) * (1.0 - mv) * step(cd.y, 2.9), age = now - shot_t - fract(cd.w * 91.0) * 0.2;
