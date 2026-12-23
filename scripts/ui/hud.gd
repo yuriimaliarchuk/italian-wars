@@ -13,6 +13,7 @@ var view
 var _cards: Array = []
 var _seen_log := 0
 var _lines: Array = []
+var _bar_self := false           # повзунок рухаємо самі, а не гравець
 
 @onready var info: Label = %Info
 @onready var log_box: RichTextLabel = %Log
@@ -46,6 +47,14 @@ func _ready() -> void:
 	%Wider.pressed.connect(func(): view.reshape(1))
 	%Split.pressed.connect(func(): view.do_split())
 	%Fire.pressed.connect(func(): view.toggle_fire())
+	%Merge.pressed.connect(func(): view.do_merge())
+	%ResReplay.pressed.connect(func():
+		result.hide()
+		view.start_replay())
+	%RExit.pressed.connect(func(): view.stop_replay())
+	%RBar.value_changed.connect(func(v: float):
+		if not _bar_self:
+			view.seek(int(v)))
 	%HelpBtn.pressed.connect(func(): %Help.visible = not %Help.visible)
 	%Help.hide()
 	%Start.pressed.connect(func(): view.begin(); refresh())
@@ -54,6 +63,7 @@ func _ready() -> void:
 func bind(v) -> void:
 	view = v
 	%Overlay.view = v
+	v.banner_at = %Overlay.banner_at
 	%Mini.view = v
 	%Power.view = v
 	%Mini.pings = []
@@ -162,6 +172,7 @@ func refresh() -> void:
 	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
 	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
 	%Charge.disabled = f.is_guns()
+	%Merge.disabled = view.merge_list().size() < 2
 	var set_up: bool = view.sim.deploying
 	%Work.visible = set_up and view.sim.spec.has("works%d" % view.player_side)
 	%Give.visible = not set_up
@@ -169,15 +180,23 @@ func refresh() -> void:
 	%Give.tooltip_text = "Поволі відступати  [J]\nКрок за кроком назад, лицем до ворога, не перестаючи битись. Натисни вдруге, щоб стати."
 	%Work.disabled = view.sim.work_kinds(f).is_empty()
 	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.works_left(view.player_side)]
-	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto, %Give, %Work]:
+	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
 		b.queue_redraw()
 
+
+func _log_line(l: Dictionary) -> void:
+	_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, l["text"]], "#ffffff" if l["side"] < 0 else "#c4eba2" if l["side"] == view.player_side else "#ffb8a4")
+
+
+var _replay_log := -1
 
 ## Погода й мета битви у верхньому рядку.
 func _field_note(s) -> String:
 	var out := ""
 	if s.rain > 0.3:
 		out += "   ·   дощ"
+	if s.night > 0.5:
+		out += "   ·   ніч"
 	if s.fog > 0.35:
 		out += "   ·   туман"
 	if not s.goal.is_empty():
@@ -199,11 +218,28 @@ func _process(_d: float) -> void:
 	info.text = "FPS %d   ·   бійців %d   ·   %d:%02d%s" % [Engine.get_frames_per_second(), s.forms.reduce(func(a, f): return a + f.men(), 0),
 		int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""] + _field_note(s)
 	%Deploy.visible = s.deploying
+	%Replay.visible = view.replaying
+	$Bottom.visible = not view.replaying
+	if view.replaying:
+		var last: int = view.rec.frames.size() * 2
+		_bar_self = true
+		%RBar.max_value = last
+		%RBar.value = view.r_tick
+		_bar_self = false
+		var a := int(_sec(view.r_tick * s.TICK))
+		var z := int(_sec(last * s.TICK))
+		%RTime.text = "%d:%02d / %d:%02d" % [a / 60, a % 60, z / 60, z % 60]
+		var n: int = view.rec.log_size(view.r_tick)
+		if n != _replay_log:
+			_replay_log = n
+			_lines = []
+			for i in range(maxi(0, n - 4), n):
+				_log_line(s.log[i])
 	%Pause.disabled = s.deploying
 	%Pause.text = "Далі" if view.paused else "Пауза"
 	for i in SPEEDS.size():
 		%Speeds.get_child(i).button_pressed = view.speed == SPEEDS[i]
-	while _seen_log < s.log.size():
+	while not view.replaying and _seen_log < s.log.size():
 		var l: Dictionary = s.log[_seen_log]
 		if l["text"] == "До бою!":
 			# опис і порада потрібні лише на розстановці
@@ -212,7 +248,7 @@ func _process(_d: float) -> void:
 			log_box.visible = false
 			_seen_log += 1
 			continue
-		_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, l["text"]], "#ffffff" if l["side"] < 0 else "#c4eba2" if l["side"] == view.player_side else "#ffb8a4")
+		_log_line(l)
 		_seen_log += 1
 	if panel.visible and (not view.selected.is_empty() or not view.parts.is_empty()):
 		var f = view.selected[0] if view.parts.is_empty() else view.parts[0].f
@@ -228,7 +264,7 @@ func _show_result() -> void:
 	var me: int = view.player_side
 	Snd.play("win" if s["winner"] == view.player_side else "lose")
 	%ResTitle.text = "Нічия" if s["winner"] < 0 else ("Перемога!" if s["winner"] == me else "Поразка")
-	var bb: String = {"goal": "[b]Утримано: %s.[/b]\n\n" % str(view.sim.goal.get("name", "")), "time": "[b]Сутеніє, війська розходяться.[/b]\n\n"}.get(s["why"], "")
+	var bb: String = {"goal": "[b]Утримано: %s.[/b]\n\n" % str(view.sim.goal.get("name", "")), "time": "[b]%s, війська розходяться.[/b]\n\n" % ("Глупа ніч" if view.sim.night > 0.5 else "Сутеніє")}.get(s["why"], "")
 	for side in [me, 1 - me]:
 		var d: Dictionary = s["sides"][side]
 		bb += "[b]%s[/b]: втрати %d із %d\n" % [view.sim.spec["sides"][side], d["down"], d["start"]]
@@ -250,4 +286,5 @@ func _show_result() -> void:
 	if s["winner"] != me:
 		bb += "\n[b]Чому так вийшло.[/b] " + view.sim.lesson(me)
 	%ResText.text = bb
+	%ResReplay.visible = view.can_replay()
 	result.show()

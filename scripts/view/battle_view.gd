@@ -1,4 +1,4 @@
-extends "res://scripts/view/battle_scene.gd"
+extends "res://scripts/view/battle_night.gd"
 ## Показ бою: крутить симуляцію, розбирає її події (залпи, ядра, вибухи) на картинку й звук, приймає накази мишею.
 
 signal changed          # змінився вибір
@@ -6,6 +6,7 @@ signal ended
 signal alert(p, side, kind)   # тривога на мінікарті
 
 const Battle := preload("res://scripts/sim/battle.gd")
+const Replay := preload("res://scripts/view/replay.gd")
 const DRAG := 12.0
 
 var speed := 1.0
@@ -23,6 +24,11 @@ var _acc := 0.0
 var _dbl := false
 var _rot := false
 var _said := false
+var banner_at := Callable()      # чий прапорець під курсором: ставить накладка (overlay.gd)
+var rec                          # запис бою (replay.gd)
+var replaying := false
+var r_tick := 0
+var _r_ev := 0                   # скільки подій повтору вже показано
 
 
 func start(key: String, side: int) -> void:
@@ -64,6 +70,7 @@ func _resettle() -> void:
 func begin() -> void:
 	if sim.deploying:
 		sim.begin()
+		rec = Replay.new(sim)
 		draw_works()
 		hide_zone()
 		Snd.play("horn")
@@ -175,7 +182,12 @@ func _process(delta: float) -> void:
 		var k := 0
 		while _acc >= sim.TICK and k < 8:
 			_acc -= sim.TICK
-			sim.tick()
+			if replaying:
+				_replay_step()
+			else:
+				sim.tick()
+				if rec != null and not sim.done:
+					rec.add()
 			k += 1
 			_consume()
 		if k == 8:
@@ -192,6 +204,7 @@ func _process(delta: float) -> void:
 		if not sim.deploying or not paused:
 			_adapt(delta)
 	_frame_weather()
+	_frame_night(clampf(_acc / sim.TICK, 0.0, 1.0))
 	_frame_goal(delta)
 	_frame_shots()
 	_frame_marks(delta)
@@ -208,6 +221,79 @@ func _process(delta: float) -> void:
 	if sim.done and not _said:
 		_said = true
 		get_tree().create_timer(3.0).timeout.connect(func(): ended.emit())
+
+
+# ---------- Повтор ----------
+
+func can_replay() -> bool:
+	return rec != null and rec.ok and rec.frames.size() > 10
+
+
+func start_replay() -> void:
+	if not can_replay():
+		return
+	selected = []
+	parts = []
+	marks = []
+	sim.contacts = []
+	replaying = true
+	paused = false
+	speed = 1.0
+	show_arcs([])
+	r_tick = 0
+	seek(1, true)
+	changed.emit()
+
+
+func stop_replay() -> void:
+	seek(rec.frames.size() * 2)
+	replaying = false
+	sim.done = true
+	changed.emit()
+	ended.emit()
+
+
+func _replay_clock(k: int) -> float:
+	return 10.0 + k * sim.TICK / float(sim.B["PACE"])
+
+
+func _replay_step() -> void:
+	var last: int = rec.frames.size() * 2
+	if r_tick >= last:
+		paused = true
+		_acc = 0.0
+		return
+	r_tick += 1
+	rec.show_tick(r_tick)
+	sim.events = []
+	while _r_ev < rec.events.size() and int(rec.events[_r_ev][0]) < r_tick:
+		sim.events.append(rec.events[_r_ev][1])
+		_r_ev += 1
+
+
+## Стрибнути на тик k. Назад — поле чисте, і полеглі лягають наново.
+func seek(k: int, fresh := false) -> void:
+	k = clampi(k, 1, rec.frames.size() * 2)
+	if k < r_tick or fresh:
+		_r_ev = 0
+		clear_fallen()
+	for i in PUFFS:
+		_puffs.set_instance_transform(i, Transform3D(Basis(Vector3(-999, 0, 0), Vector3.UP, Vector3.BACK), Vector3.ZERO))
+	while _r_ev < rec.events.size() and int(rec.events[_r_ev][0]) < k:
+		var e: Dictionary = rec.events[_r_ev][1]
+		clock = _replay_clock(int(rec.events[_r_ev][0]))
+		if e["k"] == "dead":
+			corpse(e["p"], e["role"], e["f"], e["v"], e["who"])
+		elif e["k"] == "prisoner":
+			kneel(e["p"], e["role"], e["f"], e["who"])
+		_r_ev += 1
+	r_tick = k
+	clock = _replay_clock(k)
+	_acc = 0.0
+	sim.events = []
+	rec.show_tick(k)
+	_at.clear()
+	_upload()
 
 
 # ---------- Події ----------
@@ -302,7 +388,7 @@ func _frame_shots() -> void:
 		_shot_node.custom_aabb = AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
 		add_child(_shot_node)
 	_shot_mesh.clear_surfaces()
-	var s: PackedFloat32Array = sim.nat.shots_buffer()
+	var s: PackedFloat32Array = sim.nat.shots_buffer() if not replaying else rec.shots(r_tick)
 	var used := 0
 	var lead: float = _acc - sim.TICK
 	if not s.is_empty():
@@ -350,6 +436,7 @@ func _fx_volley(e: Dictionary) -> void:
 	var dir: Vector2 = e["dir"]
 	var salvo: bool = e["salvo"]
 	Snd.play("salvo" if salvo else "shot", _gain(b.c))
+	night_flash(b.c + dir * (b.hd + 1.0), 1.6 if salvo else 0.8)
 	var fw: Vector2 = b.face
 	var rt := Vector2(-fw.y, fw.x)
 	var cnt := mini(int(e["count"]), 40)
@@ -370,6 +457,7 @@ func _fx_cannon(e: Dictionary) -> void:
 	var to: Vector2 = e["to"]
 	var dir := (to - p).normalized()
 	var k := 0.55 if e["light"] else 1.0
+	night_flash(p + dir * 3.0, 2.0 * k)
 	Snd.play("cannon", _gain(p) + (0.0 if k == 1.0 else -5.0), 1.0 if k == 1.0 else 1.4)
 	puff(to3(p + dir * 1.5, 1.6), 4.5 * k, 0.12, 1)
 	for i in int(9 * k) + 2:
@@ -564,7 +652,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			MOUSE_BUTTON_MIDDLE:
 				_rot = ev.pressed
 			MOUSE_BUTTON_LEFT:
-				if ev.pressed:
+				if replaying:
+					pass
+				elif ev.pressed:
 					box_from = ev.position
 					box_to = ev.position
 				elif box_from != Vector2.INF:
@@ -574,7 +664,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 						select(sim.side_forms(player_side).filter(func(f): return f.active() and f.blocks.any(func(b): return b.n > 0 and r.has_point(on_screen(b.c)))), add)
 					else:
 						var w0 := pick(ev.position)
-						var f = form_at(w0, player_side)
+						var f = banner_at.call(ev.position) if banner_at.is_valid() else null
+						if f == null or f.side != player_side:
+							f = form_at(w0, player_side)
 						if ev.alt_pressed and f != null:
 							select_part(part_at(w0, f), add)
 						elif f != null and ev.double_click:
@@ -583,7 +675,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 							pick_form(f, add)
 					box_from = Vector2.INF
 			MOUSE_BUTTON_RIGHT:
-				if ev.pressed:
+				if replaying:
+					pass
+				elif ev.pressed:
 					commit()
 					drag_from = ev.position
 					drag_to = ev.position
@@ -720,6 +814,8 @@ func _ctrl_key(kc: int) -> bool:
 
 func _key(ev: InputEventKey) -> void:
 	var kc := ev.physical_keycode if ev.physical_keycode != 0 else ev.keycode
+	if replaying and not (kc in [KEY_P, KEY_K, KEY_N, KEY_COMMA] or kc == KEY_T and (ev.ctrl_pressed or ev.meta_pressed)):
+		return
 	if ev.ctrl_pressed or ev.meta_pressed:
 		if not _ctrl_key(kc):
 			return
@@ -764,6 +860,15 @@ func _key(ev: InputEventKey) -> void:
 			var i: int = [KEY_Z, KEY_X, KEY_C, KEY_V].find(kc)
 			if i < ms.size():
 				sim.order_mode(f, ms[i])
+	elif kc == KEY_N:
+		Gfx.ink = not Gfx.ink
+		Gfx.save()
+		apply_style()
+	elif kc == KEY_COMMA:
+		Gfx.lines = (Gfx.lines + 1) % 3
+		Gfx.save()
+	elif kc == KEY_M:
+		do_merge()
 	elif kc == KEY_J:
 		give_ground()
 	elif kc == KEY_O:
@@ -855,6 +960,27 @@ func give_ground() -> void:
 	changed.emit()
 
 
+## M: злити поріділі загони того самого роду, що серед вибраних. Вибрано один — шукаємо йому пару поруч.
+func merge_list() -> Array:
+	if sim.deploying or selected.is_empty():
+		return []
+	if selected.size() > 1:
+		return selected
+	var f = selected[0]
+	return [f] + sim.side_forms(player_side).filter(func(g): return g != f and g.c.distance_to(f.c) < 120.0 and (sim.can_merge(f, g) or sim.can_merge(g, f)))
+
+
+func do_merge() -> void:
+	var l := merge_list()
+	if l.size() > 1 and selected.size() == 1:
+		l.sort_custom(func(a, b): return a == selected[0] or b != selected[0] and a.c.distance_to(selected[0].c) < b.c.distance_to(selected[0].c))
+		l = l.slice(0, 2)
+	if l.size() < 2 or sim.order_merge(l) == 0:
+		if not selected.is_empty():
+			sim.refuse(selected[0], "нема з ким злитись: треба поріділий загін того самого роду, вільний від бою")
+	changed.emit()
+
+
 ## O, лише на розстановці: кілки чи тури перед строєм.
 func put_work() -> void:
 	if not sim.deploying:
@@ -882,6 +1008,11 @@ func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 	if selected.is_empty():
 		return
 	var foe = form_at(w, 1 - player_side) if not sim.deploying else null
+	if foe == null and not sim.deploying and banner_at.is_valid():
+		var q = banner_at.call(get_viewport().get_mouse_position())
+		if q != null and q.side != player_side:
+			foe = q
+			w = q.c
 	if foe != null:
 		for f in selected:
 			# Alt — навпаки: стрільці йдуть у рукопашну, а формація з піками лише стріляє

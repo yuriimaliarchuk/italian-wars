@@ -283,6 +283,16 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 	mm.set_instance_custom_data(i, form_color(f).srgb_to_linear())
 
 
+## Повтор почався спочатку: поле знову чисте.
+func clear_fallen() -> void:
+	for d in _fallen:
+		d[2] = 0
+		(d[0] as MultiMesh).visible_instance_count = 0
+	_dead_i = 0
+	if _dead != null:
+		_dead.visible_instance_count = 0
+
+
 ## Ближчим загонам — докладніша сітка.
 func _lod(v: Dictionary, eye: Vector3) -> void:
 	var b = v["b"]
@@ -459,6 +469,9 @@ func _frame_units(alpha: float) -> void:
 			continue
 		var fl: Node3D = flags[f.id]
 		var pb = f.blocks[0]
+		if f.merged:
+			fl.visible = false
+			continue
 		if not f.active():
 			# корогва падає на землю
 			fl.rotation.x = move_toward(fl.rotation.x, 1.45, 0.03)

@@ -26,6 +26,11 @@
 - **Удар крізь ряди** (`_shock`, `men.cpp`): перші падають, другі задкують, треті підпирають їх плечима.
 - **Задум ШІ** (`battle_plan.gd`): резерв за лінією, підміна втомлених, удар у відкритий бік, армія йде рівною лінією, кіннота чекає на крилі, доки піхота зв'яже ворога.
 - **Рельєф** (`battles.json`): `hills` (пагорб; з `x2`, `y2` — гряда), `ravines` (яр: точки, ширина, глибина), `villages` (хати: x, y, кут, `church`). Угору йдуть повільніше й втомлюються, згори тиснуть сильніше й стріляють далі; яр і село ламають ряди пік, а хати затуляють від куль і очей.
+- **Гравюра** (N у бою або «Картинка» в меню): `engrave.gdshader` креслить контури з глибини й нормалей і кладе тіні штрихом, прив'язаним до світу; `paper.gdshader` — папір і прозорі фарби. MSAA в цьому стилі вимкнено: з ним рушій не віддає глибини.
+- **Прапорці й лінії** (`overlay.gd`): герб, рід військ, наказ, сила, дух; кома перемикає лінії цілей (свої, усі, жодних), клік по прапорцю вибирає загін чи вказує ціль.
+- **Злиття** (`battle_merge.gd`, M): поріділі загони того самого роду стають одним, ветерани — у перші ряди. Комп'ютер теж так робить.
+- **Ніч** (`battle_night.gd`; у `weather` четверте число — ніч 0…1): смолоскипи зі справжнім світлом, видно ближче (`SIGHT_NIGHT`), стріляють гірше (`NIGHT_SPREAD`).
+- **Повтор** (`replay.gd`): кожен другий тик стискається в кадр (≈8 МБ на хвилину бою), непарні відновлюються з наступного. Перегляд нічого не рахує наново. Бої понад 7000 людей не пишуться.
 - **Залп** розкладено на кілька тиків (`_fire_queue`): тріщить, як справжній, і не завмирає картинка.
 - **Хвиля наказу.** Перші ряди рушають одразу, задні — слідом (`march`). Місце вбитого займають не вмить, через полеглих переступають.
 - **Натиск і передих** (`battle_combat._breathe`): лінії рубаються `PRESS_*` секунд, розходяться на `LULL_*` і сходяться знову з кличем.
@@ -65,9 +70,9 @@
 
 ## Код
 
-Симуляція не знає про графіку, ланцюжок: `battle_state → battle_combat → battle_fire → battle_guns → battle_ai → battle_react → battle_skirmish → battle_men → battle_parts → battle_command → battle_phase → battle_auto → battle_field → battle_plan → battle` (`scripts/sim`).
+Симуляція не знає про графіку, ланцюжок: `battle_state → battle_combat → battle_fire → battle_guns → battle_ai → battle_react → battle_skirmish → battle_men → battle_parts → battle_command → battle_phase → battle_auto → battle_field → battle_plan → battle_merge → battle` (`scripts/sim`).
 `formation.gd` — формація, `block.gd` — її частина й рух бійців.
-Показ: `battle_world → battle_nature → battle_units → battle_camera → battle_ground → battle_village → battle_scene → battle_view` (`scripts/view`); бій розповідає йому про залпи й утрати через `events`.
+Показ: `battle_world → battle_nature → battle_units → battle_camera → battle_ground → battle_village → battle_scene → battle_night → battle_view` (`scripts/view`); бій розповідає йому про залпи й утрати через `events`.
 Рух 20 разів на секунду згладжують шейдери з `shaders/`.
 
 ## Перевірка

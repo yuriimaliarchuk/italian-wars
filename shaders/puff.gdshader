@@ -3,6 +3,7 @@ render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_tr
 // Клуб диму: народжується, росте, його зносить вітром, тане. Усе рахує відеокарта.
 uniform sampler2D tex : source_color, filter_linear_mipmap;
 uniform float now = 0.0;
+uniform float lit = 1.0;       // уночі дим не світиться сам
 uniform vec2 wind = vec2(1.1, 0.35);
 varying float a;
 varying vec3 col;
@@ -26,7 +27,7 @@ void vertex() {
 		a = u >= 0.0 && u < 1.0 ? pow(1.0 - u, 1.5) * 0.62 * smoothstep(0.0, 0.03, u) : 0.0;
 		if (cd.z > 2.5) col = vec3(0.24, 0.21, 0.19);
 		else if (cd.z > 1.5) { col = vec3(0.74, 0.64, 0.46); a *= 0.45; }
-		col *= 0.9 + cd.w * 0.1;
+		col *= (0.9 + cd.w * 0.1) * lit;
 	}
 	if (a <= 0.0) size = 0.0;
 	float an = cd.w * 6.28 + u * 0.4;

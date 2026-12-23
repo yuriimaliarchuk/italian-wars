@@ -36,5 +36,7 @@ public:
 	void fire(const godot::PackedFloat32Array &s);            // по 12 чисел на снаряд
 	godot::PackedFloat32Array fly_all(const godot::Array &blocks, float dt);  // влучання, по 9 чисел
 	godot::PackedFloat32Array shots_buffer() const;           // для малювання: де й куди летить
+	godot::PackedByteArray pack(const godot::Array &blocks);   // кадр повтору
+	void unpack(const godot::Array &blocks, const godot::PackedInt32Array &counts, const godot::PackedByteArray &data, bool half);
 	int shots_alive() const { return int(shots.size()); }
 };

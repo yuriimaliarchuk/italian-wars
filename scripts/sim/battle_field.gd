@@ -48,7 +48,7 @@ func _spot() -> void:
 
 ## З якої відстані помітять цей загін.
 func sight(o) -> float:
-	var r: float = lerpf(float(B["SIGHT"]), float(B["SIGHT_FOG"]), fog) * (1.0 - 0.3 * rain)
+	var r: float = lerpf(float(B["SIGHT"]), float(B["SIGHT_FOG"]), fog) * (1.0 - 0.3 * rain) * lerpf(1.0, float(B["SIGHT_NIGHT"]), night)
 	if in_forest(o.c):
 		var shot := -99.0
 		for b in o.blocks:
@@ -177,6 +177,10 @@ func _weather(dt: float) -> void:
 		var f0 := fog
 		rain = lerpf(float(a[1]), float(z[1]), k)
 		fog = lerpf(float(a[2]), float(z[2]), k)
+		var n0 := night
+		night = lerpf(_nt(a), _nt(z), k)
+		if n0 < 0.5 and night >= 0.5 and t > 1.0:
+			say(-1, "Стемніло: б'ються при смолоскипах")
 		if r0 < 0.3 and rain >= 0.3 and t > 1.0:
 			say(-1, "Пішов дощ: ґноти мокнуть, земля розкисає")
 		if f0 > 0.35 and fog <= 0.35:

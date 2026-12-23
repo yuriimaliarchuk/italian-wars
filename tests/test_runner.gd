@@ -112,6 +112,7 @@ func _rules() -> void:
 	_alive()
 	_bound(pike)
 	_scenes()
+	_newer()
 	var gal = duel({"type": "gendarmes", "x": 0, "y": 200}, {"type": "gendarmes", "x": 0, "y": 200}, 1.0)
 	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
 	for i in 100: gal.tick()
@@ -461,6 +462,81 @@ func _scenes() -> void:
 			w.events.clear()
 			for f in w.forms: seen[f.duty] = true
 	ok(seen.has("reserve") and seen.has("wing") and (seen.has("flank") or seen.has("relief")), "ШІ має задум: %s" % [seen.keys()])
+
+
+## Злиття загонів, ніч, повтор.
+func _newer() -> void:
+	var a := {"type": "colunela", "x": 0, "y": 0, "xp": 1}
+	var s = duel(a, {"type": "battaglia", "x": 200, "y": 250}, 0.5)
+	var f = s.forms[0]
+	var g = s.forms[1].get_script().new()
+	g.setup(77, 0, {"type": "colunela", "x": 45, "y": 0, "xp": 3}, Battle.FORMS["colunela"])
+	s.forms.append(g)
+	s.by_id[77] = g
+	s.number_men()
+	ok(not s.can_merge(f, g), "цілі загони не зливаються")
+	for q in [f, g]:
+		for b in q.blocks:
+			while b.n > b.n0 * 0.45: b.kill_at(randi() % int(b.n))
+	var vets := {}
+	for b in g.blocks:
+		for i in b.n: vets[b.uid[i]] = true
+	var total: int = f.men() + g.men()
+	ok(s.order_merge([f, g]) == 1, "два поріділі загони можна злити")
+	var i0 := 0
+	while f.merge_to != null or g.merge_to != null:
+		s.tick()
+		i0 += 1
+		if i0 > 800: break
+	var left = f if not f.merged else g
+	ok(f.merged != g.merged and left.men() == total, "злились без утрат: %d із %d" % [left.men(), total])
+	var front := 0
+	var pk = left.core()
+	for i in pk.cols: front += 1 if vets.has(pk.uid[i]) else 0
+	ok(front > pk.cols * 0.9, "ветерани в першому ряду: %d із %d" % [front, pk.cols])
+	for i in 300: s.tick()
+	ok(left.cohesion() > 0.9 and not s.done, "злитий загін стає до ладу (%.2f)" % left.cohesion())
+	# ніч
+	var n = Battle.new()
+	Battle.weather_pick = "night"
+	n.setup("push")
+	Battle.weather_pick = ""
+	var day = Battle.new()
+	day.setup("push")
+	ok(n.night > 0.9 and n.sight(n.forms[0]) < day.sight(day.forms[0]) * 0.6, "уночі видно ближче: %.0f м проти %.0f м" % [n.sight(n.forms[0]), day.sight(day.forms[0])])
+	# повтор
+	if day.nat != null:
+		var rec = load("res://scripts/view/replay.gd").new(day)
+		day.ai_sides = [true, true]
+		var keep: Array = []
+		var men := 0
+		for i in 1000:
+			day.tick()
+			rec.add()
+			day.events.clear()
+			if i == 599:
+				keep = rec.blocks.map(func(b): return _seen(b))
+				men = day.forms[0].men()
+		var end: Array = rec.blocks.map(func(b): return _seen(b))
+		rec.show_tick(600)
+		var far := 0.0
+		for q in rec.blocks.size():
+			var now := _seen(rec.blocks[q])
+			for i in keep[q].size(): far = maxf(far, keep[q][i].distance_to(now[i]))
+		ok(far < 0.03 and day.forms[0].men() == men, "повтор показує той самий бій (похибка %.3f м)" % far)
+		rec.show_tick(1000)
+		far = 0.0
+		for q in rec.blocks.size():
+			var now := _seen(rec.blocks[q])
+			for i in end[q].size(): far = maxf(far, end[q][i].distance_to(now[i]))
+		ok(far < 0.03, "перемотка вперед і назад сходиться (%.3f)" % far)
+
+
+## Де бійців бачить гравець.
+func _seen(b) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in b.n: out.append(Vector2(b.buf[i * 16 + 3], b.buf[i * 16 + 11]))
+	return out
 
 
 ## Поле бою: видимість, засідка, полководець, укриття, мета, повільний відступ, погода, полонені.

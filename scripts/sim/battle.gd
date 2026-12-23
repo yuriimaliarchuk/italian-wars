@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_plan.gd"
+extends "res://scripts/sim/battle_merge.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -44,6 +44,7 @@ func tick() -> void:
 	_blast()
 	_phase(TICK)
 	_shock_step(TICK)
+	_merging()
 	_men_step()
 	_hunt(TICK)
 	_smoke_step(TICK)
@@ -436,6 +437,7 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	if not f.active():
 		return
 	f.order = "move"
+	f.merge_to = null
 	f.evading = false
 	f.auto_home = []
 	f.dest = to.clamp(Vector2(-285, -285), Vector2(285, 285))
@@ -451,6 +453,7 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 	if not f.active() or foe == null or not foe.active():
 		return
 	f.order = "attack"
+	f.merge_to = null
 	f.in_place = false
 	f.auto_home = []
 	f.path = []
@@ -507,6 +510,7 @@ func _give(f, dt: float) -> void:
 func order_halt(f) -> void:
 	if f.active():
 		f.order = "idle"
+		f.merge_to = null
 		f.path = []
 		f.auto_home = []
 		f.evading = false
@@ -519,6 +523,7 @@ func order_halt(f) -> void:
 
 func order_hold(f) -> void:
 	if f.active():
+		f.merge_to = null
 		f.order = "hold"
 		f.auto_home = []
 		f.path = []

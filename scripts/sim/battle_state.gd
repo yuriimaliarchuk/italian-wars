@@ -35,14 +35,15 @@ var trees: Array = []           # {p, kind, s}: справжні стовбур�
 # поле бою (battle_field.gd)
 var rain := 0.0                 # 0…1
 var fog := 0.0
+var night := 0.0                 # 0 день … 1 ніч: б'ються при смолоскипах
 var mud := 0.0                  # розкисла земля
-var weather: Array = []         # [[мить, дощ, туман], …]
+var weather: Array = []         # [[мить, дощ, туман, ніч], …]
 var works: Array = []           # {kind: wall|hedge|stakes|gabions, a, b, side}
 var goal := {}                  # {x, y, r, name, owner, now, p, score, limit}
 var ransom := [0, 0]
 var why_end := ""
-static var weather_pick := ""   # меню: "" — як у битві, clear, rain, fog, change
-const WEATHERS := {"clear": [[0, 0, 0]], "rain": [[0, 0.9, 0.25]], "fog": [[0, 0, 1], [150, 0, 0.9], [230, 0, 0.15]], "change": [[0, 0, 0], [50, 0, 0.1], [75, 1, 0.3], [150, 0.9, 0.3], [190, 0, 0.1], [260, 0, 0]]}
+static var weather_pick := ""   # меню: "" — як у битві, clear, rain, fog, change, dusk, night
+const WEATHERS := {"clear": [[0, 0, 0]], "rain": [[0, 0.9, 0.25]], "fog": [[0, 0, 1], [150, 0, 0.9], [230, 0, 0.15]], "change": [[0, 0, 0], [50, 0, 0.1], [75, 1, 0.3], [150, 0.9, 0.3], [190, 0, 0.1], [260, 0, 0]], "dusk": [[0, 0, 0, 0.1], [70, 0, 0.05, 0.4], [150, 0, 0.1, 1]], "night": [[0, 0, 0.05, 1]]}
 
 static var use_native := true   # false — рахувати по-старому, на GDScript (для порівняння й запасний шлях)
 var nat = null                  # модуль native/: бійці й політ куль. null — модуль не завантажився
@@ -85,6 +86,7 @@ func setup(k: String) -> void:
 		rain = float(weather[0][1])
 		fog = float(weather[0][2])
 		mud = rain * 0.5
+		night = _nt(weather[0])
 	for w in spec.get("works", []):
 		works.append({"kind": w["kind"], "a": Vector2(w["ax"], w["ay"]), "b": Vector2(w["bx"], w["by"]), "side": -1})
 	if spec.has("goal"):
@@ -98,6 +100,10 @@ func setup(k: String) -> void:
 		nat = ClassDB.instantiate("BattleNative")
 		nat.seed(randi())
 		_give_field()
+
+
+static func _nt(w: Array) -> float:
+	return float(w[3]) if w.size() > 3 else 0.0
 
 
 ## Дерева гаїв: одні й ті самі для картинки й для куль.

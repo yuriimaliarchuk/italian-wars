@@ -324,6 +324,40 @@ func _move_man(a: int, b: int) -> void:
 	duel[b] = duel[a]
 
 
+## Прийняти k людей із частини o.
+func take(o, k: int) -> void:
+	for q in k:
+		var a: int = o.n - 1
+		pos[n] = o.pos[a]
+		prev[n] = o.prev[a]
+		seeds[n] = o.seeds[a]
+		vel[n] = o.vel[a]
+		cd[n] = o.cd[a]
+		hot[n] = 0
+		pk[n] = 0
+		pt[n] = 0.0
+		mo[n] = 0
+		rx[n] = 0
+		luck[n] = 1.0
+		st[n] = o.st[a]
+		pp[n] = o.pp[a]
+		uid[n] = o.uid[a]
+		duel[n] = -1
+		n += 1
+		o.n -= 1
+	rebuild()
+
+
+## Хто в списку — у перші ряди; решта за ними, не міняючи порядку.
+func lead(who: Dictionary) -> void:
+	var ord := PackedInt32Array()
+	for first: bool in [true, false]:
+		for i in n:
+			if who.has(uid[i]) == first:
+				ord.append(i)
+	_permute(ord)
+
+
 ## Переставити людей: на місце k стає той, хто був ord[k].
 func _permute(ord: PackedInt32Array) -> void:
 	var p := pos.duplicate()

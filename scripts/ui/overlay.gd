@@ -1,12 +1,25 @@
 extends Control
-## Накладка на полі: значки над корогвами, накази, рамка вибору, підпис ворожої частини під курсором.
+## Накладка на полі: прапорці над загонами, хто куди йде й кого б'є, рамка вибору, підпис ворожої частини під курсором.
+## Прапорець читається здалеку: герб — чиї, значок над ним — рід військ, стрілка збоку — наказ, крапки — скільки людей, смужка — дух.
 
 const Style := preload("res://scripts/ui/style.gd")
+const Gfx := preload("res://scripts/view/gfx.gd")
+const MINE := Color("#2f6b2c")
+const FOE := Color("#8f1f16")
 var view
+var _spots: Array = []          # [Rect2, загін] — щоб вибирати кліком по прапорцю
 
 
 func _process(_d: float) -> void:
 	queue_redraw()
+
+
+## Чий прапорець під курсором.
+func banner_at(p: Vector2):
+	for q in _spots:
+		if q[0].has_point(p):
+			return q[1]
+	return null
 
 
 func _last(n: String) -> String:
@@ -15,17 +28,10 @@ func _last(n: String) -> String:
 
 
 func _draw() -> void:
+	_spots = []
 	if view == null or view.sim == null:
 		return
-	for f in view.selected:
-		if f.order == "move" or (f.order == "attack" and f.target != null and not f.engaged):
-			var to: Vector2 = f.dest if f.order == "move" else (f.target.c if f.tpart == null else f.tpart.c)
-			var a: Vector2 = view.on_screen(f.c, 0.5)
-			var z: Vector2 = view.on_screen(to, 0.5)
-			if a.x > -5000 and z.x > -5000:
-				var col := Color(1.0, 0.93, 0.62, 0.7) if f.order == "move" else Color(0.9, 0.3, 0.2, 0.8)
-				draw_dashed_line(a, z, col, 2.0, 9.0)
-				draw_circle(z, 5.0, col)
+	_lines()
 	for m in view.marks:
 		var s: Vector2 = view.on_screen(m["p"], 0.3)
 		draw_arc(s, 8.0 + m["t"] * 26.0, 0, TAU, 28, Color(Style.RED if m["foe"] else Style.PAPER, 1.0 - m["t"] / 0.9), 3.0, true)
@@ -34,25 +40,10 @@ func _draw() -> void:
 		draw_rect(r, Color(1, 0.95, 0.7, 0.12))
 		draw_rect(r, Color(1, 0.95, 0.7, 0.8), false, 1.5)
 	var font := get_theme_font("font", "Label")
-	for f in view.sim.forms:
-		if not f.active() or not view.shown(f):
-			continue
-		var s: Vector2 = view.on_screen(f.blocks[0].c, 10.5)
-		if s.x < -5000 or s.x < -60 or s.x > size.x + 60 or s.y < 40 or s.y > size.y - 150:
-			continue
-		var mine: bool = f.side == view.player_side
-		var w := 108.0 if f.parent == null else 82.0
-		var r := Rect2(s - Vector2(w / 2, 26), Vector2(w, 26))
-		# хитаються — табличка блимає білим, як прапор у Total War
-		var blink: bool = f.shaky and int(Time.get_ticks_msec() / 260) % 2 == 0
-		draw_rect(r, Color.WHITE if blink else Color(Style.PAPER if mine else Color("#4a2620"), 0.88))
-		draw_rect(r, Style.GOLD if f in view.selected else Style.INK, false, 2.0 if f in view.selected else 1.0)
-		draw_string(font, r.position + Vector2(5, 14), ("%s  %d" % [f.def["short"], f.men()]) if not f.is_gen else "★ " + _last(f.name), HORIZONTAL_ALIGNMENT_LEFT, w - 8, 12, Style.INK if mine or blink else Style.PAPER)
-		var v := clampf(f.morale / f.morale0, 0.0, 1.0)
-		draw_rect(Rect2(r.position + Vector2(5, 18), Vector2((w - 10) * v, 4)), Style.bar_color(v))
+	_banners(font)
 	if not view.sim.goal.is_empty():
 		var g: Dictionary = view.sim.goal
-		var gs: Vector2 = view.on_screen(Vector2(g["x"], g["y"]), 2.0)
+		var gs: Vector2 = view.on_screen(Vector2(g["x"], g["y"]) + Vector2(0, float(g["r"])).rotated(-view.yaw), 0.3)
 		if gs.x > -5000 and gs.y > 60 and gs.y < size.y - 150:
 			var gt := str(g["name"]) + ("  %d%%" % int(float(g["p"]) * 100.0) if float(g["p"]) > 0.01 else "")
 			var gw := font.get_string_size(gt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
@@ -60,9 +51,239 @@ func _draw() -> void:
 			draw_string(font, gs + Vector2(-gw / 2, 2), gt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE if int(g["now"]) < 0 else (Color("#a5ef9a") if int(g["now"]) == view.player_side else Color("#ff9c8a")))
 	if view.hover != null and view.hover.n > 0:
 		# у кого саме влучить наказ
-		var at := get_local_mouse_position() + Vector2(18, 26)
 		var h = view.hover
-		var txt := "%s · %s, %d" % [h.f.name, str(view.sim.FORMS["_parts"][h.role]["name"]).to_lower(), h.n] if view.sim.FORMS["_parts"].has(h.role) and h.f.blocks.size() > 1 else "%s, %d" % [h.f.name, h.n]
-		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
-		draw_rect(Rect2(at - Vector2(6, 15), Vector2(tw + 12, 21)), Color(0.29, 0.13, 0.1, 0.92))
-		draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Style.PAPER)
+		_note(font, get_local_mouse_position() + Vector2(18, 26), "%s · %s, %d" % [h.f.name, str(view.sim.FORMS["_parts"][h.role]["name"]).to_lower(), h.n] if view.sim.FORMS["_parts"].has(h.role) and h.f.blocks.size() > 1 else "%s, %d" % [h.f.name, h.n], Color(0.29, 0.13, 0.1, 0.92))
+	else:
+		var f = banner_at(get_local_mouse_position())
+		if f != null and get_viewport().gui_get_hovered_control() == null:
+			_note(font, get_local_mouse_position() + Vector2(18, 26), "%s, %d · %s" % [f.name, f.men(), f.state_label()], Color(0.08, 0.055, 0.035, 0.88))
+
+
+func _note(font: Font, at: Vector2, txt: String, bg: Color) -> void:
+	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
+	at.x = minf(at.x, size.x - tw - 14)
+	draw_rect(Rect2(at - Vector2(6, 15), Vector2(tw + 12, 21)), bg)
+	draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Style.PAPER)
+
+
+# ---------- Хто куди ----------
+
+## Кома перемикає: свої вибрані й ті, що б'ються; усі, кого видно; нічого. Пробіл — показати всіх, доки тримаєш.
+func _lines() -> void:
+	var all: bool = Gfx.lines == 1 or view.show_all()
+	if Gfx.lines == 2 and not view.show_all():
+		return
+	var n := {}
+	for f in view.sim.forms:
+		if not f.active() or f.is_gen and not f in view.selected or not view.shown(f):
+			continue
+		var mine: bool = f.side == view.player_side
+		var sel: bool = f in view.selected
+		if not mine and not all:
+			continue
+		var foe = f.target if f.order == "attack" else null
+		if f.order == "move" and (sel or all and mine):
+			var pts: Array = [f.c, f.dest]
+			for w in f.path:
+				pts.append(w[0])
+			for i in pts.size() - 1:
+				_arc_line(pts[i], pts[i + 1], Color(1.0, 0.93, 0.62, 0.85 if sel else 0.45), 2.2 if sel else 1.4, 0.0, true)
+		elif foe != null and foe.active() and view.shown(foe) and not f.engaged:
+			# кілька загонів б'ють одного — лінії розходяться віялом
+			var k: int = n.get(foe, 0)
+			n[foe] = k + 1
+			var to: Vector2 = foe.c if f.tpart == null else f.tpart.c
+			var col := Color(1.0, 0.62, 0.20) if mine else Color(0.95, 0.22, 0.14)
+			_arc_line(f.c, to, Color(col, 0.95 if sel else 0.6), 2.6 if sel else 1.6, 0.10 + 0.05 * k, not f.close_in or not f.moved > 0.0)
+		# хто зараз стріляє — тонка пунктирна від рукава до того, в кого б'є
+		if sel or all:
+			for b in f.blocks:
+				if b.is_shooter() and b.n > 0 and view.sim.t - b.last_fire < 5.0 and b.target != null and b.target.n > 0 and view.shown(b.target.f):
+					_arc_line(b.c, b.target.c, Color(1.0, 0.95, 0.75, 0.5) if mine else Color(1.0, 0.45, 0.35, 0.5), 1.2, 0.04, true)
+
+
+func _arc_line(a: Vector2, z: Vector2, col: Color, w: float, bend: float, dash: bool) -> void:
+	var l := a.distance_to(z)
+	if l < 4.0:
+		return
+	var pts := PackedVector2Array()
+	var m := 18
+	for i in m + 1:
+		var u := float(i) / m
+		var s: Vector2 = view.on_screen(a.lerp(z, u), 0.6 + l * bend * 4.0 * u * (1.0 - u))
+		if s.x < -5000:
+			return
+		pts.append(s)
+	for i in m:
+		if not dash or i % 2 == 0:
+			draw_line(pts[i], pts[i + 1], col, w, true)
+	var d := (pts[m] - pts[m - 1]).normalized()
+	if d != Vector2.ZERO:
+		draw_colored_polygon(PackedVector2Array([pts[m] + d * 5.0, pts[m] - d * 6.0 + d.orthogonal() * 5.0, pts[m] - d * 6.0 - d.orthogonal() * 5.0]), col)
+
+
+# ---------- Прапорці ----------
+
+func _banners(font: Font) -> void:
+	var list: Array = []
+	for f in view.sim.forms:
+		if not f.active() or f.men() == 0 or not view.shown(f):
+			continue
+		var s: Vector2 = view.on_screen(f.blocks[0].c, 9.5)
+		if s.x < -5000 or s.x < -30 or s.x > size.x + 30 or s.y < 40 or s.y > size.y - 130:
+			continue
+		list.append([s, f, view.cam.position.distance_to(view.to3(f.c))])
+	# ближчі стоять на місці, дальші підіймаються, щоб не ховатись одне за одним
+	list.sort_custom(func(a, b): return a[2] < b[2])
+	var used: Array = []
+	for q in list:
+		var f = q[1]
+		var k := clampf(1.18 - float(q[2]) * 0.0014, 0.72, 1.0) * (1.0 if f.parent == null else 0.78) * (1.15 if f in view.selected else 1.0)
+		var sz := Vector2(26, 34) * k
+		var r := Rect2(q[0] - Vector2(sz.x / 2.0, sz.y), sz)
+		for i in 6:
+			var hit := false
+			for u in used:
+				if u.intersects(r.grow(1.0)):
+					r.position.y = u.position.y - sz.y - 17.0 * k
+					hit = true
+			if not hit:
+				break
+		used.append(r.grow_individual(0, 15 * k, 0, 8 * k))
+		q.append(r)
+		q.append(k)
+	for i in range(list.size() - 1, -1, -1):
+		var q: Array = list[i]
+		_banner(font, q[3], q[1], q[4], q[0])
+	for q in list:
+		_spots.append([(q[3] as Rect2).grow_individual(3, 16 * q[4], 3, 8 * q[4]), q[1]])
+
+
+func _banner(font: Font, r: Rect2, f, k: float, foot: Vector2) -> void:
+	var mine: bool = f.side == view.player_side
+	var on: bool = f in view.selected
+	var team := MINE if mine else FOE
+	var blink: bool = f.shaky and int(Time.get_ticks_msec() / 260) % 2 == 0
+	var look: Array = f.def["flag"]
+	var cloth := Color.WHITE if blink else Color(look[0])
+	var mark := Color("#c9c0ae") if blink else Color(look[1])
+	var c := r.get_center()
+	# тичка донизу
+	draw_line(Vector2(c.x, r.end.y - 4), foot + Vector2(0, 9), Color(Style.INK, 0.55), 1.4, true)
+	# полотнище з роздвоєним хвостом
+	var tail := r.size.y * 0.20
+	var shape := PackedVector2Array([r.position, Vector2(r.end.x, r.position.y), r.end, Vector2(c.x, r.end.y - tail), Vector2(r.position.x, r.end.y)])
+	var back := PackedVector2Array()
+	var g := 2.6 if on else 1.8
+	for p in shape:
+		back.append(p + Vector2(signf(p.x - c.x) * g, g if p.y > c.y else -g))
+	draw_colored_polygon(back, Style.GOLD if on else (team if not f.is_gen else Style.GOLD.darkened(0.15)))
+	draw_colored_polygon(shape, cloth)
+	# хрест: прямий, косий або швейцарський
+	var h := Rect2(r.position, Vector2(r.size.x, r.size.y - tail))
+	var w := 4.2 * k
+	match str(look[2]):
+		"saltire":
+			draw_line(h.position + Vector2(1, 1), h.end - Vector2(1, 1), mark, w * 0.8, true)
+			draw_line(Vector2(h.end.x - 1, h.position.y + 1), Vector2(h.position.x + 1, h.end.y - 1), mark, w * 0.8, true)
+		"swiss":
+			var m := h.get_center()
+			draw_rect(Rect2(m - Vector2(w * 0.6, h.size.y * 0.32), Vector2(w * 1.2, h.size.y * 0.64)), mark)
+			draw_rect(Rect2(m - Vector2(h.size.y * 0.32, w * 0.6), Vector2(h.size.y * 0.64, w * 1.2)), mark)
+		_:
+			draw_rect(Rect2(h.get_center().x - w / 2, h.position.y, w, h.size.y), mark)
+			draw_rect(Rect2(h.position.x, h.get_center().y - w / 2, h.size.x, w), mark)
+	# рід військ — кружальце над полотнищем
+	var o := Vector2(c.x, r.position.y - 6.5 * k)
+	draw_circle(o, 9.0 * k, Style.GOLD if on else team)
+	draw_circle(o, 7.6 * k, Style.PAPER)
+	_role(o, f, k)
+	# наказ — праворуч
+	_order(Vector2(r.end.x + 9 * k, r.position.y + 6 * k), f, k, team)
+	# сила: шість крапок, і смужка духу
+	var share := clampf(float(f.men()) / maxf(1.0, f.n0), 0.0, 1.0)
+	var y := r.end.y + 4.5 * k
+	draw_rect(Rect2(c.x - 15 * k, y - 3 * k, 30 * k, 9.5 * k), Color(0.08, 0.055, 0.035, 0.72))
+	for i in 6:
+		draw_circle(Vector2(c.x + (i - 2.5) * 4.6 * k, y), 1.6 * k, Style.PAPER if share * 6.0 > i + 0.15 else Color(Style.PAPER, 0.22))
+	var v := clampf(f.morale / f.morale0, 0.0, 1.0)
+	draw_rect(Rect2(c.x - 13 * k, y + 3 * k, 26 * k * v, 2.4 * k), Style.bar_color(v).lightened(0.15))
+	if on or f.is_gen:
+		var txt := ("★ " + _last(f.name)) if f.is_gen else "%s %d" % [f.def["short"], f.men()]
+		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		draw_rect(Rect2(c.x - tw / 2 - 4, y + 8 * k, tw + 8, 14), Color(0.08, 0.055, 0.035, 0.72))
+		draw_string(font, Vector2(c.x - tw / 2, y + 8 * k + 11), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Style.PAPER if mine else Color("#ffb8a4"))
+
+
+## Значок роду військ: навскісні піки, аркебуза, меч, алебарда, кінська голова, гармата, корона.
+func _role(o: Vector2, f, k: float) -> void:
+	var ink := Style.INK
+	if f.is_gen:
+		draw_colored_polygon(_pts(o, k, [-5, 3.5, -5, -3, -2.4, 0, 0, -4.5, 2.4, 0, 5, -3, 5, 3.5]), Style.GOLD.darkened(0.25))
+		return
+	if f.is_guns():
+		draw_line(o + Vector2(-5, -2) * k, o + Vector2(4, 0.5) * k, ink, 3.0 * k, true)
+		draw_arc(o + Vector2(1.5, 2) * k, 2.6 * k, 0, TAU, 14, ink, 1.3 * k, true)
+		return
+	if f.is_cav():
+		draw_colored_polygon(_pts(o, k, [-3.6, 5, -3.4, -1, -0.6, -5, 0.4, -5.6, 1.0, -4, 4.8, 0.2, 3.8, 2.2, 0.8, 1.2, 1.8, 5]), ink)
+		return
+	match f.core_role():
+		"pike":
+			for x in [-3.0, 0.0, 3.0]:
+				draw_line(o + Vector2(x - 1.6, 5) * k, o + Vector2(x + 1.4, -5) * k, ink, 1.3 * k, true)
+				draw_circle(o + Vector2(x + 1.5, -5) * k, 1.1 * k, ink)
+		"sword":
+			draw_line(o + Vector2(0, 5.5) * k, o + Vector2(0, -5.5) * k, ink, 1.8 * k, true)
+			draw_line(o + Vector2(-3, 2) * k, o + Vector2(3, 2) * k, ink, 1.6 * k, true)
+		"halberd":
+			draw_line(o + Vector2(0, 6) * k, o + Vector2(0, -6) * k, ink, 1.4 * k, true)
+			draw_colored_polygon(_pts(o, k, [0.4, -4, 4.4, -4.6, 4.4, 0.4, 0.4, -0.6]), ink)
+		_:
+			draw_line(o + Vector2(-5.5, 2.6) * k, o + Vector2(5.5, -2.6) * k, ink, 1.7 * k, true)
+			draw_line(o + Vector2(-5.5, 2.6) * k, o + Vector2(-2.6, 3.2) * k, ink, 3.0 * k, true)
+
+
+## Що робить: іде (стрілка в той бік), б'ється, стріляє, стоїть на місці, відходить.
+func _order(o: Vector2, f, k: float, team: Color) -> void:
+	var col := team.lightened(0.35)
+	var dir := Vector2.ZERO
+	if f.engaged:
+		for s in [-1.0, 1.0]:
+			draw_line(o + Vector2(-4 * s, 4) * k, o + Vector2(4 * s, -4) * k, Style.INK, 3.6 * k, true)
+			draw_line(o + Vector2(-4 * s, 4) * k, o + Vector2(4 * s, -4) * k, Color("#ffd98a"), 1.8 * k, true)
+		return
+	if f.order in ["move", "give"] or f.evading:
+		dir = (f.dest - f.c) if f.order == "move" else -f.face
+	elif f.order == "attack" and f.target != null and f.moved > 0.2:
+		dir = f.target.c - f.c
+	if dir != Vector2.ZERO:
+		var a: Vector2 = view.on_screen(f.c, 0.0)
+		var z: Vector2 = view.on_screen(f.c + dir.normalized() * 6.0, 0.0)
+		var d := (z - a).normalized() if a.x > -5000 and z.x > -5000 else Vector2.UP
+		var n := d.orthogonal()
+		var n2 := 2 if f.run else 1
+		for i in n2:
+			var q := o - d * (i * 4.5 * k)
+			var tri := PackedVector2Array([q + d * 6.0 * k, q - d * 3.0 * k + n * 4.4 * k, q - d * 3.0 * k - n * 4.4 * k])
+			draw_colored_polygon(tri, col)
+			tri.append(tri[0])
+			draw_polyline(tri, Style.INK, 1.0, true)
+		return
+	for b in f.blocks:
+		if (b.is_shooter() or b.pistol) and b.n > 0 and view.sim.t - b.last_fire < 4.0:
+			for i in 6:
+				var d2 := Vector2.from_angle(i * TAU / 6.0)
+				draw_line(o + d2 * 1.5 * k, o + d2 * 5.0 * k, Color("#ffcf5a"), 1.8 * k, true)
+			return
+	if f.order == "hold":
+		draw_colored_polygon(_pts(o, k, [-3.6, -4, 3.6, -4, 3.6, 0.6, 0, 4.6, -3.6, 0.6]), col)
+		var ps := _pts(o, k, [-3.6, -4, 3.6, -4, 3.6, 0.6, 0, 4.6, -3.6, 0.6, -3.6, -4])
+		draw_polyline(ps, Style.INK, 1.0, true)
+
+
+func _pts(o: Vector2, k: float, a: Array) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for i in range(0, a.size(), 2):
+		out.append(o + Vector2(a[i], a[i + 1]) * k)
+	return out

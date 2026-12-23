@@ -25,7 +25,13 @@ func _ready() -> void:
 	%Template.hide()
 	Gfx.load_settings()
 	%Look.pressed.connect(func():
-		Gfx.set_full(not Gfx.full)
+		# об'ємна → гравюра → проста
+		if Gfx.full and not Gfx.ink: Gfx.ink = true
+		elif Gfx.full: Gfx.full = false
+		else:
+			Gfx.full = true
+			Gfx.ink = false
+		Gfx.save()
 		Snd.play("click")
 		_look())
 	%Weather.pressed.connect(func():
@@ -37,5 +43,5 @@ func _ready() -> void:
 
 
 func _look() -> void:
-	%Look.text = "Картинка: %s" % ("повна, об'ємна" if Gfx.full else "проста, спрайти")
-	%Weather.text = "Погода: %s" % {"": "як у битві", "clear": "ясно", "rain": "дощ", "fog": "ранковий туман", "change": "мінлива"}[Battle.weather_pick]
+	%Look.text = "Картинка: %s" % ("проста, спрайти" if not Gfx.full else ("гравюра" if Gfx.ink else "повна, об'ємна"))
+	%Weather.text = "Погода: %s" % {"": "як у битві", "clear": "ясно", "rain": "дощ", "fog": "ранковий туман", "change": "мінлива", "dusk": "вечір і ніч", "night": "ніч"}[Battle.weather_pick]

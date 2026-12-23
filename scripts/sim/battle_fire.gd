@@ -299,6 +299,7 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 	if in_forest(tg.c):
 		acc *= 0.5
 	acc *= 1.0 - 0.45 * rain
+	acc *= 1.0 - 0.35 * night
 	acc *= 1.0 - cover_at(tg.c + tg.face * tg.hd * 0.9, b.c)
 	# рідкий стрій — у нього важче влучити
 	acc *= clampf(0.55 + tg.depth() * 0.06, 0.6, 1.25)
@@ -346,7 +347,7 @@ func _fire_queue() -> void:
 func _bullets(b, tg, who: Array, fear: float) -> void:
 	var s := PackedFloat32Array()
 	var v0: float = float(B["SPEED_BALL_MUSKET"] if b.role == "musket" else (B["SPEED_BALL_PISTOL"] if b.pistol else B["SPEED_BALL_SHOT"]))
-	var wob: float = float(B["SPREAD_PISTOL"] if b.pistol else B["SPREAD"]) * (1.0 + float(B["SMOKE_SPREAD"]) * smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 - 0.08 * (b.f.xp - 1))
+	var wob: float = float(B["SPREAD_PISTOL"] if b.pistol else B["SPREAD"]) * (1.0 + float(B["SMOKE_SPREAD"]) * smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 + float(B["NIGHT_SPREAD"]) * night) * (1.0 - 0.08 * (b.f.xp - 1))
 	var pw := float(B["LETHAL_MUSKET"] if b.role == "musket" else (B["LETHAL_PISTOL"] if b.pistol else B["LETHAL"]))
 	var up0 := 2.0 if b.pistol else 1.45
 	for i in who:

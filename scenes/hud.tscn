@@ -278,6 +278,18 @@ script = ExtResource("icon")
 kind = "wider"
 key = "]"
 
+[node name="Merge" type="Button" parent="Bottom/Row/Panel/V/R1"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(37, 34)
+tooltip_text = "Злити поріділі загони  [M]
+Два побиті загони того самого роду стають одним. Досвідченіші йдуть у перші ряди, дух трохи вищає.
+Вибери два чи більше, або один — пару знайде сам."
+script = ExtResource("icon")
+kind = "merge"
+key = "M"
+
 [node name="Orders" type="HBoxContainer" parent="Bottom/Row/Panel/V"]
 layout_mode = 2
 theme_override_constants/separation = 4
@@ -386,6 +398,52 @@ script = ExtResource("icon")
 kind = "split"
 key = "B"
 
+[node name="Replay" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+visible = false
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+offset_top = -54.0
+
+[node name="H" type="HBoxContainer" parent="Replay"]
+layout_mode = 2
+theme_override_constants/separation = 12
+
+[node name="RTitle" type="Label" parent="Replay/H"]
+layout_mode = 2
+text = "Повтор"
+
+[node name="RTime" type="Label" parent="Replay/H"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(110, 0)
+text = "0:00"
+
+[node name="RBar" type="HSlider" parent="Replay/H"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_horizontal = 3
+size_flags_vertical = 4
+focus_mode = 0
+min_value = 1.0
+custom_minimum_size = Vector2(0, 28)
+tooltip_text = "Перемотка"
+
+[node name="RKeys" type="Label" parent="Replay/H"]
+layout_mode = 2
+theme_override_font_sizes/font_size = 12
+text = "P — пауза · K — сховати панелі · N — гравюра"
+
+[node name="RExit" type="Button" parent="Replay/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(120, 0)
+text = "Закрити"
+
 [node name="Help" type="PanelContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
@@ -413,10 +471,11 @@ text = "[b]Миша[/b]
 R — хода чи біг · F — у рукопашну · Backspace — стій · H — тримати місце · Y — вогонь · T — перестрілка · I — ініціатива частин
 U — самостійність: загін сам відповідає на загрозу
 J — поволі відступати, не перестаючи битись · O — укриття (лише на розстановці)
-B — роз'єднати · Z X C V — шикування · [lb] [rb] — глибше, ширше · L ; — повернути · ' / — крок уперед, назад
+B — роз'єднати · M — злити поріділі загони · Z X C V — шикування · [lb] [rb] — глибше, ширше · L ; — повернути · ' / — крок уперед, назад
 [b]Вибір і час[/b]
 G — група · Ctrl+1–9 — дати номер · 1–9 — вибрати · Ctrl+A усі, I піхота, M стрільці, C кіннота, B гармати · Enter — зняти вибір
 P — пауза · Ctrl+T — швидкість · пробіл (тримати) — куди йдуть і дістають усі · Home — до загону · K — сховати панелі
+N — картинка-гравюра · кома — лінії цілей: свої, усі, жодних · клік по прапорцю вибирає загін
 [b]Головне про стрій[/b]
 Лад рахується зі справжніх бійців. Поворот, рів, ядра й перешикування його псують, і формація слабшає, доки люди не стануть на місця. Перешиковуйся до удару, а не під час нього."
 
@@ -460,6 +519,13 @@ unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 text = "Ще раз"
+
+[node name="ResReplay" type="Button" parent="Result/V/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Подивитись увесь бій ще раз: вільна камера, пауза, перемотка, видно обидві сторони"
+text = "Повтор бою"
 
 [node name="ResLook" type="Button" parent="Result/V/H"]
 unique_name_in_owner = true

@@ -13,7 +13,7 @@ var _goal_t := 0.0
 
 ## Чи бачить гравець цей загін.
 func shown(f) -> bool:
-	return f.side == player_side or f.routed or not f.active() or sim.known(f) or sim.done
+	return f.side == player_side or f.routed or not f.active() or sim.known(f) or sim.done or bool(get("replaying"))
 
 
 func build_scene() -> void:
@@ -44,6 +44,8 @@ func _frame_weather() -> void:
 	# здалеку туман рідший, інакше полководець не бачив би й своїх
 	var far := clampf(dist / 60.0, 1.0, 4.5)
 	_envr.fog_density = lerpf(_env0["fog"], 0.0105 / far, pow(fg, 1.6)) + rn * 0.0022 / far
+	if Gfx.ink and Gfx.full:
+		_envr.fog_density *= 0.45        # гравер не розмиває далечінь
 	_envr.fog_light_color = (_env0["col"] as Color).lerp(gray, clampf(fg * 1.4 + rn, 0.0, 1.0))
 	_envr.fog_sky_affect = lerpf(_env0["sky"], 1.0, clampf(fg * 1.2 + rn * 0.9, 0.0, 1.0))
 	_envr.ambient_light_energy = _env0["amb"] * (1.0 - 0.25 * rn)

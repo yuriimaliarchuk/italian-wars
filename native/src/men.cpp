@@ -5,6 +5,7 @@
 #include <godot_cpp/variant/packed_vector4_array.hpp>
 #include <algorithm>
 #include <cmath>
+#include <cstring>
 using namespace godot;
 
 struct V { float x, y; V operator+(V o) const { return {x + o.x, y + o.y}; } V operator-(V o) const { return {x - o.x, y - o.y}; } V operator*(float k) const { return {x * k, y * k}; }
@@ -338,6 +339,47 @@ void BattleNative::fly(float dt, PackedFloat32Array &out) {
 	}
 	shots.erase(std::remove_if(shots.begin(), shots.end(), [](const Shot &s) { return s.dead; }), shots.end());
 }
+// ---------- Повтор бою ----------
+// Кадр: на бійця 20 байтів — місце, два попередні кроки, кут, дія, хода, стійка, хто він.
+#pragma pack(push, 1)
+struct Rec { uint16_t x, y; int8_t ax, ay, bx, by; uint16_t ang; int8_t da; uint8_t act, how, gait; int8_t dg; uint8_t g1, g0, dep; uint16_t seed; };
+#pragma pack(pop)
+static_assert(sizeof(Rec) == 20, "кадр повтору");
+static inline int8_t q8(float v) { return int8_t(cl(int(std::lround(v)), -127, 127)); }
+PackedByteArray BattleNative::pack(const Array &blocks) {
+	std::vector<Rec> out;
+	for (int k = 0; k < blocks.size(); k++) {
+		Object *o = blocks[k]; int n = o->get(SN("n")); PackedFloat32Array bf = o->get(SN("buf")); const float *p = bf.ptr();
+		for (int i = 0; i < n; i++, p += STRIDE) {
+			Rec r; float a = std::remainder(p[12], PI2); if (a < 0) a += PI2; float g = std::fmod(p[6], PI2); if (g < 0) g += PI2;
+			r.x = uint16_t(clf((p[3] + 340.f) * 96.f, 0, 65535)); r.y = uint16_t(clf((p[11] + 340.f) * 96.f, 0, 65535));
+			r.ax = q8((p[3] - p[0]) * 125.f); r.ay = q8((p[11] - p[8]) * 125.f); r.bx = q8((p[0] - p[1]) * 125.f); r.by = q8((p[8] - p[9]) * 125.f);
+			r.ang = uint16_t(a / PI2 * 65535.f); r.da = q8(std::remainder(p[12] - p[4], PI2) * 200.f);
+			float act = p[13], f = std::floor(act + 0.004f); r.act = uint8_t(cl(int(f), 0, 15) * 16 + cl(int((act - f) * 16.f + 0.01f), 0, 15));
+			r.how = uint8_t(cl(int(p[5] + 0.1f), 0, 255)); r.gait = uint8_t(g / PI2 * 255.f); r.dg = q8(p[7] * 100.f); r.g1 = uint8_t(clf(p[2], 0, 1) * 255.f); r.g0 = uint8_t(clf(p[10], 0, 1) * 255.f);
+			r.dep = uint8_t(clf(p[14] * 4.f, 0, 255)); r.seed = uint16_t(clf(p[15], 0, 1) * 65535.f); out.push_back(r);
+		}
+	}
+	PackedByteArray b; b.resize(out.size() * sizeof(Rec)); if (!out.empty()) memcpy(b.ptrw(), out.data(), out.size() * sizeof(Rec)); return b;
+}
+// half: показати тик, якого не записували, — він захований у наступному кадрі як «попереднє місце».
+void BattleNative::unpack(const Array &blocks, const PackedInt32Array &counts, const PackedByteArray &data, bool half) {
+	const Rec *r = (const Rec *)data.ptr(); size_t left = data.size() / sizeof(Rec);
+	static const float RATE[16] = {0, 0, 0, .083f, .083f, .1f, .1f, .026f, .045f, 0, 0, .033f, .0625f, 0, 0, 0};
+	for (int k = 0; k < blocks.size() && k < counts.size(); k++) {
+		Object *o = blocks[k]; int n = counts[k]; PackedFloat32Array bf = o->get(SN("buf")); PackedVector2Array ps = o->get(SN("pos")), pv = o->get(SN("prev"));
+		if (n > ps.size()) n = ps.size(); if (size_t(n) > left) n = int(left); left -= n;
+		float *p = bf.ptrw(); Vector2 *q = ps.ptrw(), *w = pv.ptrw();
+		for (int i = 0; i < n; i++, r++, p += STRIDE) {
+			V c{r->x / 96.f - 340.f, r->y / 96.f - 340.f}, b{c.x - r->ax / 125.f, c.y - r->ay / 125.f}, a{b.x - r->bx / 125.f, b.y - r->by / 125.f};
+			float ang = r->ang / 65535.f * PI2, da = r->da / 200.f, g = r->gait / 255.f * PI2, dg = r->dg / 100.f, g1 = r->g1 / 255.f, g0 = r->g0 / 255.f; int ka = r->act >> 4; float fr = (r->act & 15) / 16.f;
+			if (half) { V z{a.x - (b.x - a.x), a.y - (b.y - a.y)}; c = b; b = a; a = z; ang -= da; g -= dg; g1 = g0; fr = std::max(0.f, fr - RATE[ka]); }
+			p[0] = b.x; p[1] = a.x; p[2] = g1; p[3] = c.x; p[4] = ang - da; p[5] = r->how; p[6] = g; p[7] = dg; p[8] = b.y; p[9] = a.y; p[10] = g0; p[11] = c.y; p[12] = ang; p[13] = ka + fr; p[14] = r->dep / 4.f; p[15] = r->seed / 65535.f;
+			q[i] = Vector2(c.x, c.y); w[i] = Vector2(b.x, b.y);
+		}
+		o->set(SN("n"), n); o->set(SN("buf"), bf); o->set(SN("pos"), ps); o->set(SN("prev"), pv);
+	}
+}
 PackedFloat32Array BattleNative::shots_buffer() const {
 	PackedFloat32Array o; o.resize(shots.size() * 7); float *p = o.ptrw();
 	for (const Shot &s : shots) { *p++ = s.x; *p++ = s.y; *p++ = s.z; *p++ = s.vx; *p++ = s.vy; *p++ = s.vz; *p++ = float(s.kind); }
@@ -351,6 +393,8 @@ void BattleNative::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("step", "blocks", "near_blocks", "tick", "uids", "bodies"), &BattleNative::step);
 	ClassDB::bind_method(D_METHOD("fire", "s"), &BattleNative::fire);
 	ClassDB::bind_method(D_METHOD("fly_all", "blocks", "dt"), &BattleNative::fly_all);
+	ClassDB::bind_method(D_METHOD("pack", "blocks"), &BattleNative::pack);
+	ClassDB::bind_method(D_METHOD("unpack", "blocks", "counts", "data", "half"), &BattleNative::unpack);
 	ClassDB::bind_method(D_METHOD("shots_buffer"), &BattleNative::shots_buffer);
 	ClassDB::bind_method(D_METHOD("shots_alive"), &BattleNative::shots_alive);
 }

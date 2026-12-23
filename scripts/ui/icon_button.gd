@@ -69,6 +69,13 @@ func _draw() -> void:
 			draw_rect(Rect2(c - Vector2(6, 10), Vector2(12, 9)), ink)
 			for s in [-1.0, 1.0]:
 				_arrow(c + Vector2(12 * s, 5), c + Vector2(3 * s, 5), Style.GREEN if not disabled else ink)
+		"merge":      # два поріділі — один повний
+			for s in [-1.0, 1.0]:
+				for y in [-6.0, 0.0, 6.0]:
+					draw_circle(c + Vector2(10 * s, y), 2.2, ink)
+			for y in [-6.0, 0.0, 6.0]:
+				for x in [-2.5, 2.5]:
+					draw_circle(c + Vector2(x, y), 2.2, Style.GREEN if not disabled else ink)
 		"deeper": _grid(c, 3, 6, ink)
 		"wider": _grid(c, 7, 2, ink)
 	if off and not disabled:

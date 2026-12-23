@@ -98,6 +98,8 @@ var salvos := 0
 var quality := 1.0              # вишкіл цього дня: трохи краще чи гірше
 var duty := ""                # завдання від задуму битви (battle_plan.gd)
 var duty_foe
+var merge_to                    # до кого йдемо, щоб злитись (battle_merge.gd)
+var merged := false
 var eng_last := -99.0           # коли востаннє торкались ворога: мить без дотику — ще не вихід із бою
 var duty_t := -99.0
 var rested := false             # уже відходили віддихатись
@@ -437,6 +439,10 @@ func has_mode(m: String) -> bool:
 
 
 func state_label() -> String:
+	if merged:
+		return "злились"
+	if merge_to != null:
+		return "сходяться"
 	if gone:
 		return "утекли"
 	if routed:
