@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_field.gd"
+extends "res://scripts/sim/battle_plan.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -43,6 +43,7 @@ func tick() -> void:
 	_fire_queue()
 	_blast()
 	_phase(TICK)
+	_shock_step(TICK)
 	_men_step()
 	_hunt(TICK)
 	_smoke_step(TICK)
@@ -154,6 +155,14 @@ func _move(f, dt: float) -> void:
 			for b in f.blocks:
 				if b.role == "pike" and not b.allround:
 					b.shake += 0.03 * (1.0 - b.shake) * dt      # між деревами щільного ряду не втримати
+		var ro := rough(f.c)
+		if ro > 0.0:
+			spd *= 1.0 - (0.5 if f.is_cav() else 0.38) * ro
+			if f.is_cav() and ro > 0.5:
+				f.moved = minf(f.moved, 1.0)        # ні в яру, ні між хатами не розженешся
+			for b in f.blocks:
+				if b.role == "pike":
+					b.shake += 0.05 * ro * (1.0 - b.shake) * dt
 		if not works.is_empty() and over_work(f.c, f.blocks[0].hd + 2.0):
 			spd *= 0.45
 		f.fatigue = minf(100.0, f.fatigue + dt * (0.2 * rain + 0.25 * mud))
@@ -163,7 +172,9 @@ func _move(f, dt: float) -> void:
 				if f.is_cav():
 					f.moved = 0.0
 				break
-		spd *= clampf(1.0 - (height(f.c + dir * 6.0) - height(f.c)) * 0.12, 0.7, 1.15)
+		var up := height(f.c + dir * 6.0) - height(f.c)
+		spd *= clampf(1.0 - up * 0.14, 0.55, 1.15)
+		f.fatigue = minf(100.0, f.fatigue + maxf(0.0, up) * 0.35 * dt * (1.6 if f.run else 1.0))      # угору — захекались
 		# рушає й спиняється не вмить
 		if not charge and not f.evading:
 			spd = minf(spd, maxf(0.7, sqrt(2.0 * 3.0 * maxf(0.0, l - stop))))

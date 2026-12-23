@@ -41,7 +41,7 @@ void vertex() {
 		tip = 0.25 * smoothstep(0.4, 0.6, cf) * (1.0 - smoothstep(0.7, 1.0, cf));
 	} else if (ck >= 5.0) {
 		frame = 0.0;
-		tip = ck == 7.0 ? -1.45 * smoothstep(0.0, 0.16, cf) * (1.0 - smoothstep(0.62, 0.98, cf)) : (ck == 8.0 ? -0.6 : -0.22) * sin(3.14159 * cf);
+		tip = ck == 11.0 ? 0.35 * sin(3.14159 * cf) : ck == 7.0 ? -1.45 * smoothstep(0.0, 0.16, cf) * (1.0 - smoothstep(0.62, 0.98, cf)) : (ck == 8.0 ? -0.6 : -0.22) * sin(3.14159 * cf);
 	} else if (ck == 2.0) {
 		frame = 0.0;            // стійка
 	} else if (cd.y > 0.5) {

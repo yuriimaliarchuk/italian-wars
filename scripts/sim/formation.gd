@@ -96,6 +96,11 @@ var ai_side := 1.0
 var ai_wait := 0.0             # скільки вже перестрілюємось
 var salvos := 0
 var quality := 1.0              # вишкіл цього дня: трохи краще чи гірше
+var duty := ""                # завдання від задуму битви (battle_plan.gd)
+var duty_foe
+var eng_last := -99.0           # коли востаннє торкались ворога: мить без дотику — ще не вихід із бою
+var duty_t := -99.0
+var rested := false             # уже відходили віддихатись
 var losses := {}                # причина → скільки впало
 var kills := 0
 

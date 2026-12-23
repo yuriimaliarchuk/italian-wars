@@ -111,6 +111,7 @@ func _rules() -> void:
 	_posts()
 	_alive()
 	_bound(pike)
+	_scenes()
 	var gal = duel({"type": "gendarmes", "x": 0, "y": 200}, {"type": "gendarmes", "x": 0, "y": 200}, 1.0)
 	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
 	for i in 100: gal.tick()
@@ -397,6 +398,69 @@ func _bound(pike: Dictionary) -> void:
 	ok(f.breaking and f.c.distance_to(at) < 2.6 and f.face.dot(fc) > 0.99, "відриваються поволі й обличчям до ворога (%.1f м за секунду)" % f.c.distance_to(at))
 	for i in 700: s.tick()
 	ok(not f.engaged and f.c.distance_to(at) > 25.0, "відірвались і пішли")
+
+
+## Парні удари, хвиля від удару кінноти, рельєф, задум ШІ.
+func _scenes() -> void:
+	var s = duel({"type": "colunela", "x": 0, "y": 0}, {"type": "colunela", "x": 0, "y": 40}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], true); q.order_attack(q.forms[0], q.forms[2], true))
+	var knee := 0
+	var fin := 0
+	var ways := {}
+	for i in 1300:
+		s.tick()
+		for f in s.forms:
+			for b in f.blocks:
+				for k in b.n:
+					if b.pk[k] == 11: knee += 1
+		for e in s.events:
+			if e["k"] == "dead":
+				ways[e["who"][3]] = int(ways.get(e["who"][3], 0)) + 1
+				if e["who"][3] == 4: fin += 1
+		s.events.clear()
+	ok(knee > 0 and fin > 0 and ways.size() >= 4, "поранених добивають на коліні (%d), смерті різні %s" % [fin, ways])
+	var c = duel({"type": "arquebus", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 80}, 0.5, func(q): q.forms[0].skirmish = false; q.forms[0].fire = false; q.order_attack(q.forms[2], q.forms[0], true))
+	var most := [0, 0, 0]
+	for i in 260:
+		c.tick()
+		var now := [0, 0, 0]
+		var b = c.forms[0].blocks[0]
+		for k in b.n:
+			if b.pk[k] == 7: now[0] += 1
+			elif b.pk[k] == 6: now[1] += 1
+			elif b.pk[k] == 12: now[2] += 1
+		for j in 3: most[j] = maxi(most[j], now[j])
+	ok(most[0] > 4 and most[1] > 2 and most[2] > 2, "удар кінноти котиться крізь ряди: лежать %d, задкують %d, підпирають %d" % most)
+	# хати обтікають, яр і гора є
+	var v = Battle.new()
+	v.ai_sides = [false, false]
+	v.setup("breitenfeld")
+	ok(v.height(Vector2(0, -162)) > 9.0 and v.height(Vector2(-190, -40)) < -2.0, "гряда %.0f м, яр %.1f м" % [v.height(Vector2(0, -162)), v.height(Vector2(-190, -40))])
+	var g = v.forms[0]
+	g.c = Vector2(15, 60)
+	for b in g.blocks: b.snap()
+	v.order_move(g, Vector2(15, -50))
+	var inside := 0
+	for i in 900:
+		v.tick()
+		for h in v.houses:
+			for b in g.blocks:
+				for k in b.n:
+					var d: Vector2 = (b.pos[k] - h["p"]).rotated(-h["a"])
+					if absf(d.x) < h["l"] / 2.0 - 0.8 and absf(d.y) < h["w"] / 2.0 - 0.8: inside += 1
+	ok(inside < 60 and g.c.y < -30.0, "крізь село йдуть вулицями, а не крізь стіни (%d)" % inside)
+	ok(v.house_between(v.houses[1]["p"] + Vector2(0, 12), v.houses[1]["p"] - Vector2(0, 12)), "хата затуляє постріл")
+	# задум: резерв, крило, фланг
+	var seen := {}
+	for q in ["marignano", "breitenfeld"]:
+		var w = Battle.new()
+		seed(3)
+		w.ai_sides = [true, true]
+		w.setup(q)
+		while not w.done and w.t < 260.0:
+			w.tick()
+			w.events.clear()
+			for f in w.forms: seen[f.duty] = true
+	ok(seen.has("reserve") and seen.has("wing") and (seen.has("flank") or seen.has("relief")), "ШІ має задум: %s" % [seen.keys()])
 
 
 ## Поле бою: видимість, засідка, полководець, укриття, мета, повільний відступ, погода, полонені.

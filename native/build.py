@@ -21,7 +21,7 @@ FL = ["-std=c++17", "-O3", "-ffast-math", "-fno-exceptions", "-fvisibility=hidde
 ZIG = [sys.executable, "-m", "ziglang"]
 def cc(t, f):
 	o = os.path.join(OBJ, t, hashlib.md5(f.encode()).hexdigest()[:10] + "_" + os.path.basename(f) + ".o"); os.makedirs(os.path.dirname(o), exist_ok=True)
-	if not os.path.exists(o) or os.path.getmtime(o) < os.path.getmtime(f):
+	if not os.path.exists(o) or os.path.getmtime(o) < max(os.path.getmtime(f), os.path.getmtime(HERE + "/src/men.h") if f in OWN else 0):
 		ex = {"mac": ["-DMACOS_ENABLED", "-DUNIX_ENABLED"], "win": ["-DWINDOWS_ENABLED"], "lin": ["-DLINUX_ENABLED", "-DUNIX_ENABLED", "-fPIC"]}["mac" if "mac" in t else "win" if "win" in t else "lin"]
 		r = subprocess.run(ZIG + ["c++", "-target", t, *FL, *ex, "-c", f, "-o", o], capture_output=True, text=True)
 		if r.returncode: print(r.stderr[:3000]); raise SystemExit("помилка: " + f)

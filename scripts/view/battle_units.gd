@@ -256,6 +256,7 @@ func _build_fallen() -> void:
 	for k in FALLEN.size():
 		var m := _shader_mat("fallen")
 		m.set_shader_parameter("kind", k)
+		m.set_shader_parameter("hmap", hmap)
 		var mm := _mm(Sculpt.make(FALLEN[k], 1 if k < 5 else 2), null, 2600 if k < 2 else 900)
 		_last_mm.material_override = m
 		_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
@@ -275,9 +276,10 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 	# лишається тим самим: дивиться туди ж, та сама одежа; падає від удару — назад або вперед
 	var fall := maxf(0.5, 2.0 * v.y / 9.8) if v.y >= 1.0 else 1.05
 	var yaw := float(who[0])
+	var way_n: int = who[3] if who.size() > 3 else 0
 	var push := v.x * cos(yaw) + v.z * sin(yaw)
 	var way := (1.0 if push > 0.0 else -1.0) if absf(push) > 0.3 and randf() < 0.8 else (1.0 if randf() < 0.45 else -1.0)
-	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, way * (1.0 + float(who[2]))), Vector3(k, float(who[1]), 1.0 if alive else 0.0)), to3(p + Vector2(v.x, v.z) * fall + (Vector2(fposmod(float(who[1]) * 7.3, 1.0), fposmod(float(who[1]) * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.38)))
+	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, way * (1.0 + float(who[2]))), Vector3(way_n, float(who[1]), 1.0 if alive else 0.0)), to3(p + Vector2(v.x, v.z) * fall + (Vector2(fposmod(float(who[1]) * 7.3, 1.0), fposmod(float(who[1]) * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.38)))
 	mm.set_instance_custom_data(i, form_color(f).srgb_to_linear())
 
 

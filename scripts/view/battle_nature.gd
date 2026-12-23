@@ -113,6 +113,27 @@ func _paint_macro() -> void:
 				g *= clampf(dd - 1.7, 0.0, 1.0)
 			if sim.in_forest(p):
 				c = c.lerp(Color("#46502a"), 0.7)
+			# схили світліші згори й темніші знизу: пагорб видно й здалеку
+			var z: float = sim.height_exact(p)
+			c = c.lerp(Color("#a59a56"), clampf(z / 16.0, 0.0, 0.55))
+			if z < -0.3 and not sim.over_ditch(p, 8.0):
+				# яр: осока на дні, глинисті боки
+				c = c.lerp(Color("#3f4322"), clampf(-z / 3.0, 0.0, 0.75))
+			var sl: float = z - sim.height_exact(p + Vector2(-3.0, -3.0))
+			c = c.lightened(clampf(sl * 0.30, 0.0, 0.22)) if sl > 0.0 else c.darkened(clampf(-sl * 0.45, 0.0, 0.38))
+			var steep := clampf((absf(sl) - 0.75) * 1.4, 0.0, 0.8)
+			c = c.lerp(Color("#7a5f3c"), steep)
+			g *= 1.0 - steep
+			for vl in sim.spec.get("villages", []):
+				# витоптаний майдан і вулиці
+				var vd: float = p.distance_to(Vector2(vl["x"], vl["y"])) / float(vl["r"])
+				var road := 0.0
+				for rd in vl.get("roads", []):
+					road = maxf(road, 1.0 - smoothstep(1.6, 3.6, absf((p - Vector2(vl["x"], vl["y"])).cross(Vector2.from_angle(deg_to_rad(float(rd))))) + absf(w) * 2.0))
+				road *= clampf(5.0 - vd, 0.0, 1.0)
+				var dirt := maxf((1.0 - smoothstep(0.45, 1.05, vd + w * 0.35)) * 0.8, road * 0.9)
+				c = c.lerp(Color("#8a6f47"), dirt)
+				g *= 1.0 - dirt
 			im.set_pixel(i, j, Color(c, g))
 	macro = ImageTexture.create_from_image(im)
 

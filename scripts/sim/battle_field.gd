@@ -58,6 +58,8 @@ func sight(o) -> float:
 
 
 func _open_line(a: Vector2, z: Vector2) -> bool:
+	if not houses.is_empty() and house_between(a, z):
+		return false
 	var ha := height(a) + 3.2
 	var hz := height(z) + 2.6
 	for k in [0.2, 0.35, 0.5, 0.65, 0.8]:

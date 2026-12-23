@@ -2,6 +2,11 @@ extends "res://scripts/sim/battle_combat.gd"
 ## Вогонь: контрмарш рядами, сальва, гармати, дим, що заступає ціль.
 
 func _range(b) -> float:
+	var r := _range_flat(b)
+	return r if b.role == "cav" else r * clampf(1.0 + height(b.c) * 0.012, 1.0, 1.15)       # з висоти б'ють далі
+
+
+func _range_flat(b) -> float:
 	match b.role:
 		"shot": return float(B["RANGE_SHOT"])
 		"cav": return float(B["RANGE_PISTOL"])
@@ -146,6 +151,8 @@ func _clear(b, e) -> bool:
 
 func _clear_line(b, a: Vector2, z: Vector2) -> bool:
 	var wide := 1.06 if b.role in ["shot", "musket"] else 0.85
+	if not houses.is_empty() and house_between(a, z):
+		return false
 	var l := a.distance_to(z)
 	for x in _own_near(b):
 		if x.n > 0 and a.distance_to(x.c) < l + x.hw + x.hd and blocks_line(x, a, z, wide):

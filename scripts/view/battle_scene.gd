@@ -1,4 +1,4 @@
-extends "res://scripts/view/battle_ground.gd"
+extends "res://scripts/view/battle_village.gd"
 ## Довкілля бою на картинці: туман і дощ, укриття, мета битви, коло полководця, хто захований від очей.
 
 var _works: Node3D
@@ -17,6 +17,7 @@ func shown(f) -> bool:
 
 
 func build_scene() -> void:
+	build_village()
 	for n in get_children():
 		if n is WorldEnvironment:
 			_envr = n.environment

@@ -5,7 +5,7 @@ extends Node3D
 const TREES := preload("res://assets/battle/trees.png")
 const TUFT := preload("res://assets/battle/tuft.png")
 const EXT := 450.0          # рельєф малюємо ширше, ніж поле бою
-const HN := 226            # вершин рельєфу вздовж сторони
+const HN := 286            # вершин рельєфу вздовж сторони
 const HM := 480            # точніша карта висот для бійців
 
 var sim
@@ -18,7 +18,7 @@ func to3(p: Vector2, up := 0.0) -> Vector3:
 
 
 func ground(p: Vector2) -> float:
-	return sim.height(p) + _roll(p)
+	return sim.height_exact(p) + _roll(p)
 
 
 ## Пологі хвилі за межами поля, щоб обрій не був пласким.
@@ -81,7 +81,7 @@ func _terrain() -> MeshInstance3D:
 			var p := Vector2((i + 0.5) / HN, (j + 0.5) / HN) * EXT * 2.0 - Vector2(EXT, EXT)
 			var v := noise.get_noise_2d(p.x, p.y)
 			var col := Color("#a59a58").lerp(Color("#74803f"), clampf(0.5 + v * 1.6, 0.0, 1.0))
-			col = col.lerp(Color("#c3ae6c"), clampf(sim.height(p) / 14.0, 0.0, 0.5))
+			col = col.lerp(Color("#c3ae6c"), clampf(sim.height_exact(p) / 14.0, 0.0, 0.5))
 			# лани довкола поля
 			if maxf(absf(p.x), absf(p.y)) > 300.0:
 				var cell := Vector2(floorf(p.x / 70.0 + v), floorf(p.y / 55.0))
@@ -92,6 +92,7 @@ func _terrain() -> MeshInstance3D:
 				col = col.lerp(Color("#86683f"), clampf(2.6 - dd, 0.0, 0.75))
 			if sim.in_forest(p):
 				col = col.lerp(Color("#4d5a30"), 0.6)
+			col = col.lerp(Color("#86683f"), sim.rough(p) * 0.6)
 			col = col.darkened(clampf(fine.get_noise_2d(p.x, p.y) * 0.22, 0.0, 0.2))
 			st.set_color(col)
 			st.set_uv(p / 26.0)
@@ -144,7 +145,7 @@ func _ditch_strip() -> MeshInstance3D:
 		for j in ny + 1:
 			var v := (float(j) / ny * 2.0 - 1.0) * (w + 11.0)
 			var p := a - dir * 12.0 + dir * (i * 2.0) + nr * v
-			var z: float = sim.height(p)
+			var z: float = sim.height_exact(p)
 			var edge := smoothstep(w + 11.0, w + 9.0, absf(v)) * smoothstep(0.0, 4.0, float(mini(i, nx - i)))
 			var d: float = sim.seg_dist(p, a, b) / w
 			var col := Color("#8d7445").lerp(Color("#3f2c1b"), clampf(1.15 - d, 0.0, 1.0))

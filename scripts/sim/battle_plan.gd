@@ -1,0 +1,319 @@
+extends "res://scripts/sim/battle_field.gd"
+## Задум битви для комп'ютера: хто в лінії, хто в резерві, хто на крилі, коли бити й кого відвести.
+## Кожен загін і далі має власну голову (battle_ai); задум дає йому завдання (f.duty):
+##   reserve — іде за лінією, доки не покличуть;  relief — підмінити втомлених;  flank — зайти загрузлому ворогу в бік;
+##   rest — відійти за спини й віддихатись;        wait — підрівнятись зі своїми;  wing — кіннота чекає на крилі слушної миті.
+
+const PLAN_STEP := 0.8
+var _plan_t := 0.0
+var _planned := [false, false]
+var _met := [0.0, 0.0]          # скільки вже б'ється піхота цієї сторони
+
+
+func _field(dt: float) -> void:
+	super(dt)
+	_plan_t -= dt
+	if _plan_t <= 0.0 and not done:
+		_plan_t = PLAN_STEP
+		for s in 2:
+			if ai_sides[s]:
+				_plan(s)
+
+
+func _foot(side: int) -> Array:
+	return forms.filter(func(f): return f.side == side and f.active() and not f.is_cav() and not f.is_guns() and not f.is_gen and not f.type in ["part", "arquebus"])
+
+
+func _back(side: int) -> Vector2:
+	return Vector2(0, 1.0 if side == 0 else -1.0)
+
+
+func _set_duty(f, d: String, foe = null) -> void:
+	f.duty = d
+	f.duty_foe = foe
+	f.duty_t = t
+	f.ai_t = 0.0
+
+
+## Ворожа піхота, що ось-ось дійде сама.
+func _foe_near(f, r: float) -> bool:
+	for o in forms:
+		if o.side != f.side and o.active() and not o.is_gen and not o.is_guns() and known(o) and o.c.distance_to(f.c) - o.body - f.body < r:
+			return true
+	return false
+
+
+func _plan(side: int) -> void:
+	var foot := _foot(side)
+	var back := _back(side)
+	if not _planned[side]:
+		_planned[side] = true
+		_pick_reserve(foot, back)
+	var line: Array = foot.filter(func(f): return not f.duty in ["reserve", "rest"])
+	var busy: Array = line.filter(func(f): return f.engaged)
+	_met[side] = _met[side] + PLAN_STEP if not busy.is_empty() else 0.0
+	_rest(foot, back)
+	_reserve(side, foot, line, busy)
+	_flankers(line)
+	_dress(line, back)
+	_wings(side, foot, line)
+
+
+## У резерв іде задній загін із трьох (кожен третій у великій армії) — якщо сторона наступає.
+func _pick_reserve(foot: Array, back: Vector2) -> void:
+	var go: Array = foot.filter(func(f): return f.stance == "advance")
+	if go.size() < 3:
+		return
+	var deep := func(f) -> float: return f.c.dot(back) - absf(f.c.x) * 0.12
+	go.sort_custom(func(a, b): return deep.call(a) > deep.call(b))
+	for i in go.size() / 3:
+		_set_duty(go[i], "reserve")
+
+
+func _reserve(side: int, foot: Array, line: Array, busy: Array) -> void:
+	for f in foot:
+		if f.duty != "reserve":
+			continue
+		if f.engaged or _foe_near(f, 26.0) or line.is_empty():
+			_set_duty(f, "")
+			continue
+		# хто з наших ледь тримається
+		var weak = null
+		for o in busy:
+			if o.morale < o.morale0 * 0.55 and (weak == null or o.morale / o.morale0 < weak.morale / weak.morale0) and o.c.distance_to(f.c) < 190.0:
+				weak = o
+		if weak != null:
+			var foe = _foe_of(weak)
+			if foe != null:
+				_set_duty(f, "relief", foe)
+				say(side, "%s: резерв іде на підмогу" % f.name)
+				return
+		# зав'язались — час бити у відкритий бік
+		if _met[side] > 4.0:
+			var e = _open_flank(f, 170.0)
+			if e != null:
+				_set_duty(f, "flank", e)
+				say(side, "%s: резерв заходить у бік" % f.name)
+				return
+		if _met[side] > 14.0:
+			_set_duty(f, "")
+			say(side, "%s: резерв вступає в бій" % f.name)
+			return
+
+
+## З ким саме б'ється цей загін.
+func _foe_of(f):
+	for ct in contacts:
+		if ct[0].f == f:
+			return ct[1].f
+		if ct[1].f == f:
+			return ct[0].f
+	return null
+
+
+## Ворог, що вже зчепився з нашими й не прикриває котрогось боку.
+func _open_flank(f, r: float):
+	var best = null
+	var bs := -INF
+	for o in forms:
+		if o.side == f.side or not o.active() or not o.engaged or o.is_cav() or o.is_guns() or o.is_gen or o.md().get("closed", false) or not known(o):
+			continue
+		var d: float = o.c.distance_to(f.c)
+		if d > r:
+			continue
+		var taken := 0
+		for a in forms:
+			if a != f and a.side == f.side and a.duty == "flank" and a.duty_foe == o:
+				taken += 1
+		if taken > 0:
+			continue
+		var s: float = -d * 0.5 + (1.0 - o.morale / o.morale0) * 40.0
+		# сусід стоїть упритул — туди не зайти
+		var pt := _flank_point(f, o)
+		for a in forms:
+			if a.side == o.side and a != o and a.active() and not a.is_gen and a.c.distance_to(pt) < a.body + f.body * 0.6:
+				s -= 60.0
+		if s > bs:
+			bs = s
+			best = o
+	return best if bs > -95.0 else null
+
+
+func _flank_point(f, o) -> Vector2:
+	var rt: Vector2 = o.right()
+	var sd := 1.0 if (f.c - o.c).dot(rt) >= 0.0 else -1.0
+	return o.c + rt * sd * (o.body + f.body + 16.0) - o.face * 4.0
+
+
+## Хто лишився без супротивника, не шукає нового через усе поле, а б'є сусідського в бік.
+func _flankers(line: Array) -> void:
+	for f in line:
+		if f.duty != "" or f.engaged or f.stance == "hold" and not _won(f) or _foe_near(f, 55.0) or f.morale < f.morale0 * 0.45:
+			continue
+		var e = _open_flank(f, 150.0)
+		if e != null and e.c.distance_to(f.c) > e.body + f.body + 20.0:
+			_set_duty(f, "flank", e)
+
+
+## Перед цим загоном уже нікого.
+func _won(f) -> bool:
+	var foe = nearest_foe(f)
+	return foe == null or foe.c.distance_to(f.c) > 120.0
+
+
+## Хитається, а ворога вже тримає хтось інший: відійти й віддихатись. Раз на бій.
+func _rest(foot: Array, back: Vector2) -> void:
+	for f in foot:
+		if f.duty == "rest":
+			var far := not _foe_near(f, 40.0)
+			if f.morale > f.morale0 * 0.72 or t - f.duty_t > 55.0 or (far and f.engaged == false and t - f.duty_t > 12.0 and foot.all(func(o): return o == f or not o.engaged)):
+				_set_duty(f, "")
+				say(f.side, "%s: віддихались і вертаються" % f.name)
+			continue
+		if f.rested or not f.engaged or f.morale > f.morale0 * 0.42 or f.morale < f.morale0 * 0.12 or f.flanked > 0.5 or _enemy_cav_near(f, 70.0):
+			continue
+		var foe = _foe_of(f)
+		if foe == null or foe.is_cav():
+			continue
+		for o in foot:
+			if o != f and o.engaged and _foe_of(o) == foe and o.morale > o.morale0 * 0.5:
+				f.rested = true
+				_set_duty(f, "rest")
+				f.dest = f.c + back * 75.0
+				say(f.side, "%s: відходять за спини свіжих" % f.name)
+				break
+
+
+## Армія йде лінією: хто вирвався вперед, той чекає на своїх.
+func _dress(line: Array, back: Vector2) -> void:
+	var go: Array = line.filter(func(f): return f.stance == "advance" and not f.engaged and f.duty in ["", "wait"])
+	if go.size() < 2:
+		for f in go:
+			if f.duty == "wait":
+				_set_duty(f, "")
+		return
+	var rear := -INF
+	for f in go:
+		rear = maxf(rear, f.c.dot(back))
+	for f in go:
+		var ahead: float = rear - f.c.dot(back)
+		var foe = nearest_foe(f)
+		var far: bool = foe != null and known(foe) and foe.c.distance_to(f.c) - foe.body - f.body > 95.0
+		if f.duty == "wait":
+			if ahead < 7.0 or not far or t - f.duty_t > 14.0:
+				_set_duty(f, "")
+		elif far and ahead > 20.0 and ahead < 90.0 and t > 2.0 and t - f.duty_t > 10.0:
+			_set_duty(f, "wait")
+
+
+## Кіннота б'є тоді, коли піхота вже зв'язала ворога: молот і ковадло. Доти їде на крилі.
+func _wings(side: int, foot: Array, line: Array) -> void:
+	for f in forms:
+		if f.side != side or not f.active() or not f.is_cav() or f.is_gen or f.type == "part":
+			continue
+		var hold := false
+		if not line.is_empty() and foot.size() > 0 and _met[side] < 5.0 and t < 110.0 and not f.engaged and f.stance == "advance" and not f.ai_state in ["hit", "back"]:
+			var best = null
+			var bs := -INF
+			for o in forms:
+				if o.side != side and o.active():
+					var s := _cav_score(f, o)
+					if s > bs:
+						bs = s
+						best = o
+			hold = best != null and not best.is_cav() and not best.is_guns() and not best.is_gen and best.type != "part" and best.cohesion() > 0.45 and not _enemy_cav_near(f, 105.0)
+		if t - f.duty_t < 5.0 and t > 5.0:
+			continue            # не смикатись туди-сюди
+		if hold and f.duty != "wing":
+			_set_duty(f, "wing")
+		elif not hold and f.duty == "wing":
+			_set_duty(f, "")
+
+
+func _ai(f, dt: float) -> void:
+	if f.duty != "" and f.engaged and f.duty != "rest":
+		_set_duty(f, "")
+	if f.duty == "" or f.is_gen or (not f.is_cav() and not f.engaged and f.duty != "rest" and _cav_threat(f) != null):
+		super(f, dt)
+		return
+	f.ai_t -= dt
+	f.ai_mode_t -= dt
+	if f.ai_t > 0.0:
+		return
+	f.ai_t = AI_STEP * randf_range(0.8, 1.2)
+	var back := _back(f.side)
+	match f.duty:
+		"wait":
+			_halt(f, -back)
+		"reserve":
+			var mid := Vector2.ZERO
+			var n := 0
+			for o in _foot(f.side):
+				if o != f and not o.duty in ["reserve", "rest"]:
+					mid += o.c
+					n += 1
+			if n == 0:
+				_set_duty(f, "")
+				return
+			mid /= n
+			_ai_mode(f, "battle")
+			# резервів кілька — кожен за своєю ділянкою
+			var to := Vector2(lerpf(mid.x, f.c.x, 0.75), mid.y) + back * 62.0
+			if (f.c - to).dot(back) > 14.0 or absf(f.c.x - to.x) > 30.0:
+				_go(f, to, -back)
+			elif f.order != "idle":
+				_halt(f, -back)
+		"wing":
+			var mid := Vector2.ZERO
+			var n := 0
+			var edge := 0.0
+			var sd := 1.0 if f.c.x >= 0.0 else -1.0
+			for o in _foot(f.side):
+				if o.duty != "reserve":
+					mid += o.c
+					n += 1
+					edge = maxf(edge, o.c.x * sd + o.body)
+			if n == 0:
+				_set_duty(f, "")
+				return
+			var to := Vector2(sd * minf(255.0, maxf(edge + 38.0, absf(f.c.x) * 0.9)), mid.y / n) + back * 6.0
+			if f.c.distance_to(to) > 16.0:
+				_go(f, to, -back)
+			elif f.order != "idle":
+				_halt(f, -back)
+		"relief":
+			var foe = f.duty_foe
+			if foe == null or not foe.active() or t - f.duty_t > 45.0:
+				_set_duty(f, "")
+				return
+			_ai_mode(f, "ram" if f.has_mode("ram") else "battle")
+			_hit(f, foe, f.c.distance_to(foe.c) - foe.body - f.body < 40.0 and f.fatigue < 60.0)
+		"flank":
+			var foe = f.duty_foe
+			if foe == null or not foe.active() or not foe.engaged and t - f.duty_t > 6.0 or t - f.duty_t > 50.0 or _foe_free_near(f, foe, 24.0):
+				_set_duty(f, "")
+				return
+			_ai_mode(f, "battle")
+			var pt := _flank_point(f, foe)
+			var side_on: bool = absf((f.c - foe.c).normalized().dot(foe.face)) < 0.55
+			if side_on or f.c.distance_to(pt) < 14.0:
+				_hit(f, foe, f.c.distance_to(foe.c) - foe.body - f.body < 40.0 and f.fatigue < 70.0)
+			else:
+				_go(f, pt, (foe.c - pt).normalized())
+		"rest":
+			if f.c.distance_to(f.dest) < 8.0 or f.order != "move":
+				if not f.engaged:
+					_halt(f, -back)
+			elif f.order == "move":
+				pass
+			if f.engaged or (f.order != "move" and _foe_near(f, 30.0)):
+				_go(f, (f.c + back * 60.0).clamp(Vector2(-280, -280), Vector2(280, 280)), -back)
+		_:
+			_set_duty(f, "")
+
+
+func _foe_free_near(f, but, r: float) -> bool:
+	for o in forms:
+		if o != but and o.side != f.side and o.active() and not o.engaged and not o.is_gen and not o.is_guns() and known(o) and o.c.distance_to(f.c) - o.body - f.body < r:
+			return true
+	return false

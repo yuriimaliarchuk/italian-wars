@@ -6,7 +6,15 @@ func _ready():
 		var kv := q.trim_prefix("--").split("="); a[kv[0]] = kv[1] if kv.size() > 1 else ""
 	var m = load("res://scenes/main.tscn").instantiate(); add_child(m)
 	await get_tree().process_frame
-	var v = m.view; v.sim.ai_sides = [true, true]; v.set_process(false); v.begin(); m.get_node("%Hud").hide()
+	var v = m.view; v.sim.ai_sides = [true, true]; v.set_process(false); v.begin()
+	if a.has("charge"):
+		v.sim.ai_sides = [false, false]
+		var cf = v.sim.forms.filter(func(f): return f.type == "gendarmes" and f.side == 0)[0]
+		var tf = v.sim.forms.filter(func(f): return f.type == "arquebus")[0] if v.sim.forms.any(func(f): return f.type == "arquebus") else v.sim.forms[0]
+		tf.side = 1; tf.fire = false; tf.skirmish = false; tf.stance = "hold"; tf.order = "hold"
+		cf.c = tf.c + Vector2(0, 75); cf.face = Vector2(0, -1); cf.blocks[0].snap(); tf.face = Vector2(0, 1); tf.blocks[0].snap(); v.sim.order_attack(cf, tf, true)
+		while not cf.engaged: v.sim.tick(); v.clock += 0.1; v._consume()
+	m.get_node("%Hud").hide()
 	while v.sim.t < float(a.get("t", "45")): v.sim.tick(); v.clock += 0.1; v._consume()
 	v.selected = []
 	var at: String = a.get("at", "pike")

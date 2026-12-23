@@ -18,6 +18,23 @@ func _process(d: float) -> void:
 		queue_redraw()
 
 
+var _relief: ImageTexture
+var _relief_of
+
+## Рельєф згори: схили до світла ясніші, від світла темніші; круті місця видно одразу.
+func _shade(s) -> ImageTexture:
+	var n := 150
+	var im := Image.create(n, n, false, Image.FORMAT_RGBA8)
+	for j in n:
+		for i in n:
+			var p: Vector2 = (Vector2(i + 0.5, j + 0.5) / n - Vector2(0.5, 0.5)) * s.HALF * 2.0
+			var z: float = s.height(p)
+			var k := clampf((z - s.height(p + Vector2(-5, -5))) * 0.6, -0.5, 0.5)
+			var c := Color(0.55, 0.54, 0.33).lerp(Color(0.80, 0.72, 0.46), clampf(z / 12.0, 0.0, 1.0)).lerp(Color(0.33, 0.31, 0.19), clampf(-z / 2.2, 0.0, 1.0))
+			im.set_pixel(i, j, c.lightened(k) if k > 0.0 else c.darkened(-k))
+	return ImageTexture.create_from_image(im)
+
+
 ## Своя сторона завжди внизу.
 func _at(p: Vector2) -> Vector2:
 	var q: Vector2 = p / (view.sim.HALF * 2.0) * (1.0 if view.player_side == 0 else -1.0)
@@ -37,10 +54,19 @@ func _draw() -> void:
 		return
 	var s = view.sim
 	draw_rect(Rect2(Vector2.ZERO, size), Color(0.55, 0.54, 0.33, 0.92))
-	for h in s.spec.get("hills", []):
-		draw_circle(_at(Vector2(h["x"], h["y"])), float(h["r"]) / 600.0 * size.x, Color(0.72, 0.65, 0.42, 0.55))
+	if _relief == null or _relief_of != s:
+		_relief_of = s
+		_relief = _shade(s)
+	draw_set_transform(size / 2.0, 0.0 if view.player_side == 0 else PI)
+	draw_texture_rect(_relief, Rect2(-size / 2.0, size), false)
+	draw_set_transform(Vector2.ZERO)
 	for h in s.spec.get("forests", []):
 		draw_circle(_at(Vector2(h["x"], h["y"])), float(h["r"]) / 600.0 * size.x, Color(0.27, 0.34, 0.18, 0.9))
+	for v in s.spec.get("villages", []):
+		draw_circle(_at(Vector2(v["x"], v["y"])), float(v["r"]) / 600.0 * size.x, Color(0.62, 0.48, 0.30, 0.85))
+	for h in s.houses:
+		var hu: Vector2 = Vector2.from_angle(h["a"]) * h["l"] * 0.5
+		draw_line(_at(h["p"] - hu), _at(h["p"] + hu), Color("#8d4a2c"), maxf(2.5, h["w"] / 600.0 * size.x))
 	if not s.ditch.is_empty():
 		draw_line(_at(s.ditch[0]), _at(s.ditch[1]), Color("#4a3320"), 3.0)
 	for w in s.works:

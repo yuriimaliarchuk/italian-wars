@@ -29,6 +29,7 @@ var events: Array = []          # для картинки й звуку; пок�
 var log: Array = []             # {t, side, text}
 var ai_sides := [false, true]
 var blast_done := false
+var houses: Array = []          # {p, a, w, l, h, kind}: хати, церква; крізь них не пройти
 var trees: Array = []           # {p, kind, s}: справжні стовбури, у них влучають кулі
 
 # поле бою (battle_field.gd)
@@ -89,8 +90,10 @@ func setup(k: String) -> void:
 	if spec.has("goal"):
 		goal = spec["goal"].duplicate()
 		goal.merge({"now": int(goal.get("owner", -1)), "p": 0.0, "score": 0.0, "by": -1})
+	_ground_cache()
 	number_men()
 	_plant()
+	_build_houses()
 	if use_native and ClassDB.class_exists("BattleNative"):
 		nat = ClassDB.instantiate("BattleNative")
 		nat.seed(randi())
@@ -109,22 +112,93 @@ func _plant() -> void:
 			trees.append({"p": p, "kind": rng.randi() % 2, "s": rng.randf_range(0.8, 1.35)})
 
 
-const HGRID := 241
+const HGRID := 301
 static var _hcache := {}
+var _hg := PackedFloat32Array()
 
-func _give_field() -> void:
-	if not _hcache.has(spec):
+## Висоти поля рахуємо раз на битву: далі всі питають сітку.
+func _ground_cache() -> void:
+	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch")])
+	if not _hcache.has(id):
 		var h := PackedFloat32Array()
 		h.resize(HGRID * HGRID)
 		for j in HGRID:
 			for i in HGRID:
-				h[j * HGRID + i] = height(Vector2(i, j) / (HGRID - 1.0) * HALF * 2.0 - Vector2(HALF, HALF))
-		_hcache[spec] = h
-	nat.set_heights(_hcache[spec], HGRID, HALF)
+				h[j * HGRID + i] = height_exact(Vector2(i, j) / (HGRID - 1.0) * HALF * 2.0 - Vector2(HALF, HALF))
+		_hcache[id] = h
+	_hg = _hcache[id]
+
+
+## Хати села: стоять уздовж вулиць, кожна трохи інакша, але завжди ті самі.
+func _build_houses() -> void:
+	houses = []
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 17
+	for v in spec.get("villages", []):
+		for q in v["houses"]:
+			var kind: String = q[3] if q.size() > 3 else "house"
+			houses.append({"p": Vector2(v["x"] + q[0], v["y"] + q[1]), "a": deg_to_rad(float(q[2])), "kind": kind,
+				"l": (15.0 if kind == "church" else rng.randf_range(8.5, 11.0)), "w": (7.5 if kind == "church" else rng.randf_range(6.0, 7.0)), "h": (7.0 if kind == "church" else rng.randf_range(3.4, 4.4)), "s": rng.randf()})
+
+
+## Кола, що їх обтікають люди: по два-три на хату.
+func house_rounds() -> PackedVector3Array:
+	var out := PackedVector3Array()
+	for h in houses:
+		var u: Vector2 = Vector2.from_angle(h["a"])
+		var r: float = h["w"] * 0.5 + 0.7
+		var e: float = h["l"] * 0.5 - h["w"] * 0.5
+		var n := 3 if e > 2.5 else 2
+		for i in n:
+			var p: Vector2 = h["p"] + u * lerpf(-e, e, float(i) / (n - 1))
+			out.append(Vector3(p.x, p.y, r))
+	return out
+
+
+func _rocks() -> PackedFloat32Array:
+	var out := PackedFloat32Array()
+	for q in house_rounds():
+		out.append_array([q.x, q.y, q.z])
+	return out
+
+
+## Чи затуляє хата пряму a→b.
+func house_between(a: Vector2, b: Vector2) -> bool:
+	for h in houses:
+		if seg_dist(h["p"], a, b) < h["l"] * 0.5:
+			var u: Vector2 = Vector2.from_angle(h["a"]) * h["l"] * 0.5
+			if Geometry2D.segment_intersects_segment(a, b, h["p"] - u, h["p"] + u) != null or seg_dist(h["p"], a, b) < h["w"] * 0.45:
+				return true
+	return false
+
+
+## Наскільки важко йти строєм: яр, вулиці села. 0 — рівне поле.
+func rough(p: Vector2) -> float:
+	var k := 0.0
+	for r in spec.get("ravines", []):
+		var d := line_dist(p, r["pts"])
+		k = maxf(k, 1.0 - smoothstep(float(r["w"]) * 0.7, float(r["w"]) * 1.4, d))
+	for v in spec.get("villages", []):
+		k = maxf(k, 0.7 * (1.0 - smoothstep(float(v["r"]) * 0.8, float(v["r"]) * 1.1, p.distance_to(Vector2(v["x"], v["y"])))))
+	return k
+
+
+static func line_dist(p: Vector2, pts: Array) -> float:
+	var best := INF
+	for i in pts.size() - 1:
+		best = minf(best, seg_dist(p, Vector2(pts[i][0], pts[i][1]), Vector2(pts[i + 1][0], pts[i + 1][1])))
+	return best
+
+
+func _give_field() -> void:
+	nat.set_heights(_hg, HGRID, HALF)
 	var tr := PackedFloat32Array()
 	for q in trees:
 		tr.append_array([q["p"].x, q["p"].y, 0.32 * q["s"], 7.0 * q["s"]])
+	for q in house_rounds():
+		tr.append_array([q.x, q.y, q.z - 0.7, 5.0])
 	nat.set_trees(tr)
+	nat.set_rocks(_rocks())
 
 
 ## Чи бачить ворог цей загін (кожен загін має лише одного ворога).
@@ -182,11 +256,36 @@ func say(side: int, text: String) -> void:
 # ---------- Рельєф ----------
 
 func height(p: Vector2) -> float:
+	var q := (p + Vector2(HALF, HALF)) / (HALF * 2.0) * (HGRID - 1.0)
+	if q.x < 0.0 or q.y < 0.0 or q.x >= HGRID - 1.0 or q.y >= HGRID - 1.0 or _hg.is_empty():
+		return height_exact(p)
+	var i := int(q.x)
+	var j := int(q.y)
+	var u := q.x - i
+	var o := j * HGRID + i
+	return lerpf(lerpf(_hg[o], _hg[o + 1], u), lerpf(_hg[o + HGRID], _hg[o + HGRID + 1], u), q.y - j)
+
+
+func height_exact(p: Vector2) -> float:
 	var z := 0.0
 	for h in spec.get("hills", []):
+		if h.has("x2"):
+			# гряда: пагорб, витягнутий уздовж відрізка
+			var rd := seg_dist(p, Vector2(h["x"], h["y"]), Vector2(h["x2"], h["y2"])) / float(h["r"])
+			if rd < 2.3:
+				z += float(h["h"]) * exp(-rd * rd * 1.3)
+			continue
 		var d2 := p.distance_squared_to(Vector2(h["x"], h["y"])) / (float(h["r"]) * float(h["r"]))
 		if d2 < 5.0:
 			z += float(h["h"]) * exp(-d2 * 1.3)
+	for r in spec.get("ravines", []):
+		# яр: пласке дно, круті боки, що сходять нанівець біля кінців
+		var rd := line_dist(p, r["pts"]) / float(r["w"])
+		if rd < 2.2:
+			var a: Array = r["pts"][0]
+			var b: Array = r["pts"][-1]
+			var e := minf(p.distance_to(Vector2(a[0], a[1])), p.distance_to(Vector2(b[0], b[1])))
+			z -= float(r["d"]) * (1.0 - smoothstep(0.35, 1.7, rd)) * smoothstep(0.0, 30.0, e)
 	if not ditch.is_empty():
 		var d := seg_dist(p, ditch[0], ditch[1]) / float(ditch[2])
 		if d < 3.0:

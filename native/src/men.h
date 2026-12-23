@@ -20,6 +20,7 @@ class BattleNative : public godot::RefCounted {
 	inline float rr(float a, float b) { return a + (b - a) * rf(); }
 	std::vector<Shot> shots;
 	std::vector<float> hts; int hn = 0; float hsize = 0;
+	struct Rock { float x, y, r; }; std::vector<Rock> rocks;
 	struct Tree { float x, y, r, h; }; std::vector<Tree> trees; std::vector<int> thead, tnext;
 	std::vector<Man> men; std::vector<int> mhead, mnext;
 	float ground(float x, float y) const;
@@ -30,6 +31,7 @@ public:
 	void seed(int64_t s) { rs = uint64_t(s) * 0x9E3779B97F4A7C15ull | 1; }
 	void set_heights(const godot::PackedFloat32Array &h, int n, float size);
 	void set_trees(const godot::PackedFloat32Array &t);       // x, y, радіус, висота
+	void set_rocks(const godot::PackedFloat32Array &t);       // x, y, радіус: хати
 	void step(const godot::Array &blocks, const godot::Array &near_blocks, int tick, int uids, const godot::PackedByteArray &bodies);
 	void fire(const godot::PackedFloat32Array &s);            // по 12 чисел на снаряд
 	godot::PackedFloat32Array fly_all(const godot::Array &blocks, float dt);  // влучання, по 9 чисел

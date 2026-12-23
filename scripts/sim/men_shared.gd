@@ -15,8 +15,13 @@ var ang := PackedFloat32Array()      # куди дивиться
 var cav := PackedByteArray()
 var duel := PackedInt32Array()       # з ким б'ється (номер бійця) або −1
 var cd := PackedFloat32Array()       # за скільки вдарить знову: супротивник бачить замах
+var pk := PackedByteArray()          # стан бійця
+var mo := PackedByteArray()          # яким ударом замахнувся
+var luck := PackedFloat32Array()     # жереб цього удару
+var rocks := PackedVector3Array()    # хати: x, y, радіус
 var where := PackedInt32Array()      # номер бійця → індекс у цих масивах або −1
 # на кожну частину
+var kill := PackedFloat32Array()     # шанс смертельного удару в поєдинку
 var role := PackedInt32Array()
 var order := PackedFloat32Array()
 var single := PackedByteArray()

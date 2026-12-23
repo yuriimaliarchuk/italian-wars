@@ -34,6 +34,12 @@ func _place_cam() -> void:
 	var off := Basis(Vector3.UP, yaw) * (Basis(Vector3.RIGHT, -pitch) * Vector3(0, 0, dist))
 	var p := t3 + off
 	p.y = maxf(p.y, ground(Vector2(p.x, p.z)) + 1.6)
+	# над хатою камера підіймається понад дах, а не застрягає в ньому
+	for h in sim.houses:
+		var r: float = float(h["l"]) * (0.8 if h["kind"] == "church" else 0.6)
+		var near := 1.0 - smoothstep(r, r + 9.0, Vector2(p.x, p.z).distance_to(h["p"]))
+		if near > 0.0:
+			p.y = maxf(p.y, ground(h["p"]) + (float(h["h"]) * (2.6 if h["kind"] == "church" else 1.7) + 3.0) * near)
 	cam.look_at_from_position(p, t3)
 	# здригається плавно, а не стрибає щокадру; зблизька слабше
 	var k: float = shake * shake * clampf(dist * 0.012, 0.04, 0.6)

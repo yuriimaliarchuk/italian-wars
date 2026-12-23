@@ -73,6 +73,11 @@ func _find_contacts() -> void:
 					if q[0].is_cav() and q[0].on_part and q[0].charge_t <= 0.0 and t - float(_pairs.get(kp, -99.0)) > 8.0:
 						_pairs[kp] = t
 						_clash(q[0], q[1])
+	for f in forms:
+		if f.engaged:
+			f.eng_last = t
+		elif f.active() and t - f.eng_last < 0.4 and f.eng_last > 0.0:
+			f.engaged = true
 
 
 func x_contact(a, b) -> bool:
@@ -112,11 +117,16 @@ func _clash(att, vict) -> void:
 				events.append({"k": "rear", "p": x.c})
 				return
 			att.charge_t = float(B["CHARGE_TIME"])
+			_shock(x, y, 3.4 if y.role != "pike" else 2.2)
 			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * float(att.md()["push"]))
 			vict.morale -= 9.0
 			say(att.side, "%s: удар з розгону по %s" % [att.name, _part_name(y)])
 		elif not att.is_cav() and spd > 1.2 and x.role == "pike":
 			att.charge_t = 3.0
+			_shock(x, y, (2.3 if att.run else 1.5) * float(att.md()["push"]))
+			_shock(y, x, 0.9)
+		elif not att.is_cav() and spd > 1.2:
+			_shock(x, y, 1.7 if att.run else 1.1)
 			y.shake = minf(0.8, y.shake + 0.10 * float(att.md()["push"]) * (1.5 if att.run else 1.0) * x.order)
 		if sh == "rear":
 			vict.morale -= 14.0
@@ -125,6 +135,51 @@ func _clash(att, vict) -> void:
 			vict.morale -= 8.0
 			say(vict.side, "%s: удар у фланг!" % vict.name)
 		return
+
+
+## Удар загону котиться крізь ряди: перші падають, другі задкують, треті підпирають їх плечима.
+var _shocks: Array = []
+
+func _shock(x, y, power: float) -> void:
+	if x.n == 0 or y.n == 0:
+		return
+	var dir: Vector2 = y.face * (-1.0 if y.face.dot(y.c - x.c) < 0.0 else 1.0)
+	if absf(y.face.dot((y.c - x.c).normalized())) < 0.6:
+		dir = (y.c - x.c).normalized()
+	# де починається стрій навпроти того, хто б'є
+	var from := INF
+	for i in range(0, y.n):
+		var d: Vector2 = y.pos[i] - x.c
+		if absf(d.cross(dir)) < x.hw + 1.0:
+			from = minf(from, d.dot(dir))
+	if from < INF:
+		_shocks.append([y, x.c, dir, x.hw + 1.0, from, power, 0.0])
+
+
+func _shock_step(dt: float) -> void:
+	for s in _shocks:
+		var b = s[0]
+		var a0: float = s[6]
+		s[6] = a0 + 7.0 * dt
+		var k: float = float(s[5]) * exp(-a0 / 3.2)
+		if b.n == 0 or not b.f.active() or k < 0.3:
+			s[5] = 0.0
+			continue
+		var dir: Vector2 = s[2]
+		var near: float = float(s[4]) + a0
+		for i in b.n:
+			var d: Vector2 = b.pos[i] - s[1]
+			var al := d.dot(dir)
+			if al < near or al >= near + 7.0 * dt or absf(d.cross(dir)) > float(s[3]):
+				continue
+			b.vel[i] += dir * k * randf_range(0.5, 1.0)
+			if k > 1.9 and randf() < 0.3:
+				b.strike_pose(i, 7, randf_range(0.7, 0.95))
+			elif k > 1.0:
+				b.strike_pose(i, 6)
+			else:
+				b.strike_pose(i, 12)
+	_shocks = _shocks.filter(func(s): return float(s[5]) > 0.0)
 
 
 func _part_name(b) -> String:
@@ -229,8 +284,9 @@ func strike_power(att, vict, sv: int) -> float:
 func _push(a, b, ax: Vector2, pen: float, sa: String, sb: String, dt: float) -> void:
 	if a.press > 0.5 and b.press > 0.5:
 		return          # перевели подих: ніхто не тисне
-	var pa := _force(a, sa)
-	var pb := _force(b, sb)
+	var hill := clampf((height(a.c) - height(b.c)) * 0.09, -0.3, 0.3)      # згори тиснути легше
+	var pa := _force(a, sa) * (1.0 + hill)
+	var pb := _force(b, sb) * (1.0 - hill)
 	var net := (pa - pb) / maxf(0.01, pa + pb)
 	if a.role == "pike" and b.role == "pike" and (sa == "front" or sb == "front"):
 		a.lock_t += dt
@@ -295,12 +351,24 @@ func _pick(b, from: Vector2) -> int:
 	return best
 
 
+## Як падає: 0 підламались ноги, 1 на коліна й долілиць, 2 крутнуло вбік, 3 схопивсь за живіт і осів назад, 4 добитий на коліні;
+## вершник: 0 разом із конем, 6 зсунувся з сідла, а кінь помчав, 7 кінь запоров передніми й перекинув через голову.
+func _way(b, cause: String, push: Vector3, way: int) -> int:
+	if b.role == "cav":
+		return [0, 6, 6, 7][randi() % 4] if cause != "pike" and cause != "stakes" else [0, 7, 7][randi() % 3]
+	if push.y >= 1.0:
+		return 0
+	if way >= 0:
+		return way
+	return [0, 1, 2, 3, 0, 3][randi() % 6]
+
+
 ## push — куди й як сильно відкидає тіло (y — вгору), м/с.
-func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO) -> void:
+func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way := -1) -> void:
 	# полководець падає не першим: доки є охорона, його заступають
 	if b.f.is_gen and not b.f.gen_lost and b.n <= 12 and randf() < 1.0 / b.n:
 		_lose_general(b.f, "dead")
-	var who := [b.st[i].x, b.seeds[i], b.slot_dep[i] if i < b.slot_dep.size() else 9.0]
+	var who := [b.st[i].x, b.seeds[i], b.slot_dep[i] if i < b.slot_dep.size() else 9.0, _way(b, cause, push, way)]
 	var p: Vector2 = b.kill_at(i)
 	var cell := clampi(int((p.y + 300.0) / 1.5), 0, 399) * 400 + clampi(int((p.x + 300.0) / 1.5), 0, 399)
 	if bodies.is_empty():
