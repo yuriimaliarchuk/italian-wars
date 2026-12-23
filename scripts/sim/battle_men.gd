@@ -12,6 +12,9 @@ var glist: Array = []              # частини, поруч із якими 
 
 func _men_step() -> void:
 	sh.tick += 1
+	if bodies.is_empty():
+		bodies.resize(400 * 400)
+	sh.bodies = bodies
 	var jobs: Array = []
 	glist = []
 	for f in forms:
@@ -32,7 +35,7 @@ func _men_step() -> void:
 	for b in jobs:
 		_prepare(b)
 	if nat != null:
-		nat.step(jobs, glist, sh.tick, sh.where.size())
+		nat.step(jobs, glist, sh.tick, sh.where.size(), sh.bodies)
 		_apply_native()
 		_land(nat.fly_all(jobs, TICK), jobs)
 		return
@@ -53,6 +56,19 @@ func _prepare(b) -> void:
 	var f = b.f
 	var spd: float = base_speed(f) * (float(B["RUN"]) * float(f.md()["speed"]) * 1.35 if f.run and not f.routed else 1.45) + 0.8
 	b.sh = sh
+	if f.routed:
+		b.rout_e += TICK
+	else:
+		b.rout_e = 0.0
+	# рушили: від цієї миті рахуємо, до кого вже дійшов наказ
+	if b.drift.length_squared() > 0.16:
+		b.march += TICK
+	else:
+		b.march = maxf(0.0, minf(b.march, 2.0) - TICK * 4.0)
+	b.press = clampf(b.press + (1.6 if b.press_goal == 1 and b.contact else -2.0) * TICK, -0.1, 1.1)
+	var scare: float = clampf((float(B["FEAR_FROM"]) - f.morale / maxf(1.0, f.morale0)) / 0.35, 0.0, 1.0) if f.active() else 0.0
+	b.fear = move_toward(b.fear, scare, TICK * 0.5)
+	_deserters(b)
 	b.j_role = b.CODE[b.role]
 	b.j_side = f.side
 	b.j_routed = f.routed
@@ -70,6 +86,33 @@ func _prepare(b) -> void:
 		b.j_dw = float(ditch[2]) * float(ditch[2])
 
 
+## Першими тікають одинаки із задніх рядів. Дух вернувся — вертаються й вони; хто відбіг далеко, того вже нема.
+func _deserters(b) -> void:
+	var f = b.f
+	if f.is_cav() or f.is_guns() or not f.active():
+		return
+	if b.fear > 0.45 and b.n > 12 and f.fled < f.n0 * float(B["DESERT"]) and randf() < b.fear * TICK * 1.6:
+		var i: int = b.n - 1 - randi() % mini(b.cols, b.n)
+		if b.pk[i] != 10 and b.hot[i] == 0:
+			b.pk[i] = 10
+			b.pt[i] = 1.0
+			b.gone_n += 1
+			f.fled += 1
+	if b.gone_n == 0 or sh.tick % 10 != 0:
+		return
+	b.gone_n = 0
+	for i in range(b.n - 1, -1, -1):
+		if b.pk[i] != 10:
+			continue
+		if b.fear < 0.2:
+			b.pk[i] = 0
+		elif b.pos[i].distance_squared_to(b.c) > 70.0 * 70.0:
+			b.kill_at(i)
+			f.losses["fled"] = int(f.losses.get("fled", 0)) + 1
+		else:
+			b.gone_n += 1
+
+
 func _grids() -> void:
 	var gp := PackedVector2Array()
 	for b in glist:
@@ -80,6 +123,8 @@ func _grids() -> void:
 	var ang := PackedFloat32Array()
 	var cav := PackedByteArray()
 	var gduel := PackedInt32Array()
+	var gcd := PackedFloat32Array()
+	gcd.resize(m)
 	var next := PackedInt32Array()
 	var fnext := PackedInt32Array()
 	blk.resize(m)
@@ -111,6 +156,7 @@ func _grids() -> void:
 		var sa: PackedFloat32Array = b.slot_ang
 		var bd: PackedInt32Array = b.duel
 		var bu: PackedInt32Array = b.uid
+		var bc: PackedFloat32Array = b.cd
 		var fa: float = b.face.angle()
 		var cv := 1 if b.role == "cav" else 0
 		var g0: int = b.gbase
@@ -120,6 +166,7 @@ func _grids() -> void:
 			cav[i] = cv
 			ang[i] = fa + sa[i - g0]
 			gduel[i] = bd[i - g0]
+			gcd[i] = bc[i - g0]
 			where[bu[i - g0]] = i
 			var x := p.x + 300.0
 			var y := p.y + 300.0
@@ -135,6 +182,7 @@ func _grids() -> void:
 	sh.ang = ang
 	sh.cav = cav
 	sh.duel = gduel
+	sh.cd = gcd
 	sh.where = where
 	sh.role = role
 	sh.order = order
@@ -165,8 +213,11 @@ func _pair_up() -> void:
 
 func number_men() -> void:
 	var k := 0
+	var nb := 0
 	for f in forms:
 		for b in f.blocks:
+			b.bid = nb
+			nb += 1
 			for i in b.n:
 				b.uid[i] = k
 				k += 1
@@ -176,17 +227,36 @@ func number_men() -> void:
 	sh.where = w
 
 
-func _shove(e: int, v: Vector2) -> void:
+func _shove(e: int, v: Vector2, by = null, pair := false) -> void:
 	var b = glist[sh.blk[e]]
-	b.vel[e - b.gbase] += v
+	_jolt(b, e - b.gbase, v, by, pair)
 
+
+## Поштовх бійцеві: від коня падає, від удару відступає на крок і підставляє зброю.
+func _jolt(b, i: int, v: Vector2, by, pair: bool) -> void:
+	b.vel[i] += v
+	if by == null:
+		return
+	if by.role == "cav":
+		if b.role != "cav" and v.length_squared() > 9.0:
+			b.strike_pose(i, 7, randf_range(0.75, 1.0))
+	else:
+		b.strike_pose(i, 5 if b.role in ["sword", "halberd", "shot", "musket"] else 6, 0.5)
+		# у парі б'ють по черзі: відбив — тепер його хід
+		if pair:
+			b.cd[i] = clampf(b.cd[i], 0.4, 0.6)
+
+
+## Хто лежить, того добивають легше.
+func _down(b, i: int) -> float:
+	return 2.5 if b.pk[i] == 7 else 1.0
 
 ## Убиті й відкинуті за цей тик. Індекси дійсні лише зараз, тож у кожній частині йдемо з кінця.
 func _apply_hits() -> void:
 	var dead := {}          # спільний індекс → [хто вбив, поштовх]
 	for b in glist:
 		for i in b.shove_who.size():
-			_shove(b.shove_who[i], b.shove_v[i])
+			_shove(b.shove_who[i], b.shove_v[i], b)
 		for i in b.hit_who.size():
 			var who: int = b.hit_who[i]
 			if who < 0:
@@ -201,11 +271,11 @@ func _apply_hits() -> void:
 			if not power.has(key):
 				power[key] = strike_power(b, glist[sh.blk[e]], sv)
 			var dir: Vector2 = (sh.pos[e] - b.c).normalized()
-			if randf() < float(power[key]) * (DUEL if b.strikes[i + 2] == 1 else 1.0):
+			if randf() < float(power[key]) * (DUEL if b.strikes[i + 2] == 1 else 1.0) * _down(glist[sh.blk[e]], e - glist[sh.blk[e]].gbase):
 				if not dead.has(e):
 					dead[e] = [b, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 2.0)]
 			else:
-				_shove(e, dir * randf_range(0.4, 1.8))
+				_shove(e, dir * randf_range(0.4, 1.8), b, b.strikes[i + 2] == 1)
 	if dead.is_empty():
 		return
 	var ids := dead.keys()
@@ -222,7 +292,7 @@ func _apply_native() -> void:
 	var dead := {}          # частина * 100000 + номер → [хто вбив, поштовх]
 	for b in glist:
 		for i in range(0, b.shove_who.size(), 2):
-			glist[b.shove_who[i]].vel[b.shove_who[i + 1]] += b.shove_v[i / 2]
+			_jolt(glist[b.shove_who[i]], b.shove_who[i + 1], b.shove_v[i / 2], b, false)
 		for i in range(0, b.hit_who.size(), 2):
 			var gi: int = b.hit_who[i]
 			if gi < 0:
@@ -240,11 +310,11 @@ func _apply_native() -> void:
 			if not power.has(gi * 3 + sv):
 				power[gi * 3 + sv] = strike_power(b, v, sv)
 			var dir: Vector2 = (v.pos[m] - b.c).normalized()
-			if randf() < float(power[gi * 3 + sv]) * (DUEL if b.strikes[i + 3] == 1 else 1.0):
+			if randf() < float(power[gi * 3 + sv]) * (DUEL if b.strikes[i + 3] == 1 else 1.0) * _down(v, m):
 				if not dead.has(gi * 100000 + m):
 					dead[gi * 100000 + m] = [b, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 2.0)]
 			else:
-				v.vel[m] += dir * randf_range(0.4, 1.8)
+				_jolt(v, m, dir * randf_range(0.4, 1.8), b, b.strikes[i + 3] == 1)
 	var ids := dead.keys()
 	ids.sort()
 	ids.reverse()
@@ -270,8 +340,17 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 			b.vel[int(h[i + 1])] += Vector2(-v.z, v.x).normalized() * (1.0 if randf() < 0.5 else -1.0) * float(B["JOLT_BALL"]) * randf()
 		else:
 			b.shake = minf(0.75, b.shake + (1.0 if h[i + 8] > 0.0 else 0.25) / maxf(20.0, b.n) * float(B["SHOT_SHAKE"]) * (float(B["SALVO_FEAR"]) if kind == 3 else 1.0))
+		# поруч упав — сусіди здригаються; ядро валить і тих, хто стояв збоку
+		var at := int(h[i + 1])
+		for j: int in [at - 1, at + 1, at + int(b.cols), at - int(b.cols)]:
+			if randf() < (0.35 if kind == 1 else 0.55):
+				b.strike_pose(j, 7 if kind == 1 else 6)
+		if h[i + 8] <= 0.0:
+			b.strike_pose(at, 6)
 		if h[i + 8] > 0.0:
 			dead.append([int(h[i]), int(h[i + 1]), by, kind, v])
+	if dead.size() >= 4:
+		events.append({"k": "groan", "p": jobs[dead[0][0]].c, "n": dead.size()})
 	# з кінця: убитий міняється місцем з останнім
 	dead.sort_custom(func(a, c): return a[1] > c[1])
 	for d in dead:

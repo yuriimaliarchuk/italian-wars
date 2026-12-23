@@ -5,7 +5,7 @@ render_mode cull_disabled, skip_vertex_transform;
 uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform float alpha = 1.0;
 uniform float now = 0.0;
-uniform float lowered = 0.0;
+uniform float fear = 0.0;
 uniform float len = 5.4;
 varying float along;
 void vertex() {
@@ -13,10 +13,12 @@ void vertex() {
 	vec2 a = vec2(MODEL_MATRIX[0].x, MODEL_MATRIX[0].z), b2 = vec2(MODEL_MATRIX[3].x, MODEL_MATRIX[3].z);
 	vec2 p = mix(a, b2, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
-	vec3 b, d; pike_line(cd, now, lowered, b, d);
+	cd = smooth_act(cd, alpha);
+	vec3 b, d, hr, hl; pike_line(cd, now, b, d, hr, hl);
+	Pose q = body(0, cd, now, 0.0, fear); b = q.r * b + q.o; d = q.r * d;
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
 	float size = 0.95 + cd.w * 0.10;
-	vec3 wb = vec3(p.x, h, p.y) + (r * b.x + vec3(0.0, b.y, 0.0) + f * b.z) * size, wd = vec3(0.0, d.y, 0.0) + f * d.z;
+	vec3 wb = vec3(p.x, h, p.y) + (r * b.x + vec3(0.0, b.y, 0.0) + f * b.z) * size, wd = r * d.x + vec3(0.0, d.y, 0.0) + f * d.z;
 	along = VERTEX.y + 0.5;
 	vec3 w = wb + wd * along * len;
 	vec3 v = INV_VIEW_MATRIX[3].xyz - w;

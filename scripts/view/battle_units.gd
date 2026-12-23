@@ -277,14 +277,30 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		v["mats"][0].set_shader_parameter("sel", mark_color(b))
 		v["mms"][0].visible_instance_count = b.n if mark_color(b).a > 0.0 else 0
 		var um: ShaderMaterial = v["mats"][1]
+		um.set_shader_parameter("fear", b.fear if live else 0.0)
+		if b.role == "pike":
+			v["mats"][2].set_shader_parameter("fear", b.fear if live else 0.0)
 		um.set_shader_parameter("rank", 0.0 if str(b.f.md()["fire"]) == "salvo" else float(b.turn))
 		um.set_shader_parameter("aim", 1.0 if live and b.aim != Vector2.ZERO and (b.role in ["shot", "musket"] or b.pistol) else 0.0)
 		if b.role == "pike":
 			for m in [um, v["mats"][2]]:
-				m.set_shader_parameter("lowered", b.lowered if live else 0.0)
+				_pike_look(m, b, live)
 		if b.role == "cav" and not b.pistol:
 			v["couch"] = move_toward(float(v.get("couch", 0.0)), 1.0 if live and b.f.run and b.f.order == "attack" and b.f.moved > 1.0 or b.contact else 0.0, 0.03)
 			um.set_shader_parameter("couch", v["couch"])
+
+
+## Хват піки: школа війська, похід на плечі, упертий тильник проти кінноти.
+func _pike_look(m: ShaderMaterial, b, live: bool) -> void:
+	m.set_shader_parameter("lowered", b.lowered if live else 0.0)
+	m.set_shader_parameter("brace", b.brace if live else 0.0)
+	m.set_shader_parameter("carry", b.carry if live else 0.0)
+	var s: Dictionary = b.style
+	if s.is_empty() or m.has_meta("styled"):
+		return
+	m.set_meta("styled", true)
+	m.set_shader_parameter("pike_st", Vector4(float(s["height"]), float(s["behind"]), float(s["tilt"]), float(s["step"])))
+	m.set_shader_parameter("pike_mo", Vector4(float(s["ranks"]), float(s["thrust"]), float(s["over"]), float(s["carry"])))
 
 
 ## Після кожного тику: нові позиції — на відеокарту.
@@ -297,7 +313,7 @@ func _upload() -> void:
 				mm.buffer = b.buf
 		if Gfx.full and b.n > 0:
 			# малюємо лише те, що в кадрі
-			var r: float = 60.0 if b.near else Vector2(b.hw, b.hd).length() + 14.0
+			var r: float = 85.0 if b.near or b.gone_n > 0 else Vector2(b.hw, b.hd).length() + 14.0
 			var bx := AABB(Vector3(b.c.x - r, -8, b.c.y - r), Vector3(r * 2.0, 40, r * 2.0)) if b.f.active() else AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
 			for mm in v["mms"]:
 				mm.custom_aabb = bx
@@ -360,7 +376,7 @@ func _frame_units(alpha: float) -> void:
 		um.set_shader_parameter("act_ranks", acts)
 		um.set_shader_parameter("aim", 1.0 if live and b.aim != Vector2.ZERO and b.role in ["shot", "musket"] else 0.0)
 		if b.role == "pike":
-			mats[2].set_shader_parameter("lowered", b.lowered if live else 0.0)
+			_pike_look(mats[2], b, live)
 	for b in guns:
 		var live: bool = b.f.active() and b.n > 0
 		if true:

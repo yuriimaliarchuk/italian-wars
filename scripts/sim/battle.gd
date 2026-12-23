@@ -217,10 +217,14 @@ func _move(f, dt: float) -> void:
 			if b.contact:
 				want = 1.0
 			elif f.md()["at"][b.id].get("allround", false):
-				want = 0.8
+				want = 1.0 if _foe_close(f) or _cav_close(f) != null else 0.75
 			elif f.order != "move" and _foe_close(f):
-				want = 0.9
+				want = 1.0
 			b.lowered = move_toward(b.lowered, want, dt * 0.9)
+			# проти кінноти — тильник у землю; з місця не зійдеш
+			var still: bool = not walking and f.moved < 0.4
+			b.brace = move_toward(b.brace, 1.0 if still and not _foot_near(b) and _cav_close(f) != null else 0.0, dt * 1.4)
+			b.carry = move_toward(b.carry, 1.0 if want == 0.0 and f.moved > 1.0 and not f.engaged else 0.0, dt * 0.8)
 
 
 ## На якій відстані від цілі ставати до стрільби (від центру до центру). Стали — тримаємось, доки ворог не вийде із зони.
@@ -238,6 +242,14 @@ func _fire_stop(f, d: float) -> float:
 	var see: bool = _clear(b, tg)
 	f.in_place = gap < _range(b) * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0
 	return INF if f.in_place else d - 1.0
+
+
+## Чи б'ється ця частина з піхотою: тоді впирати піку в землю не можна.
+func _foot_near(b) -> bool:
+	for ct in contacts:
+		if ct[0] == b and not ct[1].f.is_cav() or ct[1] == b and not ct[0].f.is_cav():
+			return true
+	return false
 
 
 ## Рукав біля сутички завертає плечем до ворога, щоб бити йому у бік, а не дивитись повз нього.
@@ -509,7 +521,7 @@ func lesson(side: int) -> String:
 	var best := ""
 	var m := 0
 	for k in by:
-		if k != "hunt" and int(by[k]) > m:
+		if not k in ["hunt", "fled"] and int(by[k]) > m:
 			m = int(by[k])
 			best = k
 	match best:

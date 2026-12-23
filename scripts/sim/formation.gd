@@ -49,6 +49,7 @@ var auto_home: Array = []      # звідки пішли помагати: [мі
 var refused_t := -9.0
 var stale := false             # перешикувались у бою не всі; довершити, коли скінчиться
 var break_t := 0.0
+var fled := 0              # скільки вже втекло поодинці
 var breaking := false          # відриваються від ворога
 var evading := false           # саме відходять
 var was_target                 # по кому стріляли до відходу

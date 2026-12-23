@@ -33,13 +33,16 @@ void vertex() {
 	float ph = now * gait + cd.w * 17.0;
 	frame = 0.0;
 	float bob = 0.0;
-	if (cd.y > 2.5 && cd.y < 3.5) {
-		frame = 3.0;            // замах і удар
-	} else if (cd.y > 1.5 && cd.y < 2.5) {
+	// ціла частина cd.y — дія, дробова — скільки її минуло (див. soldier_pose.gdshaderinc)
+	float ck = floor(cd.y + 0.004), cf = cd.y - ck, tip = 0.0;
+	if (ck == 3.0 || ck == 4.0) {
+		frame = cf > 0.4 ? 3.0 : 0.0;            // замах і удар
+		tip = 0.25 * smoothstep(0.4, 0.6, cf) * (1.0 - smoothstep(0.7, 1.0, cf));
+	} else if (ck >= 5.0) {
+		frame = 0.0;
+		tip = ck == 7.0 ? -1.45 * smoothstep(0.0, 0.16, cf) * (1.0 - smoothstep(0.62, 0.98, cf)) : (ck == 8.0 ? -0.6 : -0.22) * sin(3.14159 * cf);
+	} else if (ck == 2.0) {
 		frame = 0.0;            // стійка
-	} else if (cd.y > 3.5) {
-		// б'ється: замах і удар, кожен у своєму ритмі
-		frame = sin(now * 3.0 + cd.w * 40.0) > -0.1 ? 3.0 : 0.0;
 	} else if (cd.y > 0.5) {
 		frame = mod(floor(ph), 2.0) + 1.0;
 		bob = abs(sin(ph * 3.1416)) * 0.07;
@@ -48,6 +51,7 @@ void vertex() {
 	} else if (aim > 0.5 && cd.z < 0.5) {
 		frame = 3.0;
 	}
+	up = normalize(up * cos(tip) + fwd * sin(tip));
 	vec3 w = vec3(p.x, h + bob, p.y) + r * VERTEX.x * quad.x + up * (VERTEX.y + 0.5) * quad.y * (0.94 + cd.w * 0.12);
 	// тіло хилиться туди, куди його несе або штовхає
 	vec2 mvd = vec2(MODEL_MATRIX[3].x - MODEL_MATRIX[0].x, MODEL_MATRIX[3].z - MODEL_MATRIX[0].z);

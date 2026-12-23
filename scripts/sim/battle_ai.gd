@@ -116,7 +116,7 @@ func _ai_foot(f, foe) -> void:
 	var look: Vector2 = (foe.c - f.c).normalized()
 	var cav = _cav_threat(f)
 	if cav != null and not f.engaged:
-		if f.type in ["tercio", "battaglia"]:
+		if f.type in ["tercio", "battaglia", "landsknecht"]:
 			if f.type == "tercio" or not cav.target == null and cav.target == f:
 				_ai_mode(f, "hedgehog", 6.0)
 				_halt(f, look)
@@ -126,7 +126,7 @@ func _ai_foot(f, foe) -> void:
 			_halt(f, (cav.c - f.c).normalized())
 			return
 	match f.type:
-		"battaglia":
+		"battaglia", "landsknecht":
 			if f.engaged:
 				# тиснемо; алебарди з-за пік самі заходять у бік
 				if f.mode == "hedgehog":

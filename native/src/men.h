@@ -30,7 +30,7 @@ public:
 	void seed(int64_t s) { rs = uint64_t(s) * 0x9E3779B97F4A7C15ull | 1; }
 	void set_heights(const godot::PackedFloat32Array &h, int n, float size);
 	void set_trees(const godot::PackedFloat32Array &t);       // x, y, радіус, висота
-	void step(const godot::Array &blocks, const godot::Array &near_blocks, int tick, int uids);
+	void step(const godot::Array &blocks, const godot::Array &near_blocks, int tick, int uids, const godot::PackedByteArray &bodies);
 	void fire(const godot::PackedFloat32Array &s);            // по 12 чисел на снаряд
 	godot::PackedFloat32Array fly_all(const godot::Array &blocks, float dt);  // влучання, по 9 чисел
 	godot::PackedFloat32Array shots_buffer() const;           // для малювання: де й куди летить

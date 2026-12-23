@@ -222,8 +222,14 @@ func _consume() -> void:
 				alert.emit(e["p"], player_side, "clash")
 				Snd.play("clash", _gain(e["p"]))
 				Snd.play("battle", _gain(e["p"]) - 6.0)
+				_yell(e["p"], 2.0)
 				for i in 6:
 					puff(to3(e["p"] + Vector2(randf_range(-9, 9), randf_range(-5, 5)), 0.5), 4.0, 3.0, 2)
+			"surge":
+				_yell(e["p"], -2.0 + minf(3.0, float(e["n"]) / 80.0))
+				Snd.play("clash", _gain(e["p"]) - 2.0)
+			"groan":
+				Snd.play("groan", _gain(e["p"]) + minf(4.0, float(e["n"]) * 0.3))
 			"rout":
 				Snd.play("sad" if e["side"] == player_side else "built")
 				alert.emit(e["p"], e["side"], "rout")
@@ -247,6 +253,16 @@ func _consume() -> void:
 		if f.is_cav() and f.active() and f.moved > 0.5 and randf() < 0.35:
 			var b = f.blocks[0]
 			puff(to3(b.pos[randi() % int(b.n)], 0.3), 3.2, 2.6, 2)
+
+
+var _yelled := -9.0
+
+## Клич натовпу; два загони поруч не кричать в ту саму мить.
+func _yell(p: Vector2, loud: float) -> void:
+	if clock - _yelled < 0.7:
+		return
+	_yelled = clock
+	Snd.play("shout" if randf() < 0.5 else "shout2", _gain(p) + loud)
 
 
 ## Кулі й ядра, що зараз у повітрі: короткі риски за рухом.
@@ -375,6 +391,8 @@ func _ambience(delta: float) -> void:
 	var quiet: bool = paused or sim.done
 	var drums := -60.0
 	var roar := -60.0
+	var hum := -60.0
+	var ride := -60.0
 	if not quiet:
 		for f in sim.forms:
 			if not f.active():
@@ -382,18 +400,25 @@ func _ambience(delta: float) -> void:
 			var g := _gain(f.c)
 			if f.moved > 0.4 and not f.is_cav() and not f.engaged and f.blocks.size() > 1:
 				drums = maxf(drums, -13.0 + g * 0.8)
+			if not f.is_cav() and not f.is_guns():
+				hum = maxf(hum, -17.0 + g * 1.3 + (3.0 if f.engaged else 0.0))
+			elif f.is_cav() and f.moved > 0.4:
+				ride = maxf(ride, (-6.0 if f.run else -13.0) + g * 0.9)
 			if f.engaged:
 				roar = maxf(roar, -11.0 + g)
 		if sim.deploying:
 			drums = maxf(drums, -21.0)
 	Snd.loop("drums", drums, delta)
 	Snd.loop("melee", roar, delta)
+	Snd.loop("crowd", hum, delta)
+	Snd.loop("hooves", ride, delta)
 
 
 func _exit_tree() -> void:
 	get_viewport().scaling_3d_scale = 1.0
 	Snd.loop("drums", -80.0, 100.0)
-	Snd.loop("melee", -80.0, 100.0)
+	for s in ["melee", "crowd", "hooves"]:
+		Snd.loop(s, -80.0, 100.0)
 
 
 func _fx_blast(p: Vector2) -> void:

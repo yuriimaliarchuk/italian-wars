@@ -106,6 +106,7 @@ func _rules() -> void:
 	_ground()
 	_support()
 	_autonomy()
+	_alive()
 	_bound(pike)
 	var gal = duel({"type": "gendarmes", "x": 0, "y": 200}, {"type": "gendarmes", "x": 0, "y": 200}, 1.0)
 	gal.order_move(gal.forms[0], Vector2(0, 40), Vector2.ZERO, true)
@@ -212,8 +213,8 @@ func _rules() -> void:
 	var ch = duel({"type": "brigade", "x": 0, "y": 40}, {"type": "gendarmes", "x": 0, "y": 40}, 1.0, func(q):
 		q.forms[0].free = false
 		q.order_attack(q.forms[2], q.forms[0], true))
-	while ch.forms[2].charge_t <= 0.0 and ch.t < 20.0: ch.tick()
-	for i in 30: ch.tick()
+	while not ch.forms[2].engaged and ch.t < 20.0: ch.tick()
+	for i in 14: ch.tick()
 	var cb = ch.forms[2].blocks[0]
 	var lo := INF
 	var hi := -INF
@@ -390,6 +391,59 @@ func _bound(pike: Dictionary) -> void:
 	ok(f.breaking and f.c.distance_to(at) < 2.6 and f.face.dot(fc) > 0.99, "відриваються поволі й обличчям до ворога (%.1f м за секунду)" % f.c.distance_to(at))
 	for i in 700: s.tick()
 	ok(not f.engaged and f.c.distance_to(at) > 25.0, "відірвались і пішли")
+
+
+## Живі люди: хвиля наказу, натиск і передих, одинаки-втікачі, збиті з ніг, уперта піка.
+func _alive() -> void:
+	# наказ доходить до задніх рядів пізніше
+	var s = duel({"type": "battaglia", "x": 0, "y": 80, "mode": "ram"}, {"type": "gendarmes", "x": 0, "y": 230}, 0.5)
+	var b = s.forms[0].core()
+	s.order_move(s.forms[0], s.forms[0].c + s.forms[0].face * 60.0)
+	for i in 14: s.tick()
+	var front := 0.0
+	var rear := 0.0
+	for i in b.cols:
+		front += b.vel[i].length()
+		rear += b.vel[b.n - 1 - i].length()
+	ok(front > rear * 1.4 and front > 0.5, "наказ іде хвилею: перші вже йдуть, задні ще рушають (%.1f проти %.1f)" % [front / b.cols, rear / b.cols])
+	# лінії сходяться й розходяться
+	s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 40, "mode": "ram"}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], false))
+	var a = s.forms[0].core()
+	var hi := -1.0
+	var lo := 9.0
+	var surges := 0
+	var downs := 0
+	while s.t < 55.0 and s.forms[0].active() and s.forms[2].active():
+		s.events.clear()
+		s.tick()
+		surges += s.events.filter(func(e): return e["k"] == "surge").size()
+		if s.forms[0].engaged:
+			hi = maxf(hi, a.press)
+			lo = minf(lo, a.press)
+	ok(hi > 0.9 and lo < 0.0 and surges > 0, "натиск змінюється передихом (%.1f…%.1f, натисків %d)" % [lo, hi, surges])
+	# налякані тікають поодинці, а дух вернувся — лишаються
+	s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "gendarmes", "x": 200, "y": 260}, 0.5)
+	var f = s.forms[0]
+	for i in 160:
+		f.morale = f.morale0 * 0.32
+		s.tick()
+	ok(f.active() and f.fled > 2, "одинаки тікають раніше за загін (%d)" % f.fled)
+	# кінь збиває з ніг, люди підводяться
+	s = duel({"type": "colunela", "x": 0, "y": 40, "mode": "front"}, {"type": "gendarmes", "x": 0, "y": 40}, 0.5, func(q):
+		q.forms[0].skirmish = false
+		q.order_attack(q.forms[2], q.forms[0], true))
+	while s.t < 20.0:
+		s.tick()
+		for x in s.forms[0].blocks:
+			downs = maxi(downs, Array(x.pk.slice(0, x.n)).count(7))
+	ok(downs > 2, "кіннота збиває людей з ніг (%d лежало водночас)" % downs)
+	# проти кінноти їжак впирає піки в землю, проти піхоти — ні
+	s = duel({"type": "tercio", "x": 0, "y": 40, "mode": "hedgehog"}, {"type": "gendarmes", "x": 0, "y": 40}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], true))
+	var br := 0.0
+	while s.t < 14.0:
+		s.tick()
+		br = maxf(br, s.forms[0].core().brace)
+	ok(br > 0.8 and a.brace < 0.1, "проти кінноти піки вперті в землю, проти піхоти — ні (%.1f, %.1f)" % [br, a.brace])
 
 
 ## Самостійність: їжак від кінноти, крила від піхоти, поворот до ворога, поміч сусідам. І нічого, коли вимкнено.

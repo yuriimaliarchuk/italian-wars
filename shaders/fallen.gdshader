@@ -13,7 +13,7 @@ void vertex() {
 	p.y += max(0.0, b.x * t - 4.9 * t * t);
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	vec4 cd = vec4(0.0, 0.0, 9.0, s);
-	Pose q = bone_pose(id, kind, cd, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0);
+	Pose q = bone_pose(id, kind, cd, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0);
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
 	bool cav = kind >= 5, horse = id >= 20;
 	mat3 lay; vec3 mv;

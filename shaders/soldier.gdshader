@@ -9,8 +9,8 @@ uniform int kind = 0;
 uniform float alpha = 1.0;
 uniform float now = 0.0;
 uniform float aim = 0.0;
-uniform float lowered = 0.0;
 uniform float couch = 0.0;
+uniform float fear = 0.0;
 uniform float rank = 0.0;          // котрий ряд зараз цілиться
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM;
@@ -18,9 +18,11 @@ void vertex() {
 	vec2 p = mix(a, b, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
 	float speed = length(b - a) / 0.05;
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
+	cd = smooth_act(cd, alpha);
 	vec4 pc = cd;
 	if (kind == 1) pc.z = abs(cd.z - rank);
-	Pose q = bone_pose(id, kind, pc, now, speed, aim, lowered, couch, 0.0);
+	Pose q = bone_pose(id, kind, pc, now, speed, aim, couch, 0.0, fear);
+	q = mul(body(kind, cd, now, speed, fear), q);
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
 	float size = 0.95 + cd.w * 0.10;
 	w *= size;

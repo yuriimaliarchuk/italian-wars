@@ -14,6 +14,7 @@ const M := {
 }
 const CAUSE := {"pike": "pike", "sword": "blade", "halberd": "blade", "shot": "blade", "musket": "blade", "cav": "cav", "gun": "blade", "lightgun": "blade"}
 
+var bodies := PackedByteArray()       # де лежать полеглі, клітинки 1,5 м
 var _pairs := {}         # пара формацій → коли востаннє торкались
 
 
@@ -103,7 +104,7 @@ func _clash(att, vict) -> void:
 				continue
 		if att.is_cav() and spd > 1.2:
 			if y.role == "pike" and sh == "front" and y.order > 0.45:
-				att.morale -= 22.0
+				att.morale -= 22.0 + 6.0 * y.brace          # уперту піку кінь не відіб'є
 				x.shake = minf(0.8, x.shake + 0.45)
 				att.moved = 0.0
 				say(att.side, "%s: напоролись на піки!" % att.name)
@@ -128,7 +129,34 @@ func _part_name(b) -> String:
 	return {"pike": "піках", "shot": "стрільцях", "musket": "мушкетерах", "sword": "мечниках", "halberd": "алебардниках", "cav": "кінноті"}.get(b.role, "гармашах")
 
 
+## Натиск і передих. Довго рубатись без упину ніхто не може: лінії розходяться на кілька кроків, а тоді знову сходяться.
+var _waves := {}         # пара частин → [передих?, до якої миті]
+
+func _breathe() -> void:
+	for ct in contacts:
+		ct[0].press_goal = 1
+		ct[1].press_goal = 1
+	for ct in contacts:
+		var a = ct[0]
+		var b = ct[1]
+		var k := Vector2i(a.bid, b.bid)
+		var w: Array = _waves.get(k, [])
+		if w.is_empty() or t - float(w[1]) > 6.0:
+			w = [false, t + randf_range(float(B["PRESS_MIN"]), float(B["PRESS_MAX"]))]
+		elif t > float(w[1]):
+			w[0] = not w[0]
+			var tired: float = 1.0 + (a.f.fatigue + b.f.fatigue) * 0.004
+			w[1] = t + (randf_range(float(B["LULL_MIN"]), float(B["LULL_MAX"])) * tired if w[0] else randf_range(float(B["PRESS_MIN"]), float(B["PRESS_MAX"])))
+			if not w[0]:
+				events.append({"k": "surge", "p": (a.c + b.c) / 2.0, "n": mini(a.n, b.n)})
+		_waves[k] = w
+		if not w[0] or a.f.is_cav() or b.f.is_cav() or a.f.charge_t > 0.0 or b.f.charge_t > 0.0:
+			a.press_goal = 0
+			b.press_goal = 0
+
+
 func _fight(dt: float) -> void:
+	_breathe()
 	for ct in contacts:
 		var a = ct[0]
 		var b = ct[1]
@@ -195,6 +223,8 @@ func strike_power(att, vict, sv: int) -> float:
 
 ## Тиск пік: глибина, лад, дух і розгін тиснуть; слабшого відсувають і стрясають.
 func _push(a, b, ax: Vector2, pen: float, sa: String, sb: String, dt: float) -> void:
+	if a.press > 0.5 and b.press > 0.5:
+		return          # перевели подих: ніхто не тисне
 	var pa := _force(a, sa)
 	var pb := _force(b, sb)
 	var net := (pa - pb) / maxf(0.01, pa + pb)
@@ -264,6 +294,10 @@ func _pick(b, from: Vector2) -> int:
 ## push — куди й як сильно відкидає тіло (y — вгору), м/с.
 func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO) -> void:
 	var p: Vector2 = b.kill_at(i)
+	var cell := clampi(int((p.y + 300.0) / 1.5), 0, 399) * 400 + clampi(int((p.x + 300.0) / 1.5), 0, 399)
+	if bodies.is_empty():
+		bodies.resize(400 * 400)
+	bodies[cell] = 1
 	events.append({"k": "dead", "p": p, "v": push, "role": b.role, "f": b.f.id})
 	b.f.losses[cause] = int(b.f.losses.get(cause, 0)) + 1
 	b.f.morale -= float(B["LOSS"]) / b.f.n0 * fear
@@ -325,7 +359,7 @@ func reason(f) -> String:
 	var best := ""
 	var m := 0
 	for k in f.losses:
-		if k != "hunt" and int(f.losses[k]) > m:
+		if not k in ["hunt", "fled"] and int(f.losses[k]) > m:
 			m = int(f.losses[k])
 			best = k
 	if best == "pike" and f.is_cav():

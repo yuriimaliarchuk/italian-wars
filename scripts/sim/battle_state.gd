@@ -58,6 +58,9 @@ func setup(k: String) -> void:
 			for b in f.blocks:
 				b.ammo = int(B["PISTOL_SHOTS"]) if b.pistol else int(B["BALLS"] if b.role in ["gun", "lightgun"] else B["SHOTS"])
 				b.ammo0 = b.ammo
+				if b.role == "pike":
+					b.style = FORMS["_pikes"][str(a.get("pikes", FORMS[a["type"]].get("pikes", "spanish")))]
+					b.j_reach = float(b.style["reach"])
 				b.fire_t = randf_range(1.0, 4.0)
 			forms.append(f)
 			by_id[f.id] = f

@@ -54,7 +54,18 @@ func _ready():
 			v._consume()
 		v._upload()
 		v.dist = float(q[2]); v.pitch = float(q[3]); v.yaw += float(q[4])
-		if q.size() > 6: v.target = Vector2(float(q[5]), float(q[6]))
+		if q.size() > 5 and q[5] in ["cav", "sword", "pike"]:
+			# сутичка, де є такий рід військ
+			for ct in v.sim.contacts:
+				if ct[0].role == q[5] or ct[1].role == q[5]:
+					var best := INF
+					for i in ct[0].n:
+						for j in range(0, ct[1].n, 3):
+							var dd: float = ct[0].pos[i].distance_squared_to(ct[1].pos[j])
+							if dd < best:
+								best = dd
+								v.target = (ct[0].pos[i] + ct[1].pos[j]) / 2.0
+		elif q.size() > 6: v.target = Vector2(float(q[5]), float(q[6]))
 		elif q.size() > 5:
 			v.target = v.sim.forms[int(q[5])].c
 		if q.size() > 7:

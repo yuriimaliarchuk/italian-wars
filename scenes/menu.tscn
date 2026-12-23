@@ -42,23 +42,25 @@ horizontal_alignment = 1
 layout_mode = 2
 theme_override_colors/font_color = Color(0.85, 0.72, 0.45, 1)
 theme_override_font_sizes/font_size = 19
-text = "Полігон формацій: терція, баталія, колунела, шведська бригада"
+text = "Полігон формацій: терція, баталія, колунела, ландскнехти, шведська бригада"
 horizontal_alignment = 1
 
 [node name="Gap" type="Control" parent="V"]
 layout_mode = 2
 custom_minimum_size = Vector2(0, 16)
 
-[node name="List" type="HBoxContainer" parent="V"]
+[node name="List" type="GridContainer" parent="V"]
 unique_name_in_owner = true
 layout_mode = 2
-alignment = 1
-theme_override_constants/separation = 11
+size_flags_horizontal = 4
+theme_override_constants/h_separation = 12
+theme_override_constants/v_separation = 12
+columns = 3
 
 [node name="Template" type="PanelContainer" parent="V/List"]
 unique_name_in_owner = true
 layout_mode = 2
-custom_minimum_size = Vector2(250, 390)
+custom_minimum_size = Vector2(420, 0)
 
 [node name="M" type="MarginContainer" parent="V/List/Template"]
 layout_mode = 2
@@ -69,32 +71,32 @@ theme_override_constants/margin_bottom = 8
 
 [node name="V" type="VBoxContainer" parent="V/List/Template/M"]
 layout_mode = 2
-theme_override_constants/separation = 12
+theme_override_constants/separation = 6
 
 [node name="Name" type="Label" parent="V/List/Template/M/V"]
 layout_mode = 2
 autowrap_mode = 3
-custom_minimum_size = Vector2(214, 64)
+custom_minimum_size = Vector2(396, 0)
 theme_override_font_sizes/font_size = 21
 
 [node name="Desc" type="Label" parent="V/List/Template/M/V"]
 layout_mode = 2
 size_flags_vertical = 3
 autowrap_mode = 3
-custom_minimum_size = Vector2(214, 0)
+custom_minimum_size = Vector2(396, 0)
 theme_override_font_sizes/font_size = 15
 
 [node name="Side0" type="Button" parent="V/List/Template/M/V"]
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 34)
 text = "Грати"
 autowrap_mode = 3
 
 [node name="Side1" type="Button" parent="V/List/Template/M/V"]
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(0, 42)
+custom_minimum_size = Vector2(0, 34)
 text = "Грати"
 autowrap_mode = 3
 

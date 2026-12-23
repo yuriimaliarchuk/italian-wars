@@ -7,12 +7,14 @@ extends RefCounted
 ## Стежить за цим tools/check_threads.py.
 
 var tick := 0
+var bodies := PackedByteArray()       # де лежать полеглі, клітинки 1,5 м: через них переступають
 # на кожного бійця поруч із ворогом
 var pos := PackedVector2Array()
 var blk := PackedInt32Array()        # чия це частина (індекс у списку частин)
 var ang := PackedFloat32Array()      # куди дивиться
 var cav := PackedByteArray()
 var duel := PackedInt32Array()       # з ким б'ється (номер бійця) або −1
+var cd := PackedFloat32Array()       # за скільки вдарить знову: супротивник бачить замах
 var where := PackedInt32Array()      # номер бійця → індекс у цих масивах або −1
 # на кожну частину
 var role := PackedInt32Array()

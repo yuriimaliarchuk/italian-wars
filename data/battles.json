@@ -20,10 +20,17 @@
 		"army1": [
 			{"type": "battaglia", "x": -40, "y": 150, "stance": "advance"},
 			{"type": "battaglia", "x": 30, "y": 175, "stance": "advance"},
-			{"type": "battaglia", "x": -95, "y": 175, "name": "Гасконська піхота", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "morale": 92, "stance": "advance"},
+			{"type": "battaglia", "x": -95, "y": 175, "name": "Гасконська піхота", "pikes": "landsknecht", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "morale": 92, "stance": "advance"},
 			{"type": "gendarmes", "x": -150, "y": 140, "stance": "advance"},
 			{"type": "gendarmes", "x": 120, "y": 160, "stance": "advance"}
 		]
+	},
+	"marignano": {
+		"name": "Мариньяно, 1515", "desc": "Битва велетнів: швейцарські баталії проти ландскнехтів, гармат і жандармів Франциска I. Піки проти пік, дві школи впритул.",
+		"sides": ["Франція і ландскнехти", "Швейцарці"], "hints": ["Гармати рвуть глибокі колони, жандарми б'ють у бік. Ландскнехти мають лише встояти.", "Швидше до гармат! Кожна хвилина під ядрами коштує сотні."],
+		"hills": [{"x": 150, "y": -120, "r": 70, "h": 5}], "forests": [{"x": -200, "y": 10, "r": 34}, {"x": 205, "y": 60, "r": 30}],
+		"army0": [{"type": "landsknecht", "x": -45, "y": 85, "stance": "hold"}, {"type": "landsknecht", "x": 45, "y": 85, "stance": "hold"}, {"type": "battery", "x": 0, "y": 82, "stance": "hold"}, {"type": "gendarmes", "x": 135, "y": 105, "stance": "advance"}],
+		"army1": [{"type": "battaglia", "x": -55, "y": 120, "stance": "advance"}, {"type": "battaglia", "x": 5, "y": 135, "stance": "advance"}, {"type": "battaglia", "x": 65, "y": 120, "stance": "advance"}]
 	},
 	"breitenfeld": {
 		"name": "Терції проти бригад, 1631",

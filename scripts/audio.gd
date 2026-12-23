@@ -1,7 +1,7 @@
 extends Node
 ## Звуки бою з невеликого пулу плеєрів.
 
-const SFX := {"shot": -9.0, "cannon": -2.0, "clash": -11.0, "battle": -5.0, "click": -14.0, "sad": -5.0, "built": -5.0}
+const SFX := {"shot": -9.0, "cannon": -2.0, "clash": -11.0, "battle": -5.0, "click": -14.0, "shout": -9.0, "shout2": -9.0, "groan": -12.0, "sad": -5.0, "built": -5.0}
 
 var on := true
 var _streams := {}
@@ -17,7 +17,7 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)
-	for n in ["drums", "melee"]:
+	for n in ["drums", "melee", "crowd", "hooves"]:
 		var st: AudioStreamOggVorbis = load("res://assets/audio/%s.ogg" % n)
 		st.loop = true
 		var l := AudioStreamPlayer.new()
