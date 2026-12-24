@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_doctrine.gd"
+class_name WarCrew
+extends WarSystem
 ## Капітани, барабанщики й сурмачі: у загону та в кожного рукава свої. Це справжні люди на полі: їх видно, у них влучають кулі,
 ## а в сутичці вони стають за строєм. Кожен — частина (Block) з однієї людини, host — чий він. Риси культур — _staff у data/formations.json.
 ##   капітан — поки живий, діє риса його війська; упав — удар по духу, керує лейтенант (новий капітан за back секунд);
@@ -18,15 +19,15 @@ const FLAG_NEAR := 3.2
 var staff: Array = []
 
 
-func muster_staff() -> void:      # override
+func muster_staff() -> void:
 	var men := 0
-	for f in forms:
+	for f in war.forms:
 		men += f.n0
-	for f in forms:
+	for f in war.forms:
 		var key: String = f.def.get("staff", "")
 		if key == "":
 			continue
-		f.culture = FORMS["_staff"][key]
+		f.culture = war.FORMS["_staff"][key]
 		for b in f.blocks:
 			if b == f.blocks[0] or b.role in ["shot", "musket"] and men < MANY:
 				_enlist(b, "captain")
@@ -117,8 +118,8 @@ func _staff_step(dt: float) -> void:
 		if s.n == 0:
 			_fallen_staff(s, dt)
 		elif h.contact and f.active() and Dice.r.randf() < 0.004 * dt:
-			_kill(s, 0, "blade", 1.0, null)
-	for f in forms:
+			war.combat._kill(s, 0, "blade", 1.0, null)
+	for f in war.forms:
 		if f.culture.is_empty() or not f.active():
 			continue
 		var core = f.blocks[0]
@@ -131,8 +132,8 @@ func _staff_step(dt: float) -> void:
 		if q.has("psalm") and cap and not f.sang and f.morale < f.morale0 * 0.45:
 			f.sang = true
 			f.morale += float(q["psalm"])
-			say(f.side, "%s: заспівали псалом, стрій зімкнувся" % f.name)
-			events.append({"k": "rally", "p": f.c, "side": f.side})
+			war.say(f.side, "%s: заспівали псалом, стрій зімкнувся" % f.name)
+			war.events.append({"k": "rally", "p": f.c, "side": f.side})
 
 
 func _has(b, who: String) -> bool:
@@ -150,9 +151,9 @@ func _fallen_staff(s, dt: float) -> void:
 			if s.staff == "captain":
 				f.morale -= float(f.culture.get("hit", 7.0)) * (1.0 if main else 0.35)
 				if main:
-					say(f.side, "%s: %s упав! Керує лейтенант" % [f.name, f.culture["captain"]])
+					war.say(f.side, "%s: %s упав! Керує лейтенант" % [f.name, f.culture["captain"]])
 			elif main:
-				say(f.side, "%s: %s замовк" % [f.name, f.culture["music"]])
+				war.say(f.side, "%s: %s замовк" % [f.name, f.culture["music"]])
 	left -= dt
 	if left <= 0.0 and f.active() and s.host.n > 12:
 		s.n = 1
@@ -174,7 +175,7 @@ func _flag_step(s, dt: float) -> void:
 			return                       # пішли з поля разом із прапором (чи злились) — він урятований
 		if s.n > 0 and s.host.n > 0:
 			if s.host.contact and f.active() and Dice.r.randf() < 0.004 * dt:
-				_kill(s, 0, "blade", 1.0, null)
+				war.combat._kill(s, 0, "blade", 1.0, null)
 			return
 		s.n = 0
 		s.flag_s = 1
@@ -183,17 +184,17 @@ func _flag_step(s, dt: float) -> void:
 		s.set_meta("grab", 0.0)
 		if f.active():
 			f.morale -= FLAG_FALL / f.colors.size()
-			say(f.side, "%s: прапор упав!" % f.name)
+			war.say(f.side, "%s: прапор упав!" % f.name)
 		return
 	# лежить: хто добереться першим
 	var left: float = s.get_meta("back") - dt
 	s.set_meta("back", left)
-	if fposmod(t + s.gid * 0.05, 0.25) >= TICK:
+	if fposmod(war.t + s.gid * 0.05, 0.25) >= war.TICK:
 		return
 	var foe = null
 	var fd := FLAG_NEAR
 	var own := INF
-	for o in forms:
+	for o in war.forms:
 		if not o.active() or o.is_guns() or o.c.distance_to(s.flag_p) > o.radius + 12.0:
 			continue
 		for b in o.blocks:
@@ -221,7 +222,7 @@ func _flag_step(s, dt: float) -> void:
 		_station(s)
 		s.snap_here()
 		f.morale = minf(f.morale0, f.morale + FLAG_FALL * 0.5 / f.colors.size())
-		say(f.side, "%s: прапор підхопили" % f.name)
+		war.say(f.side, "%s: прапор підхопили" % f.name)
 
 
 func _flag_lost(s, foe) -> void:
@@ -230,9 +231,9 @@ func _flag_lost(s, foe) -> void:
 	f.morale -= FLAG_LOST / f.colors.size()
 	foe.colors_won += 1
 	foe.morale = minf(foe.morale0, foe.morale + FLAG_WON)
-	say(f.side, "%s: ворог забрав %s!" % [f.name, "наш прапор" if f.colors_left() > 0 or f.colors.size() == 1 else "останній прапор"])
-	say(foe.side, "%s: узяли прапор ворога!" % foe.name)
-	events.append({"k": "rally", "p": s.flag_p, "side": foe.side})
+	war.say(f.side, "%s: ворог забрав %s!" % [f.name, "наш прапор" if f.colors_left() > 0 or f.colors.size() == 1 else "останній прапор"])
+	war.say(foe.side, "%s: узяли прапор ворога!" % foe.name)
+	war.events.append({"k": "rally", "p": s.flag_p, "side": foe.side})
 
 
 ## Прапори сторони: [було, забрали вороги, лишилось на полі]. Що лежить, коли бій скінчився, дістається тому, за ким поле.
@@ -241,7 +242,7 @@ func flags_of(side: int) -> Array:
 	for s in staff:
 		if s.staff == "flag" and s.f.side == side:
 			a[0] += 1
-			if s.flag_s == 2 or s.flag_s == 1 and winner == 1 - side:
+			if s.flag_s == 2 or s.flag_s == 1 and war.winner == 1 - side:
 				a[1] += 1
 			elif s.flag_s == 1:
 				a[2] += 1
@@ -249,7 +250,7 @@ func flags_of(side: int) -> Array:
 
 
 ## Ріг лякає: викликається в першу мить зіткнення (battle_combat._clash).
-func _horn(att, vict) -> void:      # override
+func _horn(att, vict) -> void:
 	if att.culture.has("dread") and _has(att.blocks[0], "music"):
 		vict.morale -= float(att.culture["dread"])
-		events.append({"k": "horn", "p": att.c})
+		war.events.append({"k": "horn", "p": att.c})

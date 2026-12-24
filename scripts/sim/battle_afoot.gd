@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_steady.gd"
+class_name WarAfoot
+extends WarSystem
 ## Вершник без коня. Кого стягнули гаком чи під ким упав кінь, той не конче мертвий: підводиться й б'ється пішки.
 ## Це не загін, а окремі люди (частина staff == "afoot" у кожного кінного загону). Стихло довкола — ловить коня й вертається в стрій.
 
@@ -7,7 +8,7 @@ const RISE := {"pike": 0.28, "blade": 0.45, "cav": 0.32, "stakes": 0.3, "shot": 
 
 
 func muster_afoot() -> void:
-	for f in forms:
+	for f in war.forms:
 		if f.is_cav():
 			var h = f.blocks[0]
 			var s = h.get_script().new()
@@ -26,7 +27,7 @@ func muster_afoot() -> void:
 			calm.resize(AFOOT)
 			s.set_meta("calm", calm)
 			f.set_meta("afoot", s)
-			staff.append(s)
+			war.crew.staff.append(s)
 
 
 ## Чи вижив вершник: тоді він стає на ноги там, де впав. Кличе _kill, поки тіло ще на місці.
@@ -65,7 +66,7 @@ func _unhorse(b, i: int, cause: String, push: Vector3) -> bool:
 
 
 func _afoot_step(dt: float) -> void:
-	for f in forms:
+	for f in war.forms:
 		if not f.has_meta("afoot"):
 			continue
 		var s = f.get_meta("afoot")
@@ -90,7 +91,7 @@ func _afoot_men(f, s, dt: float) -> void:
 			if k != i and q2 < 1.0:
 				s.vel[i] += (e / sqrt(q2) if q2 > 0.0001 else Vector2.from_angle(i * 2.4)) * (1.0 - sqrt(q2)) * 0.5
 		var foe = prey[i]
-		if (sh.tick + i * 3) % 10 == 0:
+		if (war.crowd.sh.tick + i * 3) % 10 == 0:
 			foe = _foe_for(f, p)
 			prey[i] = foe
 		if foe != null and (foe[0].n <= foe[1] or not foe[0].f.active()):
@@ -127,11 +128,11 @@ func _afoot_men(f, s, dt: float) -> void:
 					prey[i] = null
 				else:
 					v.strike_pose(foe[1], 5, 1.0, s.mo[i])
-			elif v.role != "cav" and Dice.r.randf() < 0.13 * _down(v, foe[1]):
-				_kill(v, foe[1], "blade", 1.0, f, Vector3(d.x / l, 0, d.y / l), 2)
+			elif v.role != "cav" and Dice.r.randf() < 0.13 * war.crowd._down(v, foe[1]):
+				war.combat._kill(v, foe[1], "blade", 1.0, f, Vector3(d.x / l, 0, d.y / l), 2)
 				prey[i] = null
 			else:
-				_jolt(v, foe[1], d / l * Dice.r.randf_range(0.6, 1.4), s, false, s.mo[i])
+				war.crowd._jolt(v, foe[1], d / l * Dice.r.randf_range(0.6, 1.4), s, false, s.mo[i])
 		if l < 2.2 and Dice.r.randf() < 0.055 * dt * (1.6 if foe[0].role in ["halberd", "sword"] else 1.0):
 			dead.append(i)
 	s.set_meta("calm", calm)
@@ -149,7 +150,7 @@ func _afoot_men(f, s, dt: float) -> void:
 
 
 func _fell_afoot(s, i: int) -> void:
-	events.append({"k": "dead", "p": s.pos[i], "v": Vector3.ZERO, "role": "afoot", "f": s.f.id, "who": [s.st[i].x, s.seeds[i], 0.0, Dice.r.randi() % 4]})
+	war.events.append({"k": "dead", "p": s.pos[i], "v": Vector3.ZERO, "role": "afoot", "f": s.f.id, "who": [s.st[i].x, s.seeds[i], 0.0, Dice.r.randi() % 4]})
 	_drop_afoot(s, i)
 
 
@@ -187,8 +188,8 @@ func _remount(f, s, i: int) -> void:
 	b.luck[k] = 1.0
 	b.duel[k] = -1
 	# номер бійця мусить бути вільний: беремо новий
-	b.uid[k] = sh.where.size()
-	sh.where.append(-1)
+	b.uid[k] = war.crowd.sh.where.size()
+	war.crowd.sh.where.append(-1)
 	b.n += 1
 	b.rebuild()
 	for c in ["blade", "pike", "cav", "shot", "stakes"]:
@@ -200,7 +201,7 @@ func _remount(f, s, i: int) -> void:
 func _foe_for(f, p: Vector2):
 	var best = null
 	var bd := 11.0 * 11.0
-	for o in forms:
+	for o in war.forms:
 		if o.side == f.side or not o.active():
 			continue
 		if o.has_meta("afoot"):

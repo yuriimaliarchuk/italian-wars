@@ -119,7 +119,7 @@ func whole() -> bool:
 
 ## Чи картка ще потрібна: загін живий, може зібратись, або живе бодай один відокремлений від нього.
 func alive() -> bool:
-	return not view.sim.lost_for_good(form) or form.orig.any(func(b): return b.f != form and not view.sim.lost_for_good(b.f))
+	return not view.sim.phase.lost_for_good(form) or form.orig.any(func(b): return b.f != form and not view.sim.phase.lost_for_good(b.f))
 
 
 func refresh() -> void:
@@ -154,7 +154,7 @@ func refresh() -> void:
 	%Tab.tooltip_text = _tip()
 	# основа
 	var g = main.f
-	var gone: bool = main.n == 0 or view.sim.lost_for_good(g)
+	var gone: bool = main.n == 0 or view.sim.phase.lost_for_good(g)
 	var dead: bool = gone or not g.active()
 	var apart: bool = g != form
 	%Back.color = Color("#a89c84") if dead else (Style.PAPER_D.lerp(col, 0.28) if not apart else Color("#dfe8c4"))
@@ -200,7 +200,7 @@ func _tip() -> String:
 
 func _part(p: Control, b) -> void:
 	var g = b.f
-	var gone: bool = b.n == 0 or view.sim.lost_for_good(g)
+	var gone: bool = b.n == 0 or view.sim.phase.lost_for_good(g)
 	# місце лишаємо порожнім, щоб сусідні частини не перестрибували під курсором
 	p.modulate.a = 0.0 if gone else 1.0
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE if gone else Control.MOUSE_FILTER_STOP

@@ -123,14 +123,14 @@ func _build_units() -> void:
 	# усі моделі наперед: інакше перше наближення камери смикає
 	if Gfx.full:
 		for f in sim.forms:
-			for b in f.blocks + sim.staff.filter(func(q): return q.f == f):
+			for b in f.blocks + sim.crew.staff.filter(func(q): return q.f == f):
 				for l in 4:
 					Sculpt.make(_kind(b)[1], l)
 					if b.role in ["shot", "musket"]:
 						Sculpt.make("sword", l)
 	for f in sim.forms:
 		var col := form_color(f)
-		for b in f.blocks + sim.staff.filter(func(q): return q.f == f):
+		for b in f.blocks + sim.crew.staff.filter(func(q): return q.f == f):
 			if Gfx.full:
 				_build_block3d(b, col)
 				_add_guns(b)
@@ -441,12 +441,12 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		var idle: bool = live and b.f.order in ["idle", "hold"] and b.f.moved < 0.1 and not b.near and b.aim == Vector2.ZERO and b.react == "" and b.drift.length_squared() < 0.05 and not bool(v.get("foe_near", true))
 		if clock > float(v.get("look_t", 0.0)):
 			v["look_t"] = clock + 1.5 + randf()
-			var foe = sim.nearest_foe(b.f)
-			v["foe_near"] = foe != null and foe.c.distance_to(b.c) < 170.0 and not sim.deploying
+			var foe = sim.ai.nearest_foe(b.f)
+			v["foe_near"] = foe != null and foe.c.distance_to(b.c) < 170.0 and not sim.phase.deploying
 		v["rest"] = clampf(float(v.get("rest", 0.0)) + get_process_delta_time() * (0.022 if idle else -0.9), 0.0, 1.0)
 		um.set_shader_parameter("repose", v["rest"])
 		# швейцарці й ландскнехти перед боєм ставали на коліна й молились
-		if sim.deploying and b.f.def.get("staff", "") in ["swiss", "landsknecht"] and b.role != "cav":
+		if sim.phase.deploying and b.f.def.get("staff", "") in ["swiss", "landsknecht"] and b.role != "cav":
 			v["pray"] = move_toward(float(v.get("pray", 0.0)), 1.0, get_process_delta_time() * 0.22)
 			um.set_shader_parameter("prayer", v["pray"])
 		elif float(v.get("pray", 0.0)) > 0.0:
@@ -598,7 +598,7 @@ func _frame_units(alpha: float) -> void:
 				# відкат рвучкий, назад на місце котять руками
 				var back := (smoothstep(0.0, 0.12, k) * (1.0 - smoothstep(1.2, 4.0, k))) * 1.3 if k < 4.0 else 0.0
 				if live:
-					var p: Vector2 = sim.gun_pos(b, i) - fw * back
+					var p: Vector2 = sim.battery.gun_pos(b, i) - fw * back
 					var was: Vector3 = g.position
 					g.position = to3(p) if was == Vector3.ZERO or was.distance_to(to3(p)) > 6.0 else was.lerp(to3(p), 0.5)
 					g.rotation = Vector3(-0.05 * back, atan2(-fw.x, -fw.y), 0.0)

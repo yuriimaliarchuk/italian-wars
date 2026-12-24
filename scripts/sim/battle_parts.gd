@@ -1,11 +1,12 @@
-extends "res://scripts/sim/battle_men.gd"
+class_name WarParts
+extends WarSystem
 ## Роз'єднання формацій: частина стає окремим загоном зі своїм духом, наказами й шикуваннями, а потім може вернутися в стрій.
 ## Загін — така сама Formation, лише з однією частиною й посиланням parent.
 
 
 ## Опис самостійного загону з однієї частини: шикування з "_parts", місце — рівно в центрі.
 func _solo_def(b) -> Dictionary:
-	var d: Dictionary = FORMS["_parts"][b.role].duplicate(true)
+	var d: Dictionary = war.FORMS["_parts"][b.role].duplicate(true)
 	if not b.f.knows("hedgehog"):
 		d["modes"].erase("hedgehog")
 	for m in d["modes"]:
@@ -53,8 +54,8 @@ func split_part(b):
 	d["flag"] = f.def["flag"]
 	d["nation"] = f.name
 	var g := Formation.new()
-	next_id += 1
-	g.id = next_id
+	war.next_id += 1
+	g.id = war.next_id
 	g.side = f.side
 	g.type = "part"
 	g.def = d
@@ -87,8 +88,8 @@ func split_part(b):
 	b.f = g
 	g.set_mode("battle")
 	_shrink(f)
-	forms.append(g)
-	by_id[g.id] = g
+	war.forms.append(g)
+	war.by_id[g.id] = g
 	return g
 
 
@@ -120,8 +121,8 @@ func rejoin(g):
 	f.blocks.insert(at, b)
 	g.blocks = []
 	g.gone = true
-	forms.erase(g)
-	for o in forms:
+	war.forms.erase(g)
+	for o in war.forms:
 		if o.target == g:
 			o.target = f
 	if not f.full.is_empty():
@@ -136,4 +137,4 @@ func rejoin(g):
 
 ## Загони, що колись були частинами формації f і ще живі.
 func children(f) -> Array:
-	return forms.filter(func(g): return g.parent == f and g.active())
+	return war.forms.filter(func(g): return g.parent == f and g.active())

@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_mood.gd"
+class_name WarSteady
+extends WarSystem
 ## Згуртованість, збір після бою, зімкнений чардж і прорив.
 ## Дух (f.morale) — чи хочуть битись. Згуртованість (b.coh частини, стеля b.coh0) — чи лишаються разом.
 ##   дух низький, згуртованість висока — тримають місце, але в атаку не йдуть (_balk);
@@ -8,7 +9,7 @@ const COH := {"pike": 0.76, "halberd": 0.72, "sword": 0.64, "shot": 0.42, "muske
 
 
 func muster_coh() -> void:
-	for f in forms:
+	for f in war.forms:
 		for b in f.blocks:
 			b.coh0 = _coh_max(f, b)
 			b.coh = b.coh0
@@ -33,7 +34,7 @@ func steady(f) -> float:
 
 
 func _steady_step(dt: float) -> void:
-	for f in forms:
+	for f in war.forms:
 		if f.gone or f.routed:
 			continue
 		_gather(f, dt)
@@ -75,7 +76,7 @@ func _coh_step(f, b, dt: float) -> void:
 ## Наскільки страшна кіннота, що мчить просто на нас: 0…1. Свої піки поруч, укриття, гай і заряджена зброя тримають людей на місці.
 func _horse_threat(f, b) -> float:
 	var worst := 0.0
-	for o in forms:
+	for o in war.forms:
 		if o.side == f.side or not o.active() or not o.is_cav() or o.engaged or o.moved < 0.6:
 			continue
 		var d: Vector2 = b.c - o.c
@@ -88,9 +89,9 @@ func _horse_threat(f, b) -> float:
 		worst = maxf(worst, k)
 	if worst == 0.0:
 		return 0.0
-	if b.is_shooter() and b.ammo > 0 and t - b.last_fire > 8.0:
+	if b.is_shooter() and b.ammo > 0 and war.t - b.last_fire > 8.0:
 		worst *= 0.7           # ще є чим зустріти
-	if in_forest(b.c) or not works.is_empty() and over_work(b.c, 6.0):
+	if war.in_forest(b.c) or not war.works.is_empty() and war.over_work(b.c, 6.0):
 		worst *= 0.3
 	if _pikes_by(f, b, 16.0) != null:
 		worst *= 0.25
@@ -100,7 +101,7 @@ func _horse_threat(f, b) -> float:
 func _pikes_by(f, b, far: float):
 	var best = null
 	var bd := far
-	for o in forms:
+	for o in war.forms:
 		if o.side != f.side or not o.active():
 			continue
 		for x in o.blocks:
@@ -116,7 +117,7 @@ func _pikes_by(f, b, far: float):
 func _scatter_men(f, b) -> void:
 	b.scat = Dice.r.randf_range(5.0, 7.0)
 	b.scat_n += 1
-	var foe := _nearest_to(b)
+	var foe := war.mood._nearest_to(b)
 	var away: Vector2 = (b.c - foe).normalized()
 	var p = _pikes_by(f, b, 90.0)
 	if p != null:
@@ -129,24 +130,24 @@ func _scatter_men(f, b) -> void:
 			b.pk[i] = 10
 			b.pt[i] = 1.0
 	f.morale -= 5.0
-	events.append({"k": "scatter", "p": b.c, "side": f.side})
-	say(f.side, "%s: %s розсипались перед кіннотою!" % [f.name, {"shot": "аркебузири", "musket": "мушкетери", "sword": "мечники"}.get(b.role, "бійці")])
+	war.events.append({"k": "scatter", "p": b.c, "side": f.side})
+	war.say(f.side, "%s: %s розсипались перед кіннотою!" % [f.name, {"shot": "аркебузири", "musket": "мушкетери", "sword": "мечники"}.get(b.role, "бійці")])
 
 
 func _scattered(f, b, dt: float) -> void:
 	b.scat -= dt
 	b.order = minf(b.order, 0.1)
 	# де люди, там і загін; розсипаних коні доганяють і топчуть далі
-	if b.n > 0 and f.blocks.size() == 1 and sh.tick % 4 == 0:
+	if b.n > 0 and f.blocks.size() == 1 and war.crowd.sh.tick % 4 == 0:
 		var m := Vector2.ZERO
 		var q := 0
 		for i in range(0, b.n, 4):
 			m += b.pos[i]
 			q += 1
 		f.c = f.c.lerp(m / q, 0.35)
-	for o in forms:
+	for o in war.forms:
 		if f.blocks.size() == 1 and o.side != f.side and o.is_cav() and o.active() and (o.target == f or o.charge_t > 0.0) and o.c.distance_to(b.c) < 45.0 and o.fatigue < 90.0:
-			o.clash_t = t
+			o.clash_t = war.t
 			if o.engaged and o.order == "attack":
 				o.charge_t = maxf(o.charge_t, 0.3)
 	if b.scat > 0.0:
@@ -177,7 +178,7 @@ func _balk(f) -> void:
 		return
 	if f.order == "attack" and not f.close_in and f.has_shot():
 		return               # постріляти — це не в рукопашну
-	var foe = nearest_foe(f)
+	var foe = war.ai.nearest_foe(f)
 	if foe == null or f.c.distance_to(foe.c) > foe.body + f.body + 45.0:
 		return
 	var way: Vector2 = (foe.c - f.c) if f.order == "attack" else (f.dest - f.c)
@@ -185,8 +186,8 @@ func _balk(f) -> void:
 		return               # відходити — будь ласка
 	f.balk = true
 	if not was:
-		say(f.side, "%s: в атаку не йдуть, стоять" % f.name)
-		events.append({"k": "ping", "p": f.c, "side": f.side, "why": "waver"})
+		war.say(f.side, "%s: в атаку не йдуть, стоять" % f.name)
+		war.events.append({"k": "ping", "p": f.c, "side": f.side, "why": "waver"})
 
 
 # ---------- Збір ----------
@@ -285,8 +286,8 @@ func formed(f) -> float:
 func _dent_step(a, b, ax: Vector2) -> void:
 	if a.f.is_cav() or b.f.is_cav() or a.n < 12 or b.n < 12 or a.f.is_guns() or b.f.is_guns():
 		return
-	var pa: float = _force(a, side_hit(a, b))
-	var pb: float = _force(b, side_hit(b, a))
+	var pa: float = war.combat._force(a, war.side_hit(a, b))
+	var pb: float = war.combat._force(b, war.side_hit(b, a))
 	var net := (pa - pb) / maxf(0.01, pa + pb)
 	if a.dent_to == 0.0 and b.dent_to == 0.0:
 		var at: Vector2 = (a.c + b.c) * 0.5 + ax.orthogonal() * Dice.r.randf_range(-0.6, 0.6) * minf(a.hw, b.hw)
@@ -297,12 +298,12 @@ func _dent_step(a, b, ax: Vector2) -> void:
 	var deep: float = clampf(absf(net) * 7.0 + (1.0 - lose.order) * 0.6, 0.15, 1.0) * minf(5.0, lose.hd * 1.5 + 1.6)
 	lose.dent_to = -deep
 	win.dent_to = deep * 0.85
-	if lose.dent < -(lose.hd * 1.25 * (0.45 + 0.75 * lose.order) + 0.9) and t - lose.breach_t > 60.0:
-		lose.breach_t = t
+	if lose.dent < -(lose.hd * 1.25 * (0.45 + 0.75 * lose.order) + 0.9) and war.t - lose.breach_t > 60.0:
+		lose.breach_t = war.t
 		lose.shake = minf(0.85, lose.shake + 0.18)
 		lose.coh = maxf(0.0, lose.coh - 0.18)
 		lose.f.morale -= 4.0
 		win.f.morale = minf(win.f.morale0, win.f.morale + 2.0)
 		var p: Vector2 = lose.c + Vector2(-lose.face.y, lose.face.x) * lose.dent_x * lose.hw
-		events.append({"k": "breach", "p": p, "side": win.f.side})
-		say(win.f.side, "%s: прорив! Стрій ворога розірвано (%s)" % [win.f.name, lose.f.name])
+		war.events.append({"k": "breach", "p": p, "side": win.f.side})
+		war.say(win.f.side, "%s: прорив! Стрій ворога розірвано (%s)" % [win.f.name, lose.f.name])

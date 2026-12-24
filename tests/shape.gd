@@ -8,7 +8,7 @@ func _ready() -> void:
 		var kv := q.trim_prefix("--").split("="); a[kv[0]] = kv[1] if kv.size() > 1 else ""
 	for id in str(a.get("battle", "ceresole,breitenfeld")).split(","):
 		seed(4)
-		var s = Battle.new(); s.ai_sides = [true, true]; s.setup(id); s.begin() if s.has_method("begin") else null
+		var s = Battle.new(); s.ai_sides = [true, true]; s.setup(id); s.phase.begin()
 		var acc := {}          # стан → [людей, розсипаних]
 		var rallied := {}
 		var fought := {}
@@ -17,7 +17,7 @@ func _ready() -> void:
 			for f in s.forms:
 				if f.routed: rallied[f.id] = s.t
 				if f.engaged: fought[f.id] = s.t
-			if s.sh.tick % 20 != 0: continue
+			if s.crowd.sh.tick % 20 != 0: continue
 			for f in s.forms:
 				if f.gone or f.routed or f.is_guns(): continue
 				var why := "бій" if f.engaged else ("зібрались після втечі" if s.t - float(rallied.get(f.id, -999)) < 40.0 else ("після бою" if s.t - float(fought.get(f.id, -999)) < 25.0 else ("похід" if f.moved > 0.3 else "стоїть")))

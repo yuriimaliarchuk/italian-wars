@@ -67,7 +67,7 @@ func show_arcs(list: Array) -> void:
 		var rng := 0.0
 		for b in f.blocks:
 			if (b.is_shooter() or b.pistol) and b.n > 0 and b.ammo > 0:
-				rng = maxf(rng, sim._range(b) * (0.68 if f.md()["fire"] == "salvo" else 1.0))
+				rng = maxf(rng, sim.fire._range(b) * (0.68 if f.md()["fire"] == "salvo" else 1.0))
 		if rng <= 0.0:
 			continue
 		if not any:

@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_guns.gd"
+class_name WarAi
+extends WarSystem
 ## Розум: кожна формація грає так, як билися нею насправді.
 ## Баталія йде тараном; терція стає на постріл і чекає удару; бригада дає сальву й добиває; кіннота шукає фланг.
 
@@ -14,13 +15,13 @@ func _ai(f, dt: float) -> void:
 	var foe = nearest_foe(f)
 	if foe == null:
 		return
-	if f.reform_t > t and _ai_reform(f, foe):
+	if f.reform_t > war.t and _ai_reform(f, foe):
 		return
 	if f.is_gen:
-		call("_ai_general", f)
+		war.land._ai_general(f)
 	elif f.type == "part":
-		_ai_part(f)
-	elif not known(foe) and not f.engaged and not f.is_guns():
+		war.command._ai_part(f)
+	elif not war.known(foe) and not f.engaged and not f.is_guns():
 		_ai_blind(f, foe)
 	elif f.type == "arquebus":
 		_ai_shots(f, foe)
@@ -30,7 +31,7 @@ func _ai(f, dt: float) -> void:
 		_ai_cav(f)
 	else:
 		_ai_foot(f, foe)
-		_ai_split(f, foe)
+		war.command._ai_split(f, foe)
 
 
 ## Щойно зібрались після втечі: спершу стрій і віддих, а вже потім у бій. Ворог близько — відходять од нього й збираються далі.
@@ -51,17 +52,17 @@ func _ai_reform(f, foe) -> bool:
 
 ## Ворога не видно: оборонець стоїть, наступ іде до мети битви, а без мети — туди, де ворог має бути.
 func _ai_blind(f, foe) -> void:
-	if f.is_cav() and t < 12.0:
+	if f.is_cav() and war.t < 12.0:
 		return
 	if f.stance == "hold":
 		if f.order == "attack":
 			_halt(f, f.face)
 		return
 	var to: Vector2 = foe.c
-	if not goal.is_empty():
-		to = Vector2(goal["x"], goal["y"]) + Vector2(clampf(f.c.x - float(goal["x"]), -70.0, 70.0), 0)
+	if not war.goal.is_empty():
+		to = Vector2(war.goal["x"], war.goal["y"]) + Vector2(clampf(f.c.x - float(war.goal["x"]), -70.0, 70.0), 0)
 		if f.c.distance_to(to) < 14.0:
-			to = foe.c if int(goal["now"]) == f.side and f.is_cav() else f.c
+			to = foe.c if int(war.goal["now"]) == f.side and f.is_cav() else f.c
 	if f.c.distance_to(to) > 12.0:
 		_go(f, to, Vector2.ZERO)
 	elif f.order != "idle":
@@ -77,31 +78,22 @@ func _ai_shots(f, foe) -> void:
 		_hit(f, foe, false, false)
 
 
-## Перевизначає battle_command.
-func _ai_split(_f, _foe) -> void:
-	pass
-
-
-func _ai_part(_f) -> void:
-	pass
-
-
 func nearest_foe(f, skip_guns := true):
 	var best = null
 	var bd := INF
-	for o in forms:
+	for o in war.forms:
 		if o.side == f.side or not o.active():
 			continue
 		var v: Vector2 = o.c - f.c
 		var d: float = v.length() * (2.0 if skip_guns and o.is_guns() or o.is_gen and not f.is_cav() else 1.0)
-		if not known(o):
+		if not war.known(o):
 			d += 260.0
-		if ai_sides[f.side] and not f.is_cav() and f.type != "part":
+		if war.ai_sides[f.side] and not f.is_cav() and f.type != "part":
 			# битися з тим, хто навпроти, не кидаючись на чужу ціль: так армія йде лінією
 			d += absf(v.x) * 0.7
 			if f.target == o:
 				d -= 35.0
-			for a in forms:
+			for a in war.forms:
 				if a != f and a.side == f.side and a.active() and a.type != "part" and not a.is_cav() and a.target == o:
 					d += 70.0
 		if d < bd:
@@ -157,7 +149,7 @@ func _ai_guns(f, _foe) -> void:
 
 ## Ворожа кіннота, що мчить сюди.
 func _cav_threat(f):
-	for o in forms:
+	for o in war.forms:
 		if o.side != f.side and o.active() and o.is_cav():
 			var d: Vector2 = f.c - o.c
 			if d.length() < 75.0 + f.body and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.body) and o.order != "idle" and o.order != "hold" and not o.engaged:
@@ -170,9 +162,9 @@ func _ai_foot(f, foe) -> void:
 	var look: Vector2 = (foe.c - f.c).normalized()
 	var cav = _cav_threat(f)
 	if cav != null:
-		f.cav_t = t
+		f.cav_t = war.t
 		f.cav_who = cav
-	elif t - f.cav_t < 5.0 and f.cav_who.active() and f.c.distance_to(f.cav_who.c) < 100.0 + f.body and d > 14.0:
+	elif war.t - f.cav_t < 5.0 and f.cav_who.active() and f.c.distance_to(f.cav_who.c) < 100.0 + f.body and d > 14.0:
 		cav = f.cav_who          # відвернули коней — ще не знак, що минулося
 	if cav != null and not f.engaged:
 		if f.type in ["tercio", "battaglia", "landsknecht"]:
@@ -197,8 +189,8 @@ func _ai_foot(f, foe) -> void:
 					_halt(f, look if absf(f.face.angle_to(look)) > 0.4 else f.face)
 					return
 				# перед ровом зібрати стрій, далі — бігом
-				var gather: bool = path_ditch(f.c, foe.c) and not over_ditch(f.c, 18.0) and f.cohesion() < 0.8
-				_ai_mode(f, "ram" if d < 150.0 and not over_ditch(f.c, 14.0) else f.mode)
+				var gather: bool = war.path_ditch(f.c, foe.c) and not war.over_ditch(f.c, 18.0) and f.cohesion() < 0.8
+				_ai_mode(f, "ram" if d < 150.0 and not war.over_ditch(f.c, 14.0) else f.mode)
 				if f.mode == "hedgehog":
 					_ai_mode(f, "ram")
 				if gather and f.ai_state != "gone":
@@ -279,7 +271,7 @@ func _ai_foot(f, foe) -> void:
 
 
 func _cav_near(f) -> bool:
-	for o in forms:
+	for o in war.forms:
 		if o.side != f.side and o.active() and o.is_cav() and o.c.distance_to(f.c) < 130.0:
 			return true
 	return false
@@ -288,11 +280,11 @@ func _cav_near(f) -> bool:
 ## Наскільки ласа ціль для кінноти: стрільці без пік, розладнаний стрій, фланг. Їжак — ні.
 func _cav_score(f, o) -> float:
 	var s: float = 40.0 - f.c.distance_to(o.c) * 0.25
-	if not known(o):
+	if not war.known(o):
 		return -200.0
 	if o.is_gen:
 		return s + 8.0
-	for w in works:
+	for w in war.works:
 		if w["kind"] == "stakes" and int(w["side"]) != f.side and Geometry2D.segment_intersects_segment(f.c, o.c, w["a"], w["b"]) != null:
 			s -= 45.0
 	if o.is_cav():
@@ -310,7 +302,7 @@ func _cav_score(f, o) -> float:
 		s += 30.0
 	if o.mode in ["hedgehog", "wall"] and not (f.blocks[0].pistol and f.blocks[0].ammo > 0):
 		s -= 70.0
-	if path_ditch(f.c, o.c):
+	if war.path_ditch(f.c, o.c):
 		s -= 40.0
 	return s
 
@@ -390,7 +382,7 @@ func _ai_cav(f) -> void:
 		return
 	var best = null
 	var bs := -INF
-	for o in forms:
+	for o in war.forms:
 		if o.side != f.side and o.active():
 			var s := _cav_score(f, o)
 			if f.target == o:
@@ -402,13 +394,13 @@ func _ai_cav(f) -> void:
 		return
 	# піхоти вже нема — чекати нема на кого
 	var alone := true
-	for o in forms:
+	for o in war.forms:
 		if o.side == f.side and o.active() and not o.is_cav() and not o.is_guns():
 			alone = false
 	if alone:
 		bs += 60.0
 	# бій ще не почався — тримаємось на крилі
-	if t < 12.0 or (f.stance == "hold" and bs < 45.0) or bs < 5.0:
+	if war.t < 12.0 or (f.stance == "hold" and bs < 45.0) or bs < 5.0:
 		if f.order == "attack":
 			_halt(f, (best.c - f.c).normalized())
 		return

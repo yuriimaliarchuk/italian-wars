@@ -1,14 +1,40 @@
-extends "res://scripts/sim/battle_afoot.gd"
+class_name War
+extends WarState
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
+
+
+const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "doctrine", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot"]
+
+func _init() -> void:
+	combat = WarCombat.new(self)
+	fire = WarFire.new(self)
+	battery = WarBattery.new(self)
+	ai = WarAi.new(self)
+	react = WarReact.new(self)
+	skirmish = WarSkirmish.new(self)
+	crowd = WarCrowd.new(self)
+	parts = WarParts.new(self)
+	command = WarCommand.new(self)
+	phase = WarPhase.new(self)
+	auto = WarAuto.new(self)
+	doctrine = WarDoctrine.new(self)
+	crew = WarCrew.new(self)
+	land = WarLand.new(self)
+	plan = WarPlan.new(self)
+	merge = WarMerge.new(self)
+	route = WarRoute.new(self)
+	mood = WarMood.new(self)
+	steady = WarSteady.new(self)
+	afoot = WarAfoot.new(self)
 
 
 func tick() -> void:
 	if done:
-		_men_step()
+		crowd._men_step()
 		return
 	t += TICK
 	ticks += 1
-	_find_contacts()
+	combat._find_contacts()
 	for f in forms:
 		if f.active():
 			f.charge_t = maxf(0.0, f.charge_t - TICK)
@@ -29,31 +55,31 @@ func tick() -> void:
 					f.target = f.tpart.f        # частину відокремили чи вернули — йдемо за нею
 			if ai_sides[f.side] and not f.evading:
 				_decide(f)
-	_react_all(TICK)
+	doctrine._react_all(TICK)
 	for f in forms:
 		if f.active():
 			_move(f, TICK)
 	_friends_apart()
-	_fight(TICK)
-	_mood(TICK)
-	_steady_step(TICK)
-	_afoot_step(TICK)
+	combat._fight(TICK)
+	mood._mood(TICK)
+	steady._steady_step(TICK)
+	afoot._afoot_step(TICK)
 	for f in forms:
 		if f.active():
 			for b in f.blocks:
 				if b.is_shooter() or b.pistol:
-					_shoot(b, TICK)
-			_morale(f, TICK)
-	_fire_queue()
-	_blast()
-	_phase(TICK)
-	_shock_step(TICK)
-	_merging()
-	_staff_step(TICK)
-	_men_step()
+					fire._shoot(b, TICK)
+			combat._morale(f, TICK)
+	fire._fire_queue()
+	fire._blast()
+	phase._phase(TICK)
+	combat._shock_step(TICK)
+	merge._merging()
+	crew._staff_step(TICK)
+	crowd._men_step()
 	_hunt(TICK)
 	_smoke_step(TICK)
-	_field(TICK)
+	plan._field(TICK)
 	_check_end()
 	if tape != null:
 		tape.check(self)
@@ -142,7 +168,7 @@ func _move(f, dt: float) -> void:
 		if f.order == "attack":
 			goal = f.c            # стріляють, звідки стоять
 			look = Vector2.ZERO
-		if _packing(f, _hauls(f), dt):
+		if battery._packing(f, battery._hauls(f), dt):
 			goal = f.c
 	var d: Vector2 = goal - f.c
 	var l := d.length()
@@ -150,7 +176,7 @@ func _move(f, dt: float) -> void:
 		f.route = []
 	if l > maxf(stop, 40.0) and f.order in ["move", "attack"] and not charge and not f.engaged and not f.evading:
 		# обхід перешкод: ідемо до найближчого повороту, а спиняємось і гальмуємо лише біля цілі
-		d = route_step(f, goal) - f.c
+		d = route.route_step(f, goal) - f.c
 	var walking: bool = charge or (f.order in ["move", "attack"] and l > stop and not f.balk)
 	var spd := 0.0
 	if walking:
@@ -161,7 +187,7 @@ func _move(f, dt: float) -> void:
 		# зчеплені боєм не розвертаються й не біжать: задкують, тримаючи ворога на вістрі
 		f.breaking = f.order == "move" and f.break_t > 0.0 and not charge and not f.evading
 		var ang := 0.0 if f.evading or f.breaking else _turn(f, front if front != Vector2.ZERO else dir, dt)
-		spd = base_speed(f) * float(f.md()["speed"]) * (lerpf(0.85, 1.0, clampf(f.face.dot(dir), 0.0, 1.0)) if front != Vector2.ZERO else clampf(cos(ang), 0.12, 1.0))
+		spd = crowd.base_speed(f) * float(f.md()["speed"]) * (lerpf(0.85, 1.0, clampf(f.face.dot(dir), 0.0, 1.0)) if front != Vector2.ZERO else clampf(cos(ang), 0.12, 1.0))
 		if f.breaking:
 			spd *= float(B["BREAK_SPEED"]) * (1.7 if f.is_cav() else 1.0)
 			f.morale -= float(B["BREAK_FEAR"]) * dt
@@ -234,7 +260,7 @@ func _move(f, dt: float) -> void:
 		else:
 			f.pace = 0.0
 		f.moved = maxf(0.0, f.moved - dt * 2.0)
-		if f.order == "move" and not _hauls(f) and not f.balk:
+		if f.order == "move" and not battery._hauls(f) and not f.balk:
 			f.order = "idle"
 			if not f.path.is_empty():
 				var nx: Array = f.path.pop_front()
@@ -247,17 +273,17 @@ func _move(f, dt: float) -> void:
 			_turn(f, look, dt)
 	if f.is_cav() and f.engaged and not charge and f.order != "move":
 		f.c = f.c.lerp(f.blocks[0].mean, 0.06)
-	f.c = f.c.clamp(Vector2(maxf(-HALF + 15, sea_x() + 8.0 + f.body * 0.5), -HALF + 15), Vector2(HALF - 15, HALF - 15))
+	f.c = f.c.clamp(Vector2(maxf(-HALF + 15, route.sea_x() + 8.0 + f.body * 0.5), -HALF + 15), Vector2(HALF - 15, HALF - 15))
 	# частини йдуть на свої місця у формації: перешикування займає справжній час
 	var rt: Vector2 = f.right()
-	var bs: float = (base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
+	var bs: float = (crowd.base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
 	for b in f.blocks:
 		var g: Vector2 = f.c + rt * b.off.x + f.face * b.off.y
 		var look2: Vector2 = f.face
 		if b.react != "":
-			var rg := react_goal(b)
+			var rg := react.react_goal(b)
 			if rg.is_empty():
-				_calm(b)
+				react._calm(b)
 			else:
 				g = rg[0]
 				look2 = rg[1]
@@ -304,13 +330,13 @@ func _move(f, dt: float) -> void:
 			if b.contact:
 				want = 1.0
 			elif f.md()["at"][b.id].get("allround", false):
-				want = 1.0 if _foe_close(f) or _cav_close(f) != null else 0.75
+				want = 1.0 if _foe_close(f) or react._cav_close(f) != null else 0.75
 			elif f.order != "move" and _foe_close(f):
 				want = 1.0
 			b.lowered = move_toward(b.lowered, want, dt * 0.9)
 			# проти кінноти — тильник у землю; з місця не зійдеш
 			var still: bool = not walking and f.moved < 0.4
-			b.brace = move_toward(b.brace, 1.0 if still and not _foot_near(b) and _cav_close(f) != null else 0.0, dt * 1.4)
+			b.brace = move_toward(b.brace, 1.0 if still and not _foot_near(b) and react._cav_close(f) != null else 0.0, dt * 1.4)
 			b.carry = move_toward(b.carry, 1.0 if want == 0.0 and f.moved > 1.0 and not f.engaged else 0.0, dt * 0.8)
 
 
@@ -351,9 +377,9 @@ func _gallop(f) -> void:
 	var near := INF
 	for b in f.target.blocks:
 		if b.n > 0:
-			near = minf(near, _gap(b, f.c))
+			near = minf(near, ai._gap(b, f.c))
 	# розсипані спершу змикаються риссю, а тоді вже в галоп
-	if near > 60.0 and formed(f) < 0.55:
+	if near > 60.0 and steady.formed(f) < 0.55:
 		return
 	if near < float(B["GALLOP"]) + f.staff_gallop and f.fatigue < 85.0 and f.face.dot((f.target.c - f.c).normalized()) > 0.7:
 		f.gallop = true
@@ -401,9 +427,9 @@ func _fire_stop(f, d: float) -> float:
 		if f.tpart == null and x.n > 0 and x.c.distance_squared_to(b.c) < tg.c.distance_squared_to(b.c):
 			tg = x
 	var k: float = 0.72 if f.md()["fire"] == "salvo" else f.want_range
-	var gap := _edge(b, tg)
-	var see: bool = _clear(b, tg)
-	var rng := _stand_range(b)
+	var gap := fire._edge(b, tg)
+	var see: bool = fire._clear(b, tg)
+	var rng := fire._stand_range(b)
 	f.in_place = gap < rng * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0
 	return INF if f.in_place else d - 1.0
 
@@ -419,7 +445,7 @@ func _foot_near(b) -> bool:
 ## Рукав біля сутички завертає плечем до ворога, щоб бити йому у бік, а не дивитись повз нього.
 func _wheel(b) -> Vector2:
 	var best = null
-	var bd := _range(b)
+	var bd := fire._range(b)
 	for o in forms:
 		if o.side == b.f.side or not o.active() or b.c.distance_to(o.c) > bd + o.radius:
 			continue
@@ -539,10 +565,10 @@ func _hunt(dt: float) -> void:
 			b.c = m / 4.0
 			for h in hunters:
 				if b.n > 0 and h.c.distance_to(b.c) < 40.0 and Dice.r.randf() < dt * 7.0:
-					if quarter(f, h):
-						_capture(b, _pick(b, h.c), h)
+					if land.quarter(f, h):
+						land._capture(b, combat._pick(b, h.c), h)
 					else:
-						_kill(b, _pick(b, h.c), "hunt", 0.0, h)
+						combat._kill(b, combat._pick(b, h.c), "hunt", 0.0, h)
 			for k in 6:
 				if b.n > 0:
 					var i := Dice.r.randi() % int(b.n)
@@ -562,11 +588,11 @@ func _hunt(dt: float) -> void:
 func launch(k: String, side: int, dice := -1) -> void:
 	ai_sides = [side != 0, side != 1]
 	setup(k, dice)
-	call("warm_routes")
+	route.warm_routes()
 	for f in forms:
 		if f.side == side:
 			f.order = "hold" if f.stance == "hold" else "idle"
-	_men_step()
+	crowd._men_step()
 
 
 func record(side: int) -> void:
@@ -575,14 +601,17 @@ func record(side: int) -> void:
 	for p in Doctrine.picks:
 		if p.begins_with(key + ":"):
 			picks[p] = Doctrine.picks[p].duplicate()
-	tape.head = {"v": Tape.VERSION, "battle": key, "side": side, "seed": dice_seed, "weather": weather_pick, "picks": picks, "os": OS.get_name() + " " + Engine.get_architecture_name(), "native": nat != null, "at": Time.get_datetime_string_from_system()}
+	tape.head = {"v": Tape.VERSION, "battle": key, "side": side, "seed": dice_seed, "weather": weather_pick, "picks": picks, "os": OS.get_name() + " " + Engine.get_architecture_name(), "at": Time.get_datetime_string_from_system()}
 
+
+## Накази, які виконує не сам бій, а котрась із систем.
+const CMD := {"begin": "phase", "settle": "phase", "split_part": "parts", "rejoin": "parts", "mark_foe": "fire", "use_ability": "doctrine", "cycle_work": "land", "order_merge": "merge"}
 
 ## Усе, що гравець міняє в бою, іде сюди: наказ виконується й лягає в запис.
 func cmd(what: String, args: Array = []):
 	if tape != null:
 		tape.add(ticks, what, args)
-	return callv(what, args)
+	return (get(CMD[what]) if CMD.has(what) else self).callv(what, args)
 
 
 ## Прості перемикачі загону: біг, вогонь, перестрілка…
@@ -599,15 +628,15 @@ func drop_path(f) -> void:
 
 
 func deploy(side: int) -> void:
-	set("deploying", true)
-	call("settle", side)
-	call("_spot")
+	phase.deploying = true
+	phase.settle(side)
+	land._spot()
 
 
 func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	if not f.active():
 		return
-	clear_marks(f)
+	fire.clear_marks(f)
 	f.order = "move"
 	f.balk = false
 	f.merge_to = null
@@ -617,7 +646,7 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	f.dest = to.clamp(Vector2(-285, -285), Vector2(285, 285))
 	f.dest_face = look
 	f.target = null
-	widen_back(f)
+	ai.widen_back(f)
 	f.run = run
 
 
@@ -626,7 +655,7 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 	if not f.active() or foe == null or not foe.active():
 		return
-	clear_marks(f)
+	fire.clear_marks(f)
 	f.order = "attack"
 	f.merge_to = null
 	f.in_place = false
@@ -650,7 +679,7 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 	f.tpart = null
 	if part != null and foe.blocks.size() > 1:
 		if f.close_in:
-			aim_part(f, part)
+			ai.aim_part(f, part)
 		else:
 			f.tpart = part
 
@@ -658,11 +687,11 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 ## Полководець не смикає загін: щойно рушили чи стали — кілька секунд так і буде, хіба що ворог під носом.
 func _decide(f) -> void:
 	var was := [f.order, f.dest, f.dest_face, f.run, f.target, f.tpart, f.close_in]
-	_ai(f, TICK)
+	plan._ai(f, TICK)
 	var go: bool = f.order in ["move", "attack"]
 	if go == (was[0] in ["move", "attack"]):
 		return
-	if t - f.stir_t < (1.8 if _foe_near(f, 45.0) else 3.5) and f.order != "give" and not f.engaged and not f.routed and not (go and _foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
+	if t - f.stir_t < (1.8 if plan._foe_near(f, 45.0) else 3.5) and f.order != "give" and not f.engaged and not f.routed and not (go and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
 		f.order = was[0]
 		f.dest = was[1]
 		f.dest_face = was[2]
@@ -705,7 +734,7 @@ func _give(f, dt: float) -> void:
 ## «Стій»: скасувати наказ, лишитись у тому ж строю й напрямі.
 func order_halt(f) -> void:
 	if f.active():
-		clear_marks(f)
+		fire.clear_marks(f)
 		f.order = "idle"
 		f.merge_to = null
 		f.path = []
@@ -714,12 +743,12 @@ func order_halt(f) -> void:
 		f.dest = f.c
 		f.dest_face = Vector2.ZERO
 		f.target = null
-		widen_back(f)
+		ai.widen_back(f)
 		f.run = false
 
 
 ## Кіннота не грузне в піках: удар видихся — вийти, розігнатися й ударити знову. У чоло на опущені піки вдруге не йде.
-func _auto_cav(f) -> bool:      # override
+func _auto_cav(f) -> bool:
 	if f.engaged:
 		if f.order != "attack" or f.charge_t > 0.0 or f.target == null or not f.target.active():
 			return false
@@ -757,7 +786,7 @@ func _auto_cav(f) -> bool:      # override
 
 func order_hold(f) -> void:
 	if f.active():
-		clear_marks(f)
+		fire.clear_marks(f)
 		f.merge_to = null
 		f.order = "hold"
 		f.auto_home = []
@@ -767,7 +796,7 @@ func order_hold(f) -> void:
 		f.dest = f.c
 		f.dest_face = f.face
 		f.target = null
-		widen_back(f)
+		ai.widen_back(f)
 		f.run = false
 
 
@@ -791,7 +820,7 @@ func order_mode(f, m: String) -> void:
 
 
 ## Наказ, якого зчеплений загін виконати не може: сказати про це, але не щомиті.
-func refuse(f, why: String) -> void:      # override
+func refuse(f, why: String) -> void:
 	if t - f.refused_t > 2.0:
 		f.refused_t = t
 		say(f.side, "%s: %s" % [f.name, why])
@@ -831,8 +860,8 @@ func summary() -> Dictionary:
 				down += int(f.losses[k])
 			n += down
 			start += f.n0
-			rows.append({"name": f.name, "n0": f.n0, "down": down, "kills": f.kills, "routed": f.routed, "why": reason(f)})
-		out["sides"].append({"flags": flags_of(s), "ransom": ransom[s], "taken": side_forms(s, false).reduce(func(a, f): return a + f.taken, 0), "down": n, "start": start, "by": tot, "forms": rows})
+			rows.append({"name": f.name, "n0": f.n0, "down": down, "kills": f.kills, "routed": f.routed, "why": combat.reason(f)})
+		out["sides"].append({"flags": crew.flags_of(s), "ransom": ransom[s], "taken": side_forms(s, false).reduce(func(a, f): return a + f.taken, 0), "down": n, "start": start, "by": tot, "forms": rows})
 	return out
 
 
@@ -851,3 +880,20 @@ func lesson(side: int) -> String:
 		"blade": return "Мечі й алебарди дістались під піки. Коли піки загрузли, їхні боки беззахисні: тримай поруч резерв."
 		"cav": return "Кіннота потоптала тебе в розладі або без пік. Їжак чи стіна пік до удару, а не після."
 	return "Бій вирішив дух, а не втрати."
+
+
+## Бій скінчився й більше не потрібен: розірвати взаємні посилання, інакше пам'ять не звільниться.
+func close() -> void:
+	for l in [forms, by_id.values(), crew.staff]:
+		for f in l:
+			if f.get("blocks") != null:
+				for b in f.blocks:
+					b.f = null
+				f.blocks = []
+				f.target = null
+			else:
+				f.f = null
+	for k in SYSTEMS:
+		get(k).war = null
+	forms = []
+	by_id = {}

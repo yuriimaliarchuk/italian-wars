@@ -24,5 +24,16 @@ for k in ext:
                 bad += 1
                 print("%s:%d: %s %s мовчки перекриває %s:%d" % (k, n, kind, name, up, decl[up][name][0]))
         up = ext.get(up)
-print("перекрить без позначки: %d" % bad)
+# числа балансу: усе, що читає код, мусить бути в data/balance.json
+import json
+B = set()
+for sec, v in json.load(open(R + "/data/balance.json", encoding="utf8")).items():
+    if isinstance(v, dict): B |= set(v)
+for p in glob.glob(R + "/scripts/**/*.gd", recursive=True):
+    for n, l in enumerate(open(p, encoding="utf8"), 1):
+        for k in re.findall(r'\bB\["(\w+)"\]', l):
+            if k not in B:
+                bad += 1
+                print("%s:%d: у balance.json нема «%s»" % (os.path.relpath(p, R), n, k))
+print("помилок: %d" % bad)
 sys.exit(1 if bad else 0)

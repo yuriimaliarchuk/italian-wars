@@ -110,7 +110,7 @@ var drift_why := ""
 ## Накази, віддані саме перед цим тиком, і сам тик.
 func step(sim) -> bool:
 	while _i < cmds.size() and int(cmds[_i][0]) <= sim.ticks:
-		sim.callv(cmds[_i][1], dec(cmds[_i][2], sim))
+		sim.cmd(cmds[_i][1], dec(cmds[_i][2], sim))
 		_i += 1
 	if sim.done:
 		return false

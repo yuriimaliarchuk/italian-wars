@@ -1,10 +1,9 @@
 extends Node
-## Скільки коштує один тик великої битви: з модулем і без. godot --headless --path . res://tests/speed.tscn
+## Скільки коштує один тик великої битви. godot --headless --path . res://tests/speed.tscn
 const Battle := preload("res://scripts/sim/battle.gd")
 func _ready() -> void:
 	Battle.load_data()
-	for nat in [true, false]:
-		Battle.use_native = nat
+	if true:
 		for k in ["stress", "grand"]:
 			seed(1)
 			var s = Battle.new()
@@ -21,5 +20,5 @@ func _ready() -> void:
 				s.events.clear()
 				if s.t > 25.0:
 					sum += d; n += 1; worst = maxi(worst, d)
-			print("%s, %s, %d бійців: у розпалі %.1f мс на тик, найгірший %.1f" % ["C++" if nat else "GDScript", k, men, sum / 1000.0 / n, worst / 1000.0])
+			print("%s, %d бійців: у розпалі %.1f мс на тик, найгірший %.1f" % [k, men, sum / 1000.0 / n, worst / 1000.0])
 	get_tree().quit()

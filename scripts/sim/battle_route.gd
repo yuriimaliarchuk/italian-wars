@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_merge.gd"
+class_name WarRoute
+extends WarSystem
 ## Дорога загону: обходить село, яр, гай, мур і море, а не лізе навпростець. Іде вся формація, окремі бійці дерева й хати огинають самі (native).
 ## Нічого не заборонено, лише дорожче: коли обхід задовгий чи ціль у самому селі — ідуть навпростець.
 
@@ -26,32 +27,32 @@ func _route_class(f) -> String:
 func _route_base() -> void:
 	_rbase.clear()
 	_rgrid.clear()
-	_rworks = works.size()
+	_rworks = war.works.size()
 	for j in RN:
 		for i in RN:
-			var p := Vector2(i + 0.5, j + 0.5) * RCELL - Vector2(HALF, HALF)
-			var v := PackedFloat32Array([0.0, 0.0, 1.0 if in_forest(p) else 0.0, 0.0, 0.0, 0.0])
-			for r in spec.get("ravines", []):
-				v[0] = maxf(v[0], 1.0 - smoothstep(float(r["w"]) * 0.8, float(r["w"]) * 1.6, line_dist(p, r["pts"])))
-			for q in spec.get("villages", []):
+			var p := Vector2(i + 0.5, j + 0.5) * RCELL - Vector2(war.HALF, war.HALF)
+			var v := PackedFloat32Array([0.0, 0.0, 1.0 if war.in_forest(p) else 0.0, 0.0, 0.0, 0.0])
+			for r in war.spec.get("ravines", []):
+				v[0] = maxf(v[0], 1.0 - smoothstep(float(r["w"]) * 0.8, float(r["w"]) * 1.6, war.line_dist(p, r["pts"])))
+			for q in war.spec.get("villages", []):
 				v[1] = maxf(v[1], 1.0 - smoothstep(float(q["r"]) * 0.9, float(q["r"]) * 1.25, p.distance_to(Vector2(q["x"], q["y"]))))
-			for w in works:
-				if seg_dist(p, w["a"], w["b"]) < RCELL * 0.75:
+			for w in war.works:
+				if war.seg_dist(p, w["a"], w["b"]) < RCELL * 0.75:
 					v[4 if w["kind"] == "stakes" else 3] = 1.0
-			if not sea.is_empty() and p.x < sea[1] + 8.0:
+			if not war.sea.is_empty() and p.x < war.sea[1] + 8.0:
 				v[5] = 1.0
 			_rbase.append(v if v.count(0.0) < 6 else PackedFloat32Array())
 
 
 func _route_grid(k: String) -> AStarGrid2D:
-	if _rworks != works.size():
+	if _rworks != war.works.size():
 		_route_base()
 	if _rgrid.has(k):
 		return _rgrid[k]
 	var g := AStarGrid2D.new()
 	g.region = Rect2i(0, 0, RN, RN)
 	g.cell_size = Vector2(RCELL, RCELL)
-	g.offset = Vector2(RCELL * 0.5 - HALF, RCELL * 0.5 - HALF)
+	g.offset = Vector2(RCELL * 0.5 - war.HALF, RCELL * 0.5 - war.HALF)
 	g.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_ALWAYS
 	g.update()
 	var c: Array = COST[k]
@@ -88,7 +89,7 @@ func _route_grid(k: String) -> AStarGrid2D:
 
 
 func _rcell(p: Vector2) -> Vector2i:
-	return Vector2i(clampi(int((p.x + HALF) / RCELL), 0, RN - 1), clampi(int((p.y + HALF) / RCELL), 0, RN - 1))
+	return Vector2i(clampi(int((p.x + war.HALF) / RCELL), 0, RN - 1), clampi(int((p.y + war.HALF) / RCELL), 0, RN - 1))
 
 
 func _line_cost(g: AStarGrid2D, a: Vector2, b: Vector2) -> float:
@@ -111,8 +112,8 @@ func route_step(f, goal: Vector2) -> Vector2:
 	if f.c.distance_to(goal) < 40.0:
 		f.route = []
 		return goal
-	if t > f.route_t or f.route_to.distance_to(goal) > 25.0:
-		f.route_t = t + 4.0 + (f.id % 5) * 0.3
+	if war.t > f.route_t or f.route_to.distance_to(goal) > 25.0:
+		f.route_t = war.t + 4.0 + (f.id % 5) * 0.3
 		f.route_to = goal
 		f.route = _find_route(f, goal)
 	while not f.route.is_empty() and f.c.distance_to(f.route[0]) < 10.0:
@@ -150,4 +151,4 @@ func _find_route(f, goal: Vector2) -> Array:
 
 ## Де зараз край води. Приплив: sea = [x спершу, x наприкінці, секунд].
 func sea_x() -> float:
-	return -INF if sea.is_empty() else lerpf(sea[0], sea[1], clampf(t / maxf(1.0, sea[2]), 0.0, 1.0))
+	return -INF if war.sea.is_empty() else lerpf(war.sea[0], war.sea[1], clampf(war.t / maxf(1.0, war.sea[2]), 0.0, 1.0))

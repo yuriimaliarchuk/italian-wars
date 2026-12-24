@@ -210,20 +210,20 @@ func refresh() -> void:
 	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
 	%Charge.disabled = f.is_guns()
 	%Merge.disabled = view.merge_list().size() < 2
-	var set_up: bool = view.sim.deploying
+	var set_up: bool = view.sim.phase.deploying
 	%Work.visible = set_up and view.sim.spec.has("works%d" % view.player_side)
 	%Give.visible = not set_up
 	%Give.disabled = f.is_guns() or f.is_cav()
 	%Give.tooltip_text = "Поволі відступати  [J]\nКрок за кроком назад, лицем до ворога, не перестаючи битись. Натисни вдруге, щоб стати."
-	%Work.disabled = view.sim.work_kinds(f).is_empty()
-	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.works_left(view.player_side)]
+	%Work.disabled = view.sim.land.work_kinds(f).is_empty()
+	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.land.works_left(view.player_side)]
 	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
 		b.queue_redraw()
 
 
 ## Кнопки активних перків доктрини.
 func _abilities(f) -> void:
-	var list: Array = view.sim.abilities(f) if f != null else []
+	var list: Array = view.sim.doctrine.abilities(f) if f != null else []
 	%Abils.visible = not list.is_empty()
 	_abil_key = _abil_state(f)
 	for c in %Abils.get_children():
@@ -242,7 +242,7 @@ func _abilities(f) -> void:
 
 ## Самостійність теж перемикає режими: помітили зміну — оновлюємо кнопки.
 func _abil_state(f) -> String:
-	return "" if f == null else str(view.sim.abilities(f).map(func(a): return [a["id"], a["on"], a["can"]]))
+	return "" if f == null else str(view.sim.doctrine.abilities(f).map(func(a): return [a["id"], a["on"], a["can"]]))
 
 
 func _log_line(l: Dictionary) -> void:
@@ -279,7 +279,7 @@ func _process(_d: float) -> void:
 	var s = view.sim
 	info.text = "FPS %d   ·   бійців %d   ·   %d:%02d%s" % [Engine.get_frames_per_second(), s.forms.reduce(func(a, f): return a + f.men(), 0),
 		int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""] + _field_note(s)
-	%Deploy.visible = s.deploying
+	%Deploy.visible = s.phase.deploying
 	%Replay.visible = view.replaying
 	$Bottom.visible = not view.replaying
 	%Paper.visible = not view.replaying
@@ -298,7 +298,7 @@ func _process(_d: float) -> void:
 			_lines = []
 			for i in range(maxi(0, n - 4), n):
 				_log_line(s.log[i])
-	%Pause.disabled = s.deploying
+	%Pause.disabled = s.phase.deploying
 	%Pause.text = "Далі" if view.paused else "Пауза"
 	for i in SPEEDS.size():
 		%Speeds.get_child(i).button_pressed = view.speed == SPEEDS[i]

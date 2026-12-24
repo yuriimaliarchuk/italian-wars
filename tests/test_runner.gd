@@ -77,6 +77,8 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	await _group(_data)
+	await _group(_data_forms)
+	await _group(_budget)
 	await _group(_shape)
 	await _group(_rules)
 	await _group(_battles)
@@ -102,7 +104,52 @@ func _ready() -> void:
 	get_tree().quit(1 if bad else 0)
 
 
+const DataCheck := preload("res://scripts/sim/data_check.gd")
+
 func _data() -> void:
+	var wrong := DataCheck.run()
+	ok(wrong.is_empty(), "дані без помилок: %s" % "; ".join(wrong))
+	# навмисне псуємо копію: кожен одрук має дати своє повідомлення
+	DirAccess.make_dir_recursive_absolute("user://bad")
+	for f in DataCheck.FILES:
+		var text := FileAccess.get_file_as_string("res://data/%s.json" % f)
+		if f == "battles":
+			text = text.replace("\"type\": \"tercio\"", "\"type\": \"tertio\"")
+		var o := FileAccess.open("user://bad/%s.json" % f, FileAccess.WRITE)
+		o.store_string(text)
+		o.close()
+	wrong = DataCheck.run("user://bad")
+	ok(wrong.size() > 0 and "tercio" in wrong[0], "одрук у назві формації видно, і є підказка: %s" % (wrong[0] if wrong.size() > 0 else "нічого"))
+	var o2 := FileAccess.open("user://bad/balance.json", FileAccess.WRITE)
+	o2.store_string("{\n\"a\": {\n\"X\": 1,,\n}}")
+	o2.close()
+	wrong = DataCheck.run("user://bad")
+	ok(wrong.size() == 1 and "рядок" in wrong[0], "зайву кому видно з номером рядка: %s" % wrong)
+
+
+## Межа часу: тик великої битви мусить вкладатись. Міряємо відносно швидкості самої машини, щоб повільний сервер не лаявся дарма.
+func _budget() -> void:
+	var a := Time.get_ticks_usec()
+	var x := 0.0
+	for i in 2000000: x += sin(i)
+	var unit := (Time.get_ticks_usec() - a) / 1000.0
+	seed(4)
+	var s = Battle.new()
+	s.ai_sides = [true, true]
+	s.setup("rocroi")
+	var ms: Array = []
+	while s.t < 70.0 and not s.done:
+		var t0 := Time.get_ticks_usec()
+		s.tick()
+		s.events.clear()
+		if s.t > 30.0: ms.append((Time.get_ticks_usec() - t0) / 1000.0)
+	ms.sort()
+	var mid: float = ms[ms.size() / 2]
+	var top: float = ms[int(ms.size() * 0.99)]
+	ok(mid < unit * 0.16 and top < unit * 0.45, "тик Рокруа вкладається в межу: звичайний %.1f мс, важкий %.1f мс (міра машини %.0f мс)" % [mid, top, unit])
+
+
+func _data_forms() -> void:
 	for k in Battle.FORMS:
 		if k.begins_with("_"):
 			continue
@@ -248,13 +295,13 @@ func _rules() -> void:
 	var cn = duel({"type": "battery", "x": 0, "y": 20}, {"type": "battaglia", "x": 0, "y": 22}, 9.0)
 	ok(int(cn.forms[2].losses.get("cannon", 0)) > 15, "картеч зблизька косить (%d за 9 с)" % int(cn.forms[2].losses.get("cannon", 0)))
 	var ra = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "gendarmes", "x": 250, "y": 270}, 1.0)
-	ra.rout(ra.forms[0])
+	ra.combat.rout(ra.forms[0])
 	for i in 60: ra.tick()
 	ok(ra.forms[0].routed, "утікачі спершу біжать")
 	for i in 260: ra.tick()
 	var fr = ra.forms[0]
 	ok(fr.active() and fr.rallied and fr.cohesion() > 0.9 and fr.blocks[0].c.distance_to(fr.c) < 1.0, "кого не женуть — збираються (лад %.2f)" % fr.cohesion())
-	ra.rout(fr)
+	ra.combat.rout(fr)
 	for i in 300: ra.tick()
 	ok(fr.routed, "вдруге вже не збираються")
 	# поєдинки
@@ -319,7 +366,7 @@ func _shooters(pike: Dictionary) -> void:
 	var gap := {}
 	for on in [true, false]:
 		var s = duel(pike, foe, 0.5, func(q): q.forms[2].rallied = true)
-		var g = s.split_part(s.forms[0].blocks[1])
+		var g = s.parts.split_part(s.forms[0].blocks[1])
 		s.forms[0].c = Vector2(-200, 200)
 		for b in s.forms[0].blocks:
 			b.c = s.forms[0].c
@@ -343,14 +390,14 @@ func _shooters(pike: Dictionary) -> void:
 		for i in 440:
 			s.tick()
 			if g.active():
-				near = minf(near, s._edge(g.blocks[0], s.forms[2].blocks[0]))
+				near = minf(near, s.fire._edge(g.blocks[0], s.forms[2].blocks[0]))
 			for e in s.events:
 				if e["k"] == "volley" and e["b"].role == "shot":
 					shots += 1
 					# рахуємо від тих, хто стріляв, а не від краю загону
 					for w in e["who"]:
 						if w < e["b"].n:
-							late = late or s._gap(s.forms[2].blocks[0], e["b"].pos[w]) < float(s.B["MIN_RANGE"]) - 1.5
+							late = late or s.ai._gap(s.forms[2].blocks[0], e["b"].pos[w]) < float(s.B["MIN_RANGE"]) - 1.5
 			s.events.clear()
 		gap[on] = [near, g.active(), shots]
 		ok(not late and shots > 0, "впритул не стріляють (перестрілка %s, залпів %d)" % [on, shots])
@@ -375,7 +422,7 @@ func _shooters(pike: Dictionary) -> void:
 				if hit: break
 			ok(hit, "%s/%s: в атаці піки доходять до цілі" % [ty, m])
 	var u = duel(pike, {"type": "brigade", "x": 0, "y": 30}, 0.5)
-	var lone = u.split_part(u.forms[2].blocks[4])
+	var lone = u.parts.split_part(u.forms[2].blocks[4])
 	lone.skirmish = false
 	lone.c = Vector2(70, -30)
 	u.order_hold(lone)
@@ -393,7 +440,7 @@ func _shooters(pike: Dictionary) -> void:
 func _drill(pike: Dictionary) -> void:
 	for d in [40.0, 80.0, 150.0]:
 		var s = duel({"type": "brigade", "x": -200, "y": 200}, {"type": "tercio", "x": 0, "y": 0}, 0.5, func(q): q.order_hold(q.forms[2]))
-		var g = s.split_part(s.forms[0].blocks[3])
+		var g = s.parts.split_part(s.forms[0].blocks[3])
 		for b in s.forms[2].blocks: b.ammo = 0
 		g.c = Vector2(3, d + s.forms[2].blocks[0].hd + 4.0)
 		g.face = Vector2(0, -1)
@@ -410,7 +457,7 @@ func _drill(pike: Dictionary) -> void:
 					if first < 0.0: first = s.t
 			s.events.clear()
 		var walked := from.distance_to(g.c)
-		ok(first > 0.0 and first < (7.0 if d < 85.0 else 32.0) and n >= 3 and (walked < 2.0 if d < 85.0 else s._edge(g.blocks[0], s.forms[2].blocks[0]) > 60.0),
+		ok(first > 0.0 and first < (7.0 if d < 85.0 else 32.0) and n >= 3 and (walked < 2.0 if d < 85.0 else s.fire._edge(g.blocks[0], s.forms[2].blocks[0]) > 60.0),
 			"мушкети за %d м від цілі: перший залп на %.0f с, пройшли %.0f м, залпів %d" % [d, first, walked, n])
 	var a = duel({"type": "tercio", "x": 0, "y": 20}, {"type": "tercio", "x": 0, "y": 40}, 0.5, func(q): q.order_hold(q.forms[2]))
 	for i in 300: a.tick()
@@ -536,8 +583,8 @@ func _newer() -> void:
 	g.setup(77, 0, {"type": "colunela", "x": 45, "y": 0, "xp": 3}, Battle.FORMS["colunela"])
 	s.forms.append(g)
 	s.by_id[77] = g
-	s.number_men()
-	ok(not s.can_merge(f, g), "цілі загони не зливаються")
+	s.crowd.number_men()
+	ok(not s.merge.can_merge(f, g), "цілі загони не зливаються")
 	for q in [f, g]:
 		for b in q.blocks:
 			while b.n > b.n0 * 0.45: b.kill_at(randi() % int(b.n))
@@ -545,7 +592,7 @@ func _newer() -> void:
 	for b in g.blocks:
 		for i in b.n: vets[b.uid[i]] = true
 	var total: int = f.men() + g.men()
-	ok(s.order_merge([f, g]) == 1, "два поріділі загони можна злити")
+	ok(s.merge.order_merge([f, g]) == 1, "два поріділі загони можна злити")
 	var i0 := 0
 	while f.merge_to != null or g.merge_to != null:
 		s.tick()
@@ -566,7 +613,7 @@ func _newer() -> void:
 	Battle.weather_pick = ""
 	var day = Battle.new()
 	day.setup("push")
-	ok(n.night > 0.9 and n.sight(n.forms[0]) < day.sight(day.forms[0]) * 0.6, "уночі видно ближче: %.0f м проти %.0f м" % [n.sight(n.forms[0]), day.sight(day.forms[0])])
+	ok(n.night > 0.9 and n.land.sight(n.forms[0]) < day.land.sight(day.forms[0]) * 0.6, "уночі видно ближче: %.0f м проти %.0f м" % [n.land.sight(n.forms[0]), day.land.sight(day.forms[0])])
 	# повтор
 	if day.nat != null:
 		var rec = load("res://scripts/view/replay.gd").new(day)
@@ -622,9 +669,9 @@ func _field() -> void:
 	# туман
 	s.fog = 1.0
 	s.rain = 0.0
-	var far: float = s.sight(s.forms[1])
+	var far: float = s.land.sight(s.forms[1])
 	s.fog = 0.0
-	ok(far < 100.0 and s.sight(s.forms[1]) > 300.0, "у тумані видно на %.0f м" % far)
+	ok(far < 100.0 and s.land.sight(s.forms[1]) > 300.0, "у тумані видно на %.0f м" % far)
 	# полководець
 	Battle.BATTLES["_f"] = {"name": "", "sides": ["А", "Б"], "hints": ["", ""],
 		"army0": [{"type": "tercio", "x": 0, "y": 60}, {"type": "tercio", "x": 200, "y": 60}, {"type": "general", "name": "Г", "x": 0, "y": 110}], "army1": [{"type": "battaglia", "x": 0, "y": 270}]}
@@ -635,12 +682,12 @@ func _field() -> void:
 	s.forms[1].morale = 50.0
 	for i in 200: s.tick()
 	ok(s.forms[0].led and not s.forms[1].led and s.forms[0].morale > s.forms[1].morale + 3.0, "поруч із полководцем дух росте швидше (%d проти %d)" % [s.forms[0].morale, s.forms[1].morale])
-	s.rout(s.forms[0])
+	s.combat.rout(s.forms[0])
 	for i in 300: s.tick()
 	ok(s.forms[0].active(), "полководець зібрав утікачів")
 	var g = s.forms[2]
 	var before: float = s.forms[1].morale
-	while g.men() > 0 and not g.gen_lost: s._kill(g.blocks[0], 0, "pike", 1.0, null)
+	while g.men() > 0 and not g.gen_lost: s.combat._kill(g.blocks[0], 0, "pike", 1.0, null)
 	ok(g.gen_lost and s.forms[1].morale < before - 10.0, "загинув полководець — дух упав (охорони лишилось %d)" % g.men())
 	# кілки проти кінноти, тури проти куль
 	var res := {}
@@ -648,7 +695,7 @@ func _field() -> void:
 		s = duel({"type": "arquebus", "x": 0, "y": 40}, {"type": "gendarmes", "x": 0, "y": 60}, 0.1, func(q):
 			q.forms[0].work = w
 			q.forms[0].skirmish = false
-			q.place_works()
+			q.land.place_works()
 			q.order_attack(q.forms[2], q.forms[0], true))
 		while s.t < 17.0: s.tick()
 		res[w] = [s.forms[0].men(), int(s.forms[2].losses.get("stakes", 0))]
@@ -657,7 +704,7 @@ func _field() -> void:
 	for w in ["", "gabions"]:
 		s = duel({"type": "arquebus", "x": 0, "y": 30}, {"type": "arquebus", "x": 0, "y": 25}, 0.1, func(q):
 			q.forms[2].work = w
-			q.place_works())
+			q.land.place_works())
 		while s.t < 60.0: s.tick()
 		res[w] = int(s.forms[2].losses.get("shot", 0))
 	ok(res["gabions"] < res[""] * 0.7, "тури спиняють кулі (%d проти %d)" % [res["gabions"], res[""]])
@@ -689,7 +736,7 @@ func _field() -> void:
 	ok(res[1.0] < res[0.0] * 0.65, "у дощ аркебузи слабшають (%d проти %d)" % [res[1.0], res[0.0]])
 	# полонені
 	s = duel({"type": "gendarmes", "x": 0, "y": 40}, {"type": "colunela", "x": 0, "y": 20}, 0.2)
-	s.rout(s.forms[2])
+	s.combat.rout(s.forms[2])
 	s.forms[2].rallied = true
 	s.order_move(s.forms[0], Vector2(0, -230), Vector2.ZERO, true)
 	for i in 300: s.tick()
@@ -706,7 +753,7 @@ func _artillery() -> void:
 	var fc: Vector2 = f.face
 	s.order_attack(f, s.forms[2], true)
 	for i in 600: s.tick()
-	var to: Vector2 = s.forms[2].c - s.gun_pos(b, 0)
+	var to: Vector2 = s.forms[2].c - s.battery.gun_pos(b, 0)
 	ok(f.c.distance_to(at) < 0.1 and f.face.dot(fc) > 0.999, "гармати стріляють з місця (%.1f м)" % f.c.distance_to(at))
 	ok(absf(wrapf(float(b.guns[0]["yaw"]) - to.angle(), -PI, PI)) < 0.1 and b.ammo < 26, "кожна наводиться сама (лишилось набоїв %d)" % b.ammo)
 	ok(int(s.forms[2].losses.get("cannon", 0)) > 5, "влучають у вказану ціль (%d)" % int(s.forms[2].losses.get("cannon", 0)))
@@ -844,7 +891,7 @@ func _autonomy() -> void:
 			s.events.clear()
 		ok((fired > 0) == on, "самостійність %s: ворог за спиною, залпів %d" % [on, fired])
 	var h = duel({"type": "colunela", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 60, "mode": "ram"}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], false))
-	var sw = h.split_part(h.forms[0].blocks.filter(func(b): return b.role == "sword")[0])
+	var sw = h.parts.split_part(h.forms[0].blocks.filter(func(b): return b.role == "sword")[0])
 	h.order_halt(sw)
 	sw.auto = true
 	var went := false
@@ -874,7 +921,7 @@ func _support() -> void:
 				if e["k"] == "volley" and e["b"].f == d and t0 > 0.0:
 					n += e["who"].size()
 					for m in e["who"]:
-						if e["b"].seen.all(func(x): return not s.can_hit(e["b"], e["b"].pos[m], x, s._range(e["b"]) + 2.0)): bad += 1
+						if e["b"].seen.all(func(x): return not s.fire.can_hit(e["b"], e["b"].pos[m], x, s.fire._range(e["b"]) + 2.0)): bad += 1
 			s.events.clear()
 			if t0 > 0.0 and s.t > t0 + 40.0: break
 		ok(n >= 50 and bad < n / 10 and int(d.losses.get("own", 0)) <= n / 20 + 1, "%s/%s: у сутичці стрільці стріляють (%d пострілів за 40 с, від своїх куль %d)" % [p[0], p[1], n, int(d.losses.get("own", 0))])
@@ -900,14 +947,14 @@ func _ground() -> void:
 ## Стрільці тримають строй, який дано, а стріляє лише той, хто дістає.
 func _stand(pike: Dictionary) -> void:
 	var s = duel({"type": "brigade", "x": -200, "y": 200}, {"type": "tercio", "x": 0, "y": 0}, 0.5, func(q): q.order_hold(q.forms[2]))
-	var g = s.split_part(s.forms[0].blocks[3])
+	var g = s.parts.split_part(s.forms[0].blocks[3])
 	for b in s.forms[2].blocks: b.ammo = 0
 	s.order_wide(g, 1.5)
 	var b = g.blocks[0]
 	# лівий край у зоні, правий — ні
 	g.c = Vector2(s.forms[2].radius + 82.0, 30.0)
 	g.c.x = 60.0
-	while s.forms[2].blocks.map(func(x): return s._gap(x, g.c)).min() < s._range(b):
+	while s.forms[2].blocks.map(func(x): return s.ai._gap(x, g.c)).min() < s.fire._range(b):
 		g.c.x += 0.5
 	g.face = Vector2(-1, -0.35).normalized()
 	b.snap()
@@ -925,8 +972,8 @@ func _stand(pike: Dictionary) -> void:
 				for m in e["who"]:
 					shot[b.uid[m]] = true
 					var near := INF
-					for x in s.forms[2].blocks: near = minf(near, s._gap(x, b.pos[m]))
-					if near > s._range(b) + 1.0: bad += 1
+					for x in s.forms[2].blocks: near = minf(near, s.ai._gap(x, b.pos[m]))
+					if near > s.fire._range(b) + 1.0: bad += 1
 		s.events.clear()
 	var far := 0.0
 	for i in b.n: far = maxf(far, at[b.uid[i]].distance_to(b.pos[i]))
@@ -1002,7 +1049,7 @@ func _loners() -> void:
 			var before := {}
 			for b in f.orig: before[b] = b.c
 			for b in f.orig:
-				if b != f.orig[left]: s.split_part(b)
+				if b != f.orig[left]: s.parts.split_part(b)
 			var jump := 0.0
 			s.tick()
 			for b in f.orig: jump = maxf(jump, b.c.distance_to(before[b]))
@@ -1023,10 +1070,10 @@ func _loners() -> void:
 		var at: Array = g.orig.map(func(b): return b.c)
 		var last = g.orig[-1]
 		r.order_hold(g)
-		var kid = r.split_part(last)
+		var kid = r.parts.split_part(last)
 		for i in 60: r.tick()
 		var c1: Vector2 = g.orig[0].c
-		r.rejoin(kid)
+		r.parts.rejoin(kid)
 		for i in 300: r.tick()
 		ok(c1.distance_to(at[0]) < 0.6 and g.orig[-1].c.distance_to(at[-1]) < 1.0 and g.blocks.size() == g.orig.size(), "%s: частина пішла й вернулась, решта стояла на місці" % ty)
 
@@ -1056,10 +1103,10 @@ func _view() -> void:
 	var v = m.view
 	var me = v.sim.forms[0]
 	# розстановка
-	ok(v.sim.deploying and m.get_node("%Hud").get_node("%Deploy") != null, "бій починається з розстановки")
+	ok(v.sim.phase.deploying and m.get_node("%Hud").get_node("%Deploy") != null, "бій починається з розстановки")
 	v.selected = [me]
 	v.order_at(Vector2(-300, -200), false)
-	var zn: Rect2 = v.sim.deploy_zone(0)
+	var zn: Rect2 = v.sim.phase.deploy_zone(0)
 	ok(me.c.distance_to(me.blocks[0].c) < 1.0 and me.blocks.all(func(b): return zn.grow(1.0).has_point(b.c + Vector2(b.hw, b.hd)) and zn.grow(1.0).has_point(b.c - Vector2(b.hw, b.hd))), "загін стає миттєво й не виходить за зону")
 	v.order_at(Vector2(0, 90), false)
 	_key(v, KEY_X)
@@ -1068,7 +1115,7 @@ func _view() -> void:
 	for i in 20: v._process(0.1)
 	ok(v.sim.t == 0.0, "час на розстановці стоїть")
 	_key(v, KEY_ENTER)
-	ok(not v.sim.deploying, "Enter починає бій")
+	ok(not v.sim.phase.deploying, "Enter починає бій")
 	var foe = v.sim.forms[1]
 	v.set_process(false)
 	_key(v, KEY_X)
@@ -1146,11 +1193,11 @@ func _view() -> void:
 	_key(v, KEY_B)
 	ok(br.blocks.size() == 8 and br.men() <= men0 and v.selected == [br] and br.blocks == br.orig, "B вертає загін у стрій на своє місце")
 	_key(v, KEY_B)
-	ok(v.selected.size() == 8 and v.sim.children(br).size() == 7, "B ділить цілу формацію на загони")
+	ok(v.selected.size() == 8 and v.sim.parts.children(br).size() == 7, "B ділить цілу формацію на загони")
 	for i in 40: v._process(0.1)
 	v.select([br])
 	_key(v, KEY_B)
-	ok(br.blocks.size() + v.sim.children(br).size() == 8, "зібрати всіх")
+	ok(br.blocks.size() + v.sim.parts.children(br).size() == 8, "зібрати всіх")
 	_loners()
 	m.start("stress", 1)
 	v = m.view
@@ -1220,7 +1267,7 @@ func _horses() -> void:
 		var pairs := {}
 		for i in 100:
 			s2.tick()
-			for b in s2.glist:
+			for b in s2.crowd.glist:
 				for k in b.n:
 					if b.duel[k] >= 0:
 						pairs[b.uid[k]] = int(pairs.get(b.uid[k], 0)) + 1
@@ -1309,10 +1356,10 @@ func _routes() -> void:
 	w.c = Vector2(-160, 100)
 	for b in w.blocks: b.snap()
 	n.order_hold(w)
-	var x0: float = n.sea_x()
+	var x0: float = n.route.sea_x()
 	n.t = 400.0
 	for i in 100: n.tick()
-	ok(n.sea_x() > x0 + 60.0 and w.c.x > n.sea_x(), "приплив забирає пляж, загін відходить від води (вода %.0f, загін %.0f)" % [n.sea_x(), w.c.x])
+	ok(n.route.sea_x() > x0 + 60.0 and w.c.x > n.route.sea_x(), "приплив забирає пляж, загін відходить від води (вода %.0f, загін %.0f)" % [n.route.sea_x(), w.c.x])
 
 
 const D := preload("res://scripts/sim/doctrine.gd")
@@ -1385,14 +1432,14 @@ func _doctrines() -> void:
 	# їжак і рукави — тільки в тих, кого вчили
 	var no = duel(_doc("tercio", []), {"type": "gendarmes", "x": 0, "y": 60}, 0.5)
 	ok(not no.forms[0].has_mode("hedgehog"), "без перка їжака нема")
-	ok(no.split_part(no.forms[0].orig[1]) == no.forms[0], "без перка рукава не відокремити")
-	ok(no.abilities(no.forms[0]).is_empty(), "без перків кнопок нема")
+	ok(no.parts.split_part(no.forms[0].orig[1]) == no.forms[0], "без перка рукава не відокремити")
+	ok(no.doctrine.abilities(no.forms[0]).is_empty(), "без перків кнопок нема")
 	var yes = duel(_doc("tercio", ["hedgehog", "sleeves"]), {"type": "gendarmes", "x": 0, "y": 60}, 0.5)
-	yes.use_ability(yes.forms[0], "sleeves")
-	ok(yes.children(yes.forms[0]).size() == 2 and yes.children(yes.forms[0])[0].order == "move", "два рукави пішли вперед")
-	yes.use_ability(yes.forms[0], "sleeves")
+	yes.doctrine.use_ability(yes.forms[0], "sleeves")
+	ok(yes.parts.children(yes.forms[0]).size() == 2 and yes.parts.children(yes.forms[0])[0].order == "move", "два рукави пішли вперед")
+	yes.doctrine.use_ability(yes.forms[0], "sleeves")
 	ok(yes.forms[0].blocks.size() == 5, "і вернулись у стрій")
-	yes.use_ability(yes.forms[0], "hedgehog")
+	yes.doctrine.use_ability(yes.forms[0], "hedgehog")
 	ok(yes.forms[0].mode == "hedgehog", "їжак за наказом")
 
 	# кіннота: сам стає їжаком, ветерани раніше за рекрутів
@@ -1409,11 +1456,11 @@ func _doctrines() -> void:
 
 	# пропаща ватага
 	var w = duel(_doc("landsknecht", ["forlorn"]), {"type": "tercio", "x": 0, "y": 60}, 0.5)
-	w.use_ability(w.forms[0], "forlorn")
-	var g = w.children(w.forms[0])[0]
-	ok(g.order == "attack" and not w.can_rejoin(g), "ватага атакує й назад не вертається")
-	w.use_ability(w.forms[0], "forlorn")
-	ok(w.children(w.forms[0]).size() == 1, "вислати її можна лише раз")
+	w.doctrine.use_ability(w.forms[0], "forlorn")
+	var g = w.parts.children(w.forms[0])[0]
+	ok(g.order == "attack" and not w.parts.can_rejoin(g), "ватага атакує й назад не вертається")
+	w.doctrine.use_ability(w.forms[0], "forlorn")
+	ok(w.parts.children(w.forms[0]).size() == 1, "вислати її можна лише раз")
 	while w.t < 30.0:
 		w.tick()
 	ok(g.kills > 0, "ватага дійшла й рубається (убито %d, лишилось %d)" % [g.kills, g.men()])
@@ -1479,10 +1526,10 @@ func _staff_men() -> void:
 	var still := func(s): for x in s.forms: x.auto = false
 	var s = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 100}, 3.0, still)
 	var f = s.forms[0]
-	ok(s.staff.filter(func(q): return q.f == f).size() == 13, "у терції капітан і барабанщик при піках та при кожному рукаві, і три прапороносці")
+	ok(s.crew.staff.filter(func(q): return q.f == f).size() == 13, "у терції капітан і барабанщик при піках та при кожному рукаві, і три прапороносці")
 	var en = f.orig[0].crew["flag"]
 	var mf: float = f.morale
-	s._kill(en, 0, "shot", 1.0, null)
+	s.combat._kill(en, 0, "shot", 1.0, null)
 	s.tick()
 	ok(en.n == 0 and f.morale < mf - 1.5, "прапор упав — страшно всім")
 	for i in 130:
@@ -1491,17 +1538,17 @@ func _staff_men() -> void:
 	var cap = f.orig[0].crew["captain"]
 	ok(cap.pos[0].distance_to(f.orig[0].c) < f.orig[0].hd + 5.0 and (cap.pos[0] - f.orig[0].c).dot(f.face) > f.orig[0].hd, "капітан стоїть перед строєм")
 	var d0: float = f.drill(1.0)
-	s._kill(f.orig[0].crew["music"], 0, "shot", 1.0, null)
+	s.combat._kill(f.orig[0].crew["music"], 0, "shot", 1.0, null)
 	s.tick()
 	ok(f.drill(1.0) < d0, "барабан замовк — перешиковуються повільніше")
 	for i in 400:
 		s.tick()
 	ok(f.orig[0].crew["music"].n == 1 and f.drill(1.0) >= d0 - 0.001, "за чверть хвилини барабан підібрали")
 	var m0: float = f.morale
-	s._kill(cap, 0, "shot", 1.0, null)
+	s.combat._kill(cap, 0, "shot", 1.0, null)
 	s.tick()
 	ok(f.morale < m0 - 5.0, "капітан упав — удар по духу")
-	var g = s.split_part(f.orig[1])
+	var g = s.parts.split_part(f.orig[1])
 	s.tick()
 	ok(f.orig[1].crew["captain"].f == g, "рукав пішов — його капітан пішов із ним")
 	ok(f.men() == f.n0, "капітани й музика не рахуються в силі загону")
@@ -1586,7 +1633,7 @@ func _crowded() -> void:
 	h.face = r.forms[0].face
 	for b in h.blocks:
 		b.snap()
-	r.rout(r.forms[0])
+	r.combat.rout(r.forms[0])
 	var low := 1.0
 	for i in 300:
 		r.tick()
@@ -1604,7 +1651,7 @@ func _mood_men() -> void:
 	for b in foe.blocks:
 		b.snap()
 	var d0: float = f.blocks[0].c.distance_to(foe.c)
-	s.rout(f)
+	s.combat.rout(f)
 	var ran: Array = []
 	for i in 60:
 		s.tick()
@@ -1626,7 +1673,7 @@ func _mood_men() -> void:
 	q.order_attack(w, q.forms[0], true)
 	for i in 100:
 		q.tick()
-	q.rout(q.forms[0])
+	q.combat.rout(q.forms[0])
 	var cheer := {}
 	var hunt := {}
 	var far := 0.0
@@ -1675,9 +1722,9 @@ func _weight() -> void:
 	# зімкнений чардж дужчий за розсипаний
 	var c = duel({"type": "tercio", "x": 0, "y": -120}, horse, 0.5)
 	var g = c.forms[2]
-	var tight: float = c.formed(g)
+	var tight: float = c.steady.formed(g)
 	for i in g.blocks[0].n: g.blocks[0].pos[i] += Vector2(randf_range(-12, 12), randf_range(-12, 12))
-	ok(tight > 0.8 and c.formed(g) < tight - 0.2, "зімкнений чардж дужчий за розсипаний (%.2f проти %.2f)" % [tight, c.formed(g)])
+	ok(tight > 0.8 and c.steady.formed(g) < tight - 0.2, "зімкнений чардж дужчий за розсипаний (%.2f проти %.2f)" % [tight, c.steady.formed(g)])
 	# вершник без коня встає, б'ється й вертається в сідло
 	var h = duel({"type": "colunela", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 60}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], true))
 	var up := 0
@@ -1692,13 +1739,13 @@ func _weight() -> void:
 			if a.pk[k] == 3: hits += 1
 	ok(up > 3 and hits > 0, "вершники без коней устають (%d) і рубаються пішки" % up)
 	var cav = h.forms[2]
-	h._drop_afoot(cav.get_meta("afoot"), 0) if cav.get_meta("afoot").n > 0 else null
+	h.afoot._drop_afoot(cav.get_meta("afoot"), 0) if cav.get_meta("afoot").n > 0 else null
 	var n0: int = cav.men()
 	if n0 < cav.n0 and n0 > 3:
-		h._unhorse(cav.blocks[0], 0, "blade", Vector3.ZERO)
+		h.afoot._unhorse(cav.blocks[0], 0, "blade", Vector3.ZERO)
 		var a2 = cav.get_meta("afoot")
 		if a2.n > 0:
-			h._remount(cav, a2, a2.n - 1)
+			h.afoot._remount(cav, a2, a2.n - 1)
 			ok(cav.men() == n0 + 1, "спіймав коня — знову в строю")
 			for i in 40: h.tick()
 	# після бою загін збирається там, де люди
@@ -1706,9 +1753,9 @@ func _weight() -> void:
 	var b = r.forms[0].blocks[0]
 	for i in b.n: b.pos[i] += Vector2(randf_range(-14, 14), randf_range(-14, 14))
 	r.forms[0].fought = true
-	var a0: float = r._away(b)
+	var a0: float = r.steady._away(b)
 	for i in 240: r.tick()
-	ok(a0 > 6.0 and r._away(b) < 1.5, "розсипаний загін збирається за 12 с (%.1f → %.1f м)" % [a0, r._away(b)])
+	ok(a0 > 6.0 and r.steady._away(b) < 1.5, "розсипаний загін збирається за 12 с (%.1f → %.1f м)" % [a0, r.steady._away(b)])
 	# перки на згуртованість
 	var St := {"type": "battaglia", "doctrine": "battaglia", "x": 0, "y": 0}
 	var p1 = duel(St.merged({"perks": ["steady"]}), horse, 0.2).forms[0]
@@ -1750,14 +1797,14 @@ func _colors() -> void:
 	var f = s.forms[0]
 	var e = s.forms[2]
 	var en = f.colors[2]
-	s._kill(en, 0, "shot", 1.0, null)
+	s.combat._kill(en, 0, "shot", 1.0, null)
 	s.tick()
 	ok(f.colors.size() == 3 and en.flag_s == 1, "у терції три прапори, один упав і лежить")
 	en.flag_p = e.blocks[0].pos[5]
 	var m0: float = f.morale
 	for i in 60: s.tick()
 	ok(en.flag_s == 2 and f.colors_left() == 2 and e.colors_won == 1 and f.morale < m0 - 4.0, "над прапором чужі — забрали, дух упав на %.0f" % (m0 - f.morale))
-	ok(s.flags_of(0)[1] == 1 and s.summary()["sides"][0]["flags"][1] == 1, "підсумок рахує втрачені прапори")
+	ok(s.crew.flags_of(0)[1] == 1 and s.summary()["sides"][0]["flags"][1] == 1, "підсумок рахує втрачені прапори")
 
 
 ## Рукаву показали на частину терції — б'є саме її, хоч інші ближче (скарга гравця).
@@ -1768,8 +1815,8 @@ func _mark_part() -> void:
 	e.fire = false
 	for b in a.blocks: b.fire_t = 0.5
 	var sl = a.blocks.filter(func(x): return x.role == "shot")[0]
-	for aim in e.blocks.filter(func(x): return x.role == "shot" and s.mark_gap(sl, x) < 30.0).slice(0, 3):
-		s.mark_foe(sl, aim)
+	for aim in e.blocks.filter(func(x): return x.role == "shot" and s.fire.mark_gap(sl, x) < 30.0).slice(0, 3):
+		s.fire.mark_foe(sl, aim)
 		var got := {}
 		for i in 500:
 			s.tick()
@@ -1779,7 +1826,7 @@ func _mark_part() -> void:
 	var last = sl.mark
 	for i in last.n: last.pos[i] = last.pos[i]
 	last.n = 0
-	s.keep_mark(sl)
+	s.fire.keep_mark(sl)
 	ok(sl.mark != null and sl.mark != last and sl.mark.f == e, "вказану частину вибили — б'ють сусідню з того ж загону")
 
 
@@ -1831,12 +1878,12 @@ func _mouse() -> void:
 	e1.double_click = true
 	hud._cards[0].get_node("%Main").gui_input.emit(e1)
 	ok(v.selected == [a] and v.parts.is_empty(), "подвійний клік вибирає всю формацію")
-	var part = v.sim.split_part(a.orig[2])
+	var part = v.sim.parts.split_part(a.orig[2])
 	v.select([])
 	e1.double_click = false
 	hud._cards[0].get_node("%Tab").gui_input.emit(e1)
 	ok(v.selected.size() == 2 and part in v.selected and a in v.selected, "вкладка вибирає формацію разом із відокремленим рукавом")
-	v.sim.rejoin(part)
+	v.sim.parts.rejoin(part)
 	v.select([])
 	hud.card_click(hud._cards[0], false, false)
 	hud.card_click(hud._cards[1], false, true)

@@ -18,14 +18,14 @@ func _ready() -> void:
 		while s.t < t0 + 26.0 and not s.done:
 			s.tick(); s.events.clear()
 			var where := {}
-			for b in s.glist: for i in b.n: where[b.uid[i]] = b.pos[i]
+			for b in s.crowd.glist: for i in b.n: where[b.uid[i]] = b.pos[i]
 			var grid := [{}, {}]
-			for b in s.glist:
+			for b in s.crowd.glist:
 				for i in b.n:
 					var ck0 := Vector2i((b.pos[i] / 3.0).floor())
 					if not grid[b.f.side].has(ck0): grid[b.f.side][ck0] = []
 					grid[b.f.side][ck0].append(b.pos[i])
-			for b in s.glist:
+			for b in s.crowd.glist:
 				if not b.near: continue
 				for i in b.n:
 					var u: int = b.uid[i]

@@ -1,14 +1,15 @@
-extends "res://scripts/sim/battle_react.gd"
+class_name WarSkirmish
+extends WarSystem
 ## Перестрілка й набої. Окремий загін стрільців не дає підійти впритул: відбігає за своїх чи просто назад, стає й стріляє знову.
 ## Рукави всередині формації від піхоти ховаються за піки (це battle_react.gd). Вимикає гравець: f.skirmish = false.
 ## Не рятує, коли гнати нікуди, коли видихлись або коли наздогнала кіннота.
 
 
-func _react_all(dt: float) -> void:      # override
-	for f in forms:
+func _react_all(dt: float) -> void:
+	for f in war.forms:
 		if f.active() and f.think_t - dt <= 0.0:
 			_evade(f)
-	super(dt)
+	war.react._react_all(dt)
 
 
 func lone_shooters(f) -> bool:
@@ -26,24 +27,24 @@ func _evade(f) -> void:
 			f.run = false
 		return
 	# наказ іти, бити врукопаш чи стояти на місці важливіший
-	if not f.skirmish or b.contact or (not f.evading and (f.order == "move" or (f.order == "attack" and f.close_in) or (f.order == "hold" and not ai_sides[f.side]))):
+	if not f.skirmish or b.contact or (not f.evading and (f.order == "move" or (f.order == "attack" and f.close_in) or (f.order == "hold" and not war.ai_sides[f.side]))):
 		return
 	var k := 2.2 if f.evading else 1.0
 	var away := Vector2.ZERO
 	var foe = null
 	var near := INF
-	for o in forms:
+	for o in war.forms:
 		if o.side == f.side or not o.active() or o.is_guns() or o.engaged or lone_shooters(o) and not (o.order == "attack" and o.close_in):
 			continue
-		if o.is_cav() and in_forest(b.c):
+		if o.is_cav() and war.in_forest(b.c):
 			continue          # між деревами коні не страшні: стоять і стріляють
-		var lim: float = float(B["EVADE_HORSE"] if o.is_cav() else B["EVADE_FOOT"]) * k
+		var lim: float = float(war.B["EVADE_HORSE"] if o.is_cav() else war.B["EVADE_FOOT"]) * k
 		if o.c.distance_to(b.c) > lim + o.radius + f.radius:
 			continue
 		var g := INF
 		for e in o.blocks:
 			if e.n > 0 and (not e.is_shooter() or o.close_in):
-				g = minf(g, _gap(e, b.c))
+				g = minf(g, war.ai._gap(e, b.c))
 		var u: Vector2 = (b.c - o.c).normalized()
 		g -= b.hw * absf(u.cross(b.face)) + b.hd * absf(u.dot(b.face))
 		if g > lim or (not f.evading and g > 10.0 and (o.moved < 0.3 or o.face.dot(u) < 0.4)):
@@ -60,7 +61,7 @@ func _evade(f) -> void:
 	var to: Vector2 = b.c + away * 45.0
 	# свої піки поруч — за них
 	var best := 130.0
-	for o in forms:
+	for o in war.forms:
 		if o.side != f.side or o == f or not o.active() or not o.blocks.any(func(x): return x.role == "pike" and x.n > 0):
 			continue
 		var back: Vector2 = o.c + (o.c - foe.c).normalized() * (o.radius + b.hd + 8.0)
@@ -76,7 +77,7 @@ func _evade(f) -> void:
 	if not f.evading:
 		f.evading = true
 		f.was_target = f.target if f.order == "attack" else null
-		say(f.side, "%s: відходять від %s" % [f.name, "кінноти" if foe.is_cav() else "піхоти"])
+		war.say(f.side, "%s: відходять від %s" % [f.name, "кінноти" if foe.is_cav() else "піхоти"])
 	f.order = "move"
 	f.target = null
 	f.dest = to
@@ -98,7 +99,7 @@ func _resume(f) -> void:
 
 
 ## Витратити набій. Скінчились — сказати про це, а окремому загонові ще й спинитись: у рукопашну без наказу не лізти.
-func _spend(b) -> void:      # override
+func _spend(b) -> void:
 	b.ammo -= 1
 	if b.ammo > 0:
 		return
@@ -113,7 +114,7 @@ func _spend(b) -> void:      # override
 				y.set_layout(f.md()["at"][y.id], f.shape())
 				y.off -= f.pivot
 			break
-	say(f.side, "%s: %s" % [f.name, {"shot": "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "пістолі порожні"}.get(b.role, "ядра скінчились")])
+	war.say(f.side, "%s: %s" % [f.name, {"shot": "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "пістолі порожні"}.get(b.role, "ядра скінчились")])
 	if f.order == "attack" and not f.close_in and lone_shooters(f):
 		f.order = "idle"
 		f.target = null

@@ -39,7 +39,7 @@ static func run(id: String, till: float) -> Dictionary:
 		s.events.clear()
 		ticks += 1
 		for f in s.forms:
-			for b in f.blocks + s.staff.filter(func(q): return q.f == f and q.staff != "afoot"):
+			for b in f.blocks + s.crew.staff.filter(func(q): return q.f == f and q.staff != "afoot"):
 				if b.n == 0: continue
 				var fast: float = 2.0 if b.role == "cav" else 1.1      # метрів за тик: ніхто так не бігає (рахунок іде вдвічі швидше за екран)
 				var w: Dictionary = was.get(b, {})

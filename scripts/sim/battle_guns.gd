@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_fire.gd"
+class_name WarBattery
+extends WarSystem
 ## Гармати. Кожна живе окремо: стоїть на місці, наводиться, стріляє, відкочується, заряджає.
 ## Наказ «стріляти туди» гармат не зрушує: обслуга лише повертає ствол. Далеко — кажуть, що не дістають.
 ## Їдуть вони тільки за прямим наказом іти: спершу чіпляються (PACK_TIME), на місці розгортаються.
@@ -18,14 +19,14 @@ func gun_pos(b, i: int) -> Vector2:
 	return b.c + b.face * 1.8 + Vector2(-b.face.y, b.face.x) * (i - (b.guns.size() - 1) / 2.0) * GAP
 
 
-func _battery(b, dt: float) -> void:      # override
+func _battery(b, dt: float) -> void:
 	_pieces(b)
 	var f = b.f
 	var light: bool = b.role == "lightgun"
 	var own: bool = f.is_guns()
 	var going: bool = f.pack > 0.0 if own else (f.moved > 0.3 and b.react != "post")
 	var ready: bool = f.fire and not going and not b.contact and b.ammo > 0 and (b.react == "" or b.react == "post") and not (own and f.pack_goal > 0.0)
-	var lay: float = float(B["LAY_LIGHT"] if light else B["LAY_GUN"])
+	var lay: float = float(war.B["LAY_LIGHT"] if light else war.B["LAY_GUN"])
 	var idle := true
 	var busy := false
 	var note := ""
@@ -69,13 +70,13 @@ func _battery(b, dt: float) -> void:      # override
 	if own:
 		f.gun_note = "розгортають" if f.pack > 0.0 and f.pack_goal == 0.0 else ("чіпляють" if f.pack < 1.0 and f.pack_goal > 0.0 else ("набоїв нема" if b.ammo <= 0 else (note if note != "" and idle else ("наводять" if busy else ("чекають цілі" if idle else "стріляють")))))
 		if f.order == "attack" and note != "" and idle:
-			call("refuse", f, "ціль " + note if note == "задалеко" else note)
+			war.refuse(f, "ціль " + note if note == "задалеко" else note)
 
 
 ## Ціль однієї гармати: спершу та, на яку вказано. [частина ворога або null, чому вказаної не дістати]
 func _gun_target(b, p: Vector2, was) -> Array:
 	var f = b.f
-	var rng := _range(b)
+	var rng := war.fire._range(b)
 	var why := ""
 	if f.order == "attack" and f.target != null and f.target.active():
 		var best = null
@@ -84,7 +85,7 @@ func _gun_target(b, p: Vector2, was) -> Array:
 			if e.n == 0:
 				continue
 			var d: float = p.distance_to(e.c)
-			if not known(f.target):
+			if not war.known(f.target):
 				why = "не видно"
 			elif d > rng:
 				why = "задалеко"
@@ -99,8 +100,8 @@ func _gun_target(b, p: Vector2, was) -> Array:
 			return [best, ""]
 	var pick = null
 	var bs := INF
-	for o in forms:
-		if o.side == f.side or not o.active() or not known(o) or p.distance_to(o.c) > rng + o.radius:
+	for o in war.forms:
+		if o.side == f.side or not o.active() or not war.known(o) or p.distance_to(o.c) > rng + o.radius:
 			continue
 		for e in o.blocks:
 			var v: Vector2 = e.c - p
@@ -118,15 +119,15 @@ func _gun_target(b, p: Vector2, was) -> Array:
 
 
 func _gun_line(b, p: Vector2, e) -> bool:
-	return _clear_line(b, p, e.c, e)
+	return war.fire._clear_line(b, p, e.c, e)
 
 
 func _one_gun(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:
 	var tg = g["tg"]
-	_spend(b)
-	g["load"] = float(B["RELOAD_LIGHT"] if light else B["RELOAD_GUN"]) * Dice.r.randf_range(0.9, 1.15) * (1.0 + 0.35 * rain)
-	g["fired"] = t
-	b.last_fire = t
+	war.skirmish._spend(b)
+	g["load"] = float(war.B["RELOAD_LIGHT"] if light else war.B["RELOAD_GUN"]) * Dice.r.randf_range(0.9, 1.15) * (1.0 + 0.35 * war.rain)
+	g["fired"] = war.t
+	b.last_fire = war.t
 	# пристрілка: перше ядро навздогад, далі дедалі точніше, доки ціль на місці
 	if tg.c.distance_to(g["at"]) > 14.0:
 		g["ranged"] = 0
@@ -136,13 +137,13 @@ func _one_gun(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:
 	var aim: Vector2 = tg.pos[Dice.r.randi() % int(tg.n)]
 	var d := from.distance_to(aim)
 	aim += tg.drift * (d / 165.0)
-	aim += Vector2(Dice.r.randfn(0.0, 0.6), Dice.r.randfn(0.0, 0.6)) * d * (0.02 + 0.05 * smoke_between(from, aim)) * miss
+	aim += Vector2(Dice.r.randfn(0.0, 0.6), Dice.r.randfn(0.0, 0.6)) * d * (0.02 + 0.05 * war.smoke_between(from, aim)) * miss
 	var dir := (aim - from).normalized()
-	events.append({"k": "recoil", "b": b, "i": i})
-	if d < float(B["CANISTER_LIGHT"] if light else B["CANISTER"]):
-		_canister(b, tg, from, dir, d, light)
+	war.events.append({"k": "recoil", "b": b, "i": i})
+	if d < float(war.B["CANISTER_LIGHT"] if light else war.B["CANISTER"]):
+		war.fire._canister(b, tg, from, dir, d, light)
 	else:
-		_ball(b, from, aim, dir, d, light)
+		war.fire._ball(b, from, aim, dir, d, light)
 
 
 ## Чи батарею справді везуть: заради кількох кроків гармат не чіпляють.
@@ -153,5 +154,5 @@ func _hauls(f) -> bool:
 ## Чіпляють, везуть, розгортають. Повертає true, доки їхати ще не можна.
 func _packing(f, wants: bool, dt: float) -> bool:
 	f.pack_goal = 1.0 if wants else 0.0
-	f.pack = move_toward(f.pack, f.pack_goal, dt / float(B["PACK_TIME"]))
+	f.pack = move_toward(f.pack, f.pack_goal, dt / float(war.B["PACK_TIME"]))
 	return f.pack < 1.0

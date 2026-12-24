@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_plan.gd"
+class_name WarMerge
+extends WarSystem
 ## Злиття розбитих загонів: два поріділі стають одним повним. Досвідченіші йдуть у перші ряди,
 ## дух і втома — середні за людьми, а новий стрій ще й підбадьорює.
 
@@ -57,16 +58,16 @@ func order_merge(list: Array) -> int:
 		left.erase(p[0])
 		left.erase(p[1])
 		k += 1
-		call("order_move", p[0], p[1].c - p[1].face * (p[1].body * 0.6), p[1].face)
+		war.order_move(p[0], p[1].c - p[1].face * (p[1].body * 0.6), p[1].face)
 		p[0].merge_to = p[1]
 		if p[1].order == "move":
-			call("order_halt", p[1])
-		say(p[0].side, "%s: ідуть злитися з «%s»" % [p[0].name, p[1].name])
+			war.order_halt(p[1])
+		war.say(p[0].side, "%s: ідуть злитися з «%s»" % [p[0].name, p[1].name])
 	return k
 
 
 func _merging() -> void:
-	for f in forms:
+	for f in war.forms:
 		var g = f.merge_to
 		if g == null:
 			continue
@@ -116,13 +117,13 @@ func merge(f, g) -> void:
 	for b in g.blocks:
 		b.lead(vets)
 	f.merge_to = null
-	say(g.side, "%s: злились, тепер їх %d" % [g.name, g.men()])
-	events.append({"k": "rally", "p": g.c, "side": g.side})
+	war.say(g.side, "%s: злились, тепер їх %d" % [g.name, g.men()])
+	war.events.append({"k": "rally", "p": g.c, "side": g.side})
 	if f.men() == 0:
 		f.gone = true
 		f.merged = true
 		f.engaged = false
-		for o in forms:
+		for o in war.forms:
 			if o.target == f:
 				o.target = g
 	else:
@@ -130,9 +131,9 @@ func merge(f, g) -> void:
 
 
 ## Комп'ютер зливає те, що від загонів лишилось, коли поруч тихо.
-func _plan(side: int) -> void:      # override
-	super(side)
-	var weak: Array = forms.filter(func(f): return f.side == side and f.active() and not f.engaged and f.merge_to == null and f.type != "part" and f.men() < f.n0 * 0.55 and not _foe_near(f, 70.0))
+func _plan(side: int) -> void:
+	war.plan._plan(side)
+	var weak: Array = war.forms.filter(func(f): return f.side == side and f.active() and not f.engaged and f.merge_to == null and f.type != "part" and f.men() < f.n0 * 0.55 and not war.plan._foe_near(f, 70.0))
 	if weak.size() < 2:
 		return
 	var p := merge_pair(weak)

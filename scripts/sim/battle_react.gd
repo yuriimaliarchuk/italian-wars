@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_ai.gd"
+class_name WarReact
+extends WarSystem
 ## Ініціатива частин: коли формація зчепилась, рукави, мечники й вільні піки діють самі.
 ##   melee   — іти в рукопашну: пікам у бік, решті — в лоб;
 ##   post    — рубіж вогню: піки йдуть в атаку, а стрільці стали, щойно дістають, і стріляють;
@@ -12,7 +13,7 @@ const SHEATHE := 5.0         # меч ховають, коли стільки с
 
 
 func _react_all(dt: float) -> void:
-	for f in forms:
+	for f in war.forms:
 		if not f.active():
 			continue
 		for b in f.blocks:
@@ -49,16 +50,16 @@ func _firm(f, b, old: Array) -> void:
 	if b.react == old[0]:
 		return
 	var foe = old[1]
-	var why: bool = b.n == 0 or f.order != b.mind_order and (f.order == "move" or not ai_sides[f.side]) or f.md().get("closed", false) or not f.free and not f.skirmish \
+	var why: bool = b.n == 0 or f.order != b.mind_order and (f.order == "move" or not war.ai_sides[f.side]) or f.md().get("closed", false) or not f.free and not f.skirmish \
 		or b.contact and b.react == "melee" \
 		or b.react == "shelter" and b.foe != null and "blocks" in b.foe and b.foe.gallop \
 		or old[0] in ["melee", "shelter"] and (foe == null or ("blocks" in foe and not foe.active()) or ("n" in foe and (foe.n == 0 or not foe.f.active()))) \
 		or old[0] == "post" and (b.contact or b.ammo <= 0)
-	if t - b.mind_t < MIND and not why:
+	if war.t - b.mind_t < MIND and not why:
 		b.react = old[0]
 		b.foe = foe
 		return
-	b.mind_t = t
+	b.mind_t = war.t
 	b.mind_order = f.order
 
 
@@ -87,7 +88,7 @@ func _post_all(f) -> void:
 	for b in f.blocks:
 		if not b.role in ["shot", "musket", "lightgun"]:
 			continue
-		call("keep_mark", b)
+		war.fire.keep_mark(b)
 		if b.mark != null:
 			if b.ammo <= 0 or b.contact:
 				b.mark = null
@@ -98,19 +99,19 @@ func _post_all(f) -> void:
 					_calm(b)             # на марші й у їжаку не до цілі: повернуться до неї потім
 			elif b.react in ["", "post"] and b.n > 0:
 				b.react = "post"
-				b.post_t = t
+				b.post_t = war.t
 				b.foe = null
 			any = any or b.react == "post"
 			continue
 		if b.react == "post":
-			if not go or b.n == 0 or b.ammo <= 0 or b.contact or (t - b.last_fire > 9.0 and t - b.post_t > 9.0 and find_target(b) == null):
+			if not go or b.n == 0 or b.ammo <= 0 or b.contact or (war.t - b.last_fire > 9.0 and war.t - b.post_t > 9.0 and war.fire.find_target(b) == null):
 				_calm(b)
 		elif go and b.react == "" and b.n > 0 and b.ammo > 0 and not b.contact and not f.engaged:
-			var tg = find_target(b)
-			if tg != null and _edge(b, tg) < _stand_range(b) * float(B["POST_RANGE"]):
+			var tg = war.fire.find_target(b)
+			if tg != null and war.fire._edge(b, tg) < war.fire._stand_range(b) * float(war.B["POST_RANGE"]):
 				b.react = "post"
 				b.post = b.c
-				b.post_t = t
+				b.post_t = war.t
 				b.foe = null
 				b.fire_t = minf(b.fire_t, Dice.r.randf_range(0.5, 1.5))
 		any = any or b.react == "post"
@@ -136,13 +137,13 @@ func _react(f, b, cav) -> void:
 		b.foe = cav
 		return
 	var shooter: bool = b.is_shooter()
-	if f.knows("shelter") and f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or _gap(cav.blocks[0], b.c) < float(B["SHELTER"]) * (2.6 if cav.gallop else 1.0)):
+	if f.knows("shelter") and f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or war.ai._gap(cav.blocks[0], b.c) < float(war.B["SHELTER"]) * (2.6 if cav.gallop else 1.0)):
 		b.react = "shelter"
 		b.foe = cav
 		return
 	# піхота впритул: стрільці за піки, основа приймає удар
 	var foot = _foot_close(f, b) if f.skirmish and shooter and not b.contact else null
-	if foot != null and (f.engage_t < float(B["JOIN_TIME"]) * 2.0 or not f.free or _pick_foe(f, b) == null):
+	if foot != null and (f.engage_t < float(war.B["JOIN_TIME"]) * 2.0 or not f.free or _pick_foe(f, b) == null):
 		b.react = "shelter"
 		b.foe = foot
 		return
@@ -157,11 +158,11 @@ func _react(f, b, cav) -> void:
 		return
 	b.react_t = maxf(0.0, b.react_t - THINK)
 	# перший удар приймає стрій; за мить решта бачить, куди бити
-	if f.engage_t < float(B["JOIN_TIME"]) or b.role == "pike":
+	if f.engage_t < float(war.B["JOIN_TIME"]) or b.role == "pike":
 		_calm(b)
 		return
 	# є набої й видно ворога — стріляти, а не бігти з мечем
-	if shooter and f.skirmish and f.fire and b.ammo > 0 and not b.contact and t - b.last_fire < 12.0:
+	if shooter and f.skirmish and f.fire and b.ammo > 0 and not b.contact and war.t - b.last_fire < 12.0:
 		if foot != null:
 			b.react = "shelter"
 			b.foe = foot
@@ -180,31 +181,31 @@ func _react(f, b, cav) -> void:
 		b.react = "melee"
 		if shooter:
 			_last_shot(b, foe)
-		say(f.side, "%s: %s" % [f.name, {"shot": "аркебузири взялись за мечі", "musket": "мушкетери пішли врукопаш", "sword": "мечники пірнають під піки",
+		war.say(f.side, "%s: %s" % [f.name, {"shot": "аркебузири взялись за мечі", "musket": "мушкетери пішли врукопаш", "sword": "мечники пірнають під піки",
 			"halberd": "алебарди б'ють у бік", "pike": "вільні піки йдуть на поміч"}.get(b.role, "резерв іде в бій")])
 	b.foe = foe
 
 
 ## Останній постріл упритул, далі — мечі.
 func _last_shot(b, foe) -> void:
-	if b.f.fire and b.ammo > 0 and t - b.last_fire > 3.0 and _edge(b, foe) >= float(B["MIN_RANGE"]) and _clear(b, foe):
-		_volley(b, foe, range(mini(b.cols, b.n)), _edge(b, foe), 1.0)
+	if b.f.fire and b.ammo > 0 and war.t - b.last_fire > 3.0 and war.fire._edge(b, foe) >= float(war.B["MIN_RANGE"]) and war.fire._clear(b, foe):
+		war.fire._volley(b, foe, range(mini(b.cols, b.n)), war.fire._edge(b, foe), 1.0)
 
 
 ## Ворожа частина, що йде врукопаш просто на цих стрільців.
 func _foot_close(f, b):
-	var lim := float(B["SHELTER_FOOT"]) * (1.6 if b.react == "shelter" else 1.0)
-	for o in forms:
+	var lim := float(war.B["SHELTER_FOOT"]) * (1.6 if b.react == "shelter" else 1.0)
+	for o in war.forms:
 		if o.side == f.side or not o.active() or o.is_cav() or o.is_guns() or o.c.distance_to(b.c) > o.radius + lim:
 			continue
 		for e in o.blocks:
-			if e.n > 0 and e.role in ["pike", "halberd", "sword"] and _gap(e, b.c) - b.hd < lim:
+			if e.n > 0 and e.role in ["pike", "halberd", "sword"] and war.ai._gap(e, b.c) - b.hd < lim:
 				return e
 	return null
 
 
 func _cav_close(f):
-	for o in forms:
+	for o in war.forms:
 		if o.side == f.side or not o.active() or not o.is_cav():
 			continue
 		var d: Vector2 = f.c - o.c
@@ -217,7 +218,7 @@ func _cav_close(f):
 func _pick_foe(f, b):
 	var best = null
 	var bs := INF
-	for o in forms:
+	for o in war.forms:
 		if o.side == f.side or not o.active() or f.c.distance_to(o.c) > f.radius + o.radius + 8.0:
 			continue
 		for e in o.blocks:
@@ -271,7 +272,7 @@ func react_goal(b) -> Array:
 			# указана ціль: від свого місця у строю виступають рівно настільки, щоб дістати
 			var home: Vector2 = f.c + f.right() * b.off.x + f.face * b.off.y
 			var to: Vector2 = (b.mark.c - home).normalized()
-			return [home + to * minf(30.0, call("mark_gap", b, b.mark)), (b.mark.c - b.c).normalized()]
+			return [home + to * minf(30.0, war.fire.mark_gap(b, b.mark)), (b.mark.c - b.c).normalized()]
 		if b.target != null and b.target.n > 0:
 			look = (b.target.c - b.c).normalized()
 		return [b.post, look]

@@ -130,8 +130,8 @@ func _why(s, f, b) -> String:
 	for o in s.forms:
 		if o.side != f.side and o.active():
 			for e in o.blocks:
-				if e.n > 0: near = minf(near, s._edge(b, e))
-	if near > s._range(b): return ""
+				if e.n > 0: near = minf(near, s.fire._edge(b, e))
+	if near > s.fire._range(b): return ""
 	if s.t - b.last_fire < 7.0: return "стріляє"
 	if b.contact: return "у рукопашній"
 	if b.react != "": return "сам пішов: " + b.react
@@ -140,5 +140,5 @@ func _why(s, f, b) -> String:
 	if f.moved > 0.8: return "на ходу"
 	if b.order < 0.35: return "стрій розладнаний"
 	if near < float(s.B["MIN_RANGE"]): return "впритул"
-	if s.find_target(b) == null: return "ціль закрита чи збоку"
+	if s.fire.find_target(b) == null: return "ціль закрита чи збоку"
 	return "заряджає чи розвертається"

@@ -1,6 +1,7 @@
 extends Node
 ## Меню ↔ бій. Для перевірок: аргументи після «--»: --battle=push --side=0.
 
+const DataCheck := preload("res://scripts/sim/data_check.gd")
 const View := preload("res://scripts/view/battle_view.gd")
 var view
 var _key := ""
@@ -8,6 +9,14 @@ var _side := 0
 
 
 func _ready() -> void:
+	if not View.Battle.ready():
+		OS.alert("Не завантажився модуль бою (тека bin, файл для %s %s).\n\nНа Mac найчастіше його тримає захист системи. У Терміналі, в теці гри:\nxattr -dr com.apple.quarantine bin\n\nПотім відкрий гру ще раз." % [OS.get_name(), Engine.get_architecture_name()], "Бій не почнеться")
+	var wrong := DataCheck.run()
+	if not wrong.is_empty():
+		for l in wrong:
+			push_warning(l)
+		if DisplayServer.get_name() != "headless":
+			OS.alert("\n".join(wrong.slice(0, 8)) + ("" if wrong.size() <= 8 else "\n…і ще %d" % (wrong.size() - 8)), "Помилка в data/*.json")
 	%Menu.play.connect(choose)
 	%Muster.go.connect(start)
 	%Muster.back.connect(to_menu)

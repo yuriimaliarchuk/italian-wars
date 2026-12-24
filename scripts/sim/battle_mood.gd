@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_route.gd"
+class_name WarMood
+extends WarSystem
 ## Поведінка гурту: куди тікають, як котиться паніка, хто радіє й хто женеться без наказу, як стрій гнеться в тиску й хвилюється на марші.
 ## Самі рухи рахує native/src/men.cpp (bend, стани 13–15), тут — лише причини.
 
@@ -8,7 +9,7 @@ var _wander := 0.0
 
 
 func _mood(dt: float) -> void:
-	for f in forms:
+	for f in war.forms:
 		if f.gone:
 			continue
 		if f.routed:
@@ -22,7 +23,7 @@ func _mood(dt: float) -> void:
 		for b in f.blocks:
 			if b.n == 0:
 				continue
-			if b.gone_n > 0 or b.fear > 0.4 and (sh.tick + b.bid) % 10 == 0:      # куди тікати одинакам
+			if b.gone_n > 0 or b.fear > 0.4 and (war.crowd.sh.tick + b.bid) % 10 == 0:      # куди тікати одинакам
 				b.j_away = -b.face if not b.near else (b.c - _nearest_to(b)).normalized()
 			b.bow = move_toward(b.bow, b.bow_to, dt * 0.45)
 			b.bow_to = move_toward(b.bow_to, 0.0, dt * 0.8)
@@ -45,7 +46,7 @@ func _mood(dt: float) -> void:
 func _nearest_to(b) -> Vector2:
 	var best: Vector2 = b.c + b.face
 	var bd := INF
-	for o in forms:
+	for o in war.forms:
 		if o.side != b.f.side and o.active():
 			var d: float = o.c.distance_squared_to(b.c)
 			if d < bd:
@@ -58,12 +59,12 @@ func _nearest_to(b) -> Vector2:
 
 ## Страх від чужої втечі доходить не вмить: спершу бачать найближчі.
 func _dread(f) -> void:
-	while not f.dread.is_empty() and float(f.dread[0][0]) <= t:
+	while not f.dread.is_empty() and float(f.dread[0][0]) <= war.t:
 		f.morale -= float(f.dread.pop_front()[1])
 
 
 ## Звідки все посипалось: з найгіршої частини, від того боку, де найстрашніше. Спереду ще б'ються — тікати починають задні.
-func _on_rout(f) -> void:      # override
+func _on_rout(f) -> void:
 	var worst = null
 	for b in f.blocks:
 		if b.n > 0 and (worst == null or b.order - (0.4 if b.contact else 0.0) < worst.order - (0.4 if worst.contact else 0.0)):
@@ -71,9 +72,9 @@ func _on_rout(f) -> void:      # override
 	if worst == null:
 		return
 	var from: Vector2 = worst.c - worst.face * worst.hd
-	for ct in contacts:
+	for ct in war.contacts:
 		var y = ct[1] if ct[0] == worst else (ct[0] if ct[1] == worst else null)
-		if y != null and side_hit(worst, y) != "front":
+		if y != null and war.side_hit(worst, y) != "front":
 			from = worst.c + (y.c - worst.c).limit_length(worst.hw + worst.hd)
 	for b in f.blocks:
 		b.j_panic = from
@@ -81,7 +82,7 @@ func _on_rout(f) -> void:      # override
 		b.heave_t = 9.0
 	f.flee = Vector2.ZERO
 	_flee_way(f, 1.0)
-	for o in forms:
+	for o in war.forms:
 		if o.side != f.side and o.active() and not o.is_guns() and o.c.distance_to(f.c) < o.body + f.body + 28.0:
 			o.joy = 4.5
 			_give_chase(o, f)
@@ -99,7 +100,7 @@ func _flee_way(f, dt: float) -> void:
 		return
 	at /= m
 	var want := Vector2(0, 1.0 if f.side == 0 else -1.0) * 0.22
-	for o in forms:
+	for o in war.forms:
 		if o.side == f.side or not o.active():
 			continue
 		var d: Vector2 = at - o.c
@@ -148,7 +149,7 @@ func _give_chase(f, foe) -> void:
 				b.pt[i] = b.DUR[14] * Dice.r.randf_range(0.6, 1.0)
 				k += 1
 		b.chasers = k
-	say(f.side, "%s: найзапальніші погнались за втікачами" % f.name)
+	war.say(f.side, "%s: найзапальніші погнались за втікачами" % f.name)
 
 
 func _chase(f, b) -> void:
@@ -167,7 +168,7 @@ func _chase(f, b) -> void:
 		b.chasers = 0
 		return
 	b.j_chase = prey.c
-	if sh.tick % 4 != 0:
+	if war.crowd.sh.tick % 4 != 0:
 		return
 	var left := 0
 	for i in b.n:
@@ -181,10 +182,10 @@ func _chase(f, b) -> void:
 			if prey.pos[m].distance_squared_to(b.pos[i]) < 2.6:
 				b.strike_pose(i, 3)
 				if Dice.r.randf() < 0.45:
-					if quarter(foe, f):
-						_capture(prey, m, f)
+					if war.land.quarter(foe, f):
+						war.land._capture(prey, m, f)
 					else:
-						_kill(prey, m, "hunt", 0.0, f)
+						war.combat._kill(prey, m, "hunt", 0.0, f)
 				break
 	b.chasers = left
 
@@ -205,7 +206,7 @@ func _heave(b, dt: float) -> void:
 		var i: int = Dice.r.randi() % int(b.n)
 		if b.hot[i] == 0:
 			b.strike_pose(i, 12)
-	for ct in contacts:
+	for ct in war.contacts:
 		var y = ct[1] if ct[0] == b else (ct[0] if ct[1] == b else null)
 		if y != null and y.role != "cav" and y.heave_t > 1.6:
 			y.heave_t = -0.25
@@ -216,7 +217,7 @@ func _heave(b, dt: float) -> void:
 # ---------- Під вогнем ----------
 
 ## По нас дали залп: перші шеренги пригинаються ще до того, як долетить.
-func _duck(b, k: float) -> void:      # override
+func _duck(b, k: float) -> void:
 	if b.n == 0 or b.f.is_cav():
 		return
 	var brave: float = clampf(1.25 - b.f.disc - 0.08 * b.f.xp, 0.15, 1.0)

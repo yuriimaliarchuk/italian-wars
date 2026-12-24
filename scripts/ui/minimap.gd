@@ -62,7 +62,7 @@ func _draw() -> void:
 	draw_set_transform(Vector2.ZERO)
 	if not s.sea.is_empty():
 		var q0 := _at(Vector2(-s.HALF, -s.HALF))
-		var q1 := _at(Vector2(s.sea_x(), s.HALF))
+		var q1 := _at(Vector2(s.route.sea_x(), s.HALF))
 		draw_rect(Rect2(q0, q1 - q0).abs(), Color(0.30, 0.42, 0.47, 0.95))
 	for h in s.spec.get("forests", []):
 		draw_circle(_at(Vector2(h["x"], h["y"])), float(h["r"]) / 600.0 * size.x, Color(0.27, 0.34, 0.18, 0.9))
@@ -74,13 +74,13 @@ func _draw() -> void:
 	if not s.ditch.is_empty():
 		draw_line(_at(s.ditch[0]), _at(s.ditch[1]), Color("#4a3320"), 3.0)
 	for w in s.works:
-		if not (s.deploying and int(w["side"]) == 1 - view.player_side):
+		if not (s.phase.deploying and int(w["side"]) == 1 - view.player_side):
 			draw_line(_at(w["a"]), _at(w["b"]), Color("#e8e0cc") if w["kind"] == "wall" else Color("#3c2c1c"), 1.6)
 	if not s.goal.is_empty():
 		var gc := Color("#e8e0cc") if int(s.goal["now"]) < 0 else (Color("#7fe07a") if int(s.goal["now"]) == view.player_side else Color("#ff5a48"))
 		draw_arc(_at(Vector2(s.goal["x"], s.goal["y"])), float(s.goal["r"]) / 600.0 * size.x, 0, TAU, 28, gc, 2.0, true)
-	if s.deploying:
-		var z: Rect2 = s.deploy_zone(view.player_side)
+	if s.phase.deploying:
+		var z: Rect2 = s.phase.deploy_zone(view.player_side)
 		draw_rect(Rect2(_at(z.position), Vector2.ZERO).expand(_at(z.end)), Color(1.0, 0.9, 0.5, 0.9), false, 1.5)
 	var k: float = size.x / (s.HALF * 2.0)
 	for f in s.forms:

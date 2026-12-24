@@ -8,7 +8,7 @@ var _v := 0.5
 
 func _process(d: float) -> void:
 	if view != null and view.sim != null:
-		_v = lerpf(_v, view.sim.power(view.player_side), minf(1.0, d * 2.0))
+		_v = lerpf(_v, view.sim.phase.power(view.player_side), minf(1.0, d * 2.0))
 		queue_redraw()
 
 

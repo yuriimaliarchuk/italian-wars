@@ -65,7 +65,7 @@ static func over(view, w: Vector2, at: Vector2) -> String:
 		return "turn" if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META) else "carry"
 	var q = view.banner_at.call(at) if view.banner_at.is_valid() else null
 	var mine = q if q != null and q.side == view.player_side else view.form_at(w, view.player_side)
-	if not s.deploying and any:
+	if not s.phase.deploying and any:
 		var foe = q if q != null and q.side != view.player_side else view.form_at(w, 1 - view.player_side)
 		if foe != null:
 			return _strike(view, foe)
@@ -73,7 +73,7 @@ static func over(view, w: Vector2, at: Vector2) -> String:
 		return "add" if more and any else "select"
 	if not any:
 		return "arrow"
-	if absf(w.x) > 285.0 or absf(w.y) > 285.0 or s.deploying and not s.deploy_zone(view.player_side).has_point(w):
+	if absf(w.x) > 285.0 or absf(w.y) > 285.0 or s.phase.deploying and not s.phase.deploy_zone(view.player_side).has_point(w):
 		return "no"
 	if view.parts.is_empty() and view.selected.all(func(f): return not f.active()):
 		return "no"
@@ -94,4 +94,4 @@ static func _strike(view, foe) -> String:
 			guns.append_array(f.blocks.filter(func(b): return b.n > 0 and (b.is_shooter() or b.pistol)))
 	if guns.is_empty():
 		return "attack"
-	return "shoot" if guns.any(func(b): return s._edge(b, foe.core()) <= s._range(b)) else "far"
+	return "shoot" if guns.any(func(b): return s.fire._edge(b, foe.core()) <= s.fire._range(b)) else "far"

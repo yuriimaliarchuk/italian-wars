@@ -18,10 +18,10 @@ var bytes := 0
 
 func _init(s) -> void:
 	sim = s
-	ok = s.nat != null and s.nat.has_method("pack") and s.forms.reduce(func(a, f): return a + f.men(), 0) <= LIMIT
+	ok = s.forms.reduce(func(a, f): return a + f.men(), 0) <= LIMIT
 	for f in s.forms:
 		blocks.append_array(f.blocks)
-	blocks.append_array(s.staff)
+	blocks.append_array(s.crew.staff)
 
 
 func seconds() -> float:

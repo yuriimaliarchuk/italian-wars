@@ -20,7 +20,7 @@ func _ready():
 	if a.has("rout"):      # --rout=сторона: перший загін цієї сторони, що б'ється, тікає просто зараз
 		for f in v.sim.forms:
 			if f.side == int(a["rout"]) and f.engaged and f.active():
-				v.target = f.blocks[0].c + f.face * f.blocks[0].hd; v.sim.rout(f); break
+				v.target = f.blocks[0].c + f.face * f.blocks[0].hd; v.sim.combat.rout(f); break
 		for q in int(float(a.get("after", "1.5")) * 20): v.sim.tick(); v.clock += 0.1; v._consume(); v._frame_scars(0.1, true)
 	if a.has("reform"):      # --reform=0.6: кіннота першої сторони стає вужче чи ширше просто зараз
 		v.sim.ai_sides = [false, false]

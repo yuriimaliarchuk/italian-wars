@@ -44,7 +44,7 @@ func _process(d: float) -> void:
 	var p = v.pump
 	l.append("тик %.1f мс, найгірший %.1f, важких %d · чекали %.1f мс" % [p.avg_ms, p.worst_ms, p.heavy, p.wait_ms])
 	l.append("тиків поза кадром %d, у кадрі %d · %s" % [p.ahead, p.inline, "потік" if Pump.threaded else "без потоку"])
-	l.append("бійців %d · тик %d (%.1f с) · зерно %d · модуль %s" % [men, s.ticks, s.t, s.dice_seed, "C++" if s.nat != null else "НЕМА"])
+	l.append("бійців %d · тик %d (%.1f с) · зерно %d" % [men, s.ticks, s.t, s.dice_seed])
 	if not v.selected.is_empty():
 		l.append_array(_form(s, v.selected[0]))
 	if v.hover != null:

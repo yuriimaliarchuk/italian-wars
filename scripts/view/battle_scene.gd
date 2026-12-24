@@ -60,7 +60,7 @@ func _build_sea() -> void:
 func _frame_sea() -> void:
 	if _sea == null:
 		return
-	var x: float = sim.sea_x()
+	var x: float = sim.route.sea_x()
 	_sea.position = Vector3(x - 1590.0, sim.height_exact(Vector2(x, 0.0)) + 0.05, 0.0)
 	_sea_mat.set_shader_parameter("edge", x)
 	_sea_mat.set_shader_parameter("tm", Time.get_ticks_msec() * 0.001)
@@ -115,7 +115,7 @@ func draw_works() -> void:
 	var fill: Array = []
 	var bush: Array = []
 	for w in sim.works:
-		if int(w["side"]) == 1 - player_side and sim.deploying:
+		if int(w["side"]) == 1 - player_side and sim.phase.deploying:
 			continue
 		var a: Vector2 = w["a"]
 		var b: Vector2 = w["b"]

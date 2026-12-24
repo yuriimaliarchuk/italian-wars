@@ -47,7 +47,7 @@ func _ready() -> void:
 					for x in s.forms:
 						for b in x.blocks:
 							b.j_crowd = false
-					s.sh.tick = 4 * int(s.sh.tick / 4) + 1
+					s.crowd.sh.tick = 4 * int(s.crowd.sh.tick / 4) + 1
 				if g != null:
 					low = minf(low, g.cohesion())
 				if i % 5:

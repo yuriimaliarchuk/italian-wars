@@ -56,19 +56,19 @@ func deploy() -> void:
 	sim.cmd("deploy", [player_side])
 	_upload()
 	draw_works()
-	show_zone(sim.deploy_zone(player_side))
+	show_zone(sim.phase.deploy_zone(player_side))
 	changed.connect(_resettle)
 
 
 func _resettle() -> void:
-	if sim != null and sim.deploying:
+	if sim != null and sim.phase.deploying:
 		sim.cmd("settle", [player_side])
 		_upload()
 		draw_works()
 
 
 func begin() -> void:
-	if sim.deploying:
+	if sim.phase.deploying:
 		sim.cmd("begin")
 		rec = Replay.new(sim)
 		draw_works()
@@ -120,7 +120,7 @@ func commit() -> void:
 			if b.contact:
 				sim.refuse(f, "ця частина зв'язана боєм")
 				continue
-			if not sim.may_split(b):
+			if not sim.parts.may_split(b):
 				sim.refuse(f, "стрільців не вчили діяти без пік")
 				continue
 			selected.append(sim.cmd("split_part", [b]))
@@ -134,8 +134,8 @@ func split_action() -> String:
 	if selected.is_empty():
 		return ""
 	if selected.any(func(f): return f.parent != null):
-		return "join" if selected.any(func(f): return sim.can_rejoin(f)) else ""
-	if selected.any(func(f): return not sim.children(f).is_empty()):
+		return "join" if selected.any(func(f): return sim.parts.can_rejoin(f)) else ""
+	if selected.any(func(f): return not sim.parts.children(f).is_empty()):
 		return "gather"
 	return "all" if selected.any(func(f): return f.blocks.size() > 1) else ""
 
@@ -153,7 +153,7 @@ func do_split() -> void:
 			selected = out
 		"gather":
 			for f in selected:
-				for g in sim.children(f):
+				for g in sim.parts.children(f):
 					sim.cmd("rejoin", [g])
 		"all":
 			var out2: Array = []
@@ -164,7 +164,7 @@ func do_split() -> void:
 					if b.contact:
 						sim.refuse(f, "зв'язані боєм частини лишаються")
 						continue
-					if not sim.may_split(b):
+					if not sim.parts.may_split(b):
 						continue
 					out2.append(sim.cmd("split_part", [b]))
 			selected = []
@@ -188,7 +188,7 @@ func _tick() -> void:
 
 ## На паузі: рівно один тик, щоб роздивитись, хто що робить.
 func one_tick() -> void:
-	if sim.deploying or sim.done:
+	if sim.phase.deploying or sim.done:
 		return
 	paused = true
 	pump.take()
@@ -207,6 +207,9 @@ func _exit_tree() -> void:
 	if pump != null:
 		pump.close()
 	save_tape()
+	if sim != null:
+		sim.close()
+		sim = null
 	get_viewport().scaling_3d_scale = 1.0
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	Snd.loop("drums", -80.0, 100.0)
@@ -226,7 +229,7 @@ func _input(_ev: InputEvent) -> void:
 
 ## Усе, що показ читає, прочитано. Наступний кадр захоче тик — рахуємо його, поки малюється цей.
 func _sim_go() -> void:
-	if pump == null or paused or replaying or sim.deploying or not is_processing():
+	if pump == null or paused or replaying or sim.phase.deploying or not is_processing():
 		return
 	if _acc + _step >= sim.TICK:
 		pump.go()
@@ -248,7 +251,7 @@ func _process(delta: float) -> void:
 		return
 	delta = minf(delta, 0.1)
 	_sim_wait()
-	if sim.deploying:
+	if sim.phase.deploying:
 		clock += delta
 	elif paused and pump.ready:      # паузу натиснули, коли тик уже пораховано: показати його, щоб картинка й бій не розійшлись
 		pump.take()
@@ -278,17 +281,17 @@ func _process(delta: float) -> void:
 	_puff_mat.set_shader_parameter("now", clock)
 	if _dead_mat != null:
 		_dead_mat.set_shader_parameter("now", clock)
+	_frame_camera(delta)       # спершу камера: від неї залежить, хто картинка, а хто модель
 	_frame_units(clampf(_acc / sim.TICK, 0.0, 1.0))
-	_frame_camera(delta)
 	if Gfx.full:
 		_frame_nature(cam, target, dist, clock)
-		if not sim.deploying or not paused:
+		if not sim.phase.deploying or not paused:
 			_adapt(delta)
 	_frame_weather()
 	_frame_night(clampf(_acc / sim.TICK, 0.0, 1.0))
 	_frame_goal(delta)
 	_frame_shots()
-	_frame_scars(delta, not paused and not sim.deploying)
+	_frame_scars(delta, not paused and not sim.phase.deploying)
 	_frame_marks(delta)
 	_frame_ground(delta, sim.side_forms(player_side) if show_all() else (selected if parts.is_empty() or not selected.is_empty() else [parts[0].f]))
 	_ambience(delta)
@@ -492,8 +495,6 @@ var _shot_node: MeshInstance3D
 var _balls: Array = []
 
 func _frame_shots() -> void:
-	if sim.nat == null:
-		return
 	if _shot_node == null:
 		_shot_node = MeshInstance3D.new()
 		_shot_node.mesh = _shot_mesh
@@ -606,9 +607,6 @@ func _fx_canister(e: Dictionary) -> void:
 	puff(to3(p + dir * 1.5, 1.6), 5.5 * k, 0.12, 1)
 	for i in int(12 * k) + 3:
 		puff(to3(p + dir.rotated(randf_range(-0.35, 0.35)) * randf_range(1.0, 13.0), 1.2 + randf()), randf_range(4.0, 7.0) * k, randf_range(9, 17), 0, i * 0.015)
-	for i in (0 if sim.nat != null else 14):
-		# кулі збивають пил перед ворогом
-		puff(to3(p + dir.rotated(randf_range(-0.16, 0.16)) * float(e["d"]) * randf_range(0.6, 1.05), 0.3), 1.7, 1.5, 2, 0.12 + randf() * 0.12)
 
 
 ## Фон: барабани на марші, гул натовпу поблизу рукопашної.
@@ -638,7 +636,7 @@ func _ambience(delta: float) -> void:
 					trot = maxf(trot, -11.0 + g * 0.9)
 			if f.engaged:
 				roar = maxf(roar, -11.0 + g)
-		if sim.deploying:
+		if sim.phase.deploying:
 			drums = maxf(drums, -21.0)
 	Snd.loop("drums", drums, delta)
 	Snd.loop("melee", roar, delta)
@@ -748,7 +746,7 @@ func _mark(b) -> Color:
 func part_at(w: Vector2, f):
 	var best = f.blocks[0]
 	for b in f.blocks:
-		if b.n > 0 and (best.n == 0 or sim._gap(b, w) < sim._gap(best, w)):
+		if b.n > 0 and (best.n == 0 or sim.ai._gap(b, w) < sim.ai._gap(best, w)):
 			best = b
 	return best
 
@@ -869,7 +867,7 @@ func group_of(f) -> int:
 
 ## Формація разом із відокремленими від неї загонами.
 func whole(f) -> Array:
-	return ([f] + sim.children(f)).filter(func(g): return g.active() and not g.blocks.is_empty())
+	return ([f] + sim.parts.children(f)).filter(func(g): return g.active() and not g.blocks.is_empty())
 
 
 ## Клік по загону з групи вибирає всю групу; ще раз по ньому ж — лише його.
@@ -971,12 +969,12 @@ func _key(ev: InputEventKey) -> void:
 	if ev.ctrl_pressed or ev.meta_pressed:
 		if not _ctrl_key(kc):
 			return
-	elif sim.deploying and kc in [KEY_ENTER, KEY_KP_ENTER]:
+	elif sim.phase.deploying and kc in [KEY_ENTER, KEY_KP_ENTER]:
 		begin()
 	elif kc in [KEY_ENTER, KEY_KP_ENTER]:
 		select([])
 	elif kc == KEY_P:
-		if not sim.deploying:
+		if not sim.phase.deploying:
 			paused = not paused
 	elif kc == KEY_BACKSPACE:
 		halt()
@@ -1097,11 +1095,11 @@ func use_ability(i: int) -> void:
 	commit()
 	if selected.is_empty():
 		return
-	var a: Array = sim.abilities(selected[0])
+	var a: Array = sim.doctrine.abilities(selected[0])
 	if i < a.size():
 		var on: bool = a[i]["on"]
 		for f in selected.duplicate():
-			if f.knows(a[i]["id"]) and f.perks != null and sim.ability_on(f, a[i]["id"]) == on:
+			if f.knows(a[i]["id"]) and f.perks != null and sim.doctrine.ability_on(f, a[i]["id"]) == on:
 				sim.cmd("use_ability", [f, a[i]["id"]])
 	changed.emit()
 
@@ -1121,7 +1119,7 @@ func selected_list() -> Array:      # override
 
 ## J: поволі відступати, не припиняючи битись.
 func give_ground() -> void:
-	if sim.deploying:
+	if sim.phase.deploying:
 		return
 	commit()
 	for f in selected:
@@ -1131,12 +1129,12 @@ func give_ground() -> void:
 
 ## M: злити поріділі загони того самого роду, що серед вибраних. Вибрано один — шукаємо йому пару поруч.
 func merge_list() -> Array:
-	if sim.deploying or selected.is_empty():
+	if sim.phase.deploying or selected.is_empty():
 		return []
 	if selected.size() > 1:
 		return selected
 	var f = selected[0]
-	return [f] + sim.side_forms(player_side).filter(func(g): return g != f and g.c.distance_to(f.c) < 120.0 and (sim.can_merge(f, g) or sim.can_merge(g, f)))
+	return [f] + sim.side_forms(player_side).filter(func(g): return g != f and g.c.distance_to(f.c) < 120.0 and (sim.merge.can_merge(f, g) or sim.merge.can_merge(g, f)))
 
 
 func do_merge() -> void:
@@ -1152,7 +1150,7 @@ func do_merge() -> void:
 
 ## O, лише на розстановці: кілки чи тури перед строєм.
 func put_work() -> void:
-	if not sim.deploying:
+	if not sim.phase.deploying:
 		return
 	for f in selected:
 		sim.cmd("cycle_work", [f])
@@ -1160,7 +1158,7 @@ func put_work() -> void:
 
 
 func order_charge() -> void:
-	if sim.deploying:
+	if sim.phase.deploying:
 		return
 	commit()
 	for f in selected:
@@ -1168,12 +1166,12 @@ func order_charge() -> void:
 			continue
 		# самі стрільці, що вже йдуть у рукопашну, вертаються до стрільби
 		var back: bool = f.core_role() == "" and f.order == "attack" and f.close_in and f.has_shot() and not f.engaged
-		sim.cmd("order_attack", [f, f.target if f.target != null else sim.nearest_foe(f), not back])
+		sim.cmd("order_attack", [f, f.target if f.target != null else sim.ai.nearest_foe(f), not back])
 	changed.emit()
 
 
 func order_at(w: Vector2, dbl: bool, queue := false) -> void:
-	var foe = form_at(w, 1 - player_side) if not sim.deploying else null
+	var foe = form_at(w, 1 - player_side) if not sim.phase.deploying else null
 	if foe != null and not dbl and mark_parts(part_at(w, foe)):
 		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
 		changed.emit()
@@ -1181,7 +1179,7 @@ func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 	commit()
 	if selected.is_empty():
 		return
-	if foe == null and not sim.deploying and banner_at.is_valid():
+	if foe == null and not sim.phase.deploying and banner_at.is_valid():
 		var q = banner_at.call(get_viewport().get_mouse_position())
 		if q != null and q.side != player_side:
 			foe = q
@@ -1201,7 +1199,7 @@ func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 			mid += f.c / go.size()
 		for f in go:
 			# близько або назад — лишаються лицем туди, куди стояли: відійшли, а не показали ворогові спину
-			var keep: bool = w.distance_to(mid) < 32.0 or sim.deploying or (w - mid).normalized().dot(f.face) < -0.3
+			var keep: bool = w.distance_to(mid) < 32.0 or sim.phase.deploying or (w - mid).normalized().dot(f.face) < -0.3
 			_go(f, w + f.c - mid, f.face if keep else Vector2.ZERO, dbl or f.hurry, queue)
 		marks.append({"p": w, "t": 0.0, "foe": false})
 	changed.emit()
@@ -1239,12 +1237,12 @@ func line_plan(a: Vector2, b: Vector2) -> Array:
 
 ## Гармати не їдуть за військом: у бою їх везуть, лише коли вибрано самі гармати.
 func _stays(f) -> bool:
-	return f.is_guns() and not sim.deploying and selected.any(func(x): return not x.is_guns())
+	return f.is_guns() and not sim.phase.deploying and selected.any(func(x): return not x.is_guns())
 
 
 ## Іти зараз або, із Shift, додати точку до шляху.
 func _go(f, to: Vector2, look: Vector2, run: bool, queue: bool) -> void:
-	if queue and f.order == "move" and not sim.deploying:
+	if queue and f.order == "move" and not sim.phase.deploying:
 		sim.cmd("queue_to", [f, to, look, run])
 	else:
 		sim.cmd("drop_path", [f])
@@ -1275,7 +1273,7 @@ func mark_parts(e) -> bool:
 	var any := false
 	var gone: Array = []
 	for b in parts:
-		if b.contact or b.ammo <= 0 or sim.mark_gap(b, e) <= sim.STEP_OUT or not sim.may_split(b):
+		if b.contact or b.ammo <= 0 or sim.fire.mark_gap(b, e) <= sim.fire.STEP_OUT or not sim.parts.may_split(b):
 			any = sim.cmd("mark_foe", [b, e]) or any
 			continue
 		# далеко: рукав іде на постріл окремим загоном; B — вернути в стрій

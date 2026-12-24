@@ -1,6 +1,7 @@
+class_name WarState
 extends RefCounted
 ## Стан бою: баланс із data/balance.json, поле, рельєф, рів, дим, події для показу.
-## Ланцюжок: battle_state → battle_combat → battle_fire → battle_ai → battle_react → battle_men → battle_parts → battle_command → battle_phase → battle (його й створюють).
+## Системи (вогонь, мораль, ШІ…) лежать окремо, у battle_*.gd: див. system.gd. Сам бій збирає battle.gd.
 
 const U := preload("res://scripts/data_util.gd")
 const Formation := preload("res://scripts/sim/formation.gd")
@@ -15,6 +16,28 @@ const TICK := 0.05
 static var B := {}
 static var FORMS := {}
 static var BATTLES := {}
+
+# системи бою: кожна — свій файл, лежить у battle_*.gd, бачить бій через war
+var combat: WarCombat
+var fire: WarFire
+var battery: WarBattery
+var ai: WarAi
+var react: WarReact
+var skirmish: WarSkirmish
+var crowd: WarCrowd
+var parts: WarParts
+var command: WarCommand
+var phase: WarPhase
+var auto: WarAuto
+var doctrine: WarDoctrine
+var crew: WarCrew
+var land: WarLand
+var plan: WarPlan
+var merge: WarMerge
+var route: WarRoute
+var mood: WarMood
+var steady: WarSteady
+var afoot: WarAfoot
 
 var key := ""
 var dice_seed := 0               # з нього починаються всі кості бою
@@ -52,8 +75,7 @@ static var weather_pick := ""   # меню: "" — як у битві, clear, ra
 const WEATHERS := {"clear": [[0, 0, 0]], "rain": [[0, 0.9, 0.25]], "fog": [[0, 0, 1], [150, 0, 0.9], [230, 0, 0.15]], "change": [[0, 0, 0], [50, 0, 0.1], [75, 1, 0.3], [150, 0.9, 0.3], [190, 0, 0.1], [260, 0, 0]], "dusk": [[0, 0, 0, 0.1], [70, 0, 0.05, 0.4], [150, 0, 0.1, 1]], "night": [[0, 0, 0.05, 1]]}
 
 var sea: Array = []              # [x краю води спершу, x наприкінці, за скільки секунд]. Вода — ліворуч від x
-static var use_native := true   # false — рахувати по-старому, на GDScript (для порівняння й запасний шлях)
-var nat = null                  # модуль native/: бійці й політ куль. null — модуль не завантажився
+var nat = null                  # модуль на C++ (native/): кожен боєць і кожна куля
 
 
 static func load_data() -> void:
@@ -61,6 +83,11 @@ static func load_data() -> void:
 	FORMS = U.load_json("res://data/formations.json")
 	BATTLES = U.load_json("res://data/battles.json")
 	Doctrine.load_data()
+
+
+## Без модуля бою не буде. Чому його може не бути, каже main.gd.
+static func ready() -> bool:
+	return ClassDB.class_exists("BattleNative")
 
 
 const COUNTERMARCH := 1594       # відтоді стрільці вміють контрмарш
@@ -119,16 +146,15 @@ func setup(k: String, dice := -1) -> void:
 		goal = spec["goal"].duplicate()
 		goal.merge({"now": int(goal.get("owner", -1)), "p": 0.0, "score": 0.0, "by": -1})
 	_ground_cache()
-	number_men()
-	muster_staff()
-	call("muster_coh")
-	call("muster_afoot")
+	crowd.number_men()
+	crew.muster_staff()
+	steady.muster_coh()
+	afoot.muster_afoot()
 	_plant()
 	_build_houses()
-	if use_native and ClassDB.class_exists("BattleNative"):
-		nat = ClassDB.instantiate("BattleNative")
-		nat.seed(Dice.r.randi())
-		_give_field()
+	nat = ClassDB.instantiate("BattleNative")
+	nat.seed(Dice.r.randi())
+	_give_field()
 
 
 static func _nt(w: Array) -> float:
@@ -241,19 +267,6 @@ func known(o) -> bool:
 	return o == null or t - o.seen_t < 2.5
 
 
-## Перевизначають у battle_field.
-func _ambush(_vict, _by) -> void:
-	pass
-
-
-func _lose_general(_f, _how: String) -> void:
-	pass
-
-
-func _near_general(_side: int, _p: Vector2) -> bool:
-	return false
-
-
 const COVER := {"wall": 0.65, "gabions": 0.6, "hedge": 0.3, "stakes": 0.12}
 
 ## Яку частку куль спиняє укриття перед людьми в точці p, коли стріляють з боку from.
@@ -270,20 +283,6 @@ func over_work(p: Vector2, r: float) -> bool:
 		if w["kind"] != "stakes" and seg_dist(p, w["a"], w["b"]) < r:
 			return true
 	return false
-
-
-## Перевизначає battle_staff: капітани й музика.
-func muster_staff() -> void:
-	pass
-
-
-func _horn(_att, _vict) -> void:
-	pass
-
-
-## Перевизначає battle_men: роздає бійцям номери.
-func number_men() -> void:
-	pass
 
 
 func side_forms(s: int, only_active := true) -> Array:

@@ -1,9 +1,10 @@
-extends "res://scripts/sim/battle_combat.gd"
+class_name WarFire
+extends WarSystem
 ## Вогонь: контрмарш рядами, сальва, гармати, дим, що заступає ціль.
 
 func _range(b) -> float:
 	var r := _range_flat(b)
-	return r if b.role == "cav" else r * clampf(1.0 + height(b.c) * 0.012, 1.0, 1.15)       # з висоти б'ють далі
+	return r if b.role == "cav" else r * clampf(1.0 + war.height(b.c) * 0.012, 1.0, 1.15)       # з висоти б'ють далі
 
 
 ## Де ставати до стрільби. Поруч із мушкетами стоять аркебузи: спиняємось там, де дістануть і вони.
@@ -18,11 +19,11 @@ func _stand_range(b) -> float:
 
 func _range_flat(b) -> float:
 	match b.role:
-		"shot": return float(B["RANGE_SHOT"])
-		"cav": return float(B["RANGE_PISTOL"])
-		"musket": return float(B["RANGE_MUSKET"])
-		"gun": return float(B["RANGE_GUN"])
-		"lightgun": return float(B["RANGE_LIGHT"])
+		"shot": return float(war.B["RANGE_SHOT"])
+		"cav": return float(war.B["RANGE_PISTOL"])
+		"musket": return float(war.B["RANGE_MUSKET"])
+		"gun": return float(war.B["RANGE_GUN"])
+		"lightgun": return float(war.B["RANGE_LIGHT"])
 	return 0.0
 
 
@@ -34,10 +35,10 @@ func find_target(b):
 	var bs := INF
 	var rng := _range(b)
 	var fw: Vector2 = b.f.face
-	var near: float = float(B["MIN_RANGE"]) if b.role in ["shot", "musket"] else 0.0
+	var near: float = float(war.B["MIN_RANGE"]) if b.role in ["shot", "musket"] else 0.0
 	var arc := 0.55 if b.f.blocks.size() > 1 else -1.1      # формація стріляє вперед, окремий загін — куди розвернеться
-	for o in forms:
-		if o.side == b.f.side or not o.active() or not known(o):
+	for o in war.forms:
+		if o.side == b.f.side or not o.active() or not war.known(o):
 			continue
 		if b.c.distance_to(o.c) > rng + o.radius:
 			continue
@@ -75,8 +76,8 @@ func _find_foot(b):
 	var bs := INF
 	var rng := _range(b)
 	var rt := Vector2(-b.face.y, b.face.x)
-	for o in forms:
-		if o.side == b.f.side or not o.active() or not known(o) or b.c.distance_to(o.c) > rng + o.radius + b.hw + b.hd:
+	for o in war.forms:
+		if o.side == b.f.side or not o.active() or not war.known(o) or b.c.distance_to(o.c) > rng + o.radius + b.hw + b.hd:
 			continue
 		for e in o.blocks:
 			if e.n == 0:
@@ -133,13 +134,13 @@ func mark_foe(b, e) -> bool:
 	if not b.role in ["shot", "musket"] or b.n == 0 or b.contact or e == null or e.n == 0 or not e.f.active():
 		return false
 	if b.ammo <= 0:
-		call("refuse", b.f, "набої скінчились")
+		war.refuse(b.f, "набої скінчились")
 		return false
 	b.mark = e
 	b.target = null
 	b.fire_t = minf(b.fire_t, 1.5)
 	if mark_gap(b, e) > STEP_OUT:
-		say(b.f.side, "%s: стрільці чекають, доки «%s» підійде на постріл" % [b.f.name, e.f.name])
+		war.say(b.f.side, "%s: стрільці чекають, доки «%s» підійде на постріл" % [b.f.name, e.f.name])
 	return true
 
 
@@ -162,7 +163,7 @@ func can_hit(b, p: Vector2, e, rng: float) -> bool:
 	for q: Vector2 in [e.c + rt * x + e.face * y, e.c, e.c + rt * x - e.face * e.hd * 0.8, e.c + rt * x + e.face * e.hd * 0.8]:
 		var v := q - p
 		var l := v.length()
-		if l <= rng and l >= float(B["MIN_RANGE"]) and v.dot(b.face) >= l * FIRE_ARC and _clear_line(b, p, q, e):
+		if l <= rng and l >= float(war.B["MIN_RANGE"]) and v.dot(b.face) >= l * FIRE_ARC and _clear_line(b, p, q, e):
 			return true
 	return false
 
@@ -173,7 +174,7 @@ func _on_top(p: Vector2, e) -> bool:
 	var rt := Vector2(-e.face.y, e.face.x)
 	var v: Vector2 = p - (e.c + rt * clampf(d.dot(rt), -e.hw, e.hw) + e.face * clampf(d.dot(e.face), -e.hd, e.hd))
 	var l := v.length()
-	return l < float(B["MIN_RANGE"]) and (e.role == "cav" or v.dot(e.face) > l * 0.4)
+	return l < float(war.B["MIN_RANGE"]) and (e.role == "cav" or v.dot(e.face) > l * 0.4)
 
 
 ## Хто з бійців from…to-1 може стріляти: {частина ворога: [номери]}. Спершу по цілі загону, інакше — по кому дістає.
@@ -181,7 +182,7 @@ func _ready_men(b, tg, from: int, to: int) -> Dictionary:
 	var out := {}
 	var rng := _range(b)
 	var close: Array = []
-	for o in forms:
+	for o in war.forms:
 		if o.side != b.f.side and o.active() and o.c.distance_to(b.c) < o.radius + b.hw + b.hd + 10.0:
 			for x in o.blocks:
 				if x.n > 0 and x.c.distance_to(b.c) < x.hw + x.hd + b.hw + b.hd + 10.0:
@@ -213,16 +214,16 @@ func bold(b, e) -> bool:
 	var f = b.f
 	if e != null and b.mark == e:
 		return true
-	return e != null and not ai_sides[f.side] and f.order == "attack" and not f.close_in and f.target == e.f
+	return e != null and not war.ai_sides[f.side] and f.order == "attack" and not f.close_in and f.target == e.f
 
 
 func _clear_line(b, a: Vector2, z: Vector2, e = null) -> bool:
 	var wide := 1.06 if b.role in ["shot", "musket"] else 0.85
-	if not houses.is_empty() and house_between(a, z):
+	if not war.houses.is_empty() and war.house_between(a, z):
 		return false
 	var l := a.distance_to(z)
 	for x in _own_near(b):
-		if x.n > 0 and a.distance_to(x.c) < l + x.hw + x.hd and blocks_line(x, a, z, wide):
+		if x.n > 0 and a.distance_to(x.c) < l + x.hw + x.hd and war.blocks_line(x, a, z, wide):
 			if bold(b, e) and a.distance_to(x.c) - Vector2(x.hw, x.hd).length() * 0.7 > MUZZLE:
 				continue
 			return false
@@ -233,28 +234,23 @@ var _own := {}          # частина → [коли порахували, с�
 
 func _own_near(b) -> Array:
 	var q: Array = _own.get(b, [])
-	if not q.is_empty() and t - float(q[0]) < 0.2 and t >= float(q[0]):
+	if not q.is_empty() and war.t - float(q[0]) < 0.2 and war.t >= float(q[0]):
 		return q[1]
 	var r := _range(b) + 12.0
 	var out: Array = []
-	for o in forms:
+	for o in war.forms:
 		if o.side == b.f.side and o.active():
 			for x in o.blocks:
 				if x != b and x.n > 0 and x.c.distance_to(b.c) < r + x.hw + x.hd + b.hw:
 					out.append(x)
-	_own[b] = [t, out]
+	_own[b] = [war.t, out]
 	return out
-
-
-## Перевизначає battle_skirmish.
-func _spend(b) -> void:
-	b.ammo -= 1
 
 
 func _shoot(b, dt: float) -> void:
 	if b.role in ["gun", "lightgun"]:
 		if b.n > 0:
-			_battery(b, dt)
+			war.battery._battery(b, dt)
 		return
 	if b.n == 0 or b.ammo <= 0:
 		return
@@ -294,7 +290,7 @@ func _shoot(b, dt: float) -> void:
 		return
 	var d := _edge(b, tg)
 	var musket: bool = b.role == "musket"
-	var reload: float = float(B["RELOAD_PISTOL"] if b.pistol else (B["RELOAD_MUSKET"] if musket else B["RELOAD_SHOT"])) * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+	var reload: float = float(war.B["RELOAD_PISTOL"] if b.pistol else (war.B["RELOAD_MUSKET"] if musket else war.B["RELOAD_SHOT"])) * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 	if how == "salvo":
 		# сальву бережуть, доки в зоні не буде бодай половина загону
 		# спершу навмання питаємо кожного четвертого
@@ -315,12 +311,12 @@ func _shoot(b, dt: float) -> void:
 			return
 		b.drill_m = 2
 		for e in men:
-			_volley(b, e, men[e], _edge(b, e), float(B["SALVO_FEAR"]))
-		_spend(b)
+			_volley(b, e, men[e], _edge(b, e), float(war.B["SALVO_FEAR"]))
+		war.skirmish._spend(b)
 		b.fire_t = reload
 		f.salvos += 1
 		if f.salvos % 4 == 1:
-			say(f.side, "%s: сальва!" % f.name)
+			war.say(f.side, "%s: сальва!" % f.name)
 		return
 	var rk: int = b.rank_count()
 	if not b.pistol and (f.perks != null or f.counter):
@@ -332,7 +328,7 @@ func _shoot(b, dt: float) -> void:
 		var all := rk
 		rk = mini(rk, KNEEL_RANKS)
 		b.drill_m = 1
-		if t - b.last_fire > 14.0:
+		if war.t - b.last_fire > 14.0:
 			b.drill_n = 0
 		var r: int = b.turn % rk
 		var men := _ready_men(b, tg, r * b.cols, (r + 1) * b.cols)
@@ -344,7 +340,7 @@ func _shoot(b, dt: float) -> void:
 		b.fire_t = reload / all
 		if b.spent >= 0.999:
 			b.spent -= 1.0
-			_spend(b)
+			war.skirmish._spend(b)
 		return
 	_volley(b, tg, range(mini(b.cols, b.n)), d, 1.0)
 	b.countermarch()
@@ -352,7 +348,7 @@ func _shoot(b, dt: float) -> void:
 	b.set_meta("ranks_fired", int(b.get_meta("ranks_fired", 0)) + 1)
 	if int(b.get_meta("ranks_fired")) >= rk:
 		b.set_meta("ranks_fired", 0)
-		_spend(b)
+		war.skirmish._spend(b)
 
 
 const KNEEL_RANKS := 5
@@ -362,7 +358,7 @@ const COUNTER_LOAD := 1.3      # на ходу заряджають довше
 
 func _reload_foot(b) -> float:
 	var f = b.f
-	return float(B["RELOAD_MUSKET"] if b.role == "musket" else B["RELOAD_SHOT"]) * b.load_k * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+	return float(war.B["RELOAD_MUSKET"] if b.role == "musket" else war.B["RELOAD_SHOT"]) * b.load_k * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 
 
 ## Вогонь загонів із доктриною. Контрмарш: перший ряд стріляє і йде назад між шеренгами. Без нього — залп трьох рядів і довга тиша.
@@ -379,14 +375,11 @@ func _drilled(b, tg, rk: int) -> void:
 	b.spent += float(rows) / rk
 	if b.spent >= 0.999:
 		b.spent -= 1.0
-		_spend(b)
+		war.skirmish._spend(b)
 	if f.counter:
 		b.fire_t = _reload_foot(b) * (COUNTER_LOAD if f.perks != null else 1.0) / rk
-		b.rot_t = t
-		if nat == null:
-			b.countermarch()
-		else:
-			b.turn_back = true          # номери бійців ще потрібні залпові: ряд рушить, коли він відгримить
+		b.rot_t = war.t
+		b.turn_back = true          # номери бійців ще потрібні залпові: ряд рушить, коли він відгримить
 	else:
 		b.fire_t = _reload_foot(b)
 
@@ -394,7 +387,7 @@ func _drilled(b, tg, rk: int) -> void:
 ## Спершу розвернутись до цілі, потім стріляти.
 func _turned(b, tg) -> bool:
 	b.aim = (tg.c - b.c).normalized()
-	b.target_t = t
+	b.target_t = war.t
 	if b.role in ["shot", "musket"]:
 		return true          # хто не дістає зі свого місця, той мовчить
 	var room := 1.05 if b.f.blocks.size() > 1 else 0.65
@@ -412,43 +405,32 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 	var shooters := who.size()
 	var musket: bool = b.role == "musket"
 	var rng := _range(b)
-	var acc: float = float(B["ACC_PISTOL"] if b.pistol else (B["ACC_MUSKET"] if musket else B["ACC_SHOT"])) * maxf(0.12, 1.0 - 0.9 * d / rng)
-	acc *= 1.0 - float(B["SMOKE_BLIND"]) * smoke_between(b.c, tg.c)
-	acc *= clampf(1.0 + (height(b.c) - height(tg.c)) * 0.04, 0.8, 1.25)
-	if in_forest(tg.c):
+	var acc: float = float(war.B["ACC_PISTOL"] if b.pistol else (war.B["ACC_MUSKET"] if musket else war.B["ACC_SHOT"])) * maxf(0.12, 1.0 - 0.9 * d / rng)
+	acc *= 1.0 - float(war.B["SMOKE_BLIND"]) * war.smoke_between(b.c, tg.c)
+	acc *= clampf(1.0 + (war.height(b.c) - war.height(tg.c)) * 0.04, 0.8, 1.25)
+	if war.in_forest(tg.c):
 		acc *= 0.5
-	acc *= 1.0 - 0.45 * rain
-	acc *= 1.0 - 0.35 * night
-	acc *= 1.0 - cover_at(tg.c + tg.face * tg.hd * 0.9, b.c)
+	acc *= 1.0 - 0.45 * war.rain
+	acc *= 1.0 - 0.35 * war.night
+	acc *= 1.0 - war.cover_at(tg.c + tg.face * tg.hd * 0.9, b.c)
 	# рідкий стрій — у нього важче влучити
 	acc *= clampf(0.55 + tg.depth() * 0.06, 0.6, 1.25)
 	if tg.role == "cav":
 		acc *= 1.2
 	# вогонь уздовж строю, у фланг
-	if side_hit(tg, b) != "front":
+	if war.side_hit(tg, b) != "front":
 		acc *= 1.4
 	var dir: Vector2 = (tg.c - b.c).normalized()
-	events.append({"k": "volley", "b": b, "count": shooters, "who": who, "dir": dir, "salvo": fear > 1.5})
-	_duck(tg, clampf(shooters / 60.0, 0.1, 0.45) * (1.6 if fear > 1.5 else 1.0))
-	_ambush(tg.f, b.f)
-	b.last_fire = t
+	war.events.append({"k": "volley", "b": b, "count": shooters, "who": who, "dir": dir, "salvo": fear > 1.5})
+	war.mood._duck(tg, clampf(shooters / 60.0, 0.1, 0.45) * (1.6 if fear > 1.5 else 1.0))
+	war.land._ambush(tg.f, b.f)
+	b.last_fire = war.t
 	for i in 3:
 		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
-		add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
-	if nat != null:
-		# залп тріщить кілька десятих секунди, а не лунає однією миттю
-		for i in range(0, who.size(), 10):
-			_queue.append([b, tg, who.slice(i, i + 10), fear])
-		return
-	var hits := 0
-	for i in shooters:
-		if Dice.r.randf() < acc:
-			hits += 1
-	for i in hits:
-		if tg.n == 0:
-			break
-		_kill(tg, _pick(tg, b.c), "shot", fear, b.f, Vector3(dir.x, 0, dir.y) * Dice.r.randf_range(0.5, 1.8))
-	tg.shake = minf(0.75, tg.shake + float(hits) / maxf(20.0, tg.n) * float(B["SHOT_SHAKE"]) * fear)
+		war.add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
+	# залп тріщить кілька десятих секунди, а не лунає однією миттю
+	for i in range(0, who.size(), 10):
+		_queue.append([b, tg, who.slice(i, i + 10), fear])
 
 
 var _queue: Array = []          # хто ще має вистрілити
@@ -460,7 +442,7 @@ func _fire_queue() -> void:
 		var q: Array = _queue.pop_front()
 		if q[0].n > 0 and q[1].n > 0 and q[0].f.active():
 			_bullets(q[0], q[1], q[2], q[3])
-	for f in forms:
+	for f in war.forms:
 		if not f.counter:
 			continue
 		for b in f.blocks:
@@ -473,126 +455,84 @@ func _fire_queue() -> void:
 ## вирішують самі. Дим не заступає кулю, а заважає цілитись.
 func _bullets(b, tg, who: Array, fear: float) -> void:
 	var s := PackedFloat32Array()
-	var v0: float = float(B["SPEED_BALL_MUSKET"] if b.role == "musket" else (B["SPEED_BALL_PISTOL"] if b.pistol else B["SPEED_BALL_SHOT"]))
-	var wob: float = float(B["SPREAD_PISTOL"] if b.pistol else B["SPREAD"]) * (1.0 + float(B["SMOKE_SPREAD"]) * smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 + float(B["NIGHT_SPREAD"]) * night) * (1.0 - 0.08 * (b.f.xp - 1))
-	var pw := float(B["LETHAL_MUSKET"] if b.role == "musket" else (B["LETHAL_PISTOL"] if b.pistol else B["LETHAL"]))
+	var v0: float = float(war.B["SPEED_BALL_MUSKET"] if b.role == "musket" else (war.B["SPEED_BALL_PISTOL"] if b.pistol else war.B["SPEED_BALL_SHOT"]))
+	var wob: float = float(war.B["SPREAD_PISTOL"] if b.pistol else war.B["SPREAD"]) * (1.0 + float(war.B["SMOKE_SPREAD"]) * war.smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 + float(war.B["NIGHT_SPREAD"]) * war.night) * (1.0 - 0.08 * (b.f.xp - 1))
+	var pw := float(war.B["LETHAL_MUSKET"] if b.role == "musket" else (war.B["LETHAL_PISTOL"] if b.pistol else war.B["LETHAL"]))
 	var up0 := 2.0 if b.pistol else 1.45
 	for i in who:
 		if i >= b.n or tg.n == 0:
 			break
-		if Dice.r.randf() < float(B["MISFIRE"]) + 0.45 * rain:
+		if Dice.r.randf() < float(war.B["MISFIRE"]) + 0.45 * war.rain:
 			continue
-		var m: int = _pick(tg, b.pos[i])
+		var m: int = war.combat._pick(tg, b.pos[i])
 		if not b.pistol:
 			# цілиться лише в того, до кого лінія чиста від своїх
 			var tries := 0
 			while tries < 5 and not ((tg.pos[m] - b.pos[i]).normalized().dot(b.face) > FIRE_ARC - 0.1 and _clear_line(b, b.pos[i], tg.pos[m], tg)):
-				m = _pick(tg, b.pos[i])
+				m = war.combat._pick(tg, b.pos[i])
 				tries += 1
 			if tries == 5:
 				continue
 		var at: Vector2 = tg.pos[m] + tg.drift * (b.pos[i].distance_to(tg.pos[m]) / v0)
 		_aim(s, b, b.pos[i], up0, at, 1.0, v0, wob, 0.02, pw, 3 if fear > 1.5 else 0)
-	nat.fire(s)
+	war.nat.fire(s)
 
 
 ## Навести снаряд: брати вище на стільки, на скільки він упаде, і додати розкид руки.
 func _aim(s: PackedFloat32Array, b, from: Vector2, up0: float, at: Vector2, up1: float, v0: float, wob: float, r: float, pw: float, kind: int) -> void:
 	var d := from.distance_to(at)
-	var y0 := height(from) + up0
+	var y0 := war.height(from) + up0
 	var kd := 0.0009 if kind == 1 else 0.0042           # опір повітря, як у native/src/men.cpp
 	var drop := 9.8 / (v0 * v0) * (exp(2.0 * kd * d) - 1.0 - 2.0 * kd * d) / (4.0 * kd * kd)
-	var rise := (height(at) + up1 - y0 + drop) / maxf(1.0, d)
+	var rise := (war.height(at) + up1 - y0 + drop) / maxf(1.0, d)
 	var dir := (at - from).normalized().rotated(Dice.r.randfn(0.0, wob))
 	var pitch := rise + Dice.r.randfn(0.0, wob * 0.8)
 	var vh := v0 / sqrt(1.0 + pitch * pitch)
 	s.append_array([from.x + dir.x * 0.8, y0, from.y + dir.y * 0.8, dir.x * vh, pitch * vh, dir.y * vh, r, pw, b.f.id, b.f.side, kind, -1])
 
 
-## Перевизначає battle_guns.
-func _battery(_b, _dt: float) -> void:
-	pass
-
-
 ## Гармата: ядро оре все на своїй лінії. У глибокому строю воно проходить крізь десятки людей.
 func _ball(b, from: Vector2, aim: Vector2, dir: Vector2, d: float, light: bool) -> void:
 	var reach := d + (12.0 if light else 40.0)
-	if nat != null:
-		var s := PackedFloat32Array()
-		_aim(s, b, from, 1.1, aim, 0.5, 150.0 if light else 170.0, 0.006 + 0.02 * smoke_between(from, aim), 0.25 if light else 0.33, float(B["PLOUGH_NATIVE"]) * (0.8 if light else 1.0), 1)
-		nat.fire(s)
-		events.append({"k": "cannon", "p": from + dir * 2.5, "to": from + dir * reach, "light": light, "real": true})
-		b.last_fire = t
-		add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
-		return
-	events.append({"k": "cannon", "p": from + dir * 2.5, "to": from + dir * reach, "light": light})
-	b.last_fire = t
-	add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
-	var left := 6 if light else 16
-	for o in forms:
-		if o.side == b.f.side or not o.active():
-			continue
-		for e in o.blocks:
-			if e.n == 0 or seg_dist(e.c, from, from + dir * reach) > Vector2(e.hw, e.hd).length():
-				continue
-			var hits := 0
-			var i: int = e.n - 1
-			while i >= 0 and left > 0:
-				if i < e.n:
-					var v: Vector2 = e.pos[i] - from
-					var al := v.dot(dir)
-					if al > 0.0 and al < reach and absf(v.cross(dir)) < (1.1 if light else 0.6) and Dice.r.randf() < float(B["PLOUGH"]):
-						_kill(e, i, "cannon", 1.6, b.f, Vector3(dir.x, 0, dir.y) * Dice.r.randf_range(3, 8) + Vector3(Dice.r.randf_range(-2, 2), Dice.r.randf_range(2, 6.5), Dice.r.randf_range(-2, 2)))
-						hits += 1
-						left -= 1
-					elif al > 0.0 and al < reach and absf(v.cross(dir)) < 2.4:
-						# хто поруч — того відкидає вбік
-						e.vel[i] += dir.orthogonal() * signf(v.dot(dir.orthogonal())) * float(B["JOLT_BALL"]) * Dice.r.randf()
-				i -= 1
-			if hits > 0:
-				e.shake = minf(0.7, e.shake + 0.05 + hits * 0.012)
+	var s := PackedFloat32Array()
+	_aim(s, b, from, 1.1, aim, 0.5, 150.0 if light else 170.0, 0.006 + 0.02 * war.smoke_between(from, aim), 0.25 if light else 0.33, float(war.B["PLOUGH_NATIVE"]) * (0.8 if light else 1.0), 1)
+	war.nat.fire(s)
+	war.events.append({"k": "cannon", "p": from + dir * 2.5, "to": from + dir * reach, "light": light, "real": true})
+	b.last_fire = war.t
+	war.add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
 
 
 ## Картеч: зблизька гармата сипле кулями по всьому фронту. Тонкий стрій страждає не менше за глибокий.
 func _canister(b, tg, from: Vector2, dir: Vector2, d: float, light: bool) -> void:
-	events.append({"k": "canister", "p": from + dir * 2.5, "dir": dir, "light": light, "d": d})
-	b.last_fire = t
-	add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
-	if nat != null:
-		var s := PackedFloat32Array()
-		for i in (22 if light else 44):
-			_aim(s, b, from, 1.1, from + dir * d, 1.0, 150.0, 0.05, 0.03, float(B["LETHAL_CANISTER"]), 2)
-		nat.fire(s)
-		return
-	var hits := 0
-	for i in (9 if light else 16):
-		if tg.n > 0 and Dice.r.randf() < 0.62 - d * 0.005:
-			_kill(tg, _pick(tg, from), "cannon", 1.5, b.f, Vector3(dir.x, 0, dir.y) * Dice.r.randf_range(2, 5) + Vector3.UP * Dice.r.randf_range(0.5, 2.5))
-			hits += 1
-	if hits > 0:
-		tg.shake = minf(0.8, tg.shake + 0.08 + hits * 0.02)
+	war.events.append({"k": "canister", "p": from + dir * 2.5, "dir": dir, "light": light, "d": d})
+	b.last_fire = war.t
+	war.add_smoke(from + dir * 5.0, 0.12 if light else 0.3)
+	var s := PackedFloat32Array()
+	for i in (22 if light else 44):
+		_aim(s, b, from, 1.1, from + dir * d, 1.0, 150.0, 0.05, 0.03, float(war.B["LETHAL_CANISTER"]), 2)
+	war.nat.fire(s)
 
 
 ## Чериньйола: в іспанців злетів у повітря порох.
 func _blast() -> void:
-	var pb: Dictionary = spec.get("powder_blast", {})
-	if blast_done or pb.is_empty() or t < float(pb["t"]):
+	var pb: Dictionary = war.spec.get("powder_blast", {})
+	if war.blast_done or pb.is_empty() or war.t < float(pb["t"]):
 		return
-	blast_done = true
-	for f in forms:
+	war.blast_done = true
+	for f in war.forms:
 		if f.side == int(pb["side"]) and f.is_guns():
 			for b in f.blocks:
 				b.ammo = 0
 				for i in 10:
 					if b.n > 4:
-						_kill(b, Dice.r.randi() % int(b.n), "cannon", 0.5, null, Vector3(Dice.r.randf_range(-7, 7), Dice.r.randf_range(5, 11), Dice.r.randf_range(-7, 7)))
-			for o in forms:
+						war.combat._kill(b, Dice.r.randi() % int(b.n), "cannon", 0.5, null, Vector3(Dice.r.randf_range(-7, 7), Dice.r.randf_range(5, 11), Dice.r.randf_range(-7, 7)))
+			for o in war.forms:
 				for x in o.blocks:
 					if x.n > 0 and x.c.distance_to(f.c) < 45.0:
 						x.knock(f.c, 38.0, Vector2.ZERO, 22.0)
-			events.append({"k": "blast", "p": f.c})
-			add_smoke(f.c, 1.5)
-			say(f.side, "Порох злетів у повітря! Гармат більше нема.")
-			for o in forms:
+			war.events.append({"k": "blast", "p": f.c})
+			war.add_smoke(f.c, 1.5)
+			war.say(f.side, "Порох злетів у повітря! Гармат більше нема.")
+			for o in war.forms:
 				if o.side == f.side and o != f:
 					o.morale -= 5.0

@@ -1,4 +1,5 @@
-extends "res://scripts/sim/battle_auto.gd"
+class_name WarDoctrine
+extends WarSystem
 ## Перки доктрини в бою (що вони таке — doctrine.gd і data/doctrines.json). Загін без доктрини (f.perks == null) воює, як раніше.
 ## Активні не мають перезарядки: їх обмежують час на перешикування, набої та ризик.
 ## Режими (контрмарш, їжак) загін із самостійністю (U) вмикає сам, і що досвідченіший, то вчасніше. Разові наказує лише гравець.
@@ -32,7 +33,7 @@ func ability_on(f, p: String) -> bool:
 func _why_not(f, p: String) -> String:
 	if not f.active():
 		return "загін розбито"
-	if deploying and p in ["sleeves", "forlorn"]:
+	if war.phase.deploying and p in ["sleeves", "forlorn"]:
 		return "спершу почни бій"
 	match p:
 		"sleeves":
@@ -63,7 +64,7 @@ func use_ability(f, p: String) -> void:
 		return
 	var why := _why_not(f, p)
 	if why != "":
-		refuse(f, why)
+		war.refuse(f, why)
 		return
 	match p:
 		"countermarch":
@@ -75,17 +76,12 @@ func use_ability(f, p: String) -> void:
 				_send_sleeves(f)
 			else:
 				for g in out:
-					rejoin(g)
-				say(f.side, "%s: рукави вертаються до пік" % f.name)
+					war.parts.rejoin(g)
+				war.say(f.side, "%s: рукави вертаються до пік" % f.name)
 		"forlorn":
 			_send_forlorn(f)
 		_:
-			call("order_mode", f, "battle" if f.mode == p else p)
-
-
-## Є в battle.gd.
-func refuse(_f, _why: String) -> void:
-	pass
+			war.order_mode(f, "battle" if f.mode == p else p)
 
 
 ## Котити вогонь рядами чи дати залп. Передні ряди заряджені не всі, тому залп після контрмаршу не миттєвий.
@@ -95,8 +91,8 @@ func set_counter(f, on: bool) -> void:
 	f.counter = on
 	for b in f.blocks:
 		if b.role in ["shot", "musket"] and not on and b.n > 0:
-			b.fire_t = maxf(b.fire_t, _reload_foot(b) * float(VOLLEY_RANKS - 1) / b.rank_count())
-	for g in children(f):
+			b.fire_t = maxf(b.fire_t, war.fire._reload_foot(b) * float(war.fire.VOLLEY_RANKS - 1) / b.rank_count())
+	for g in war.parts.children(f):
 		g.counter = on
 
 
@@ -107,16 +103,16 @@ func _sleeves(f) -> Array:
 
 
 func _sent(f) -> Array:
-	return children(f).filter(func(g): return g.has_shot() or lone_shooters(g))
+	return war.parts.children(f).filter(func(g): return g.has_shot() or war.skirmish.lone_shooters(g))
 
 
 func _send_sleeves(f) -> void:
 	var look: Vector2 = f.face
 	for b in _sleeves(f):
-		var g = split_part(b)
+		var g = war.parts.split_part(b)
 		if g != f:
-			call("order_move", g, g.c + look * 28.0, look)
-	say(f.side, "%s: рукави пішли вперед" % f.name)
+			war.order_move(g, g.c + look * 28.0, look)
+	war.say(f.side, "%s: рукави пішли вперед" % f.name)
 
 
 func _dopp(f):
@@ -132,8 +128,8 @@ func _dopp(f):
 func _near_foot(f, far: float):
 	var best = null
 	var bd := far
-	for o in forms:
-		if o.side != f.side and o.active() and known(o) and not o.is_cav() and not o.is_guns():
+	for o in war.forms:
+		if o.side != f.side and o.active() and war.known(o) and not o.is_cav() and not o.is_guns():
 			var d: float = f.c.distance_to(o.c)
 			if d < bd:
 				bd = d
@@ -143,7 +139,7 @@ func _near_foot(f, far: float):
 
 func _send_forlorn(f) -> void:
 	var foe = _near_foot(f, 400.0)
-	var g = split_part(_dopp(f))
+	var g = war.parts.split_part(_dopp(f))
 	if foe == null or g == f:
 		return
 	f.forlorn = true
@@ -152,35 +148,35 @@ func _send_forlorn(f) -> void:
 	g.job = "hunt"
 	g.morale0 = f.morale0 * 1.05
 	g.morale = g.morale0
-	call("order_attack", g, foe, true)
+	war.order_attack(g, foe, true)
 	g.run = true
-	say(f.side, "%s: пропаща ватага пішла вперед!" % f.name)
+	war.say(f.side, "%s: пропаща ватага пішла вперед!" % f.name)
 
 
-func _react_all(dt: float) -> void:      # override
-	for f in forms:
-		if f.perks != null and f.active() and f.think_t - dt <= 0.0 and not deploying:
+func _react_all(dt: float) -> void:
+	for f in war.forms:
+		if f.perks != null and f.active() and f.think_t - dt <= 0.0 and not war.phase.deploying:
 			_drill(f)
-	super(dt)
+	war.auto._react_all(dt)
 
 
 func _drill(f) -> void:
 	for b in f.blocks:
 		# удар застав рукав посеред ротації: задні ще заряджають, передні йдуть назад
-		if b.contact and not b.was_hit and f.counter and t - b.rot_t < 4.0:
+		if b.contact and not b.was_hit and f.counter and war.t - b.rot_t < 4.0:
 			b.shake = minf(0.9, b.shake + 0.3)
 		b.was_hit = b.contact
-	if not (f.auto or ai_sides[f.side]):
+	if not (f.auto or war.ai_sides[f.side]):
 		return
 	if "countermarch" in f.perks and not f.counter_hand and f.parent == null and f.xp > 0:
 		# бувалі зупиняють ротацію й зустрічають піхоту залпом, рекрути захоплюються
-		var foe = _threat(f, false, (34.0 if not f.counter else 26.0) * ALERT[f.xp])
+		var foe = war.auto._threat(f, false, (34.0 if not f.counter else 26.0) * ALERT[f.xp])
 		set_counter(f, foe == null)
-	if ai_sides[f.side] and "forlorn" in f.perks and not f.forlorn and not f.engaged and _dopp(f) != null:
+	if war.ai_sides[f.side] and "forlorn" in f.perks and not f.forlorn and not f.engaged and _dopp(f) != null:
 		var foe2 = _near_foot(f, 95.0)
 		if foe2 != null and foe2.type != "part":
 			_send_forlorn(f)
 
 
-func _alert(f) -> float:      # override
+func _alert(f) -> float:
 	return 1.0 if f.perks == null else ALERT[clampi(f.xp, 0, 3)]
