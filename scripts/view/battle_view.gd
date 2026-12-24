@@ -577,6 +577,7 @@ func _ambience(delta: float) -> void:
 
 func _exit_tree() -> void:
 	get_viewport().scaling_3d_scale = 1.0
+	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	Snd.loop("drums", -80.0, 100.0)
 	for s in ["melee", "crowd", "hooves", "trot", "march", "field", "rain"]:
 		Snd.loop(s, -80.0, 100.0)

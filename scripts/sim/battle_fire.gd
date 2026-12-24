@@ -116,7 +116,7 @@ func can_hit(b, p: Vector2, e, rng: float) -> bool:
 	for q: Vector2 in [e.c + rt * x + e.face * y, e.c, e.c + rt * x - e.face * e.hd * 0.8, e.c + rt * x + e.face * e.hd * 0.8]:
 		var v := q - p
 		var l := v.length()
-		if l <= rng and l >= float(B["MIN_RANGE"]) and v.dot(b.face) >= l * FIRE_ARC and _clear_line(b, p, q):
+		if l <= rng and l >= float(B["MIN_RANGE"]) and v.dot(b.face) >= l * FIRE_ARC and _clear_line(b, p, q, e):
 			return true
 	return false
 
@@ -156,16 +156,27 @@ func _ready_men(b, tg, from: int, to: int) -> Dictionary:
 func _clear(b, e) -> bool:
 	var rt: Vector2 = Vector2(-e.face.y, e.face.x) * e.hw * 0.7
 	var own: Vector2 = Vector2(-b.face.y, b.face.x) * b.hw * 0.6
-	return _clear_line(b, b.c, e.c) or _clear_line(b, b.c + own, e.c + (rt if rt.dot(own) > 0.0 else -rt)) or _clear_line(b, b.c - own, e.c - (rt if rt.dot(own) > 0.0 else -rt))
+	return _clear_line(b, b.c, e.c, e) or _clear_line(b, b.c + own, e.c + (rt if rt.dot(own) > 0.0 else -rt), e) or _clear_line(b, b.c - own, e.c - (rt if rt.dot(own) > 0.0 else -rt), e)
 
 
-func _clear_line(b, a: Vector2, z: Vector2) -> bool:
+## Гравець сам указав стріляти в цього ворога (права кнопка стрільцями чи Alt+права): б'ють і в гущу, де рубаються свої.
+## Комп'ютер і ті, хто стріляє без наказу, своїх бережуть. Крізь спини тих, хто стоїть просто перед дулом, не стріляють ніколи.
+const MUZZLE := 14.0
+
+func bold(b, e) -> bool:
+	var f = b.f
+	return e != null and not ai_sides[f.side] and f.order == "attack" and not f.close_in and f.target == e.f
+
+
+func _clear_line(b, a: Vector2, z: Vector2, e = null) -> bool:
 	var wide := 1.06 if b.role in ["shot", "musket"] else 0.85
 	if not houses.is_empty() and house_between(a, z):
 		return false
 	var l := a.distance_to(z)
 	for x in _own_near(b):
 		if x.n > 0 and a.distance_to(x.c) < l + x.hw + x.hd and blocks_line(x, a, z, wide):
+			if bold(b, e) and a.distance_to(x.c) - Vector2(x.hw, x.hd).length() * 0.7 > MUZZLE:
+				continue
 			return false
 	return true
 
@@ -254,6 +265,7 @@ func _shoot(b, dt: float) -> void:
 		if cnt * 2 < b.n or d > _range(b) * 0.85:
 			b.fire_t = 0.4
 			return
+		b.drill_m = 2
 		for e in men:
 			_volley(b, e, men[e], _edge(b, e), float(B["SALVO_FEAR"]))
 		_spend(b)
@@ -263,18 +275,25 @@ func _shoot(b, dt: float) -> void:
 			say(f.side, "%s: сальва!" % f.name)
 		return
 	var rk: int = b.rank_count()
-	if not b.pistol and f.perks != null:
+	if not b.pistol and (f.perks != null or f.counter):
 		_drilled(b, tg, rk)
 		return
 	if not b.pistol:
-		# вогонь рядами з місця: черга ряду настає раз на перезарядку, а стріляють лише ті, хто дістає
+		# вогонь рядами з місця: хто вистрілив, стає на коліно й заряджає, а наступний б'є понад ним. Далі п'ятого ряду зі строю не стріляють
+		# (задні передають заряджені аркебузи вперед, тож темп вогню лишається за всіма рядами)
+		var all := rk
+		rk = mini(rk, KNEEL_RANKS)
+		b.drill_m = 1
+		if t - b.last_fire > 14.0:
+			b.drill_n = 0
 		var r: int = b.turn % rk
 		var men := _ready_men(b, tg, r * b.cols, (r + 1) * b.cols)
 		for e in men:
 			_volley(b, e, men[e], _edge(b, e), 1.0)
 			b.shot_any = true
+			b.drill_n = clampi(r + 1, b.drill_n, rk)
 		b.turn = (r + 1) % rk
-		b.fire_t = reload / rk
+		b.fire_t = reload / all
 		if b.turn == 0 and b.shot_any:
 			b.shot_any = false
 			_spend(b)
@@ -288,6 +307,7 @@ func _shoot(b, dt: float) -> void:
 		_spend(b)
 
 
+const KNEEL_RANKS := 5
 const VOLLEY_RANKS := 3        # без контрмаршу стріляють лише перші ряди, і всі разом
 const COUNTER_LOAD := 1.3      # на ходу заряджають довше
 
@@ -301,6 +321,7 @@ func _reload_foot(b) -> float:
 func _drilled(b, tg, rk: int) -> void:
 	var f = b.f
 	var rows := 1 if f.counter else mini(VOLLEY_RANKS, rk)
+	b.drill_m = 0 if f.counter else 2
 	var men := _ready_men(b, tg, 0, rows * b.cols)
 	if men.is_empty():
 		b.fire_t = 0.5
@@ -417,7 +438,7 @@ func _bullets(b, tg, who: Array, fear: float) -> void:
 		if not b.pistol:
 			# цілиться лише в того, до кого лінія чиста від своїх
 			var tries := 0
-			while tries < 5 and not ((tg.pos[m] - b.pos[i]).normalized().dot(b.face) > FIRE_ARC - 0.1 and _clear_line(b, b.pos[i], tg.pos[m])):
+			while tries < 5 and not ((tg.pos[m] - b.pos[i]).normalized().dot(b.face) > FIRE_ARC - 0.1 and _clear_line(b, b.pos[i], tg.pos[m], tg)):
 				m = _pick(tg, b.pos[i])
 				tries += 1
 			if tries == 5:

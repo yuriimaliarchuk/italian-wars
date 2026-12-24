@@ -368,22 +368,54 @@ func _farms(rng: RandomNumberGenerator) -> void:
 	_scatter_mm(roof, rs)
 
 
-## Якщо кадрів замало, малюємо сцену трохи дрібнішою й розтягуємо: інтерфейс лишається чітким.
+## Якщо кадрів замало, малюємо сцену трохи дрібнішою й розтягуємо: інтерфейс лишається чітким. Полегшало — вертаємо якість.
+## Спершу жертвуємо тінями, а роздільність нижче SCALE_MIN не опускаємо: далі картинка сиплеться на квадрати.
+const SCALE_MIN := 0.7
+
 var _slow := 0.0
+var _fast := 0.0
 var _warm := 0.0
+var _hold := 0.0            # підняли якість, а кадри знову впали: стільки секунд більше не пробуємо
+var _raised := -99.0
 
 func _adapt(delta: float) -> void:
 	_warm += delta
+	_hold = maxf(0.0, _hold - delta)
 	if _warm < 4.0 or DisplayServer.get_name() == "headless":
 		return
+	# згорнуте чи неактивне вікно система сама пригальмовує — це не привід псувати картинку
+	if not get_window().has_focus() or get_window().mode == Window.MODE_MINIMIZED or delta > 0.5:
+		_slow = 0.0
+		return
 	var vp := get_viewport()
-	_slow = _slow + delta if Engine.get_frames_per_second() < 42.0 else maxf(0.0, _slow - delta * 0.5)
+	var fps := Engine.get_frames_per_second()
+	_slow = _slow + delta if fps < 42.0 else maxf(0.0, _slow - delta * 0.5)
+	_fast = _fast + delta if fps > 54.0 else 0.0
+	var soft: bool = sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 	if _slow > 2.5:
 		_slow = 0.0
-		if vp.scaling_3d_scale > 0.55:
-			vp.scaling_3d_scale -= 0.15
-		elif sun.directional_shadow_mode != DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS:
+		_fast = 0.0
+		if _warm - _raised < 15.0:
+			_hold = 60.0
+		if not soft:
 			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+		elif vp.scaling_3d_scale > SCALE_MIN + 0.01:
+			_set_scale(vp.scaling_3d_scale - 0.1)
+	elif _fast > 6.0 and _hold <= 0.0 and (soft or vp.scaling_3d_scale < 0.99):
+		_fast = 0.0
+		_raised = _warm
+		if vp.scaling_3d_scale < 0.99:
+			_set_scale(vp.scaling_3d_scale + 0.1)
+		else:
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+
+
+## Дрібнішу картинку збільшує FSR: краї лишаються чіткими, а не мильними.
+func _set_scale(k: float) -> void:
+	var vp := get_viewport()
+	k = clampf(k, SCALE_MIN, 1.0)
+	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if k < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
+	vp.scaling_3d_scale = k
 
 
 func _frame_nature(cam: Camera3D, look: Vector2, dist: float, now: float) -> void:

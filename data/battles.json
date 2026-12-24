@@ -114,6 +114,7 @@
 		]
 	},
 	"cerignola": {
+		"year": 1503,
 		"tab": "italy",
 		"spirit": [36, 0],
 		"name": "Чериньйола, 1503",
@@ -155,6 +156,7 @@
 		"works1": 0
 	},
 	"ravenna": {
+		"year": 1512,
 		"spirit": [20, 0],
 		"tab": "italy",
 		"name": "Равенна, 1512",
@@ -188,6 +190,7 @@
 		"works1": 0
 	},
 	"marignano": {
+		"year": 1515,
 		"tab": "italy",
 		"spirit": [12, 10],
 		"name": "Мариньяно, 1515",
@@ -224,6 +227,7 @@
 		"works1": 0
 	},
 	"bicocca": {
+		"year": 1522,
 		"spirit": [14, 0],
 		"tab": "italy",
 		"name": "Бікокка, 1522",
@@ -257,6 +261,7 @@
 		"works1": 0
 	},
 	"pavia": {
+		"year": 1525,
 		"tab": "italy",
 		"spirit": [8, 0],
 		"name": "Павія, 1525",
@@ -310,6 +315,7 @@
 		]
 	},
 	"ceresole": {
+		"year": 1544,
 		"spirit": [0, 22],
 		"tab": "italy",
 		"name": "Черезоле, 1544",
@@ -340,6 +346,7 @@
 		"goal": {"x": 0, "y": 0, "r": 28, "name": "Улоговина", "owner": -1, "limit": 460}
 	},
 	"nieuwpoort": {
+		"year": 1600,
 		"tab": "thirty",
 		"spirit": [0, 48],
 		"name": "Ньївпорт, 1600",
@@ -377,6 +384,7 @@
 		"goal": {"x": 62, "y": 0, "r": 28, "name": "Висока дюна", "owner": -1, "limit": 440}
 	},
 	"whitemountain": {
+		"year": 1620,
 		"spirit": [0, 8],
 		"tab": "thirty",
 		"name": "Біла Гора, 1620",
@@ -410,6 +418,7 @@
 		"works1": 0
 	},
 	"breitenfeld": {
+		"year": 1631,
 		"tab": "thirty",
 		"spirit": [9, 0],
 		"name": "Терції проти бригад, 1631",
@@ -446,6 +455,7 @@
 		"weather": [[0, 0, 0.12], [120, 0, 0.05]]
 	},
 	"lutzen": {
+		"year": 1632,
 		"spirit": [8, 0],
 		"tab": "thirty",
 		"name": "Лютцен, 1632",
@@ -480,6 +490,7 @@
 		"works1": 0
 	},
 	"rocroi": {
+		"year": 1643,
 		"spirit": [0, 4],
 		"tab": "thirty",
 		"name": "Рокруа, 1643",

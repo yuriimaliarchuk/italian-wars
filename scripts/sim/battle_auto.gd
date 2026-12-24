@@ -20,7 +20,7 @@ func _auto(f) -> void:
 	if f.evading or f.engaged or not f.order in ["idle", "hold"]:
 		f.auto_turn = 0.0
 		return
-	if f.order == "idle" and _auto_help(f):
+	if f.order == "idle" and (_auto_near(f) or _auto_help(f)):
 		return
 	_auto_face(f)
 
@@ -28,6 +28,57 @@ func _auto(f) -> void:
 ## Є в battle.gd: там накази.
 func _auto_cav(_f) -> bool:
 	return false
+
+
+## Ворог геть поруч, а наказу нема: б'ють самі й вертаються на місце. Хто «тримає місце» (H), той стоїть.
+## Кіннота й полководець кидаються на гармати й стрільців, але не на піки в чоло; піхота — на те, до чого кілька кроків.
+const NEAR_HORSE := 26.0
+const NEAR_FOOT := 9.0
+
+func _auto_near(f) -> bool:
+	if f.engaged or f.is_guns() or f.evading or f.morale < f.morale0 * 0.45 or f.fatigue > 85.0 or f.gather_t > 0.0 or not f.again.is_empty():
+		return false
+	var cav: bool = f.is_cav()
+	if not cav and f.core_role() == "":
+		return false           # самі стрільці врукопаш не лізуть
+	var lim: float = NEAR_HORSE if cav else NEAR_FOOT
+	var best = null
+	var bs := INF
+	for o in forms:
+		if o.side == f.side or not o.active() or not known(o) or o.c.distance_to(f.c) > o.radius + f.radius + lim:
+			continue
+		if not cav and (o.is_cav() or f.blocks.any(func(b): return b.allround)):
+			continue           # піхота кінноту зустрічає стоячи, з їжака не вибігає
+		if cav and o.blocks.any(func(b): return b.role == "pike" and b.n > 20 and b.order > 0.45):
+			continue           # рукави під живими піками: туди лише за наказом
+		if f.is_gen and not o.is_guns() and (not lone(o) or o.men() > f.men() * 6):
+			continue           # полководець береже себе: гармати й самотні стрільці, а не ціла баталія
+		for e in o.blocks:
+			if e.n == 0:
+				continue
+			var u: Vector2 = (f.c - e.c).normalized()
+			var d: float = _gap(e, f.c) - f.blocks[0].hw * absf(u.cross(f.face)) - f.blocks[0].hd * absf(u.dot(f.face))
+			if d > lim or cav and (e.role == "halberd" or e.allround):
+				continue
+			var s: float = d - (30.0 if e.role in ["gun", "lightgun"] else (15.0 if e.is_shooter() else 0.0))
+			if s < bs:
+				bs = s
+				best = e
+	if best != null:
+		var home: Array = f.auto_home if not f.auto_home.is_empty() else [f.c, f.face]
+		call("order_attack", f, best.f, true, best)
+		f.auto_home = home
+		say(f.side, "%s: ворог поруч, б'ють (%s)" % [f.name, best.f.name])
+		return true
+	if cav and not f.auto_home.is_empty():
+		var h: Array = f.auto_home
+		call("order_move", f, h[0], h[1])
+		return true
+	return false
+
+
+func lone(f) -> bool:
+	return f.blocks.size() == 1 and f.blocks[0].role in ["shot", "musket"]
 
 
 ## Наскільки пильний загін (battle_doctrine.gd).

@@ -39,6 +39,8 @@ func _ready() -> void:
 	_doctrines()
 	_cavalry()
 	_weight()
+	_near_attack()
+	_own_fire()
 	var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0)
 	ok(dz["змін зброї"] > 0 and dz["з них скоріше 3 с"] <= 2 and dz["скоріше 2 с"] <= 6, "стрільці не смикаються між мечем і аркебузою: %s" % dz)
 	_staff_men()
@@ -1663,3 +1665,51 @@ func _weight() -> void:
 	var p1 = duel(St.merged({"perks": ["steady"]}), horse, 0.2).forms[0]
 	var p0 = duel(St.merged({"perks": ["ram"]}), horse, 0.2).forms[0]
 	ok(p1.bond() > p0.bond() + 0.1 and p1.disc < p0.disc, "швейцарська стійкість: згуртованість %.2f проти %.2f, дисципліна нижча" % [p1.bond(), p0.bond()])
+
+
+## Дружній вогонь: без наказу своїх бережуть, за наказом б'ють і в гущу — і влучають у своїх.
+## Ворог поруч без наказу: гармати рубають і вертаються; «тримати місце» — стоять; на піки в чоло не лізуть.
+func _near_attack() -> void:
+	var res := {}
+	for q in [["полководець", "general", "battery", 14, false], ["кіннота", "gendarmes", "arquebus", 18, false], ["тримає місце", "gendarmes", "battery", 14, true], ["піки", "gendarmes", "battaglia", 26, false], ["піхота", "battaglia", "arquebus", 14, false]]:
+		seed(5)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": q[1], "x": 0, "y": 0}, {"type": "battaglia", "x": -250, "y": 200}], "army1": [{"type": q[2], "x": 0, "y": 40}, {"type": "battaglia", "x": 280, "y": 280}]}
+		s.setup("_t")
+		var a = s.forms[0]
+		var o = s.forms[2]
+		o.fire = false
+		o.skirmish = false
+		o.auto = false
+		a.c = o.c + (a.c - o.c).normalized() * (a.blocks[0].hd + o.blocks[0].hd + q[3] * 0.6)
+		a.dest = a.c
+		for b in a.blocks: b.snap()
+		if q[4]: s.order_hold(a)
+		var hit := false
+		while s.t < 25.0:
+			s.tick()
+			s.events.clear()
+			hit = hit or a.order == "attack"
+		res[q[0]] = hit
+	ok(res["полководець"] and res["кіннота"] and res["піхота"] and not res["тримає місце"] and not res["піки"], "ворог поруч без наказу, хто вдарив: %s" % res)
+
+
+func _own_fire() -> void:
+	var res := {}
+	for how in ["сам", "наказ"]:
+		seed(7)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": "battaglia", "x": 0, "y": 0}, {"type": "arquebus", "x": 0, "y": 55}], "army1": [{"type": "battaglia", "x": 0, "y": 32}, {"type": "gendarmes", "x": 280, "y": 280}]}
+		s.setup("_t")
+		var shots = s.forms[1]
+		shots.skirmish = false
+		s.order_attack(s.forms[0], s.forms[2], true)
+		while s.t < 60.0:
+			s.tick()
+			s.events.clear()
+			if how == "наказ" and s.t > 8.0 and shots.order != "attack" and s.forms[2].active(): s.order_attack(shots, s.forms[2], false)
+			if s.forms[2].routed or s.forms[0].routed: break
+		res[how] = [shots.blocks[0].last_fire > 0.0, int(s.forms[0].losses.get("own", 0)), int(s.forms[2].losses.get("shot", 0))]
+	ok(not res["сам"][0] and res["наказ"][0] and res["наказ"][1] > 0 and res["наказ"][2] > 0, "вогонь у гущу лише за наказом, [стріляли, своїх, ворогів]: %s" % res)

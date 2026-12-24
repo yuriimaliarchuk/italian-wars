@@ -564,7 +564,20 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 		var push: Vector3 = d[4].normalized() * randf_range(0.5, 1.8)
 		if d[3] == 1:
 			push = d[4].normalized() * randf_range(3, 8) + Vector3(randf_range(-2, 2), randf_range(2, 6.5), randf_range(-2, 2))
+		if own:
+			_own_hit(b.f, d[2])
 		_kill(b, d[1], "own" if own else ("shot" if d[3] in [0, 3] else "cannon"), [1.0, 1.6, 1.5, float(B["SALVO_FEAR"])][d[3]], null if own else d[2], push)
+
+
+## Свої кулі косять своїх: кажемо про це гравцеві, бо збоку цього не видно.
+func _own_hit(f, by) -> void:
+	if t - f.own_t > 6.0:
+		f.own_n = 0
+		f.own_t = t
+	f.own_n += 1
+	if f.own_n == 4:
+		say(f.side, "%s: по нас стріляють свої (%s)!" % [f.name, by.name])
+		events.append({"k": "ping", "p": f.c, "side": f.side, "why": "waver"})
 
 
 func base_speed(f) -> float:

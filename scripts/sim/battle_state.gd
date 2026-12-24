@@ -58,6 +58,8 @@ static func load_data() -> void:
 	Doctrine.load_data()
 
 
+const COUNTERMARCH := 1594       # відтоді стрільці вміють контрмарш
+
 func setup(k: String) -> void:
 	if B.is_empty():
 		load_data()
@@ -78,6 +80,8 @@ func setup(k: String) -> void:
 				f.perks = Doctrine.chosen(k, s, i, a, int(spec.get("year", 9999)))
 				Doctrine.train_all(f)
 				f.counter = "countermarch" in f.perks
+			else:
+				f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and a["type"] != "reiters"
 			f.setup(forms.size(), s, a, FORMS[a["type"]] if f.perks == null else Doctrine.apply(FORMS[a["type"]], f.doctrine, f.perks))
 			f.disc = clampf(f.disc + f.disc_perk, 0.1, 1.0)
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви

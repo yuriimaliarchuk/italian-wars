@@ -118,7 +118,7 @@ func _gun_target(b, p: Vector2, was) -> Array:
 
 
 func _gun_line(b, p: Vector2, e) -> bool:
-	return _clear_line(b, p, e.c)
+	return _clear_line(b, p, e.c, e)
 
 
 func _one_gun(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:

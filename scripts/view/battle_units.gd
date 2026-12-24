@@ -363,6 +363,11 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		v["rk1"] = rk
 		v["rkt"] = minf(1.0, float(v.get("rkt", 1.0)) + get_process_delta_time() * 1.6)
 		um.set_shader_parameter("aim_rank", Vector3(float(v.get("rk0", rk)), rk, smoothstep(0.0, 1.0, float(v["rkt"]))))
+		if b.role in ["shot", "musket"]:
+			# три ряди разом: за мить до залпу перший стає на коліно, другий пригинається
+			var ready: bool = b.fire_t < 1.3 or sim.t - b.last_fire < 0.5
+			v["low"] = move_toward(float(v.get("low", 0.0)), 1.0 if ready else 0.0, get_process_delta_time() * 1.3)
+			um.set_shader_parameter("drill", Vector4(b.drill_m, float(b.turn), float(b.drill_n), v["low"]))
 		um.set_shader_parameter("aim", _ease(v, "aim", 1.0 if live and b.aim != Vector2.ZERO and (b.role in ["shot", "musket"] or b.pistol) else 0.0))
 		if b.role == "pike":
 			for m in [um, v["mats"][2]]:

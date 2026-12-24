@@ -98,7 +98,7 @@ void vertex() {
 		float w = exp(-(since - T) / 11.0) * smoothstep(0.0, 1.5, since - T);
 		limp -= 0.35 * w * (0.5 + 0.5 * sin(now * 1.9 + s * 60.0)); lay = lay * rz(0.10 * w * sin(now * 1.3 + s * 40.0));
 	}
-	Pose q = bone_pose(id, kind, cd, gt, up || horse ? now : 0.0, speed, 0.0, 0.0, limp, 0.0, 0.0, kn, clutch);
+	Pose q = bone_pose(id, kind, cd, gt, up || horse ? now : 0.0, speed, 0.0, 0.0, limp, 0.0, 0.0, kn, clutch, 0.0);
 	// записані смерті: чотири різні, після останнього кадру так і лишається
 	if (mocap && kind < 5 && !up && fly < 0.5) {
 		float pk = fract(s * 37.0); vec4 c = pk < 0.27 ? D1 : (pk < 0.52 ? D2 : (pk < 0.68 ? D3 : (pk < 0.80 ? D4 : D5)));

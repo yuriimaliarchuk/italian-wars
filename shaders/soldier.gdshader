@@ -12,6 +12,7 @@ uniform float now = 0.0;
 uniform float aim = 0.0;
 uniform float couch = 0.0;
 uniform float fear = 0.0;
+uniform vec4 drill = vec4(0.0);          // порядок вогню, чий ряд, скільки рядів уже стріляли, готовність залпу (block.drill_m)
 uniform vec3 aim_rank = vec3(0.0, 0.0, 1.0);          // котрий ряд цілився, котрий цілиться, наскільки вже помінялись
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
@@ -28,7 +29,16 @@ void vertex() {
 	cd = smooth_act(cd, alpha);
 	vec4 pc = cd; float mo = MODEL_MATRIX[1].y;
 	if (kind == 1) pc.z = 1.0 - mix(step(abs(cd.z - aim_rank.x), 0.5), step(abs(cd.z - aim_rank.y), 0.5), aim_rank.z);      // 0 — цілиться, 1 — заряджає
-	Pose q = any_pose(id, kind, pc, gt, now, speed, aim, couch, fear, mo);
+	float low = 0.0;      // наскільки на коліні, щоб задні били понад головою
+	if (kind == 1 && drill.x > 0.5) {
+		float rank = floor(cd.z + 0.5), since = now - shot_t - fract(cd.w * 17.0) * 0.5;
+		if (drill.x < 1.5) {
+			if (rank < drill.z - 0.5) low = abs(rank - drill.y) < 0.5 ? 1.0 - smoothstep(0.3, 1.5, since) : 1.0;
+			if (abs(rank - mod(drill.y + drill.z - 1.0, max(1.0, drill.z))) < 0.5 && drill.z > 1.5) low = smoothstep(1.1, 2.1, since);
+		} else { pc.z = rank < 2.5 ? 1.0 - drill.w : 1.0; low = rank < 0.5 ? drill.w : (rank < 1.5 ? 0.34 * drill.w : 0.0); }
+		low *= aim * (1.0 - clamp(speed, 0.0, 1.0)) * step(cd.y, 2.9);
+	}
+	Pose q = any_pose(id, kind, pc, gt, now, speed, aim, couch, fear, mo, low);
 	q = lively(id, kind, q, pc, gt, now, speed, fear);
 	if (!recorded(kind)) q = mul(body(kind, cd, now, speed, fear, mo), q);
 	vec3 vx = VERTEX;
