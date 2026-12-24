@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_mood.gd"
+extends "res://scripts/sim/battle_afoot.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -35,6 +35,8 @@ func tick() -> void:
 	_friends_apart()
 	_fight(TICK)
 	_mood(TICK)
+	_steady_step(TICK)
+	_afoot_step(TICK)
 	for f in forms:
 		if f.active():
 			for b in f.blocks:
@@ -146,7 +148,7 @@ func _move(f, dt: float) -> void:
 	if l > maxf(stop, 40.0) and f.order in ["move", "attack"] and not charge and not f.engaged and not f.evading:
 		# обхід перешкод: ідемо до найближчого повороту, а спиняємось і гальмуємо лише біля цілі
 		d = route_step(f, goal) - f.c
-	var walking: bool = charge or (f.order in ["move", "attack"] and l > stop)
+	var walking: bool = charge or (f.order in ["move", "attack"] and l > stop and not f.balk)
 	var spd := 0.0
 	if walking:
 		var dir := d.normalized()
@@ -165,6 +167,8 @@ func _move(f, dt: float) -> void:
 					b.shake = minf(0.7, b.shake + float(B["BREAK_SHAKE"]) / f.drill(1.2) * dt)
 		if f.is_cav() and f.order == "attack" and f.close_in and not f.run and not f.engaged:
 			spd *= 0.8           # підходять риссю, бережуть коней для галопу
+		if f.gather_t > 0.0 and not f.engaged and not f.evading:
+			spd *= 0.12 if f.order == "attack" else 0.4        # спершу зібратись
 		if f.run and f.fatigue < 85.0 and not f.breaking:
 			spd *= float(B["GALLOP_RUN"] if f.gallop else B["RUN"])
 			f.fatigue = minf(100.0, f.fatigue + dt * 1.6 * f.tire_k)
@@ -219,7 +223,7 @@ func _move(f, dt: float) -> void:
 	else:
 		f.pace = 0.0
 		f.moved = maxf(0.0, f.moved - dt * 2.0)
-		if f.order == "move" and not _hauls(f):
+		if f.order == "move" and not _hauls(f) and not f.balk:
 			f.order = "idle"
 			if not f.path.is_empty():
 				var nx: Array = f.path.pop_front()
@@ -276,7 +280,8 @@ func _move(f, dt: float) -> void:
 		b.in_ditch = over_ditch(b.c, b.hd * 0.5) if not ditch.is_empty() else false
 		var rg2 := 0.25
 		if f.is_cav():
-			rg2 = 5.0 * clampf(f.moved / 2.5, 0.0, 1.0) if f.run else 1.2
+			# зімкнена лава тримається коліно до коліна; що гірша дисципліна, то дужче рветься
+			rg2 = lerpf(4.6, 1.4, clampf(f.disc + f.staff_disc, 0.0, 1.0)) * clampf(f.moved / 2.5, 0.0, 1.0) if f.run else 1.0
 		elif f.run and f.moved > 0.3:
 			rg2 = 1.3
 		# у сутичці рівних рядів не буває: лава розсипається, мечники й стрільці стоять врозбрід
@@ -336,6 +341,9 @@ func _gallop(f) -> void:
 	for b in f.target.blocks:
 		if b.n > 0:
 			near = minf(near, _gap(b, f.c))
+	# розсипані спершу змикаються риссю, а тоді вже в галоп
+	if near > 60.0 and formed(f) < 0.55:
+		return
 	if near < float(B["GALLOP"]) + f.staff_gallop and f.fatigue < 85.0 and f.face.dot((f.target.c - f.c).normalized()) > 0.7:
 		f.gallop = true
 		f.run = true
@@ -543,6 +551,7 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	if not f.active():
 		return
 	f.order = "move"
+	f.balk = false
 	f.merge_to = null
 	f.evading = false
 	f.auto_home = []

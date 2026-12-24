@@ -108,6 +108,10 @@ func _try_rally(f) -> void:
 	f.ai_state = ""
 	f.job = "home" if f.type == "part" else ""
 	f.set_mode("battle")
+	f.gather_t = 16.0
+	f.regroup_t = 0.0
+	if f.blocks.size() == 1:
+		call("_home_here", f)
 	for b in f.blocks:
 		b.face = f.face
 		b.lock_t = 0.0

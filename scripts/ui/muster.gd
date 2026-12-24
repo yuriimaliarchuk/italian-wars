@@ -62,6 +62,8 @@ func _row(i: int, a: Dictionary) -> void:
 		var b := Perk.new()
 		b.setup(p, d["perks"][p]["name"], "")
 		b.describe(d["perks"][p])
+		b.custom_minimum_size.x = minf(b.custom_minimum_size.x, 1290.0 / d["perks"].size() - 8.0)
+		b.custom_minimum_size.y = 176 if d["perks"].size() < 6 else 196
 		if not Doctrine.known(doc, p, _year):
 			b.locked = "ще не придумали: з %d" % int(d["perks"][p]["from"])
 		b.pressed.connect(func(): _toggle(i, a, p); _mark(h, head, i, a))

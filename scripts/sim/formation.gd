@@ -126,10 +126,16 @@ var staff_gallop := 0.0
 var sang := false              # псалом уже співали
 var speed_k := 1.0              # крок і втома від перків
 var tire_k := 1.0
+var disc_perk := 0.0            # дисципліна від перків
 var own_work := false           # укриття від перка: не з запасу сторони
 var lost := false               # це вона: у стрій не вертається
 var flee := Vector2.ZERO        # куди тікають (battle_mood)
 var dread: Array = []           # страх, що ще не дійшов: [коли, скільки]
+var gather_t := 0.0             # збираються після бою (battle_steady)
+var regroup_t := 0.0
+var fought := false
+var balk := false               # духу на атаку нема: стоять
+var formed_k := 1.0             # наскільки зімкненим був останній чардж
 var joy := 0.0                  # ворог побіг: ще стільки секунд радіють
 var losses := {}                # причина → скільки впало
 var kills := 0
@@ -464,6 +470,16 @@ func has_shot() -> bool:
 	return false
 
 
+## Згуртованість: чи лишаються разом. Середня по частинах, зважена людьми.
+func bond() -> float:
+	var s := 0.0
+	var m := 0
+	for b in blocks:
+		s += b.coh * b.n
+		m += b.n
+	return s / maxf(1.0, m)
+
+
 ## Лад формації: середній по частинах, зважений людьми.
 func cohesion() -> float:
 	var s := 0.0
@@ -497,6 +513,10 @@ func state_label() -> String:
 		return "тікають!"
 	if shaky:
 		return "хитаються!"
+	if blocks.any(func(b): return b.scat > 0.0):
+		return "розсипались!"
+	if balk:
+		return "не йдуть!"
 	if breaking:
 		return "відриваються"
 	if order == "give":
@@ -509,6 +529,8 @@ func state_label() -> String:
 		return "відходять"
 	if is_guns() and gun_note != "" and pack < 1.0:
 		return gun_note
+	if gather_t > 0.0:
+		return "збираються"
 	match order:
 		"move": return "марш"
 		"attack": return "атака" if close_in else "наступ"

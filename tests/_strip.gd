@@ -11,9 +11,10 @@ func _ready():
 		v.sim.ai_sides = [false, false]
 		var cf = v.sim.forms.filter(func(f): return f.type == "gendarmes" and f.side == 0)[0]
 		var tf = v.sim.forms.filter(func(f): return f.type == "arquebus")[0] if v.sim.forms.any(func(f): return f.type == "arquebus") else v.sim.forms[0]
+		if a["charge"] == "gap": cf.c = tf.c + Vector2(0, 75)      # --charge=gap: зняти сам розсип, до удару
 		tf.side = 1; tf.fire = false; tf.skirmish = false; tf.stance = "hold"; tf.order = "hold"
 		cf.c = tf.c + Vector2(0, 75); cf.face = Vector2(0, -1); cf.blocks[0].snap(); tf.face = Vector2(0, 1); tf.blocks[0].snap(); v.sim.order_attack(cf, tf, true)
-		while not cf.engaged: v.sim.tick(); v.clock += 0.1; v._consume()
+		while not cf.engaged and not (a["charge"] == "gap" and tf.blocks.any(func(b): return b.scat > 0.0)): v.sim.tick(); v.clock += 0.1; v._consume()
 	m.get_node("%Hud").hide()
 	while v.sim.t < float(a.get("t", "45")): v.sim.tick(); v.clock += 0.1; v._consume(); v._frame_scars(0.1, true)
 	if a.has("rout"):      # --rout=сторона: перший загін цієї сторони, що б'ється, тікає просто зараз

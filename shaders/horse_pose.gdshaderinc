@@ -11,7 +11,8 @@ vec4 horse_tilt(vec4 cd, vec4 gt, float now, float speed) {
 	float p = 0.085 * cos(6.2832 * (c - 0.50 - ground * 0.5)) * gal, k = floor(cd.y + 0.004), f = cd.y - k, a = 0.0;
 	if (k == 8.0) { a = smoothstep(0.0, 0.34, f) * (1.0 - smoothstep(0.58, 0.95, f)); a *= 1.0 + 0.08 * sin(f * 22.0); }
 	if (k == 6.0) p -= 0.10 * pulse(sqrt(f));
-	return vec4(p * mv - 0.86 * a, up * mv - 0.13 * a, 0.10 * a, a);
+	float kick = k == 16.0 ? pulse(f) : 0.0;      // хвицає: перед униз, зад угору
+	return vec4(p * mv + 0.34 * kick - 0.86 * a, up * mv + 0.05 * kick - 0.13 * a, 0.10 * a, a);
 }
 Pose horse_trunk(vec4 t) { return about(rx(t.x), vec3(0.0, 1.20, mix(0.0, -0.50, clamp(t.w * 4.0, 0.0, 1.0))), vec3(0.0, t.y, t.z)); }
 
@@ -72,6 +73,7 @@ Pose horse_pose(int id, vec4 cd, vec4 gt, float now, float speed, float fear, fl
 		if (fr) { float q = now * 9.0 + sd * 1.2 + s * 30.0; F = mix(F, tr.r * vec3(X * 1.1, 0.62 + 0.14 * sin(q), 0.92 + 0.16 * cos(q)) + tr.o, clamp(t.w * 2.5, 0.0, 1.0)); pa = mix(pa, 1.1 - t.w * 0.86, t.w); }
 		else F += vec3(0.05 * sd, 0.0, 0.16) * t.w;
 	}
+	if (!fr && floor(cd.y + 0.004) == 16.0) { float q = pulse(fract(cd.y + 0.004)); F = mix(F, tr.r * vec3(X, 0.92, -1.55) + tr.o, q * q); pa = mix(pa, 1.2, q); }
 	if (limp > 0.0) {
 		float k = fract(s * 29.0 + float(leg) * 0.37), kick = exp(-max(0.0, gt.w) * 0.25) * sin(now * (5.0 + k * 3.0) + k * 20.0) * gt.y;
 		F = mix(F, mix(F0 + vec3(0.0, 0.12 + 0.18 * k, (k - 0.5) * 0.55 + (fr ? 0.12 : -0.10) + 0.22 * kick), vec3(X * 1.2, fr ? 0.72 : 0.62, fr ? 0.36 : -0.42), fold), limp); pa = mix(pa, 0.35 + 0.6 * k + fold * 0.8, limp);

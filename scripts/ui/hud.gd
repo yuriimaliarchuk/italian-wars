@@ -282,7 +282,7 @@ func _process(_d: float) -> void:
 		if view.parts.is_empty() and _abil_state(f) != _abil_key:
 			_abilities(f)
 		var am: int = f.ammo_left() if view.parts.is_empty() else (view.parts[0].ammo if view.parts[0].is_shooter() else -1)
-		%Stats.text = "дух %d · дисципліна %d · стрій %d%% · втома %d%s · рядів %s" % [maxf(0, f.morale), roundi(f.disc * 100.0), f.cohesion() * 100.0, f.fatigue, "" if am < 0 else " · набоїв %d" % am, str(f.ranks()) if not f.rigid() else "—"]
+		%Stats.text = "дух %d · згуртованість %d · лад %d%% · втома %d%s · рядів %s" % [maxf(0, f.morale), roundi(f.bond() * 100.0), f.cohesion() * 100.0, f.fatigue, "" if am < 0 else " · набоїв %d" % am, str(f.ranks()) if not f.rigid() else "—"]
 
 
 const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні", "own": "від своїх куль", "fled": "розбіглось", "taken": "у полоні", "stakes": "на кілках"}

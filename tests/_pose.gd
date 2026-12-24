@@ -114,6 +114,11 @@ func _ready():
 		mk(5, "gendarme", A, "soldier", Color("#a8262c"), 14.0); mk(6, "reiter", B, "soldier", Color("#33489a"), 14.0)
 		cam.position = Vector3(0, 8, 25); cam.look_at(Vector3(0, 0.4, 0.8)); cam.fov = 36
 		if only >= 0: var z := (only - 2) * 3.6; cam.position = Vector3(0, 1.8, z + 19.0); cam.look_at(Vector3(0, 1.2, z)); cam.fov = 22
+	elif what == "kick":
+		# хвицає; внизу — вершник без коня б'ється пішки
+		for i in 8: A.append_array(gait((i - 3.5) * 3.1, -2.0, 0.25, 16.02 + i * 0.12, 0.0, 0.0)); B.append_array(man((i - 3.5) * 3.1, 2.0, 0.4, 3.02 + i * 0.12, i % 4, 0.1 + i * 0.1))
+		mk(6, "reiter", A, "soldier", Color("#33489a"), 14.0); mk(2, "afoot@gendarme", B)
+		cam.position = Vector3(0, 3.5, 21); cam.look_at(Vector3(0, 0.8, 0)); cam.fov = 30
 	elif what == "nag":
 		for i in 3: A.append_array(gait((i - 1) * 3.0, 0, [0.0, 0.9, 2.2][i], 0.0, 0.0, 0.0)); A[i * 16 + 15] = [0.5, 0.06, 0.18][i]
 		var k := "gendarme" if "--bard" in OS.get_cmdline_user_args() else "reiter"

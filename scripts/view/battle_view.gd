@@ -334,8 +334,18 @@ func _consume() -> void:
 				for i in 34:
 					var q: Vector2 = e["p"] + e["side"] * randf_range(-e["w"], e["w"]) + e["dir"] * randf_range(-2.0, 5.0)
 					puff(to3(q, randf_range(0.2, 1.2)), randf_range(2.0, 4.6), randf_range(1.2, 2.6), 2, randf() * 0.5)
-				shake = maxf(shake, 1.1 * clampf(1.0 - cam.position.distance_to(to3(e["p"])) / 160.0, 0.0, 1.0))
+				shake = maxf(shake, 1.35 * float(e.get("k2", 1.0)) * clampf(1.0 - cam.position.distance_to(to3(e["p"])) / 160.0, 0.0, 1.0))
 				Snd.play("clash", _gain(e["p"]) + 7.0, 0.8)
+			"scatter":
+				Snd.play("panic", _gain(e["p"]) - 4.0)
+				alert.emit(e["p"], e["side"], "waver")
+			"breach":
+				_yell(e["p"], 4.0)
+				Snd.play("clash", _gain(e["p"]) + 4.0, 0.85)
+				for i in 10:
+					puff(to3(e["p"] + Vector2(randf_range(-4, 4), randf_range(-4, 4)), 0.4), 3.0, 2.0, 2)
+				shake = maxf(shake, 0.6 * clampf(1.0 - cam.position.distance_to(to3(e["p"])) / 90.0, 0.0, 1.0))
+				alert.emit(e["p"], e["side"], "clash")
 			"charge":
 				Snd.play("neigh", _gain(e["p"]) + 2.0)
 				_yell(e["p"], 3.0)
@@ -385,6 +395,8 @@ func _consume() -> void:
 	for f in sim.forms:
 		if f.is_cav() and f.active() and f.moved > 0.5 and (f.gallop or randf() < 0.35):
 			var b = f.blocks[0]
+			if f.gallop:         # земля двигтить, коли лава скаче повз камеру
+				shake = maxf(shake, 0.55 * clampf(b.n / 60.0, 0.3, 1.0) * clampf(1.0 - cam.position.distance_to(to3(f.c)) / 70.0, 0.0, 1.0))
 			for i in (4 if f.gallop else 1):
 				puff(to3(b.pos[randi() % int(b.n)], 0.3), 3.2, 2.6, 2)
 

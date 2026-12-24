@@ -79,6 +79,7 @@ func setup(k: String) -> void:
 				Doctrine.train_all(f)
 				f.counter = "countermarch" in f.perks
 			f.setup(forms.size(), s, a, FORMS[a["type"]] if f.perks == null else Doctrine.apply(FORMS[a["type"]], f.doctrine, f.perks))
+			f.disc = clampf(f.disc + f.disc_perk, 0.1, 1.0)
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
 			f.morale = f.morale0
 			for b in f.blocks:
@@ -108,6 +109,8 @@ func setup(k: String) -> void:
 	_ground_cache()
 	number_men()
 	muster_staff()
+	call("muster_coh")
+	call("muster_afoot")
 	_plant()
 	_build_houses()
 	if use_native and ClassDB.class_exists("BattleNative"):

@@ -38,6 +38,7 @@ func _ready() -> void:
 	_routes()
 	_doctrines()
 	_cavalry()
+	_weight()
 	_staff_men()
 	await _view()
 	await _muster()
@@ -428,7 +429,7 @@ func _scenes() -> void:
 				if e["who"][3] == 4: fin += 1
 		s.events.clear()
 	ok(knee > 0 and fin > 0 and ways.size() >= 4, "поранених добивають на коліні (%d), смерті різні %s" % [fin, ways])
-	var c = duel({"type": "arquebus", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 80}, 0.5, func(q): q.forms[0].skirmish = false; q.forms[0].fire = false; q.order_attack(q.forms[2], q.forms[0], true))
+	var c = duel({"type": "arquebus", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 80}, 0.5, func(q): q.forms[0].skirmish = false; q.forms[0].fire = false; q.forms[0].blocks[0].coh0 = 1.0; q.forms[0].blocks[0].coh = 1.0; q.order_attack(q.forms[2], q.forms[0], true))
 	var most := [0, 0, 0]
 	for i in 260:
 		c.tick()
@@ -461,12 +462,12 @@ func _scenes() -> void:
 	ok(v.house_between(v.houses[1]["p"] + Vector2(0, 12), v.houses[1]["p"] - Vector2(0, 12)), "хата затуляє постріл")
 	# задум: резерв, крило, фланг
 	var seen := {}
-	for q in ["marignano", "breitenfeld"]:
+	for q in ["marignano", "breitenfeld", "cerignola", "rocroi"]:
 		var w = Battle.new()
 		seed(3)
 		w.ai_sides = [true, true]
 		w.setup(q)
-		while not w.done and w.t < 260.0:
+		while not w.done and w.t < 260.0 and not (seen.has("reserve") and seen.has("wing") and (seen.has("flank") or seen.has("relief"))):
 			w.tick()
 			w.events.clear()
 			for f in w.forms: seen[f.duty] = true
@@ -1590,3 +1591,73 @@ func _mood_men() -> void:
 		far = maxf(far, b.dev)
 	ok(cheer.size() > w.men() * 0.3, "переможці радіють (%d із %d)" % [cheer.size(), w.men()])
 	ok(hunt.size() > 5 and hunt.size() < w.men() * 0.25 and far < 1.5, "запальні погнались (%d) і вернулись у стрій" % hunt.size())
+
+
+## Вага, згуртованість, збір після бою, прорив, вершник без коня.
+func _weight() -> void:
+	var horse := {"type": "gendarmes", "x": 0, "y": 90}
+	# аркебузири в полі розсипаються ще до удару; камарада й свої піки поруч — ні
+	var open = duel({"type": "arquebus", "x": 0, "y": 0}, horse, 0.5, func(q): q.forms[0].skirmish = false; q.forms[0].fire = false; q.forms[0].stance = "hold"; q.order_attack(q.forms[2], q.forms[0], true))
+	var before := false
+	for i in 400:
+		open.tick()
+		if open.forms[0].blocks[0].scat_n > 0 and not open.forms[0].engaged and open.forms[0].men() > open.forms[0].n0 * 0.9: before = true
+	ok(before, "аркебузири в полі розсипаються перед кіннотою ще до удару")
+	var firm = duel({"type": "arquebus", "x": 0, "y": 0}, horse, 0.5, func(q): q.forms[0].skirmish = false; q.forms[0].fire = false; q.forms[0].blocks[0].coh0 = 0.95; q.forms[0].blocks[0].coh = 0.95; q.order_attack(q.forms[2], q.forms[0], true))
+	var early := false
+	for i in 400:
+		firm.tick()
+		if firm.forms[0].blocks[0].scat_n > 0 and not firm.forms[0].engaged: early = true
+	ok(not early, "згуртовані стрільці стоять до самого удару")
+	# дух упав: в атаку не йдуть, але стоять
+	var s = duel({"type": "battaglia", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 75}, 0.5, func(q): q.forms[2].stance = "hold"; q.forms[2].order = "hold"; q.order_attack(q.forms[0], q.forms[2], true))
+	var f = s.forms[0]
+	f.morale = f.morale0 * 0.2
+	var at: Vector2 = f.c
+	for i in 60: s.tick()
+	ok(f.balk and f.active() and f.c.distance_to(at) < 6.0, "загін без духу в атаку не йде, але стоїть (%.1f м)" % f.c.distance_to(at))
+	s.order_move(f, f.c + (f.c - s.forms[2].c).normalized() * 40.0)
+	for i in 180: s.tick()
+	ok(not f.balk and f.c.distance_to(at) > 3.0, "відійти такий загін може")
+	# зімкнений чардж дужчий за розсипаний
+	var c = duel({"type": "tercio", "x": 0, "y": -120}, horse, 0.5)
+	var g = c.forms[2]
+	var tight: float = c.formed(g)
+	for i in g.blocks[0].n: g.blocks[0].pos[i] += Vector2(randf_range(-12, 12), randf_range(-12, 12))
+	ok(tight > 0.8 and c.formed(g) < tight - 0.2, "зімкнений чардж дужчий за розсипаний (%.2f проти %.2f)" % [tight, c.formed(g)])
+	# вершник без коня встає, б'ється й вертається в сідло
+	var h = duel({"type": "colunela", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 60}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], true))
+	var up := 0
+	var hits := 0
+	for i in 700:
+		h.tick()
+		for e in h.events:
+			if e["k"] == "dead" and e["who"][3] == 8: up += 1
+		h.events.clear()
+		var a = h.forms[2].get_meta("afoot")
+		for k in a.n:
+			if a.pk[k] == 3: hits += 1
+	ok(up > 3 and hits > 0, "вершники без коней устають (%d) і рубаються пішки" % up)
+	var cav = h.forms[2]
+	h._drop_afoot(cav.get_meta("afoot"), 0) if cav.get_meta("afoot").n > 0 else null
+	var n0: int = cav.men()
+	if n0 < cav.n0 and n0 > 3:
+		h._unhorse(cav.blocks[0], 0, "blade", Vector3.ZERO)
+		var a2 = cav.get_meta("afoot")
+		if a2.n > 0:
+			h._remount(cav, a2, a2.n - 1)
+			ok(cav.men() == n0 + 1, "спіймав коня — знову в строю")
+			for i in 40: h.tick()
+	# після бою загін збирається там, де люди
+	var r = duel({"type": "battaglia", "x": 0, "y": 0}, {"type": "arquebus", "x": 0, "y": 250}, 0.5)
+	var b = r.forms[0].blocks[0]
+	for i in b.n: b.pos[i] += Vector2(randf_range(-14, 14), randf_range(-14, 14))
+	r.forms[0].fought = true
+	var a0: float = r._away(b)
+	for i in 240: r.tick()
+	ok(a0 > 6.0 and r._away(b) < 1.5, "розсипаний загін збирається за 12 с (%.1f → %.1f м)" % [a0, r._away(b)])
+	# перки на згуртованість
+	var St := {"type": "battaglia", "doctrine": "battaglia", "x": 0, "y": 0}
+	var p1 = duel(St.merged({"perks": ["steady"]}), horse, 0.2).forms[0]
+	var p0 = duel(St.merged({"perks": ["ram"]}), horse, 0.2).forms[0]
+	ok(p1.bond() > p0.bond() + 0.1 and p1.disc < p0.disc, "швейцарська стійкість: згуртованість %.2f проти %.2f, дисципліна нижча" % [p1.bond(), p0.bond()])

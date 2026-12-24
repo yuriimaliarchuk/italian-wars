@@ -62,6 +62,11 @@ func _icon(c: Vector2, ink: Color, a: float) -> void:
 			draw_rect(Rect2(c + Vector2(-7, -7), Vector2(11 if id == "halberds" else 14, 15)), ink)
 			for x in ([11.0] if id == "halberds" else [-13.0, 13.0]):
 				draw_line(c + Vector2(x, 8), c + Vector2(x, -10), red, 3.0, true)
+		"steady", "camarada":    # плече до плеча
+			for x in [-9.0, 0.0, 9.0]:
+				draw_circle(c + Vector2(x, -6), 3.6, ink)
+				draw_rect(Rect2(c + Vector2(x - 3.6, -1), Vector2(7.2, 12)), ink)
+			draw_line(c + Vector2(-13, 3), c + Vector2(13, 3), red, 3.0, true)
 		"march":                 # подвійний крок
 			for y in [6.0, -4.0]:
 				draw_polyline(PackedVector2Array([c + Vector2(-9, y + 6), c + Vector2(0, y - 3), c + Vector2(9, y + 6)]), red if y < 0.0 else ink, 3.5, true)

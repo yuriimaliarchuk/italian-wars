@@ -16,7 +16,7 @@ void vertex() {
 	bool horse = id >= 20;
 	float fly = cav ? 0.0 : step(1.0, b.x), since = max(0.0, now - a.x);
 	// скільки триває: ноги підламались — мить, рана в живіт — довше
-	float len = cav ? (way == 7 ? 1.5 : (way == 6 ? 1.0 : 1.35)) : (way == 1 ? 1.8 : (way == 2 ? 1.2 : (way == 3 ? 2.1 : 1.05)));
+	float len = cav ? (way == 7 ? 1.5 : (way == 6 || way == 8 ? 1.0 : 1.35)) : (way == 1 ? 1.8 : (way == 2 ? 1.2 : (way == 3 ? 2.1 : 1.05)));
 	float T = fly > 0.5 ? max(0.5, 2.0 * b.x / 9.8) : len, t = min(since, T), u = t / T, slide = min(T, 1.05);
 	vec3 p = MODEL_MATRIX[3].xyz - vec3(a.y, 0.0, a.z) * max(0.0, slide - t);
 	p.y += fly * max(0.0, b.x * t - 4.9 * t * t);
@@ -27,7 +27,7 @@ void vertex() {
 	if (up) { kn = smoothstep(0.0, 0.8, u); limp = 0.0; lay = rx(0.20 * kn); }
 	else if (cav) {
 		float e = u * u * (3.0 - 2.0 * u);
-		if (way == 6 && horse) {
+		if ((way == 6 || way == 8) && horse) {
 			// кінь без вершника: крутнувся й помчав від бою
 			limp = 0.0; const float V = 8.5; float tr = max(0.0, since - 0.25), go = tr < 1.0 ? tr * tr * 0.5 : tr - 0.5, turn = 2.2 + s;
 			float ph = min(go * 1.1, turn), R = V / 1.1, rest = max(0.0, go * V - turn * R);
@@ -109,7 +109,7 @@ void vertex() {
 	if (fear != 0.0) q = mul(about(rz(fear), vec3(0.0, 1.26, 0.52), vec3(0.0)), q);
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
 	w = lay * w + mv; n = lay * n;
-	if (!wears(va, s, row) || ((cav || up) && !horse && (id == 10 || (up && id == 11)))) w = vec3(0.0, -8.0, 0.0);
+	if (!wears(va, s, row) || (cav && way == 8 && !horse) || ((cav || up) && !horse && (id == 10 || (up && id == 11)))) w = vec3(0.0, -8.0, 0.0);
 	vec3 f = vec3(cos(yaw), 0.0, sin(yaw)), r = vec3(-f.z, 0.0, f.x);
 	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = s; v_tint = INSTANCE_CUSTOM.rgb;
 	VERTEX = (VIEW_MATRIX * vec4(p - vec3(0.0, 0.08, 0.0) + r * w.x + vec3(0.0, w.y, 0.0) + f * w.z, 1.0)).xyz;

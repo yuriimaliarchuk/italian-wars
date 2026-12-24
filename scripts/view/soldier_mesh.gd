@@ -154,7 +154,7 @@ static func make(kind: String, lod: int) -> ArrayMesh:
 			kind = kind.get_slice("@", 0)
 		m.who = kind if base != kind else ""
 		m.based_reiter = base == "reiter"
-		if base in ["gendarme", "reiter"]:
+		if base in ["gendarme", "reiter"] and kind != "afoot":
 			m._horse(base == "gendarme")
 		m._man(base)
 		if m.who != "":
@@ -261,6 +261,13 @@ func _man(kind: String) -> void:
 
 ## Капітан: шарф через плече, капелюх із великим пером, клинок. Музика: барабан, флейта, ріг, сурма з прапорцем.
 func _staff_dress(kind: String) -> void:
+	if kind == "afoot":          # вершник без коня: самі лати й меч
+		brush(WEAPON, DARK)
+		tube(Vector3(0, -0.09, 0), Vector3(0, 0.05, 0), 0.015, 0.015, 5)
+		brush(WEAPON, STEEL.lightened(0.15), 0.0, 0.95, 0.25)
+		tube(Vector3(0, 0.055, -0.10), Vector3(0, 0.055, 0.10), 0.010, 0.010, 4)
+		lathe(Vector3(0, 0.05, 0), Vector3(0, 0.98, 0), [[0, 0.024], [0.85, 0.017], [1, 0.0]], 4, 0.3, 1.0)
+		return
 	var gold := Color("#d9a93a")
 	if not kind in ["captain_horse", "trumpeter", "cornet"]:
 		brush(HEAD, Color("#2c211a"), 0.0, 0.0, 0.95)

@@ -118,13 +118,16 @@ func _clash(att, vict) -> void:
 				say(att.side, "%s: напоролись на піки!" % att.name)
 				events.append({"k": "rear", "p": x.c})
 				return
-			att.charge_t = float(B["CHARGE_TIME"])
+			var fm: float = call("formed", att)
+			att.formed_k = fm
+			x.j_mass = (1.15 if not x.pistol else 0.92) * lerpf(0.55, 1.0, fm)
+			att.charge_t = float(B["CHARGE_TIME"]) * lerpf(0.45, 1.0, fm)
 			att.clash_t = t
-			events.append({"k": "impact", "p": x.c.lerp(y.c, 0.5), "side": x.face.orthogonal(), "w": minf(x.hw, y.hw + y.hd), "dir": att.face})
-			_shock(x, y, (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1))
-			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * float(att.md()["push"]))
-			vict.morale -= 9.0
-			say(att.side, "%s: удар з розгону по %s" % [att.name, _part_name(y)])
+			events.append({"k": "impact", "p": x.c.lerp(y.c, 0.5), "side": x.face.orthogonal(), "w": minf(x.hw, y.hw + y.hd), "dir": att.face, "k2": fm})
+			_shock(x, y, lerpf(0.55, 1.12, fm) * (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1))
+			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * lerpf(0.6, 1.08, fm) * float(att.md()["push"]))
+			vict.morale -= 9.0 * lerpf(0.5, 1.1, fm)
+			say(att.side, ("%s: зімкнений удар по %s" if fm > 0.72 else "%s: врізались урозсип, удар по %s слабкий") % [att.name, _part_name(y)])
 		elif not att.is_cav() and spd > 1.2 and x.role == "pike":
 			att.charge_t = 3.0
 			_shock(x, y, (2.3 if att.run else 1.5) * float(att.md()["push"]))
@@ -231,6 +234,7 @@ func _fight(dt: float) -> void:
 			b.front_contact = true
 		_strike(a, b, sa, sb, dt)
 		_strike(b, a, sb, sa, dt)
+		call("_dent_step", a, b, ct[2])
 		if a.f.is_cav() or b.f.is_cav():
 			continue       # коней і людей розводять самі тіла
 		if a.react != "" or b.react != "":
@@ -364,6 +368,8 @@ func _pick(b, from: Vector2) -> int:
 ## вершник: 0 разом із конем, 6 зсунувся з сідла, а кінь помчав, 7 кінь запоров передніми й перекинув через голову.
 func _way(b, cause: String, push: Vector3, way: int) -> int:
 	if b.role == "cav":
+		if way == 6:
+			return 6
 		return [0, 6, 6, 7][randi() % 4] if cause != "pike" and cause != "stakes" else [0, 7, 7][randi() % 3]
 	if push.y >= 1.0:
 		return 0
@@ -378,6 +384,9 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way 
 	if b.f.is_gen and not b.f.gen_lost and b.n <= 12 and randf() < 1.0 / b.n:
 		_lose_general(b.f, "dead")
 	var who := [b.st[i].x, b.seeds[i], b.slot_dep[i] if i < b.slot_dep.size() else 9.0, _way(b, cause, push, way)]
+	if call("_unhorse", b, i, cause, push):
+		who[3] = 8          # кінь тікає, а вершник уже на ногах
+	call("_coh_loss", b, fear)
 	var p: Vector2 = b.kill_at(i)
 	var cell := clampi(int((p.y + 300.0) / 1.5), 0, 399) * 400 + clampi(int((p.x + 300.0) / 1.5), 0, 399)
 	if bodies.is_empty():
@@ -395,7 +404,7 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way 
 
 func _morale(f, dt: float) -> void:
 	for b in f.blocks:
-		b.shake = maxf(0.0, b.shake - float(B["SHAKE_DECAY"]) * b.f.drill(1.6) * dt)
+		b.shake = maxf(0.0, b.shake - float(B["SHAKE_DECAY"]) * (0.55 + 0.6 * b.coh) * b.f.drill(1.6) * dt)
 		var slop: float = float(B["SLOP"]) * (6.0 if b.role == "cav" else (3.0 if b.role != "pike" else 1.0))
 		b.order = clampf(1.0 - maxf(0.0, b.dev - slop) / float(B["BREAK_DEV"]) - b.shake, 0.0, 1.0)
 		if not b.contact:

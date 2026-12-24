@@ -85,6 +85,8 @@ func _staff_step(dt: float) -> void:
 		var h = s.host
 		var f = h.f
 		s.f = f
+		if s.staff == "afoot":
+			continue
 		if h.n == 0 or f.gone:
 			s.n = 0
 			continue

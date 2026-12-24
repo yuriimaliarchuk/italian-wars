@@ -76,6 +76,7 @@ static func train_all(f) -> void:
 		var q: Dictionary = ALL[f.doctrine]["perks"][p]
 		f.speed_k *= float(q.get("speed", 1.0))
 		f.tire_k *= float(q.get("tire", 1.0))
+		f.disc_perk += float(q.get("disc", 0.0))
 		if q.has("work"):
 			f.work = q["work"]
 			f.own_work = true

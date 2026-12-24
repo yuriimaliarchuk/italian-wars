@@ -61,6 +61,8 @@ func form_color(f) -> Color:
 
 
 func _kind(b) -> Array:
+	if b.staff == "afoot":
+		return [2, "afoot@" + ("reiter" if b.f.orig[0].pistol else "gendarme")]
 	if b.staff != "":
 		# у рейтарів і кірасирів старшини одягнені, як вони, а не як жандарми
 		var pistols: bool = b.role == "cav" and b.f.orig[0].pistol
@@ -262,17 +264,17 @@ func _cannon_model(k: float) -> Node3D:
 	return g
 
 
-const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter"]
+const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter"]
 var _fallen: Array = []         # [MultiMesh, матеріал, скільки вже]
 
 func _build_fallen() -> void:
 	for k in FALLEN.size():
 		var m := _shader_mat("fallen")
-		m.set_shader_parameter("kind", k)
+		m.set_shader_parameter("kind", k if k < 7 else 2)
 		m.set_shader_parameter("hmap", hmap)
 		m.set_shader_parameter("anim", MEN)
 		m.set_shader_parameter("mocap", true)
-		var mm := _mm(Sculpt.make(FALLEN[k], 1 if k < 5 else 2), null, 2600 if k < 2 else 900)
+		var mm := _mm(Sculpt.make(FALLEN[k], 1 if k < 5 or k > 6 else 2), null, 2600 if k < 2 else (900 if k < 7 else 200))
 		_last_mm.material_override = m
 		_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 		mm.visible_instance_count = 0
@@ -280,9 +282,11 @@ func _build_fallen() -> void:
 
 
 func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := false) -> void:
-	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "cav": 5}.get(role, 4)
+	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "cav": 5, "afoot": 7}.get(role, 4)
 	if role == "cav" and f.orig[0].pistol:
 		k = 6
+	if role == "afoot" and f.orig[0].pistol:
+		k = 8
 	var d: Array = _fallen[k]
 	var mm: MultiMesh = d[0]
 	var i: int = d[2] % mm.instance_count

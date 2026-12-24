@@ -94,7 +94,7 @@ func _draw() -> void:
 	draw_string(f, Vector2(5, 96), "%d" % form.men(), HORIZONTAL_ALIGNMENT_LEFT, 36, 12, Style.INK)
 	draw_string(f, Vector2(34, 96), form.state_label(), HORIZONTAL_ALIGNMENT_RIGHT, BIG.x - 39, 11, Style.RED if form.engaged or dead else Color(Style.INK, 0.75))
 	_bar(Rect2(5, 100, BIG.x - 10, 4), clampf(form.morale / form.morale0, 0.0, 1.0) if not dead else 0.0)
-	_bar(Rect2(5, 106, BIG.x - 10, 3), form.cohesion() if not dead else 0.0)
+	_bar(Rect2(5, 106, BIG.x - 10, 3), form.bond() if not dead else 0.0)
 	# капітан і музика: сірі — полягли
 	for i in (2 if not form.culture.is_empty() and not dead else 0):
 		var who: String = ["captain", "music"][i]

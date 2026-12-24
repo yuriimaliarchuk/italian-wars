@@ -145,6 +145,13 @@ func _prepare(b) -> void:
 	b.j_back = f.breaking or f.order == "give" or (b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move")
 	if b.aim != Vector2.ZERO and t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
 		b.j_lane = 2 if f.is_cav() else (1 if f.counter else 0)
+	if b.staff == "afoot":
+		b.j_speed = 4.6
+		b.j_has_foe = false
+		b.j_rocks = not sh.rocks.is_empty()
+		b.j_ditch = false
+		b.j_fury = false
+		return
 	b.j_fury = f.is_cav() and f.active() and t - f.clash_t < 5.0
 	_aim_strays(b)
 	b.j_rocks = false
@@ -200,7 +207,9 @@ func _deserters(b) -> void:
 	for i in range(b.n - 1, -1, -1):
 		if b.pk[i] != 10:
 			continue
-		if b.fear < 0.2:
+		if b.scat > 0.0:
+			b.gone_n += 1
+		elif b.fear < 0.2:
 			b.pk[i] = 0
 		elif b.pos[i].distance_squared_to(b.c) > 70.0 * 70.0:
 			b.kill_at(i)
@@ -369,6 +378,9 @@ func _jolt(b, i: int, v: Vector2, by, pair: bool, how := -1) -> void:
 	b.vel[i] += v
 	if by == null:
 		return
+	if by.f.side == b.f.side:          # на нього впав свій
+		b.strike_pose(i, 7 if v.length_squared() > 9.0 and randf() < 0.5 else 6, randf_range(0.6, 0.9))
+		return
 	if by.role == "cav":
 		if b.role != "cav" and v.length_squared() > 9.0:
 			b.strike_pose(i, 7, randf_range(0.75, 1.0))
@@ -379,6 +391,11 @@ func _jolt(b, i: int, v: Vector2, by, pair: bool, how := -1) -> void:
 		# у парі б'ють по черзі: відбив — тепер його хід
 		if pair:
 			b.cd[i] = randf_range(0.42, 0.85)
+
+
+## Вага удару, м/с: алебарда й кінь відкидають, меч лише хитає.
+func _heft(b) -> float:
+	return randf_range(0.35, 1.0) * float({"halberd": 2.2, "cav": 2.0, "pike": 1.3}.get(b.role, 1.0))
 
 
 ## Хто лежить, того добивають легше.
@@ -432,9 +449,9 @@ func _apply_hits() -> void:
 			var way := _blow(b, b.strikes[i + 3], glist[sh.blk[e]], e - glist[sh.blk[e]].gbase, pw, pair)
 			if way >= 0:
 				if not dead.has(e):
-					dead[e] = [b, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 1.6), way]
+					dead[e] = [b, Vector3(dir.x, 0, dir.y) * _heft(b) * 1.5, way]
 			elif way == -1:
-				_shove(e, dir * randf_range(0.3, 1.0), b, pair, b.mo[who2])
+				_shove(e, dir * _heft(b), b, pair, b.mo[who2])
 				if pair:
 					b.cd[who2] = maxf(b.cd[who2], glist[sh.blk[e]].cd[e - glist[sh.blk[e]].gbase] + 0.45)
 	if dead.is_empty():
@@ -482,9 +499,12 @@ func _apply_native() -> void:
 			var way := _blow(b, b.strikes[i + 4], v, m, pw, pair)
 			if way >= 0:
 				if not dead.has(gi * 100000 + m):
-					dead[gi * 100000 + m] = [b, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 1.6), way]
+					dead[gi * 100000 + m] = [b, Vector3(dir.x, 0, dir.y) * _heft(b) * 1.5, 6 if b.role == "halberd" and v.role == "cav" and randf() < 0.75 else way]
 			elif way == -1:
-				_jolt(v, m, dir * randf_range(0.3, 1.0), b, pair, b.mo[who])
+				var hv: float = _heft(b)
+				_jolt(v, m, dir * hv, b, pair, b.mo[who])
+				if hv > 2.0 and not pair and v.role != "cav":
+					v.strike_pose(m, 7, randf_range(0.6, 0.85))       # важкий удар збиває з ніг
 				if pair:
 					b.cd[who] = maxf(b.cd[who], v.cd[m] + 0.45)
 	var ids := dead.keys()
