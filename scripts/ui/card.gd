@@ -128,6 +128,8 @@ func _tip() -> String:
 	var now := ""
 	if form.active():
 		now = "Бойовий дух %d%%: %s\n\n" % [roundi(form.resolve_share() * 100.0), form.resolve_note()] if Gfx.simple else "Дух %d%%: %s\nЗгуртованість %d%%: %s\n\n" % [roundi(form.spirit_share() * 100.0), form.spirit_note(), roundi(form.bond_share() * 100.0), form.bond_note()]
+	if not form.colors.is_empty():
+		now += "Прапорів: %d із %d%s\n" % [form.colors_left(), form.colors.size(), "" if form.colors_won == 0 else ", узяли ворожих: %d" % form.colors_won]
 	return now + "%s%s, %s\n%s" % [form.name, " (%s)" % form.def["nation"] if form.def["nation"] != "" else "", ["рекрути: дух і влучність нижчі", "звичайні вояки", "досвідчені", "ветерани: міцний дух, влучні, швидко заряджають"][form.xp] + ". Дисципліна %s: %s" % [form.disc_name(), "швидко перешиковуються й збирають стрій" if form.disc >= 0.7 else ("після удару довго збираються" if form.disc < 0.56 else "тримають лад як усі")], form.def["desc"] + ("" if form.culture.is_empty() else "\n%s, %s: %s" % [str(form.culture["captain"]).capitalize(), form.culture["music"], form.culture["note"]])]
 
 
@@ -185,14 +187,28 @@ func _marks() -> void:
 	for i in form.xp - 1:
 		var q := Vector2(w - 14, 76 - i * 6)
 		m.draw_polyline(PackedVector2Array([q + Vector2(-6, -3), q, q + Vector2(6, -3)]), Color("#8a5a12"), 2.5, true)
+	# прапори: несуть, лежить (блимає), забрали
+	for i in form.colors.size():
+		var s = form.colors[i]
+		var q := Vector2(w - 10 - i * 12, 23)
+		if form.colors.size() < 2 and s.flag_s == 0 or s.flag_s == 1 and int(Time.get_ticks_msec() / 300) % 2 == 0:
+			continue
+		var pc := Color(Style.INK, 0.9) if s.flag_s == 0 else Style.RED
+		m.draw_line(q, q + Vector2(0, 13), pc, 1.6, true)
+		if s.flag_s == 2:
+			m.draw_line(q + Vector2(-3, 1), q + Vector2(6, 9), Style.RED, 1.8, true)
+			m.draw_line(q + Vector2(6, 1), q + Vector2(-3, 9), Style.RED, 1.8, true)
+		else:
+			m.draw_colored_polygon(PackedVector2Array([q, q + Vector2(8, 3.5), q + Vector2(0, 7)]), Color(form.def["flag"][0]))
+			m.draw_polyline(PackedVector2Array([q, q + Vector2(8, 3.5), q + Vector2(0, 7)]), pc, 1.2, true)
 	if form.xp == 0:
 		m.draw_string(f, Vector2(w - 44, 80), "рекрути", HORIZONTAL_ALIGNMENT_RIGHT, 40, 9, Style.RED)
 	if form.led:
 		m.draw_string(f, Vector2(6, 80), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#a8741a"))
 	var g: int = view.group_of(form)
 	if g > 0:
-		m.draw_circle(Vector2(w - 13, 30), 9.0, Style.INK)
-		m.draw_string(f, Vector2(w - 22, 34), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
+		m.draw_circle(Vector2(w - 13, 48), 9.0, Style.INK)
+		m.draw_string(f, Vector2(w - 22, 52), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
 	if form.orig.size() == 1 and (form.orig[0].is_shooter() or form.orig[0].pistol):
 		_ammo(m, Vector2(w - 9, 40) if own else Vector2(6, 48), form.orig[0])
 

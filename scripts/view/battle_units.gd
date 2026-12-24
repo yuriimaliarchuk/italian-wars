@@ -11,6 +11,7 @@ const PUFFS := 1800
 const DEAD := 6000
 
 var vis: Array = []             # {b, mms, mats} на кожну частину
+var standards := {}             # прапороносець → вузол його прапора
 var flags := {}                 # id формації → вузол
 var guns := {}                  # id частини → [вузли]
 var clock := 0.0                # час картинки: стоїть на паузі
@@ -158,6 +159,11 @@ func _build_units() -> void:
 		if f.is_gen:
 			_gild(flags[f.id])
 		add_child(flags[f.id])
+		for s in f.colors:
+			standards[s] = flags[f.id] if s == f.colors[0] else _flag_model(f.def["flag"], false)
+			if s != f.colors[0]:
+				standards[s].scale = Vector3.ONE * 0.86
+				add_child(standards[s])
 	_puff_mat = _shader_mat("puff")
 	_puff_mat.set_shader_parameter("tex", SMOKE)
 	_puffs = _mm(QuadMesh.new(), _puff_mat, PUFFS, false, 30)
@@ -501,8 +507,10 @@ func _frame_units(alpha: float) -> void:
 					var was: Vector3 = g.position
 					g.position = to3(p) if was == Vector3.ZERO or was.distance_to(to3(p)) > 6.0 else was.lerp(to3(p), 0.5)
 					g.rotation = Vector3(-0.05 * back, atan2(-fw.x, -fw.y), 0.0)
+	for s in standards:
+		_standard(s, standards[s], alpha)
 	for f in sim.forms:
-		if not flags.has(f.id) or f.blocks.is_empty():
+		if not flags.has(f.id) or f.blocks.is_empty() or not f.colors.is_empty():
 			continue
 		var fl: Node3D = flags[f.id]
 		var pb = f.blocks[0]
@@ -526,6 +534,23 @@ func _frame_units(alpha: float) -> void:
 		var tp := to3(pb.c - f.face * pb.hd * 0.3)
 		fl.position = fl.position.lerp(tp, 0.15) if fl.position != Vector3.ZERO else tp
 		fl.visible = f.men() > 0 and call("shown", f)
+
+
+## Прапор у руках прапороносця, на землі чи вже у ворога.
+func _standard(s, fl: Node3D, alpha: float) -> void:
+	var f = s.f
+	if s.flag_s == 2 or f.merged or f.gone:
+		fl.visible = false
+		return
+	fl.visible = call("shown", f)
+	if s.flag_s == 1 or s.n == 0:
+		if s.flag_s == 1:
+			fl.position = fl.position.lerp(to3(s.flag_p), 0.3)
+		fl.rotation.x = move_toward(fl.rotation.x, 1.45, 0.09)
+		return
+	fl.rotation.x = move_toward(fl.rotation.x, 0.0, 0.05)
+	var h := _in_hand(s, alpha)
+	fl.position = h if fl.position == Vector3.ZERO or fl.position.distance_to(h) > 8.0 else fl.position.lerp(h, 0.5)
 
 
 ## Де древко прапора: у руках прапороносця. Місце рахуємо так само, як шейдер бійця (motion.gdshaderinc).

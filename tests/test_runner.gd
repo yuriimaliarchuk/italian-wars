@@ -32,6 +32,8 @@ func _ready() -> void:
 	Battle.load_data()
 	if "--mouse" in OS.get_cmdline_user_args():
 		await _mouse()
+		_staff_men()
+		_colors()
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -50,6 +52,7 @@ func _ready() -> void:
 	var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0)
 	ok(dz["змін зброї"] > 0 and dz["з них скоріше 3 с"] <= 2 and dz["скоріше 2 с"] <= 6, "стрільці не смикаються між мечем і аркебузою: %s" % dz)
 	_staff_men()
+	_colors()
 	await _view()
 	await _muster()
 	_walking()
@@ -1436,12 +1439,12 @@ func _staff_men() -> void:
 	var still := func(s): for x in s.forms: x.auto = false
 	var s = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 100}, 3.0, still)
 	var f = s.forms[0]
-	ok(s.staff.filter(func(q): return q.f == f).size() == 11, "у терції капітан і барабанщик при піках та при кожному рукаві, і один прапороносець")
+	ok(s.staff.filter(func(q): return q.f == f).size() == 13, "у терції капітан і барабанщик при піках та при кожному рукаві, і три прапороносці")
 	var en = f.orig[0].crew["flag"]
 	var mf: float = f.morale
 	s._kill(en, 0, "shot", 1.0, null)
 	s.tick()
-	ok(en.n == 0 and f.morale < mf - 2.0, "прапор упав — страшно всім")
+	ok(en.n == 0 and f.morale < mf - 1.5, "прапор упав — страшно всім")
 	for i in 130:
 		s.tick()
 	ok(en.n == 1, "прапор підхопив інший")
@@ -1699,6 +1702,22 @@ func _near_attack() -> void:
 			hit = hit or a.order == "attack"
 		res[q[0]] = hit
 	ok(res["полководець"] and res["кіннота"] and res["піхота"] and not res["тримає місце"] and not res["піки"], "ворог поруч без наказу, хто вдарив: %s" % res)
+
+
+## Прапор лежить, поруч чужі, своїх нема — забрали: дух падає, підсумок про це знає.
+func _colors() -> void:
+	var s = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 100}, 1.0, func(q): for x in q.forms: x.auto = false; x.fire = false)
+	var f = s.forms[0]
+	var e = s.forms[2]
+	var en = f.colors[2]
+	s._kill(en, 0, "shot", 1.0, null)
+	s.tick()
+	ok(f.colors.size() == 3 and en.flag_s == 1, "у терції три прапори, один упав і лежить")
+	en.flag_p = e.blocks[0].pos[5]
+	var m0: float = f.morale
+	for i in 60: s.tick()
+	ok(en.flag_s == 2 and f.colors_left() == 2 and e.colors_won == 1 and f.morale < m0 - 4.0, "над прапором чужі — забрали, дух упав на %.0f" % (m0 - f.morale))
+	ok(s.flags_of(0)[1] == 1 and s.summary()["sides"][0]["flags"][1] == 1, "підсумок рахує втрачені прапори")
 
 
 func _click(v, p: Vector2, btn: int, mods := {}, to = null) -> void:

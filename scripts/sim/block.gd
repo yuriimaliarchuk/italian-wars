@@ -57,6 +57,8 @@ var turn := 0              # котрий ряд стріляє наступни
 var staff := ""            # captain, music: частина з однієї людини при host (battle_staff.gd)
 var host                   # чий він
 var look := ""             # яку фігуру малювати
+var flag_s := 0                 # прапор цього прапороносця: 0 несуть, 1 лежить у flag_p, 2 захопив ворог (battle_staff)
+var flag_p := Vector2.ZERO
 var crew := {}             # captain, music → їхні частини
 var load_k := 1.0          # перезарядка від перків: більше — довше
 var edge := 1.0            # удар по піках від перків

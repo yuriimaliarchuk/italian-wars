@@ -4,7 +4,7 @@ extends RefCounted
 
 const LIMIT := 7000             # більші битви не пишемо: забракне пам'яті
 const FF := ["c", "face", "morale", "morale0", "fatigue", "moved", "charge_t", "engaged", "routed", "gone", "shaky", "run", "gallop", "order", "target", "tpart", "mode", "def", "breaking", "evading", "fire", "led", "kills", "xp", "merged", "close_in", "dest", "wide", "pack"]
-const BF := ["f", "n", "c", "face", "aim", "hw", "hd", "lowered", "brace", "carry", "fear", "turn", "contact", "near", "react", "ammo", "gone_n", "last_fire", "target", "order", "cols"]
+const BF := ["f", "n", "c", "face", "aim", "hw", "hd", "lowered", "brace", "carry", "fear", "turn", "contact", "near", "react", "ammo", "gone_n", "last_fire", "target", "order", "cols", "flag_s", "flag_p"]
 const SF := ["t", "rain", "fog", "night", "mud", "done"]
 
 var sim

@@ -756,7 +756,7 @@ func summary() -> Dictionary:
 			n += down
 			start += f.n0
 			rows.append({"name": f.name, "n0": f.n0, "down": down, "kills": f.kills, "routed": f.routed, "why": reason(f)})
-		out["sides"].append({"ransom": ransom[s], "taken": side_forms(s, false).reduce(func(a, f): return a + f.taken, 0), "down": n, "start": start, "by": tot, "forms": rows})
+		out["sides"].append({"flags": flags_of(s), "ransom": ransom[s], "taken": side_forms(s, false).reduce(func(a, f): return a + f.taken, 0), "down": n, "start": start, "by": tot, "forms": rows})
 	return out
 
 

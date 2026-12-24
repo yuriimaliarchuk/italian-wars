@@ -57,6 +57,8 @@ theme_override_constants/separation = 8
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
+clip_text = true
+text_overrun_behavior = 3
 
 [node name="Power" type="Control" parent="Top/H"]
 unique_name_in_owner = true
@@ -67,7 +69,7 @@ script = ExtResource("power")
 
 [node name="Gap" type="Control" parent="Top/H"]
 layout_mode = 2
-custom_minimum_size = Vector2(110, 0)
+custom_minimum_size = Vector2(12, 0)
 
 [node name="Pause" type="Button" parent="Top/H"]
 unique_name_in_owner = true

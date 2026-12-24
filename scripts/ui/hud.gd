@@ -354,6 +354,11 @@ func _show_result() -> void:
 		bb += "[color=#6a5236]%s[/color]\n" % ", ".join(parts)
 		if d["taken"] > 0:
 			bb += "Взяли в полон %d, викуп %d дукатів\n" % [d["taken"], d["ransom"]]
+		var fl: Array = d["flags"]
+		if fl[0] > 0:
+			bb += "Прапори: зберегли %d із %d%s\n" % [fl[0] - fl[1], fl[0], "" if fl[1] == 0 else ", %d у ворога" % fl[1]]
+			if fl[1] == 0 and s["winner"] == 1 - side:
+				bb += "[i]Поле програли, але відступили під своїми прапорами.[/i]\n"
 		bb += "\n"
 	var best = null
 	for r in s["sides"][me]["forms"]:

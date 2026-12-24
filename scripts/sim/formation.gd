@@ -132,6 +132,8 @@ var lost := false               # це вона: у стрій не вертає
 var flee := Vector2.ZERO        # куди тікають (battle_mood)
 var dread: Array = []           # страх, що ще не дійшов: [коли, скільки]
 var reform_t := 0.0             # до цього часу лаштуються після втечі, а не йдуть у бій (battle_ai._ai_reform)
+var colors: Array = []           # прапороносці: великий загін має 2–3 прапори
+var colors_won := 0             # скільки ворожих прапорів узяли
 var pic := ""                  # своя картинка на картку: ui/cards/<pic>.png (ключ "pic" у battles.json)
 var gather_t := 0.0             # збираються після бою (battle_steady)
 var regroup_t := 0.0
@@ -501,6 +503,10 @@ func resolve_share() -> float:
 
 func resolve_note() -> String:
 	return bond_note() if bond_share() < spirit_share() and bond_share() < 0.5 else spirit_note()
+
+
+func colors_left() -> int:
+	return colors.reduce(func(a, s): return a + (1 if s.flag_s != 2 else 0), 0)
 
 
 func spirit_share() -> float:

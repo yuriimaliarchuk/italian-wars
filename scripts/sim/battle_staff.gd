@@ -2,12 +2,18 @@ extends "res://scripts/sim/battle_doctrine.gd"
 ## Капітани, барабанщики й сурмачі: у загону та в кожного рукава свої. Це справжні люди на полі: їх видно, у них влучають кулі,
 ## а в сутичці вони стають за строєм. Кожен — частина (Block) з однієї людини, host — чий він. Риси культур — _staff у data/formations.json.
 ##   капітан — поки живий, діє риса його війська; упав — удар по духу, керує лейтенант (новий капітан за back секунд);
-##   прапороносець — людина з прапором: упав — страшно всім, за кілька секунд прапор підхоплює інший;
+##   прапороносець — людина з прапором. Великий загін має їх два чи три. Упав — прапор лежить на землі: свої поруч підхоплять,
+##     а доберуться чужі першими — заберуть назавжди. Це важкий удар по духу; без усіх прапорів дух відновлюється вдвічі повільніше;
 ##   барабанщик чи сурмач — швидше перешиковуються (disc); нема кому бити — навпаки, доки хтось не підбере.
 
 const MANY := 7000             # у більших боях лише при основі: інакше забагато малювати
 const NONE_DRUM := -0.06
 const FLAG_BACK := 5.0         # за скільки секунд хтось підхопить прапор
+const FLAG_FALL := 6.0         # дух, коли прапор упав (на всі прапори загону разом)
+const FLAG_LOST := 20.0        # дух, коли його забрали (так само)
+const FLAG_WON := 5.0          # дух тим, хто забрав
+const FLAG_GRAB := 1.5         # скільки секунд чужим треба простояти над прапором, поки своїх поруч нема
+const FLAG_NEAR := 3.2
 
 var staff: Array = []
 
@@ -25,20 +31,27 @@ func muster_staff() -> void:
 			if b == f.blocks[0] or b.role in ["shot", "musket"] and men < MANY:
 				_enlist(b, "captain")
 				_enlist(b, "music")
-		_enlist(f.blocks[0], "flag")
+		var k := 3 if f.blocks[0].n >= 300 else (2 if f.blocks[0].n >= 180 else 1)
+		for i in k:
+			_enlist(f.blocks[0], "flag", i, k)
 
 
-func _enlist(h, who: String) -> void:
+## i з k — котрий прапор: стоять на рівних відстанях уздовж строю, перший посередині.
+func _enlist(h, who: String, i := 0, k := 1) -> void:
 	var cav: bool = h.role == "cav"
 	var s = h.get_script().new()
 	s.staff = who
 	s.host = h
 	s.look = h.f.culture["look"] if who == "music" else (("captain_horse" if cav else "captain") if who == "captain" else ("cornet" if cav else "ensign"))
-	s.setup(h.f, {"id": who, "role": "cav" if cav else "sword", "n": 1, "pistol": h.pistol})
+	s.setup(h.f, {"id": who + (str(i) if i > 0 else ""), "role": "cav" if cav else "sword", "n": 1, "pistol": h.pistol})
 	s.set_layout({"x": 0, "y": 0, "cols": 1})
 	s.set_meta("back", 0.0)
 	staff.append(s)
-	h.crew[who] = s
+	h.crew[who + (str(i) if i > 0 else "")] = s
+	if who == "flag":
+		s.set_meta("along", 0.0 if i == 0 else (0.62 if k > 1 else 0.0) * (1.0 if i == 1 else -1.0))
+		s.set_meta("grab", 0.0)
+		h.f.colors.append(s)
 	_station(s)
 	s.snap_here()
 
@@ -50,6 +63,11 @@ func _station(s) -> void:
 	var p := Vector2(sd * 0.8, h.hd + 1.7)
 	if s.staff == "flag":
 		p = _flag_spot(h)
+		var al: float = s.get_meta("along", 0.0)
+		if al != 0.0 and h.layout.has("cols"):
+			p.x += roundf(h.hw * al / h.sp) * h.sp
+		elif al != 0.0:
+			p.x += signf(al) * 1.4
 	elif h.allround:
 		p = Vector2(sd * 0.7, 0.0)
 	elif h.role == "cav":
@@ -87,6 +105,11 @@ func _staff_step(dt: float) -> void:
 		s.f = f
 		if s.staff == "afoot":
 			continue
+		if s.staff == "flag":
+			_flag_step(s, dt)
+			if s.n > 0 and h.n > 0:
+				_station(s)
+			continue
 		if h.n == 0 or f.gone:
 			s.n = 0
 			continue
@@ -102,7 +125,7 @@ func _staff_step(dt: float) -> void:
 		var cap: bool = _has(core, "captain")
 		var q: Dictionary = f.culture
 		f.staff_disc = float(q.get("disc", 0.05)) if _has(core, "music") else NONE_DRUM
-		f.staff_rec = float(q.get("recover", 1.0)) if cap else 0.8
+		f.staff_rec = (float(q.get("recover", 1.0)) if cap else 0.8) * (1.0 if f.colors.is_empty() or f.colors_left() > 0 else 0.5)
 		f.staff_load = float(q.get("reload", 1.0)) if cap else 1.0
 		f.staff_gallop = float(q.get("gallop", 0.0)) if _has(core, "music") else 0.0
 		if q.has("psalm") and cap and not f.sang and f.morale < f.morale0 * 0.45:
@@ -121,11 +144,8 @@ func _fallen_staff(s, dt: float) -> void:
 	var f = s.host.f
 	var left: float = s.get_meta("back")
 	if left <= 0.0:
-		left = float(f.culture.get("back", 25.0)) * (2.0 if s.staff == "captain" else 1.0) if s.staff != "flag" else FLAG_BACK
-		if f.active() and s.staff == "flag":
-			f.morale -= 4.0
-			say(f.side, "%s: прапор упав!" % f.name)
-		elif f.active():
+		left = float(f.culture.get("back", 25.0)) * (2.0 if s.staff == "captain" else 1.0)
+		if f.active():
 			var main: bool = s.host == f.blocks[0]
 			if s.staff == "captain":
 				f.morale -= float(f.culture.get("hit", 7.0)) * (1.0 if main else 0.35)
@@ -140,9 +160,92 @@ func _fallen_staff(s, dt: float) -> void:
 		s.vel[0] = Vector2.ZERO
 		s.snap_here()
 		left = 0.0
-		if s.staff == "flag":
-			say(f.side, "%s: прапор підхопили" % f.name)
 	s.set_meta("back", maxf(left, 0.0) if s.n == 1 else maxf(left, 0.01))
+
+
+# ---------- Прапори ----------
+
+func _flag_step(s, dt: float) -> void:
+	var f = s.f
+	if s.flag_s == 2:
+		return
+	if s.flag_s == 0:
+		if f.gone and s.host.n > 0:
+			return                       # пішли з поля разом із прапором (чи злились) — він урятований
+		if s.n > 0 and s.host.n > 0:
+			if s.host.contact and f.active() and randf() < 0.004 * dt:
+				_kill(s, 0, "blade", 1.0, null)
+			return
+		s.n = 0
+		s.flag_s = 1
+		s.flag_p = s.pos[0]
+		s.set_meta("back", FLAG_BACK)
+		s.set_meta("grab", 0.0)
+		if f.active():
+			f.morale -= FLAG_FALL / f.colors.size()
+			say(f.side, "%s: прапор упав!" % f.name)
+		return
+	# лежить: хто добереться першим
+	var left: float = s.get_meta("back") - dt
+	s.set_meta("back", left)
+	if fposmod(t + s.gid * 0.05, 0.25) >= TICK:
+		return
+	var foe = null
+	var fd := FLAG_NEAR
+	var own := INF
+	for o in forms:
+		if not o.active() or o.is_guns() or o.c.distance_to(s.flag_p) > o.radius + 12.0:
+			continue
+		for b in o.blocks:
+			for p in b.pos.slice(0, b.n):
+				var d: float = p.distance_to(s.flag_p)
+				if o.side == f.side:
+					own = minf(own, d)
+				elif d < fd:
+					fd = d
+					foe = o
+	if foe != null and own > FLAG_NEAR:
+		s.set_meta("grab", float(s.get_meta("grab")) + 0.25)
+		if s.get_meta("grab") >= FLAG_GRAB:
+			_flag_lost(s, foe)
+		return
+	s.set_meta("grab", 0.0)
+	if left > 0.0 or not f.active() or s.host.n <= 12 or foe != null:
+		return
+	# підхоплює свій, хто поруч; бій відкотився — по прапор пошлють, щойно стихне
+	if Array(s.host.pos.slice(0, s.host.n)).any(func(p): return p.distance_to(s.flag_p) < FLAG_NEAR + 1.0) or not f.engaged and left < -6.0 and f.c.distance_to(s.flag_p) < 45.0 + f.body:
+		s.flag_s = 0
+		s.n = 1
+		s.pk[0] = 0
+		s.vel[0] = Vector2.ZERO
+		_station(s)
+		s.snap_here()
+		f.morale = minf(f.morale0, f.morale + FLAG_FALL * 0.5 / f.colors.size())
+		say(f.side, "%s: прапор підхопили" % f.name)
+
+
+func _flag_lost(s, foe) -> void:
+	var f = s.f
+	s.flag_s = 2
+	f.morale -= FLAG_LOST / f.colors.size()
+	foe.colors_won += 1
+	foe.morale = minf(foe.morale0, foe.morale + FLAG_WON)
+	say(f.side, "%s: ворог забрав %s!" % [f.name, "наш прапор" if f.colors_left() > 0 or f.colors.size() == 1 else "останній прапор"])
+	say(foe.side, "%s: узяли прапор ворога!" % foe.name)
+	events.append({"k": "rally", "p": s.flag_p, "side": foe.side})
+
+
+## Прапори сторони: [було, забрали вороги, лишилось на полі]. Що лежить, коли бій скінчився, дістається тому, за ким поле.
+func flags_of(side: int) -> Array:
+	var a := [0, 0, 0]
+	for s in staff:
+		if s.staff == "flag" and s.f.side == side:
+			a[0] += 1
+			if s.flag_s == 2 or s.flag_s == 1 and winner == 1 - side:
+				a[1] += 1
+			elif s.flag_s == 1:
+				a[2] += 1
+	return a
 
 
 ## Ріг лякає: викликається в першу мить зіткнення (battle_combat._clash).
