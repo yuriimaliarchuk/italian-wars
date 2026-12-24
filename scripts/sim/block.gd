@@ -577,7 +577,7 @@ func emit(i: int, p: Vector2, q: Vector2, want: float, act: float, beat: float, 
 	var d: Vector2 = q - p
 	var dist: float = d.length()
 	var sp: float = dist * 20.0
-	var dph: float = TAU * dist / (1.6 + 0.14 * sp) if j_role == 5 else PI * dist / (0.45 + 0.15 * sp)
+	var dph: float = TAU * dist / (1.2 + 0.35 * sp) if j_role == 5 else PI * dist / (0.45 + 0.15 * sp)
 	if sp > 0.4 and d.x * cos(m.x) + d.y * sin(m.x) < -0.35 * dist:
 		dph = -dph
 	if sp < 0.5:

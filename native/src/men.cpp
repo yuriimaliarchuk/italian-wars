@@ -35,7 +35,7 @@ static inline void emit(float *bf, S4 &m, V &pp, V p, V q, float want, float act
 	// поворот розганяється й гальмує, а не клацає
 	const float tm = cav ? 0.17f : 0.34f; float tv = clf(da * 0.26f, -tm, tm); m.v += (tv - m.v) * 0.42f; if (std::fabs(da) < 0.03f && std::fabs(m.v) < 0.02f) m.v = 0; m.a += m.v;
 	V d = q - p; float dist = d.len(), sp = dist * 20.f, dph;
-	if (cav) dph = PI2 * dist / (1.6f + 0.14f * sp); else dph = 3.14159f * dist / (0.45f + 0.15f * sp);
+	if (cav) dph = PI2 * dist / (1.2f + 0.35f * sp); else dph = 3.14159f * dist / (0.45f + 0.15f * sp);
 	if (sp > 0.4f && d.x * std::cos(m.a) + d.y * std::sin(m.a) < -0.35f * dist) dph = -dph;      // задкує — і ноги назад
 	if (sp < 0.5f) dph += clf(std::fabs(m.v) * (cav ? 0.5f : 1.3f), 0, 0.35f);                    // повертається на місці — переступає
 	if (beat > -999.f && sp > 1.f) dph += clf(std::remainder(beat + s * 0.9f - dep * 0.12f - m.g, PI2) * 0.05f, -0.09f, 0.09f);      // у ногу зі строєм

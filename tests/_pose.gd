@@ -99,6 +99,25 @@ func _ready():
 		for m0 in [mk(2, "sword", A), mk(3, "halberd", B, "soldier", Color("#33489a")), mk(1, "shot", C, "soldier", Color("#c08a2e")), mk(0, "pike", K, "soldier", Color("#3a7a4a"))]: m0.set_shader_parameter("repose", 1.0); m0.set_shader_parameter("now", 3.3); m0.set_shader_parameter("lowered", 0.0)
 		var fm := mk(2, "ensign", F); fm.set_shader_parameter("duty", 2)
 		cam.position = Vector3(0, 6.5, 13); cam.look_at(Vector3(0, 0.7, -0.6)); cam.fov = 46
+	elif what == "horse":
+		# рядки: стоїть, крок, рись, галоп, дибки; стовпці — час
+		var only := -1
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--row="): only = int(a.trim_prefix("--row="))
+		for row in 5:
+			if only >= 0 and row != only: continue
+			for i in 8:
+				var x: float = (i - 3.5) * 3.1; var z: float = (row - 2) * 3.6; var sp: float = [0.0, 1.6, 4.5, 10.8, 0.0][row]
+				var a: PackedFloat32Array = gait(x, z, 0.25, 8.05 + i * 0.12 if row == 4 else (0.0 if row == 0 else 1.0), sp / 20.0, i * 0.7854)
+				if row == 0: a[15] = 0.05 + i * 0.121
+				if i < 4: A.append_array(a)
+				else: B.append_array(a)
+		mk(5, "gendarme", A, "soldier", Color("#a8262c"), 14.0); mk(6, "reiter", B, "soldier", Color("#33489a"), 14.0)
+		cam.position = Vector3(0, 8, 25); cam.look_at(Vector3(0, 0.4, 0.8)); cam.fov = 36
+		if only >= 0: var z := (only - 2) * 3.6; cam.position = Vector3(0, 1.8, z + 19.0); cam.look_at(Vector3(0, 1.2, z)); cam.fov = 22
+	elif what == "nag":
+		for i in 3: A.append_array(gait((i - 1) * 3.0, 0, [0.0, 0.9, 2.2][i], 0.0, 0.0, 0.0)); A[i * 16 + 15] = [0.5, 0.06, 0.18][i]
+		var k := "gendarme" if "--bard" in OS.get_cmdline_user_args() else "reiter"
+		mk(6 if k == "reiter" else 5, k, A, "soldier", Color("#a8262c"), 3.0); cam.position = Vector3(0, 2.2, 8.5); cam.look_at(Vector3(0, 1.15, 0)); cam.fov = 40
 	elif what == "fall":
 		for way in 5:
 			for i in 8:

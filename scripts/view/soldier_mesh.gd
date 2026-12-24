@@ -3,7 +3,7 @@ extends RefCounted
 ## Що їде у вершині: COLOR.rgb — колір, COLOR.a — наскільки фарбувати в колір загону;
 ## UV.x — кістка, UV.y — варіант (не в кожного шолом чи борода); UV2.x — метал + 2 * візерунок, UV2.y — шорсткість.
 
-enum { BODY, HEAD, LTHIGH, LSHIN, RTHIGH, RSHIN, LUP, LFORE, RUP, RFORE, WEAPON, SHIELD, HORSE = 20, NECK = 21, FLU = 22, FLL, FRU, FRL, BLU, BLL, BRU, BRL, TAIL }
+enum { BODY, HEAD, LTHIGH, LSHIN, RTHIGH, RSHIN, LUP, LFORE, RUP, RFORE, WEAPON, SHIELD, HORSE = 20, NECK = 21, FLU = 22, FLL, FRU, FRL, BLU, BLL, BRU, BRL, TAIL, MUZZLE, HOOF, TAIL2 = 36 }
 const SKIN := Color("#c99772")
 const STEEL := Color("#aab0b8")
 const DARK := Color("#3a2c22")
@@ -26,6 +26,7 @@ var tint := 0.0
 var metal := 0.0
 var rough := 0.9
 var pat := 0
+var based_reiter := false
 var who := ""       # captain, drummer, fifer, horner, captain_horse, trumpeter: замість зброї — своє
 var q := 0          # 0 — зблизька … 3 — дуже далеко
 
@@ -148,7 +149,11 @@ static func make(kind: String, lod: int) -> ArrayMesh:
 		var m = load("res://scripts/view/soldier_mesh.gd").new()
 		m.q = lod
 		var base: String = {"captain": "halberd", "drummer": "sword", "fifer": "sword", "horner": "sword", "ensign": "sword", "cornet": "gendarme", "captain_horse": "gendarme", "trumpeter": "reiter"}.get(kind, kind)
+		if "@" in kind:
+			base = kind.get_slice("@", 1)
+			kind = kind.get_slice("@", 0)
 		m.who = kind if base != kind else ""
+		m.based_reiter = base == "reiter"
 		if base in ["gendarme", "reiter"]:
 			m._horse(base == "gendarme")
 		m._man(base)
@@ -261,7 +266,7 @@ func _staff_dress(kind: String) -> void:
 		brush(HEAD, Color("#2c211a"), 0.0, 0.0, 0.95)
 		lathe(Vector3(0, 1.74, 0), Vector3(0, 1.93, -0.02), [[0, 0.0], [0, 0.25], [0.05, 0.245], [0.10, 0.11], [0.75, 0.098], [0.97, 0.08], [1, 0.0]], 12)
 	brush(HEAD, Color(1, 1, 1) if kind.begins_with("captain") else Color(0.95, 0.95, 0.95), 0.0 if kind.begins_with("captain") else 1.0, 0.0, 1.0)
-	var up := 0.12 if kind in ["captain_horse", "cornet"] else 0.0
+	var up := 0.12 if kind in ["captain_horse", "cornet"] and not based_reiter else 0.0
 	lathe(Vector3(0.09, 1.82 + up, 0.05), Vector3(0.11, 2.12 + up, -0.42), [[0, 0.015], [0.3, 0.085], [0.75, 0.08], [1, 0.0]], 7, 0.6, 1.5)
 	if kind.begins_with("captain"):
 		brush(BODY, gold, 0.0, 0.0, 0.7)
@@ -395,41 +400,194 @@ func _weapon(kind: String) -> void:
 			tube(Vector3(0, 0.9, 0), Vector3(0, 1.1, 0), 0.05, 0.05, 7)
 
 
+## Тіло з кілець уздовж довільної лінії. rings: [середина, пів ширини, пів висоти (вектор), у скільки разів нижня половина більша].
+func loft(rings: Array, seg: int, dark := 1.0) -> void:
+	seg = maxi(3, [seg, int(seg * 0.7), int(seg * 0.5), int(seg * 0.4)][q])
+	if q >= 2 and rings.size() > 5 - (q - 2) * 2:
+		var few: Array = []
+		for i in rings.size():
+			if i % q == 0 or i == rings.size() - 1:
+				few.append(rings[i])
+		rings = few
+	var pts: Array = []
+	for r in rings:
+		var row := PackedVector3Array()
+		for j in seg:
+			var t := TAU * j / seg + 0.0001
+			var sn := sin(t)
+			row.append(r[0] + Vector3(r[1] * cos(t), 0, 0) + r[2] * sn * (1.0 if sn > 0.0 else (r[3] if r.size() > 3 else 1.0)))
+		pts.append(row)
+	_grid(pts, rings.map(func(r): return r[0]), true, dark)
+
+
+## Сітка точок зі згладженими нормалями, що дивляться від mids.
+func _grid(pts: Array, mids: Array, closed: bool, dark := 1.0) -> void:
+	var base := v.size()
+	var m := pts.size()
+	var n: int = pts[0].size()
+	var w := n + 1 if closed else n
+	for i in m:
+		for j in w:
+			var a: Vector3 = pts[i][(j + 1) % n] if closed else pts[i][mini(j + 1, n - 1)]
+			var b: Vector3 = pts[i][(j + n - 1) % n] if closed else pts[i][maxi(j - 1, 0)]
+			var p: Vector3 = pts[i][j % n]
+			var nr: Vector3 = (a - b).cross(pts[mini(i + 1, m - 1)][j % n] - pts[maxi(i - 1, 0)][j % n])
+			var out: Vector3 = p - mids[i]
+			if nr.length() < 1e-6:
+				nr = out if out.length() > 1e-4 else Vector3(0, 0, -1 if i == 0 else 1)
+			nr = nr.normalized()
+			if nr.dot(out) < 0.0:
+				nr = -nr
+			_put(p, nr, lerpf(dark, 1.0, clampf(nr.y * 0.7 + 0.8, 0.0, 1.0)))
+	for i in m - 1:
+		for j in w - 1:
+			var k := base + i * w + j
+			ix.append_array([k, k + 1, k + w, k + 1, k + w + 1, k + w])
+
+
+## Кільця поперек хребта: лінія точок, пів ширини, пів товщини.
+func _spine(line: Array, grow := 0.0) -> Array:
+	var out: Array = []
+	for i in line.size():
+		var t: Vector3 = line[mini(i + 1, line.size() - 1)][0] - line[maxi(i - 1, 0)][0]
+		var up := t.cross(Vector3.RIGHT).normalized()
+		out.append([line[i][0], line[i][1] + grow, up * (line[i][2] + grow)])
+	return out
+
+
+## Тканина, перекинута через спину. rings: [z, верх, пів ширини, низ].
+func _drape(rings: Array, seg: int) -> void:
+	seg = [seg, 10, 8, 6][q]
+	var pts: Array = []
+	var mids: Array = []
+	for i in rings.size():
+		var r: Array = rings[i]
+		var row := PackedVector3Array()
+		for j in seg + 1:
+			var a := j * 2.0 / seg - 1.0
+			var sd := signf(a)
+			a = absf(a)
+			if a < 0.5:
+				row.append(Vector3(sd * r[2] * sin(a * PI), 1.15 + (r[1] - 1.15) * cos(a * PI), r[0]))
+			else:
+				var w := (a - 0.5) * 2.0
+				var hem: float = r[3] + (0.05 if i % 2 == 0 and q < 2 else 0.0)
+				row.append(Vector3(sd * r[2] * (1.0 + 0.16 * w), lerpf(1.15, hem, w), r[0] * (1.0 + 0.03 * w)))
+		pts.append(row)
+		mids.append(Vector3(0, 1.0, r[0] * 0.8))
+	_grid(pts, mids, false, 0.75)
+
+
 func _horse(barded: bool) -> void:
 	var coat := Color(0.55, 0.38, 0.25)
-	brush(HORSE, coat, 0.0, 0.0, 0.65, 4)
-	# тулуб уздовж z
-	lathe(Vector3(0, 1.17, -0.82), Vector3(0, 1.20, 0.72), [[0, 0.0], [0.04, 0.17], [0.16, 0.285], [0.38, 0.29], [0.62, 0.30], [0.84, 0.275], [0.95, 0.17], [1, 0.0]], 12, 0.92, 1.08)
-	brush(NECK, coat, 0.0, 0.0, 0.65, 4)
-	lathe(Vector3(0, 1.22, 0.50), Vector3(0, 1.88, 0.98), [[0, 0.21], [0.35, 0.165], [0.75, 0.115], [1, 0.10]], 9, 0.72, 1.25)
-	lathe(Vector3(0, 1.93, 0.93), Vector3(0, 1.60, 1.42), [[0, 0.06], [0.12, 0.115], [0.45, 0.095], [0.8, 0.062], [0.95, 0.062], [1, 0.0]], 8, 0.82, 1.1)
-	if q < 2:
+	var body := func(z: float, top: float, bot: float, hw: float) -> Array:
+		var c := lerpf(bot, top, 0.52)
+		return [Vector3(0, c, z), hw, Vector3(0, top - c, 0), (c - bot) / (top - c)]
+	brush(HORSE, coat, 0.0, 0.0, 0.55, 4)
+	loft([body.call(-0.93, 1.28, 1.16, 0.02), body.call(-0.90, 1.38, 1.03, 0.13), body.call(-0.80, 1.46, 0.95, 0.225), body.call(-0.62, 1.515, 0.92, 0.28), body.call(-0.42, 1.505, 0.93, 0.275), body.call(-0.20, 1.45, 0.88, 0.292), body.call(0.02, 1.435, 0.845, 0.300), body.call(0.22, 1.465, 0.835, 0.275), body.call(0.38, 1.515, 0.845, 0.245), body.call(0.54, 1.475, 0.88, 0.245), body.call(0.68, 1.36, 0.94, 0.215), body.call(0.77, 1.26, 1.01, 0.145), body.call(0.80, 1.18, 1.10, 0.02)], 14, 0.62)
+	# шия й голова
+	var neck := [[Vector3(0, 1.18, 0.44), 0.17, 0.27], [Vector3(0, 1.32, 0.60), 0.140, 0.235], [Vector3(0, 1.47, 0.72), 0.108, 0.195], [Vector3(0, 1.62, 0.81), 0.088, 0.162], [Vector3(0, 1.76, 0.89), 0.078, 0.135], [Vector3(0, 1.87, 0.96), 0.070, 0.110], [Vector3(0, 1.93, 1.02), 0.045, 0.06]]
+	brush(NECK, coat, 0.0, 0.0, 0.55, 4)
+	loft(_spine(neck), 10, 0.7)
+	var hd := func(d: float, hw: float, hh: float) -> Array: return [Vector3(0, 1.925, 0.955).lerp(Vector3(0, 1.50, 1.36), d), hw, hh]
+	var skull := [hd.call(0.0, 0.03, 0.03), hd.call(0.05, 0.066, 0.075), hd.call(0.18, 0.088, 0.115), hd.call(0.34, 0.086, 0.122), hd.call(0.50, 0.066, 0.094), hd.call(0.68, 0.052, 0.070), hd.call(0.84, 0.055, 0.066), hd.call(0.95, 0.048, 0.052), hd.call(1.0, 0.012, 0.014)]
+	brush(MUZZLE, coat, 0.0, 0.0, 0.55, 4)
+	loft(_spine(skull), 10, 0.75)
+	if q < 3:
 		for s in [-1.0, 1.0]:
-			tube(Vector3(0.05 * s, 1.95, 0.95), Vector3(0.065 * s, 2.09, 0.95), 0.028, 0.004, 5)
-	brush(NECK, DARK, 0.0, 0.0, 1.0)
-	blade([Vector2(1.42, 0.38), Vector2(1.60, 0.42), Vector2(1.99, 0.84), Vector2(1.93, 0.99), Vector2(1.52, 0.62)], 0.028)
-	brush(TAIL, DARK, 0.0, 0.0, 1.0)
-	lathe(Vector3(0, 1.30, -0.80), Vector3(0, 0.55, -1.02), [[0, 0.03], [0.3, 0.075], [0.75, 0.07], [1, 0.0]], 6)
+			brush(MUZZLE, coat, 0.0, 0.0, 0.6, 4)
+			lathe(Vector3(0.045 * s, 1.93, 0.965), Vector3(0.070 * s, 2.09, 0.985), [[0, 0.022], [0.35, 0.034], [0.75, 0.018], [1, 0.0]], 5, 1.0, 0.6)
+			if q < 2:
+				brush(MUZZLE, Color("#0d0a08"), 0.0, 0.0, 0.2)
+				ball(Vector3(0.079 * s, 1.835, 1.095), Vector3(0.014, 0.022, 0.022), 6, 4)
+				ball(Vector3(0.040 * s, 1.575, 1.345), Vector3(0.014, 0.018, 0.014), 5, 4)
+	# грива: гребінь і пасма, що спадають на один бік
+	brush(NECK, DARK, 0.0, 0.0, 0.9, 7)
+	var crest := [Vector2(1.52, 0.40), Vector2(1.60, 0.535), Vector2(1.735, 0.655), Vector2(1.85, 0.775), Vector2(1.955, 0.90)]
+	var fin: Array = crest.duplicate()
+	for i in range(crest.size() - 1, -1, -1):
+		fin.append(crest[i] + Vector2(-0.08, 0.05))
+	for i in crest.size() - 1:
+		blade([fin[i], fin[i + 1], fin[fin.size() - 2 - i], fin[fin.size() - 1 - i]], 0.022)
+	if q < 3:
+		var locks: int = [9, 7, 5][q]
+		for i in locks:
+			var a := i / float(locks - 1) * 3.99
+			var c: Vector2 = crest[int(a)].lerp(crest[int(a) + 1], fposmod(a, 1.0))
+			var ln := 0.27 - 0.02 * i * 7.0 / locks + 0.04 * (i % 2)
+			lathe(Vector3(0.012, c.x - 0.01, c.y + 0.01), Vector3(0.125 - 0.006 * i, c.x - ln, c.y + 0.055), [[0, 0.02], [0.3, 0.050], [0.7, 0.042], [1, 0.0]], 5, 0.42 if q < 2 else 0.5, 1.15)
+		brush(MUZZLE, DARK, 0.0, 0.0, 0.9, 7)
+		lathe(Vector3(0, 1.96, 0.96), Vector3(0.015, 1.80, 1.155), [[0, 0.022], [0.4, 0.034], [1, 0.0]], 5, 1.0, 0.5)
+	brush(TAIL, DARK, 0.0, 0.0, 0.9, 7)
+	loft(_spine([[Vector3(0, 1.41, -0.84), 0.03, 0.03], [Vector3(0, 1.37, -0.935), 0.045, 0.045], [Vector3(0, 1.20, -0.985), 0.062, 0.060], [Vector3(0, 0.96, -1.0), 0.075, 0.066]]), 7)
+	brush(TAIL2, DARK, 0.0, 0.0, 0.9, 7)
+	loft(_spine([[Vector3(0, 1.03, -0.995), 0.066, 0.058], [Vector3(0, 0.80, -1.005), 0.082, 0.070], [Vector3(0, 0.60, -1.0), 0.062, 0.055], [Vector3(0, 0.42, -0.985), 0.006, 0.006]]), 7)
+	# ноги: плече або стегно, п'ясток, копито
 	var k := 0
-	for z in [0.50, -0.58]:
+	for z in [1.0, -1.0]:
 		for s in [-1.0, 1.0]:
-			var x: float = 0.155 * s
-			brush(FLU + k * 2, coat, 0.0, 0.0, 0.65, 4)
+			var x: float = 0.15 * s
+			var leg := func(y: float, zz: float, hz: float, hw: float, ox := 0.0) -> Array: return [Vector3(x + ox * s, y, zz), hw, Vector3(0, 0, hz)]
+			brush(FLU + k * 2, coat, 0.0, 0.0, 0.55, 4)
 			if z > 0:
-				lathe(Vector3(x, 1.18, z), Vector3(x, 0.56, z), [[0, 0.12], [0.35, 0.11], [0.8, 0.058], [1, 0.056]], 7)
+				loft([leg.call(1.36, 0.46, 0.05, 0.02, 0.03), leg.call(1.22, 0.49, 0.150, 0.080, 0.03), leg.call(1.06, 0.50, 0.165, 0.090, 0.025), leg.call(0.93, 0.465, 0.122, 0.078, 0.01), leg.call(0.80, 0.48, 0.080, 0.062), leg.call(0.67, 0.505, 0.056, 0.047), leg.call(0.58, 0.525, 0.052, 0.046), leg.call(0.52, 0.532, 0.050, 0.045)], 8, 0.8)
+				brush(FLL + k * 2, coat, 0.0, 0.0, 0.6, 4)
+				loft([leg.call(0.57, 0.532, 0.050, 0.045), leg.call(0.50, 0.527, 0.046, 0.040), leg.call(0.42, 0.520, 0.036, 0.029), leg.call(0.24, 0.512, 0.034, 0.027), leg.call(0.16, 0.508, 0.045, 0.037), leg.call(0.12, 0.512, 0.040, 0.034)], 7)
 			else:
-				lathe(Vector3(x, 1.22, z), Vector3(x, 0.60, z - 0.06), [[0, 0.17], [0.35, 0.155], [0.8, 0.07], [1, 0.056]], 7)
-			brush(FLL + k * 2, coat.darkened(0.45), 0.0, 0.0, 0.7)
-			lathe(Vector3(x, 0.60, z - (0.0 if z > 0 else 0.06)), Vector3(x, 0.04, z), [[0, 0.056], [0.5, 0.036], [0.8, 0.046], [0.86, 0.042], [1, 0.062]], 6)
+				loft([leg.call(1.44, -0.56, 0.08, 0.02, 0.02), leg.call(1.28, -0.60, 0.225, 0.105, 0.03), leg.call(1.10, -0.60, 0.245, 0.120, 0.025), leg.call(0.94, -0.60, 0.185, 0.100, 0.015), leg.call(0.80, -0.655, 0.118, 0.070), leg.call(0.68, -0.735, 0.074, 0.050), leg.call(0.59, -0.790, 0.062, 0.043), leg.call(0.53, -0.800, 0.055, 0.042)], 8, 0.8)
+				brush(FLL + k * 2, coat, 0.0, 0.0, 0.6, 4)
+				loft([leg.call(0.60, -0.805, 0.050, 0.040), leg.call(0.52, -0.798, 0.052, 0.040), leg.call(0.42, -0.780, 0.041, 0.031), leg.call(0.25, -0.745, 0.037, 0.029), leg.call(0.16, -0.728, 0.047, 0.038), leg.call(0.12, -0.722, 0.042, 0.035)], 7)
+			var hz0 := 0.51 if z > 0 else -0.725
+			brush(HOOF + k, coat, 0.0, 0.0, 0.6, 4)
+			loft([leg.call(0.17, hz0, 0.040, 0.034), leg.call(0.12, hz0 + 0.012, 0.038, 0.033), leg.call(0.075, hz0 + 0.034, 0.046, 0.042)], 7)
+			brush(HOOF + k, Color("#2b241d"), 0.0, 0.0, 0.5)
+			loft([leg.call(0.082, hz0 + 0.036, 0.050, 0.046), leg.call(0.004, hz0 + 0.052, 0.068, 0.058), leg.call(0.0, hz0 + 0.052, 0.01, 0.01)], 7)
 			k += 1
-	# сідло й попона; у жандармів — барда в кольорах роти
-	brush(HORSE, LEATHER, 0.0, 0.0, 0.6)
-	lathe(Vector3(0, 1.42, -0.32), Vector3(0, 1.42, 0.28), [[0, 0.10], [0.1, 0.20], [0.5, 0.17], [0.9, 0.20], [1, 0.08]], 9, 1.0, 0.6)
+	# сідло з високими луками
+	brush(HORSE, LEATHER, 0.0, 0.0, 0.55)
+	if q < 3:
+		_drape([[-0.34, 1.52, 0.335, 1.06], [-0.30, 1.52, 0.347, 0.98], [-0.05, 1.495, 0.350, 0.93], [0.16, 1.51, 0.342, 0.98], [0.21, 1.52, 0.330, 1.08]], 12)
+	if q < 3:
+		loft([[Vector3(0, 1.50, -0.385), 0.10, Vector3(0, 0.06, 0)], [Vector3(0, 1.50, -0.37), 0.22, Vector3(0, 0.19, -0.02)], [Vector3(0, 1.49, -0.31), 0.215, Vector3(0, 0.16, 0)], [Vector3(0, 1.48, -0.22), 0.20, Vector3(0, 0.07, 0)], [Vector3(0, 1.48, 0.04), 0.17, Vector3(0, 0.055, 0)], [Vector3(0, 1.49, 0.14), 0.16, Vector3(0, 0.13, 0)], [Vector3(0, 1.50, 0.20), 0.13, Vector3(0, 0.17, 0.02)], [Vector3(0, 1.50, 0.225), 0.05, Vector3(0, 0.08, 0)]], 10)
+	if q < 2:
+		# вуздечка й віжки до лівої руки
+		brush(MUZZLE, LEATHER.darkened(0.45), 0.0, 0.0, 0.5)
+		var nose := _spine(skull, 0.006)
+		for e in [[4, 5, 0.35], [2, 3, 0.1]]:
+			var a: Array = nose[e[0]]
+			var b: Array = nose[e[1]]
+			var band: Array = []
+			for w in [e[2], e[2] + 0.22]:
+				band.append([a[0].lerp(b[0], w), lerpf(a[1], b[1], w), a[2].lerp(b[2], w)])
+			loft(band, 10)
+		for s in [-1.0, 1.0]:
+			tube(Vector3(0.090 * s, 1.90, 1.00), Vector3(0.064 * s, 1.635, 1.215), 0.008, 0.008, 4)
+			brush(NECK, LEATHER.darkened(0.45), 0.0, 0.0, 0.5)
+			tube(Vector3(0.066 * s, 1.62, 1.20), Vector3(0.13 * s, 1.60, 0.72), 0.008, 0.008, 4)
+			var from := uv.size()
+			tube(Vector3(0.13 * s, 1.60, 0.72), Vector3(-0.06, 1.72, 0.30), 0.008, 0.008, 4)
+			for i in range(from, uv.size()):          # кінець у руці вершника шиї не слухається
+				if v[i].z < 0.45:
+					uv[i].x = HORSE
+			brush(MUZZLE, LEATHER.darkened(0.45), 0.0, 0.0, 0.5)
 	if barded:
 		brush(HORSE, Color(0.85, 0.85, 0.85), 1.0, 0.0, 0.95, 5)
-		lathe(Vector3(0, 0.66, -0.06), Vector3(0, 1.50, -0.06), [[0, 0.44], [0.3, 0.40], [0.65, 0.355], [0.9, 0.23], [1, 0.05]], 14, 0.88, 2.15, 0.75)
+		var cl: Array = []
+		for r in [[-1.0, 1.28, 0.03], [-0.99, 1.40, 0.17], [-0.88, 1.48, 0.290], [-0.72, 1.53, 0.340], [-0.54, 1.545, 0.350], [-0.36, 1.52, 0.342], [-0.18, 1.47, 0.330], [0.0, 1.46, 0.330], [0.18, 1.49, 0.318], [0.36, 1.54, 0.300], [0.52, 1.50, 0.295], [0.68, 1.42, 0.270], [0.80, 1.34, 0.20], [0.84, 1.28, 0.03]]:
+			cl.append([r[0], r[1], r[2], 0.60])
+		_drape(cl, 16)
 		brush(NECK, STEEL, 0.0, 0.9, 0.35)
-		lathe(Vector3(0, 1.955, 0.95), Vector3(0, 1.66, 1.38), [[0, 0.07], [0.3, 0.115], [0.8, 0.07], [1, 0.055]], 8, 0.86, 1.12)
+		if q < 3:
+			for i in range(2, 6):          # лускатий нашийник
+				var a: Array = neck[i - 1]
+				var b: Array = neck[i]
+				loft(_spine([[a[0].lerp(b[0], 0.1), lerpf(a[1], b[1], 0.1) + 0.030, lerpf(a[2], b[2], 0.1) + 0.030], [b[0], b[1] + 0.014, b[2] + 0.014]]), 10)
+		brush(MUZZLE, STEEL, 0.0, 0.9, 0.35)
+		var mask: Array = []
+		for i in range(1, 7):
+			mask.append([skull[i][0] + Vector3(0, 0.020, 0.022), skull[i][1] + 0.006, skull[i][2]])
+		if q < 3:
+			loft(_spine(mask), 10)
 	else:
 		brush(HORSE, Color(0.6, 0.6, 0.6), 1.0, 0.0, 0.95, 2)
-		lathe(Vector3(0, 1.00, -0.34), Vector3(0, 1.50, -0.34), [[0, 0.345], [0.45, 0.340], [0.75, 0.285], [1, 0.12]], 12, 1.0, 1.35, 0.8)
+		_drape([[-0.70, 1.53, 0.330, 1.02], [-0.62, 1.54, 0.345, 0.96], [-0.40, 1.53, 0.340, 0.94], [-0.15, 1.48, 0.325, 0.94], [0.10, 1.47, 0.322, 0.94], [0.28, 1.51, 0.305, 0.98]], 14)

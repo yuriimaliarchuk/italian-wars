@@ -62,6 +62,10 @@ func form_color(f) -> Color:
 
 func _kind(b) -> Array:
 	if b.staff != "":
+		# у рейтарів і кірасирів старшини одягнені, як вони, а не як жандарми
+		var pistols: bool = b.role == "cav" and b.f.orig[0].pistol
+		if pistols and b.look != "trumpeter":
+			return [6, b.look + "@reiter"]
 		return [2 if b.role != "cav" else (6 if b.look == "trumpeter" else 5), b.look]
 	match b.role:
 		"pike": return [0, "pike"]
@@ -286,7 +290,7 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 	mm.visible_instance_count = mini(d[2], mm.instance_count)
 	# лишається тим самим: дивиться туди ж, та сама одежа; падає від удару — назад або вперед
 	var fall := maxf(0.5, 2.0 * v.y / 9.8) if v.y >= 1.0 else 1.05
-	var yaw := float(who[0]) + randf_range(-0.9, 0.9)        # ніхто не падає рівно в ряд
+	var yaw := float(who[0]) + randf_range(-0.9, 0.9) * (0.15 if role == "cav" else 1.0)        # ніхто не падає рівно в ряд
 	var way_n: int = who[3] if who.size() > 3 else 0
 	var push := v.x * cos(yaw) + v.z * sin(yaw)
 	var way := (1.0 if push > 0.0 else -1.0) if absf(push) > 0.3 and randf() < 0.8 else (1.0 if randf() < 0.45 else -1.0)

@@ -17,13 +17,30 @@ vec3 look(out float rough, out float metal) {
 		float st = smoothstep(0.35, 0.65, abs(fract((atan(v_obj.z, v_obj.x) * 1.9) + v_obj.y * 0.6) - 0.5) * 2.0);
 		dye = mix(dye, mix(vec3(0.52, 0.42, 0.24), dye * 0.30, step(0.5, fract(v_seed * 11.0))), st * 0.75);
 	} else if (pat == 5) {
-		dye *= mix(1.0, 0.55, step(0.5, fract(v_obj.z * 2.2)) * step(0.5, fract(v_obj.y * 2.4 + 0.2)));
+// попона: ромби, тонка сітка між ними й облямівка по подолу
+		vec2 g = vec2(v_obj.z * 3.2 + v_obj.y * 2.6, v_obj.z * 3.2 - v_obj.y * 2.6), f = abs(fract(g) - 0.5);
+		float line = smoothstep(0.43, 0.47, max(f.x, f.y)), hem = 1.0 - smoothstep(0.735, 0.745, v_obj.y), chk = mod(floor(g.x) + floor(g.y), 2.0);
+		dye = mix(dye * mix(1.0, 0.80, chk), dye * 0.42, max(line * 0.7, hem));
+		dye = mix(dye, vec3(0.42, 0.31, 0.10), smoothstep(0.735, 0.74, v_obj.y) * (1.0 - smoothstep(0.765, 0.77, v_obj.y)));
 	}
 	c = mix(c, dye * c * 2.6, v_col.a);
-	if (pat == 4) {
-		float k = fract(v_seed * 5.3);
-		vec3 coat = k < 0.4 ? vec3(0.105, 0.045, 0.018) : (k < 0.65 ? vec3(0.022, 0.015, 0.012) : (k < 0.85 ? vec3(0.20, 0.105, 0.045) : vec3(0.36, 0.34, 0.30)));
-		c = coat * (c / vec3(0.268, 0.119, 0.047));
+	if (pat == 4 || pat == 7) {
+		// масть: гніді з чорними ногами, вороні, руді, буланий і сірі в яблуках; грива до масті
+		float k = fract(v_seed * 5.3), leg = 1.0 - smoothstep(0.42, 0.72, v_obj.y), w = fract(v_seed * 37.0);
+		vec3 coat = k < 0.38 ? vec3(0.125, 0.050, 0.020) : (k < 0.56 ? vec3(0.026, 0.019, 0.016) : (k < 0.80 ? vec3(0.200, 0.078, 0.028) : (k < 0.90 ? vec3(0.300, 0.190, 0.085) : vec3(0.40, 0.385, 0.35))));
+		coat *= 0.80 + 0.45 * fract(v_seed * 71.0);
+		vec3 dark = vec3(0.016, 0.012, 0.010);
+		if (pat == 7) { c = (k < 0.56 || (k >= 0.80 && k < 0.90) ? dark : (k < 0.80 ? coat * 0.75 : vec3(0.26, 0.25, 0.235))) * (0.75 + 0.5 * h31(floor(v_obj * vec3(60.0, 5.0, 60.0)))); }
+		else {
+			float sh = v_col.r / 0.55;
+			if (k >= 0.90) coat *= 0.72 + 0.42 * smoothstep(0.25, 0.6, length(fract(v_obj.zy * 7.0 + sin(v_obj.yz * 9.0) * 0.3) - 0.5) * 1.3);
+			coat = mix(coat, dark, leg * (k < 0.56 || k >= 0.80 ? 0.9 : 0.25));
+			// білі панчохи й лисина
+			float foot = fract(w * 7.0 + (v_obj.x > 0.0 ? 0.37 : 0.0) + (v_obj.z > 0.0 ? 0.61 : 0.0));
+			coat = mix(coat, vec3(0.46, 0.43, 0.38), (foot < 0.28 ? 1.0 - smoothstep(0.26, 0.32, v_obj.y) : 0.0));
+			if (v_obj.z > 0.98 && v_obj.y > 1.45) { float fr = v_obj.y - (1.925 - (v_obj.z - 0.955) * 1.05); coat = mix(coat, vec3(0.50, 0.47, 0.42), step(w, 0.5) * step(0.03, fr) * (1.0 - smoothstep(0.012, 0.030, abs(v_obj.x)))); coat = mix(coat, dark * 1.6, 0.7 * smoothstep(1.24, 1.36, v_obj.z)); }
+			c = coat * sh * sh;
+		}
 	}
 	if (pat == 6) {
 		float k = fract(v_seed * 61.0);

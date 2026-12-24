@@ -16,13 +16,13 @@ void vertex() {
 	bool horse = id >= 20;
 	float fly = cav ? 0.0 : step(1.0, b.x), since = max(0.0, now - a.x);
 	// скільки триває: ноги підламались — мить, рана в живіт — довше
-	float len = cav ? (way == 7 ? 1.25 : 1.05) : (way == 1 ? 1.8 : (way == 2 ? 1.2 : (way == 3 ? 2.1 : 1.05)));
+	float len = cav ? (way == 7 ? 1.5 : (way == 6 ? 1.0 : 1.35)) : (way == 1 ? 1.8 : (way == 2 ? 1.2 : (way == 3 ? 2.1 : 1.05)));
 	float T = fly > 0.5 ? max(0.5, 2.0 * b.x / 9.8) : len, t = min(since, T), u = t / T, slide = min(T, 1.05);
 	vec3 p = MODEL_MATRIX[3].xyz - vec3(a.y, 0.0, a.z) * max(0.0, slide - t);
 	p.y += fly * max(0.0, b.x * t - 4.9 * t * t);
 	float side = (fract(s * 57.0) - 0.5) * 1.1, sg = fract(s * 41.0) < 0.5 ? -1.0 : 1.0;
 	float limp = smoothstep(0.0, 0.55, u), kn = 0.0, clutch = 0.0, k = 0.0;
-	mat3 lay = mat3(1.0); vec3 mv = vec3(0.0); float yaw = b.y;
+	float fear = 0.0; mat3 lay = mat3(1.0); vec3 mv = vec3(0.0); float yaw = b.y;
 	vec4 cd = vec4(0.0, 0.0, row, s), gt = vec4(0.0, up ? 0.0 : 1.0, 1.0, 0.0); float speed = 0.0;
 	if (up) { kn = smoothstep(0.0, 0.8, u); limp = 0.0; lay = rx(0.20 * kn); }
 	else if (cav) {
@@ -33,23 +33,39 @@ void vertex() {
 			float ph = min(go * 1.1, turn), R = V / 1.1, rest = max(0.0, go * V - turn * R);
 			vec2 f0 = vec2(cos(b.y), sin(b.y)), r0 = vec2(-f0.y, f0.x) * sg;
 			vec2 q = f0 * sin(ph) * R + r0 * (1.0 - cos(ph)) * R + (f0 * cos(ph) + r0 * sin(ph)) * rest;
-			p.xz += q; yaw = b.y + sg * ph; speed = V * min(1.0, tr); gt = vec4(go * V * 6.2832 / 2.8, 0.0, 1.0, 0.0);
+			p.xz += q; yaw = b.y + sg * ph; speed = V * min(1.0, tr); gt = vec4(go * V * 6.2832 / horse_step(V), 0.0, 1.0, 0.0);
 			p.y = textureLod(hmap, (p.xz + 450.0) / 900.0, 0.0).r + 0.08;
 			if (rest > 210.0) mv.y = -8.0;
-		} else if (way == 7 && horse) {
-			// передні ноги підламались: зарив мордою, тоді перекотився
-			float pit = sin(3.14159 * clamp(u * 1.15, 0.0, 1.0)), ro = smoothstep(0.45, 1.0, u);
-			lay = rx(0.62 * pit) * rz(-1.45 * ro * sg); mv = vec3(0.0, 0.25 * ro - 0.22 * pit * (1.0 - ro), 1.5 * u * (2.0 - u));
-		} else if (horse) { lay = rz(-1.45 * e); mv = vec3(0.0, 0.25 * e, 0.0); }
-		else if (way == 6) {
-			// зсунувся з сідла
-			k = smoothstep(0.10, 0.80, u); k *= k; limp = smoothstep(0.0, 0.7, u);
-			lay = ry(-sg * 0.7 * k) * rz(-sg * 1.52 * k); mv = vec3(sg * 0.95 * smoothstep(0.0, 0.8, u), 0.14 * k + 0.10 * pulse(u * 1.6), -0.2 * k);
-		} else if (way == 7) {
-			// через голову
-			k = smoothstep(0.20, 0.85, u); limp = smoothstep(0.1, 0.6, u);
-			lay = rx(1.52 * k) * rz(side * 0.5 * k); mv = vec3(0.0, 0.14 * k + 0.75 * pulse(clamp((u - 0.15) / 0.75, 0.0, 1.0)), 1.5 * u * (2.0 - u) + 1.7 * smoothstep(0.25, 0.95, u));
-		} else { k = smoothstep(0.12, 0.86, u); k = k * k; lay = rx(fw * 1.5 * k) * rz(side * k) * ry(side * 0.8 * k); mv = vec3(1.1 * u, 0.14 * k, 0.0); }
+		} else {
+			// Куди летить кінь: C — середина тулуба. Спершу підламуються ноги, тоді тулуб валиться набік.
+			const vec3 C = vec3(0.0, 1.17, 0.0), S = vec3(0.0, 1.60, -0.05);
+			float fold0 = 0.0; mat3 hl = mat3(1.0); vec3 hc = C;
+			if (way == 7) {
+				float pit = smoothstep(0.0, 0.32, u) * (1.0 - smoothstep(0.50, 0.95, u)), ro = smoothstep(0.42, 0.92, u); ro *= ro;
+				hl = rz(-1.50 * ro * sg) * rx(0.78 * pit); hc = vec3(sg * 0.35 * ro, mix(1.17, 0.31, smoothstep(0.05, 0.85, u)) + 0.22 * pit, 1.3 * u * (2.0 - u)); fold0 = smoothstep(0.0, 0.25, u) * (1.0 - smoothstep(0.6, 1.0, u));
+			} else if (way != 6) {
+				float ro = smoothstep(0.22, 0.88, u); ro = ro * ro * (1.0 + 0.04 * sin(clamp((u - 0.86) / 0.14, 0.0, 1.0) * 3.14159)); float pit = pulse(u * 1.2);
+				hl = rz(-1.50 * ro * sg) * rx((fw > 0.0 ? 0.30 : -0.24) * pit); hc = vec3(sg * 0.45 * ro, mix(1.17, 0.31, pow(smoothstep(0.0, 0.88, u), 1.3)), 0.0); fold0 = smoothstep(0.0, 0.35, u) * (1.0 - smoothstep(0.55, 1.0, u));
+			}
+			vec3 ho = hc - hl * C;
+			if (horse) {
+				limp = smoothstep(0.0, 0.18, u); clutch = fold0; lay = hl; mv = ho;
+				// дехто ще б'ється ногами й підводить голову
+				gt.y = fract(s * 67.0) < 0.45 ? smoothstep(0.7, 1.2, u) : 0.0; gt.w = max(0.0, since - T);
+				if ((id == 21 || id == 31) && gt.y > 0.0) fear = 0.5 * exp(-gt.w * 0.16) * max(0.0, sin(now * 1.7 + s * 30.0)) * gt.y * sg;
+			} else {
+				// вершник: ще в сідлі, вилетів, упав
+				float go = way == 7 ? smoothstep(0.16, 0.72, u) : (way == 6 ? smoothstep(0.02, 0.85, u) : smoothstep(0.20, 0.90, u));
+				limp = smoothstep(0.05, 0.75, u); k = 1.0;
+				Pose from = Pose(hl, hl * S + ho), to;
+				if (way == 7) to = Pose(rx(1.52) * rz(side * 0.5), vec3(side * 0.4, 0.17, 3.0));
+				else if (way == 6) to = Pose(rz(-sg * 1.52) * ry(side), vec3(sg * 1.05, 0.17, -0.45));
+				else to = Pose(ry(side) * rx(fw * 1.50), vec3(-sg * (0.55 + 0.4 * abs(side)), 0.17, fw * 0.5 + side * 0.4));
+				float hop = way == 7 ? 1.9 : (way == 6 ? 0.1 : 0.25), g = go;
+				Pose at = mixp(from, to, g * g * (3.0 - 2.0 * g)); at.o = mix(from.o, to.o, go); at.o.y = mix(from.o.y, to.o.y, go * go) + hop * go * (1.0 - go);
+				lay = at.r; mv = at.o - lay * S;
+			}
+		}
 	} else if (fly > 0.5) {
 		k = smoothstep(0.12, 0.86, u); k *= k;
 		lay = rx(fw * 1.5 * k + (1.0 - u) * 6.2832 * floor(1.0 + b.x * 0.2)) * rz(side * k); mv.y = 0.14 * k;
@@ -82,7 +98,7 @@ void vertex() {
 		float w = exp(-(since - T) / 11.0) * smoothstep(0.0, 1.5, since - T);
 		limp -= 0.35 * w * (0.5 + 0.5 * sin(now * 1.9 + s * 60.0)); lay = lay * rz(0.10 * w * sin(now * 1.3 + s * 40.0));
 	}
-	Pose q = bone_pose(id, kind, cd, gt, up ? now : 0.0, speed, 0.0, 0.0, limp, 0.0, 0.0, kn, clutch);
+	Pose q = bone_pose(id, kind, cd, gt, up || horse ? now : 0.0, speed, 0.0, 0.0, limp, 0.0, 0.0, kn, clutch);
 	// записані смерті: чотири різні, після останнього кадру так і лишається
 	if (mocap && kind < 5 && !up && fly < 0.5) {
 		float pk = fract(s * 37.0); vec4 c = pk < 0.27 ? D1 : (pk < 0.52 ? D2 : (pk < 0.68 ? D3 : (pk < 0.80 ? D4 : D5)));
@@ -90,8 +106,8 @@ void vertex() {
 		if (id < 12) q = key_pose(mixk(clip_at(kind == 3 ? H_IDLE : S_REST, id, s), clip_at(c, id, v), smoothstep(0.0, 0.16, since)), id);
 		lay = mat3(1.0); mv = vec3(0.0, 0.06, 0.0);
 	}
+	if (fear != 0.0) q = mul(about(rz(fear), vec3(0.0, 1.26, 0.52), vec3(0.0)), q);
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
-	if (cav && !horse) w.y -= 0.66 * k;
 	w = lay * w + mv; n = lay * n;
 	if (!wears(va, s, row) || ((cav || up) && !horse && (id == 10 || (up && id == 11)))) w = vec3(0.0, -8.0, 0.0);
 	vec3 f = vec3(cos(yaw), 0.0, sin(yaw)), r = vec3(-f.z, 0.0, f.x);

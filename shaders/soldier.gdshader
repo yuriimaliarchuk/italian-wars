@@ -20,6 +20,10 @@ void vertex() {
 	float speed = length(mv) / 0.05;
 	// крок: фаза від пройденої відстані, стійка, скільки руху вперед і вбік
 	vec4 gt = vec4(m_gait(MODEL_MATRIX, alpha), m_guard(MODEL_MATRIX, alpha), dot(mv, hd) / max(length(mv), 1e-4), dot(mv, vec2(-hd.y, hd.x)) / max(length(mv), 1e-4));
+	if (kind >= 5) {
+		// кінь, що крутиться на місці, переступає
+		float go = smoothstep(0.0, 0.4, speed); gt.zw *= go; speed = max(speed, min(1.1, abs(MODEL_MATRIX[3].y) * 4.0));
+	}
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	cd = smooth_act(cd, alpha);
 	vec4 pc = cd; float mo = MODEL_MATRIX[1].y;
@@ -27,7 +31,13 @@ void vertex() {
 	Pose q = any_pose(id, kind, pc, gt, now, speed, aim, couch, fear, mo);
 	q = lively(id, kind, q, pc, gt, now, speed, fear);
 	if (!recorded(kind)) q = mul(body(kind, cd, now, speed, fear, mo), q);
-	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
+	vec3 vx = VERTEX;
+	if (kind >= 5) {
+		if (id >= 20) vx = horse_cloth(vx, id, floor(UV2.x * 0.5 + 0.01), cd, gt, now, speed);
+		// у повороті лягає всередину дуги
+		q = mul(Pose(rz(-clamp((INSTANCE_CUSTOM.x - MODEL_MATRIX[0].y) * 20.0 * speed / 9.8 * 0.6, -0.30, 0.30)), vec3(0.0)), q);
+	}
+	vec3 w = q.r * vx + q.o, n = q.r * NORMAL;
 	float size = 0.95 + cd.w * 0.10;
 	w *= size;
 	if (!wears(va, cd.w, cd.z)) w = vec3(0.0, -5.0, 0.0);

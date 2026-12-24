@@ -24,6 +24,7 @@ vec4 smooth_act(vec4 cd, float alpha) {
 	return cd;
 }
 float pulse(float f) { return sin(3.14159 * clamp(f, 0.0, 1.0)); }
+#include "horse_pose.gdshaderinc"
 int how_of(float mo) { return int(mod(mo + 0.1, 8.0)); }
 float late_of(float mo) { return step(7.5, mo); }
 // наскільки на коліні
@@ -42,11 +43,10 @@ Pose body(int kind, vec4 cd, float now, float speed, float fear, float mo) {
 		// падає рвучко, підводиться через коліно
 		return Pose(rx(side * 1.48 * lie) * rz((fract(s * 17.0) - 0.5) * 0.9 * lie), vec3(0.0, 0.13 * lie - 0.38 * pulse(up), 0.0));
 	}
-	if (k == 8.0 && kind >= 5) { float a = pulse(min(1.0, f * 1.15)); mat3 m = rx(-0.78 * a); vec3 piv = vec3(0.0, 0.15, -0.75); return Pose(m, piv - m * piv); }
 	if (k == 6.0) {
 		// дістав: відхитнувся, крутнуло плечем, зігнувся або поточився назад
 		float a = pulse(sqrt(f));
-		if (kind >= 5) return Pose(rx(-0.10 * a) * rz(side * 0.08 * a), vec3(0.0));
+		if (kind >= 5) return Pose(rz(side * 0.08 * a), vec3(0.0));
 		if (how == 1) return Pose(ry(side * 0.75 * a) * rx(-0.10 * a), vec3(0.0, -0.05 * a, -0.06 * a));
 		if (how == 2) return Pose(rx(0.42 * a), vec3(0.0, -0.12 * a, -0.16 * a));
 		if (how == 3) return Pose(rx(-0.34 * a) * rz(side * 0.10 * a), vec3(0.0, -0.05 * a, -0.05 * a));
@@ -274,27 +274,15 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 	vec3 bob = vec3(0.0, (1.0 - abs(sin(ph))) * (0.02 + 0.05 * run) * mv - stance * 0.05 - br * 0.17 - (cav ? 0.0 : kn * 0.45), 0.0);
 	float idle = sin(now * 1.3 + s * 50.0) * 0.015;
 	Pose root = Pose(mat3(1.0), vec3(0.0));
+	mat3 seat_r = mat3(1.0); vec3 seat_p = vec3(0.0);
 	if (cav) {
-		float gal = smoothstep(5.0, 9.0, speed) * mv;
-		float hb = sin(ph * 1.0) * (0.03 + 0.09 * gal) * mv;
-		float hp = cos(ph) * 0.07 * gal;
-		if (id >= 20) {
-			Pose hr = about(rx(hp), vec3(0.0, 1.1, 0.0), vec3(0.0, hb, 0.0));
-			if (id == 20) return hr;
-			if (id == 21) return mul(hr, about(rx(0.10 * sin(ph + 1.0) * mv + 0.22 * gal + idle * 2.0 + (s - 0.5) * 0.15), vec3(0.0, 1.35, 0.55), vec3(0.0)));
-			if (id == 30) return mul(hr, about(rx(-0.15 - 0.7 * gal + sin(now * 2.0 + s * 30.0) * 0.12), vec3(0.0, 1.30, -0.80), vec3(0.0)));
-			int leg = (id - 22) / 2; bool low = (id - 22) % 2 == 1; bool fr = leg < 2;
-			float off = gal > 0.5 ? (fr ? 0.0 : 2.6) + float(leg % 2) * 0.55 : (leg == 0 || leg == 3 ? 0.0 : 3.1416);
-			float A = mix(0.36, 0.78, gal) * mv;
-			float a = -sin(ph + off) * A, bend = max(0.0, cos(ph + off)) * mix(0.7, 1.35, gal) * mv;
-			a = mix(a, (s - 0.5) * 1.2 * (fr ? 1.0 : -1.0), limp); bend = mix(bend, 0.5, limp);
-			vec3 hip = vec3(0.0, 1.15, fr ? 0.50 : -0.58);
-			Pose up = mul(hr, about(rx(a), hip, vec3(0.0)));
-			if (!low) return up;
-			return mul(up, about(rx(fr ? bend : bend * 0.8), vec3(0.0, 0.58, fr ? 0.50 : -0.64), vec3(0.0)));
-		}
-		root = Pose(mat3(1.0), vec3(0.0, 0.66 + hb * 0.8, -0.04));
-		lean = 0.02 + 0.22 * gal + 0.10 * couch;
+		if (id >= 20) return horse_pose(id, cd, gt, now, speed, fear, limp, clutch);
+		clutch = 0.0;
+		// вершник сидить у сідлі: їде з конем, а нахил гасить тілом; на рисі ледь підводиться в стременах
+		vec4 tl = horse_tilt(cd, gt, now, speed) * alive; Pose tr = horse_trunk(tl); float gal = smoothstep(5.2, 7.2, speed) * mv;
+		seat_r = tr.r; seat_p = tr.r * vec3(0.0, 1.60, -0.05) + tr.o; mat3 rr = rx(tl.x * 0.45);
+		root = Pose(rr, seat_p + vec3(0.0, max(0.0, tl.y) * 0.7, 0.0) - rr * vec3(0.0, 0.94, 0.0));
+		lean = 0.02 + 0.20 * gal + 0.10 * couch; mv *= 0.25;
 		bob = vec3(0.0);
 	}
 	// наляканий озирається: спершу голова, за нею плечі
@@ -318,10 +306,11 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 		float hz = a * gt.w * 0.45 + sd * (0.10 * stance + (0.05 + s * 0.05) * rest);
 		bend = bend * (0.6 + 0.4 * abs(gt.z)) + stance * (sd < 0.0 ? 0.30 + 0.75 * br : 0.12 + 0.10 * br);
 		if (kn > 0.0) { hx = mix(hx, sd < 0.0 ? -1.42 : 0.10, kn); hz = mix(hz, sd * 0.12, kn); bend = mix(bend, sd < 0.0 ? 1.45 : 1.55, kn); }
-		if (cav) { hx = -1.05; hz = sd * 0.42; bend = 1.15; }
+		if (cav) { hx = kind == 5 ? -0.62 : -0.88; hz = sd * 0.40; bend = kind == 5 ? 0.42 : 0.95; }
 		hx = mix(hx, (fract(s * 13.0 + sd) - 0.5) * 0.35, limp); hz = mix(hz, sd * (0.10 + 0.35 * fract(s * 29.0)), limp); bend = mix(bend, fract(s * 37.0 + sd * 0.3) * 0.45, limp);
 		mat3 th = rz(hz) * rx(hx);
-		Pose hip = mul(Pose(mat3(1.0), root.o + (cav ? vec3(0.0) : bob)), about(th, vec3(0.105 * sd, 0.93, 0.0), vec3(0.0)));
+		Pose hip = Pose(mat3(1.0), root.o + bob); if (cav) hip = Pose(seat_r, seat_p - seat_r * vec3(0.0, 0.94, 0.0));
+		hip = mul(hip, about(th, vec3(0.105 * sd, 0.93, 0.0), vec3(0.0)));
 		if (low) hip = mul(hip, about(rx(bend), vec3(0.105 * sd, 0.52, 0.0), vec3(0.0)));
 		if (st > 0.0) hip = mixp(hip, stab_pose(id, sf), st);
 		return hip;
@@ -335,7 +324,7 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 		h.g = mix(h.g, vec3(0.75, 0.9, 0.02), limp); h.d = normalize(mix(h.d, normalize(vec3(0.3 - s * 0.8, 1.0, 0.0)), limp));
 	}
 	vec3 shR = torso.r * vec3(0.205, 1.41, 0.0) + torso.o, shL = torso.r * vec3(-0.205, 1.41, 0.0) + torso.o;
-	vec3 wo = root.o + bob;
+	vec3 wo = root.o + bob; if (cav) { h.g = root.r * h.g; h.rh = root.r * h.rh; h.lh = root.r * h.lh; h.d = mix(h.d, root.r * h.d, 0.6); h.d = normalize(h.d); }
 	if (id == 10) return Pose(along_y(h.d, vec3(0.0, h.d.z > 0.7 ? 1.0 : 0.0, h.d.z > 0.7 ? 0.0 : 1.0)), h.g + wo);
 	if (id == 11) return Pose(mat3(1.0), h.lh + wo);
 	if (id >= 8) return arm(shR, h.rh + wo, 1.0, id == 9);
