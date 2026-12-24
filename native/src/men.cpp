@@ -228,7 +228,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					float hdg = -99; if (b.role == 5) { hdg = base + b.sa[i]; u = rein(b.st[i], u, w, l, going, hdg); }
 					if (b.rocks) u = around(p, u, going > 0.4f, s);
 					u = past(p, u, s);
-					q = p + u * DT; mv = k == 6 || k == 8 || (k == 13 && u.l2() < 4.f) || k == 15 || (k == 12 && u.l2() < 1.f) ? pose(k, b.pt[i]) : (u.l2() > 0.35f ? (over ? 1.5f : 1.f) : 0.f); ang = base + b.sa[i];
+					q = p + u * DT; mv = k == 6 || k == 8 || (k == 13 && u.l2() < 4.f) || k == 15 || (k == 12 && u.l2() < 1.f) ? pose(k, b.pt[i]) : (u.l2() > 0.35f ? (hunt ? 14.f : (over ? 1.5f : 1.f)) : 0.f); ang = base + b.sa[i];
 					if (hdg > -90) ang = hdg; else if ((turned || b.flee) && u.l2() > 0.5f) ang = std::atan2(u.y, u.x); else if (!b.back) ang = stride(b.st[i], u, ang, l, going);
 				}
 				b.v[i] = u; b.pv[i] = p; b.p[i] = q;

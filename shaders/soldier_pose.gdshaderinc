@@ -230,6 +230,7 @@ Pose arm(vec3 sh, vec3 hand, float sd, bool fore) {
 // Меч і алебарда рухаються за записами цілком; пікінери й стрільці беруть із них ходу, а стрільці ще й прицілювання.
 uniform sampler2D anim : filter_nearest, repeat_disable;
 uniform bool mocap = false;
+uniform float tossed = 0.0;      // яку частку пік уже кинуто
 uniform float repose = 0.0;  // давно стоять, ворога не видно: 0…1
 uniform float shot_t = -100.0;      // коли загін вистрілив востаннє
 struct Key { vec4 q; vec3 p; };
@@ -367,6 +368,7 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 
 // Поза кістки: запис, формула або їх суміш.
 Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float aim, float couch, float fear, float mo) {
+	if (mocap && kind == 0 && (floor(cd.y + 0.004) == 14.0 || cd.w < tossed)) return recorded_pose(id, 2, vec4(cd.x, min(cd.y, 1.0), cd.zw), gt, now, speed, mo);      // без піки руки вільні
 	if (recorded(kind)) return recorded_pose(id, kind, cd, gt, now, speed, mo);
 	Pose p = bone_pose(id, kind, cd, gt, now, speed, aim, couch, 0.0, fear, mo, kneel_of(cd), 0.0);
 	if (!mocap || (kind > 1 && duty == 0) || kind > 3) return p;

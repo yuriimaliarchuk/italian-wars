@@ -120,13 +120,15 @@ func _drop_pikes(delta: float) -> void:
 		if not b.f.routed:
 			if was > 0.0:
 				_toss[b] = 0.0
-				v["mats"][2].set_shader_parameter("tossed", 0.0)
+				for m: ShaderMaterial in [v["mats"][1], v["mats"][2]]:
+					m.set_shader_parameter("tossed", 0.0)
 			continue
 		var now := minf(1.0, was + delta * TOSS)
 		if now == was:
 			continue
 		_toss[b] = now
-		v["mats"][2].set_shader_parameter("tossed", now)
+		for m: ShaderMaterial in [v["mats"][1], v["mats"][2]]:
+			m.set_shader_parameter("tossed", now)
 		for i in b.n:
-			if b.seeds[i] >= was and b.seeds[i] < now and randf() < 0.7:
+			if b.seeds[i] >= was and b.seeds[i] < now and randf() < 0.5:
 				drop_pike(b.pos[i], randf() * TAU)

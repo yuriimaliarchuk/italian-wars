@@ -8,7 +8,7 @@ uniform float alpha = 1.0;
 uniform float now = 0.0;
 uniform float fear = 0.0;
 uniform float len = 5.4;
-uniform float tossed = 0.0;      // яку частку пік уже кинуто
+
 varying float along;
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
@@ -28,7 +28,7 @@ void vertex() {
 	float width = max(0.038, length(v) * 0.0008);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v) * 0.7 + s * VERTEX.x * 1.4, 0.0)).xyz);
 	w += s * VERTEX.x * width;
-	if (cd.w < tossed) w.y = -50.0;
+	if (cd.w < tossed || floor(cd.y + 0.004) == 14.0) w.y = -50.0;      // кинув, утікаючи, або лишив, щоб гнатись
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 }
 void fragment() {

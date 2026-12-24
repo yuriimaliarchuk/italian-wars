@@ -22,7 +22,8 @@ func _mood(dt: float) -> void:
 		for b in f.blocks:
 			if b.n == 0:
 				continue
-			b.j_away = -b.face if not b.near else (b.c - _nearest_to(b)).normalized()
+			if b.gone_n > 0 or b.fear > 0.4 and (sh.tick + b.bid) % 10 == 0:      # куди тікати одинакам
+				b.j_away = -b.face if not b.near else (b.c - _nearest_to(b)).normalized()
 			b.bow = move_toward(b.bow, b.bow_to, dt * 0.45)
 			b.bow_to = move_toward(b.bow_to, 0.0, dt * 0.8)
 			b.heave_t = minf(9.0, b.heave_t + dt)
