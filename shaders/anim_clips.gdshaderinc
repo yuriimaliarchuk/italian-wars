@@ -43,3 +43,7 @@ const vec4 SHAKE = vec4(2240.0, 75.0, 0.419, 0.0);
 const vec4 D6 = vec4(2315.0, 149.0, 0.514, 0.0);
 const vec4 THRUST = vec4(2464.0, 41.0, 0.400, 0.0);
 const vec4 DEFEND = vec4(2505.0, 29.0, 0.143, 0.0);
+const vec4 S_RIGHT = vec4(2534.0, 34.0, 0.324, 1.0);
+const vec4 S_LEFT = vec4(2568.0, 39.0, 0.897, 1.0);
+const vec4 H_RIGHT = vec4(2607.0, 35.0, 0.514, 1.0);
+const vec4 H_LEFT = vec4(2642.0, 33.0, 0.455, 1.0);

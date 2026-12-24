@@ -27,7 +27,7 @@ func tick() -> void:
 				elif f.tpart.f != f.target:
 					f.target = f.tpart.f        # частину відокремили чи вернули — йдемо за нею
 			if ai_sides[f.side] and not f.evading:
-				_ai(f, TICK)
+				_decide(f)
 	_react_all(TICK)
 	for f in forms:
 		if f.active():
@@ -217,11 +217,19 @@ func _move(f, dt: float) -> void:
 		else:
 			f.pace = spd
 		f.c += dir * minf(l, spd * dt)
+		f.way = dir
 		if f.is_cav() and f.engaged:
 			_sink(f, dir)
 		f.moved = minf(3.0, f.moved + dt)
 	else:
-		f.pace = 0.0
+		# «стій» — це ще крок-два за ходом: центр гальмує разом із людьми, і нікому не треба задкувати на місце
+		if f.pace > 0.2 and not f.engaged and not f.evading and not f.is_guns() and f.order != "give" and not (f.order == "move" and l < 1.0):
+			f.pace = move_toward(f.pace, 0.0, (8.0 if f.is_cav() else 4.0) * dt)
+			f.c += f.way * f.pace * dt
+			if f.order != "move":
+				f.dest = f.c
+		else:
+			f.pace = 0.0
 		f.moved = maxf(0.0, f.moved - dt * 2.0)
 		if f.order == "move" and not _hauls(f) and not f.balk:
 			f.order = "idle"
@@ -596,6 +604,25 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 			aim_part(f, part)
 		else:
 			f.tpart = part
+
+
+## Полководець не смикає загін: щойно рушили чи стали — кілька секунд так і буде, хіба що ворог під носом.
+func _decide(f) -> void:
+	var was := [f.order, f.dest, f.dest_face, f.run, f.target, f.tpart, f.close_in]
+	_ai(f, TICK)
+	var go: bool = f.order in ["move", "attack"]
+	if go == (was[0] in ["move", "attack"]):
+		return
+	if t - f.stir_t < (1.8 if _foe_near(f, 45.0) else 3.5) and f.order != "give" and not f.engaged and not f.routed and not (go and _foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
+		f.order = was[0]
+		f.dest = was[1]
+		f.dest_face = was[2]
+		f.run = was[3]
+		f.target = was[4]
+		f.tpart = was[5]
+		f.close_in = was[6]
+	else:
+		f.stir_t = t
 
 
 ## Поволі відступати, не перестаючи битись: лицем до ворога, крок за кроком. Удруге — стати.

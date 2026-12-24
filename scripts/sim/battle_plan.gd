@@ -259,7 +259,7 @@ func _ai(f, dt: float) -> void:
 			_ai_mode(f, "battle")
 			# резервів кілька — кожен за своєю ділянкою
 			var to := Vector2(lerpf(mid.x, f.c.x, 0.75), mid.y) + back * 62.0
-			if (f.c - to).dot(back) > 14.0 or absf(f.c.x - to.x) > 30.0:
+			if f.c.distance_to(to) > 3.0 if f.order == "move" else ((f.c - to).dot(back) > 14.0 or absf(f.c.x - to.x) > 30.0):
 				_go(f, to, -back)
 			elif f.order != "idle":
 				_halt(f, -back)
@@ -277,7 +277,7 @@ func _ai(f, dt: float) -> void:
 				_set_duty(f, "")
 				return
 			var to := Vector2(sd * minf(255.0, maxf(edge + 38.0, absf(f.c.x) * 0.9)), mid.y / n) + back * 6.0
-			if f.c.distance_to(to) > 16.0:
+			if f.c.distance_to(to) > (3.0 if f.order == "move" else 16.0):
 				_go(f, to, -back)
 			elif f.order != "idle":
 				_halt(f, -back)

@@ -596,7 +596,7 @@ func emit(i: int, p: Vector2, q: Vector2, want: float, act: float, beat: float, 
 	var dist: float = d.length()
 	var sp: float = dist * 20.0
 	var dph: float = TAU * dist / (1.2 + 0.35 * sp) if j_role == 5 else PI * dist / (0.45 + 0.15 * sp)
-	if sp > 0.4 and d.x * cos(m.x) + d.y * sin(m.x) < -0.35 * dist:
+	if sp > 0.4 and d.x * cos(m.x) + d.y * sin(m.x) < -0.7 * dist:
 		dph = -dph
 	if sp < 0.5:
 		dph += clampf(absf(m.w) * (0.5 if j_role == 5 else 1.3), 0.0, 0.35)
@@ -691,7 +691,7 @@ func detour(p: Vector2, g: Vector2, s: float) -> Vector2:
 func stride(i: int, u: Vector2, home: float, l: float, going: float) -> float:
 	var v: float = u.length()
 	var on: bool = absf(wrapf(st[i].x - home, -PI, PI)) > 0.5
-	if v < (0.45 if on else 0.9) or (l < (0.5 if on else 1.1) and going < 0.6):
+	if v < (0.45 if on else 0.9) or (l < (0.5 if on else 1.7) and going < 0.6):
 		return home
 	var da: float = wrapf(u.angle() - home, -PI, PI)
 	return home + da * clampf((absf(da) - 0.35) / 0.5, 0.0, 1.0)
@@ -929,7 +929,7 @@ func tick_fight() -> void:
 				u0 = u0.lerp(run * lim0 * (0.8 + seeds[i] * 0.4), 0.18)
 				ang = run.angle()
 			else:
-				u0 *= 0.8
+				u0 = (u0 * 0.8).limit_length(13.0)
 				if pz == 7:
 					ang = st[i].x
 				sum += minf(l, 4.0) * 0.3

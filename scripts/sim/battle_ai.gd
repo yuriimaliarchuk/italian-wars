@@ -140,9 +140,11 @@ func _hit(f, foe, run := false, close := true) -> void:
 
 
 func _halt(f, look: Vector2) -> void:
+	# хто вже стоїть, той не ворушить цілим загоном за кожним кроком ворога: довертаються, коли справді треба
+	if not f.order in ["hold", "idle"] or absf(f.face.angle_to(look)) > 0.3 or f.dest_face == Vector2.ZERO:
+		f.dest_face = look
 	f.order = "hold" if f.stance == "hold" else "idle"
 	f.dest = f.c
-	f.dest_face = look
 	f.run = false
 	f.target = null
 
@@ -167,11 +169,16 @@ func _ai_foot(f, foe) -> void:
 	var d: float = f.c.distance_to(foe.c) - f.blocks[0].hd - foe.blocks[0].hd
 	var look: Vector2 = (foe.c - f.c).normalized()
 	var cav = _cav_threat(f)
+	if cav != null:
+		f.cav_t = t
+		f.cav_who = cav
+	elif t - f.cav_t < 5.0 and f.cav_who.active() and f.c.distance_to(f.cav_who.c) < 100.0 + f.body and d > 14.0:
+		cav = f.cav_who          # відвернули коней — ще не знак, що минулося
 	if cav != null and not f.engaged:
 		if f.type in ["tercio", "battaglia", "landsknecht"]:
 			if f.type == "tercio" or not cav.target == null and cav.target == f:
 				_ai_mode(f, "hedgehog", 6.0)
-				_halt(f, look)
+				_halt(f, (cav.c - f.c).normalized() if f.type != "tercio" else look)
 				return
 		else:
 			_ai_mode(f, "battle" if f.type == "colunela" else "wall", 6.0)

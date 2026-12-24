@@ -15,8 +15,9 @@ void vertex() {
 	vec2 p = m_pos(MODEL_MATRIX, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	cd = smooth_act(cd, alpha);
-	vec3 b, d, hr, hl; float mo = MODEL_MATRIX[1].y; pike_line(cd, now, mo, b, d, hr, hl);
+	vec3 b, d, hr, hl; float raw = MODEL_MATRIX[1].y, mo = mo_now(raw), fade = mo_fade(raw, alpha); pike_line(cd, now, mo, b, d, hr, hl);
 	Pose q = body(0, cd, now, 0.0, fear, mo); b = q.r * b + q.o; d = q.r * d;
+	if (fade > 0.0) { vec2 was = mo_was(raw); vec4 c0 = cd; c0.y = was.x; vec3 b0, d0; pike_line(c0, now, was.y, b0, d0, hr, hl); q = body(0, c0, now, 0.0, fear, was.y); b = mix(b, q.r * b0 + q.o, fade); d = normalize(mix(d, q.r * d0, fade)); }
 	if (floor(cd.y + 0.004) == 15.0) { float df = cd.y - 15.0; b.y -= 0.19 * smoothstep(0.0, 0.14, df) * (1.0 - smoothstep(0.55, 0.96, df)); }
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
 	float size = tall(cd.w, 0);

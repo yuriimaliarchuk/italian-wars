@@ -158,7 +158,7 @@ func _ai_general(f) -> void:
 			foe = o
 			break
 	to = to.clamp(Vector2(-270, -270), Vector2(270, 270))
-	if f.c.distance_to(to) > 16.0:
+	if f.c.distance_to(to) > (3.0 if f.order == "move" else 20.0):
 		_go(f, to, -back, foe != null and foe.c.distance_to(f.c) < 60.0)
 	elif f.order != "idle":
 		_halt(f, -back)

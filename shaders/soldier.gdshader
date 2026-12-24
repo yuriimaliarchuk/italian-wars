@@ -30,7 +30,7 @@ void vertex() {
 	if (kind < 4) gt.x += (fract(cd.w * 61.7) - 0.5) * 6.2832 * loose;
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	cd = smooth_act(cd, alpha);
-	vec4 pc = cd; float mo = MODEL_MATRIX[1].y;
+	vec4 pc = cd; float raw = MODEL_MATRIX[1].y, mo = mo_now(raw), fade = kind < 5 ? mo_fade(raw, alpha) : 0.0;
 	if (kind == 1) pc.z = 1.0 - mix(step(abs(cd.z - aim_rank.x), 0.5), step(abs(cd.z - aim_rank.y), 0.5), aim_rank.z);      // 0 — цілиться, 1 — заряджає
 	float low = 0.0;      // наскільки на коліні, щоб задні били понад головою
 	if (kind == 1 && drill.x > 0.5) {
@@ -44,6 +44,12 @@ void vertex() {
 	Pose q = any_pose(id, kind, pc, gt, now, speed, aim, couch, fear, mo, low);
 	q = lively(id, kind, q, pc, gt, now, speed, fear);
 	if (!recorded(kind)) q = mul(body(kind, cd, now, speed, fear, mo), q);
+	if (fade > 0.0) {
+		vec2 was = mo_was(raw); vec4 c0 = cd, p0 = pc; c0.y = was.x; p0.y = was.x;
+		Pose q0 = any_pose(id, kind, p0, gt, now, speed, aim, couch, fear, was.y, low);
+		if (!recorded(kind)) q0 = mul(body(kind, c0, now, speed, fear, was.y), q0);
+		q = mixp(q, q0, fade);
+	}
 	vec3 vx = VERTEX;
 	if (kind >= 5) {
 		if (id >= 20) vx = horse_cloth(vx, id, floor(UV2.x * 0.5 + 0.01), cd, gt, now, speed);
