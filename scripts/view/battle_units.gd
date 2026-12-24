@@ -319,7 +319,7 @@ func _lod(v: Dictionary, eye: Vector3) -> void:
 	var l := 0 if d < 26.0 else (1 if d < 75.0 else (2 if d < 170.0 else 3))
 	# аркебузири в рукопашній — з мечами
 	var kind: String = v["mesh"]
-	if kind == "shot" and b.f.active() and (b.react == "melee" or b.contact):
+	if kind == "shot" and b.f.active() and b.blade:
 		kind = "sword"
 	if l != v["lod"] or kind != v["alt"]:
 		v["lod"] = l

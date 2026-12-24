@@ -39,6 +39,8 @@ func _ready() -> void:
 	_doctrines()
 	_cavalry()
 	_weight()
+	var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0)
+	ok(dz["змін зброї"] > 0 and dz["з них скоріше 3 с"] <= 2 and dz["скоріше 2 с"] <= 6, "стрільці не смикаються між мечем і аркебузою: %s" % dz)
 	_staff_men()
 	await _view()
 	await _muster()

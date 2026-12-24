@@ -199,6 +199,7 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 func set_mode(m: String, lock := false) -> void:
 	if not def["modes"].has(m):
 		return
+	var same: bool = mode == m       # лише підрівнялись: що частини вирішили, те й роблять
 	mode = m
 	var at: Dictionary = def["modes"][m]["at"]
 	if lock:
@@ -209,9 +210,10 @@ func set_mode(m: String, lock := false) -> void:
 		if lock and b.contact:
 			continue
 		b.set_layout(at[b.id], shape())
-		b.react = ""
-		b.foe = null
-		b.flank = 0.0
+		if not same:
+			b.react = ""
+			b.foe = null
+			b.flank = 0.0
 		b.fire_t = maxf(b.fire_t, 2.0)
 	pivot = pivot_at(shape())
 	for b in blocks:

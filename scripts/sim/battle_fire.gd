@@ -206,7 +206,7 @@ func _shoot(b, dt: float) -> void:
 	if b.pistol and b.contact:
 		b.fire_t = maxf(b.fire_t, 2.0)
 		return
-	if b.contact and b.role in ["shot", "musket"]:
+	if (b.contact or b.blade) and b.role in ["shot", "musket"]:
 		b.fire_t = maxf(b.fire_t, 2.0)     # ворог уже тут: не до ґнота
 		return
 	if b.react != "" and not (b.react in ["shelter", "post"] and b.drift.length() < 0.5):

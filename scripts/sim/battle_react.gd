@@ -7,12 +7,17 @@ extends "res://scripts/sim/battle_ai.gd"
 ## Гравець може вимкнути це для формації: f.free = false.
 
 const THINK := 0.4
+const MIND := 3.5            # рішення частини живе щонайменше стільки секунд
+const SHEATHE := 5.0         # меч ховають, коли стільки секунд нікого поруч
 
 
 func _react_all(dt: float) -> void:
 	for f in forms:
 		if not f.active():
 			continue
+		for b in f.blocks:
+			if b.role in ["shot", "musket"] and b.n > 0:
+				_blades(b, dt)
 		f.engage_t = f.engage_t + dt if f.engaged else 0.0
 		f.think_t -= dt
 		if f.think_t > 0.0:
@@ -20,16 +25,58 @@ func _react_all(dt: float) -> void:
 		f.think_t = THINK
 		if f.blocks.size() < 2:
 			continue
-		_post_all(f)
-		if not (f.free or f.skirmish) or f.md().get("closed", false) or f.order == "move":
-			for b in f.blocks:
-				if b.react != "post":
-					_calm(b)
-			continue
-		var cav = _cav_close(f)
+		var old: Array = f.blocks.map(func(b): return [b.react, b.foe])
+		_think(f)
+		for i in f.blocks.size():
+			_firm(f, f.blocks[i], old[i])
+
+
+func _think(f) -> void:
+	_post_all(f)
+	if not (f.free or f.skirmish) or f.md().get("closed", false) or f.order == "move":
 		for b in f.blocks:
-			if b.n > 0:
-				_react(f, b, cav)
+			if b.react != "post":
+				_calm(b)
+		return
+	var cav = _cav_close(f)
+	for b in f.blocks:
+		if b.n > 0:
+			_react(f, b, cav)
+
+
+## Не передумувати щомиті: нове рішення раніше ніж за MIND секунд беруть лише з доброї причини.
+func _firm(f, b, old: Array) -> void:
+	if b.react == old[0]:
+		return
+	var foe = old[1]
+	var why: bool = b.n == 0 or f.order != b.mind_order and (f.order == "move" or not ai_sides[f.side]) or f.md().get("closed", false) or not f.free and not f.skirmish \
+		or b.contact and b.react == "melee" \
+		or b.react == "shelter" and b.foe != null and "blocks" in b.foe and b.foe.gallop \
+		or old[0] in ["melee", "shelter"] and (foe == null or ("blocks" in foe and not foe.active()) or ("n" in foe and (foe.n == 0 or not foe.f.active()))) \
+		or old[0] == "post" and (b.contact or b.ammo <= 0)
+	if t - b.mind_t < MIND and not why:
+		b.react = old[0]
+		b.foe = foe
+		return
+	b.mind_t = t
+	b.mind_order = f.order
+
+
+## Меч чи аркебуза. Вихопити меч — мить, сховати й узятись за аркебузу — лише коли ворог справді відійшов.
+func _blades(b, dt: float) -> void:
+	if b.contact or b.react == "melee":
+		b.blade_t = 0.0 if b.blade else b.blade_t + dt
+		if b.blade_t > 0.3:
+			b.blade = true
+			b.blade_t = 0.0
+	elif b.blade:
+		b.blade_t += dt * (0.25 if b.near else 1.0)          # ворог за кілька кроків: ще не час
+		if b.blade_t > SHEATHE:
+			b.blade = false
+			b.blade_t = 0.0
+			b.fire_t = maxf(b.fire_t, 2.0)
+	else:
+		b.blade_t = 0.0
 
 
 ## Наказано атакувати: піки йдуть, доки не впруться у ворога, а стрільці стають на рубежі вогню.
