@@ -482,6 +482,41 @@ func bond() -> float:
 	return s / maxf(1.0, m)
 
 
+## Те саме відносно стелі: 1 — як на параді. Це число й показуємо.
+func bond_share() -> float:
+	var s := 0.0
+	for b in blocks:
+		s += b.coh0 * b.n
+	return clampf(bond() * men() / s, 0.0, 1.0) if s > 0.0 else 1.0
+
+
+func spirit_share() -> float:
+	return clampf(morale / maxf(1.0, morale0), 0.0, 1.0)
+
+
+## Що означає теперішній дух і теперішня згуртованість — людською мовою, для підказок.
+func spirit_note() -> String:
+	var v := spirit_share()
+	if routed:
+		return "утекли з поля."
+	if balk:
+		return "в атаку не йдуть, доки не віддихаються. Стояти, боронитись і відходити можуть."
+	return "рвуться в бій." if v > 0.75 else ("битись готові." if v > 0.5 else ("вагаються: ще трохи, і в атаку не підуть." if v > 0.36 else "от-от побіжать."))
+
+
+func bond_note() -> String:
+	if blocks.any(func(b): return b.scat > 0.0):
+		return "розсипались! Біжать до своїх і зараз зберуться."
+	var v := bond_share()
+	var soft: bool = blocks.any(func(b): return b.n > 0 and b.role in ["shot", "musket", "sword"])
+	if v > 0.7:
+		var weak: bool = blocks.all(func(b): return b.role in ["shot", "musket"])
+		return "тримаються разом, але самі в полі чарджу не витримають." if weak else "тримаються плече до плеча."
+	if v > 0.35:
+		return "стрій хитається" + (", а кіннота може його розсипати." if soft else ", після ударів оговтуються довше.")
+	return "майже нарізно" + (": від кінноти розбіжаться." if soft else ": прорвати їх легко.")
+
+
 ## Лад формації: середній по частинах, зважений людьми.
 func cohesion() -> float:
 	var s := 0.0

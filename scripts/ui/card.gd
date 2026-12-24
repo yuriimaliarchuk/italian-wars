@@ -75,7 +75,8 @@ func _get_tooltip(at: Vector2) -> String:
 			var b = form.orig[i]
 			var st: String = "окремий загін: " + b.f.state_label() if b.f != form else "у строї. Вибери й дай наказ — відокремиться"
 			return "%s, %d із %d%s\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, ", набоїв %d" % b.ammo if b.is_shooter() else "", st]
-	return "%s%s, %s\n%s" % [form.name, " (%s)" % form.def["nation"] if form.def["nation"] != "" else "", ["рекрути: дух і влучність нижчі", "звичайні вояки", "досвідчені", "ветерани: міцний дух, влучні, швидко заряджають"][form.xp] + ". Дисципліна %s: %s" % [form.disc_name(), "швидко перешиковуються й збирають стрій" if form.disc >= 0.7 else ("після удару довго збираються" if form.disc < 0.56 else "тримають лад як усі")], form.def["desc"] + ("" if form.culture.is_empty() else "\n%s, %s: %s" % [str(form.culture["captain"]).capitalize(), form.culture["music"], form.culture["note"]])]
+	var now := "" if not form.active() else "Дух %d%%: %s\nЗгуртованість %d%%: %s\n\n" % [roundi(form.spirit_share() * 100.0), form.spirit_note(), roundi(form.bond_share() * 100.0), form.bond_note()]
+	return now + "%s%s, %s\n%s" % [form.name, " (%s)" % form.def["nation"] if form.def["nation"] != "" else "", ["рекрути: дух і влучність нижчі", "звичайні вояки", "досвідчені", "ветерани: міцний дух, влучні, швидко заряджають"][form.xp] + ". Дисципліна %s: %s" % [form.disc_name(), "швидко перешиковуються й збирають стрій" if form.disc >= 0.7 else ("після удару довго збираються" if form.disc < 0.56 else "тримають лад як усі")], form.def["desc"] + ("" if form.culture.is_empty() else "\n%s, %s: %s" % [str(form.culture["captain"]).capitalize(), form.culture["music"], form.culture["note"]])]
 
 
 func _draw() -> void:
@@ -94,7 +95,10 @@ func _draw() -> void:
 	draw_string(f, Vector2(5, 96), "%d" % form.men(), HORIZONTAL_ALIGNMENT_LEFT, 36, 12, Style.INK)
 	draw_string(f, Vector2(34, 96), form.state_label(), HORIZONTAL_ALIGNMENT_RIGHT, BIG.x - 39, 11, Style.RED if form.engaged or dead else Color(Style.INK, 0.75))
 	_bar(Rect2(5, 100, BIG.x - 10, 4), clampf(form.morale / form.morale0, 0.0, 1.0) if not dead else 0.0)
-	_bar(Rect2(5, 106, BIG.x - 10, 3), form.bond() if not dead else 0.0)
+	# згуртованість — синя, щоб не плутати з духом; розсипаються — червоніє
+	var bs: float = form.bond_share() if not dead else 0.0
+	draw_rect(Rect2(5, 106, BIG.x - 10, 3), Color(Style.INK, 0.25))
+	draw_rect(Rect2(5, 106, (BIG.x - 10) * bs, 3), Color("#4a6f9c") if bs > 0.35 else Style.RED)
 	# капітан і музика: сірі — полягли
 	for i in (2 if not form.culture.is_empty() and not dead else 0):
 		var who: String = ["captain", "music"][i]

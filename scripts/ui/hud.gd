@@ -28,6 +28,7 @@ var _bar_self := false           # повзунок рухаємо самі, а 
 
 
 func _ready() -> void:
+	%Stats.mouse_filter = Control.MOUSE_FILTER_STOP
 	%Menu.pressed.connect(func(): menu.emit())
 	%Again.pressed.connect(func(): again.emit())
 	%ResMenu.pressed.connect(func(): menu.emit())
@@ -282,7 +283,28 @@ func _process(_d: float) -> void:
 		if view.parts.is_empty() and _abil_state(f) != _abil_key:
 			_abilities(f)
 		var am: int = f.ammo_left() if view.parts.is_empty() else (view.parts[0].ammo if view.parts[0].is_shooter() else -1)
-		%Stats.text = "дух %d · згуртованість %d · лад %d%% · втома %d%s · рядів %s" % [maxf(0, f.morale), roundi(f.bond() * 100.0), f.cohesion() * 100.0, f.fatigue, "" if am < 0 else " · набоїв %d" % am, str(f.ranks()) if not f.rigid() else "—"]
+		var pb = null if view.parts.is_empty() else view.parts[0]
+		var bond: float = f.bond_share() if pb == null else clampf(pb.coh / maxf(0.01, pb.coh0), 0.0, 1.0)
+		%Stats.text = "Дух %d%%  ·  Згуртованість %d%%  ·  втома %d%%%s" % [roundi(f.spirit_share() * 100.0), roundi(bond * 100.0), f.fatigue, "" if am < 0 else "  ·  набоїв %d" % am]
+		%Stats.tooltip_text = _explain(f)
+
+
+
+## Підказка під рядком загону: що означають числа й решта подробиць, яким не місце на екрані.
+func _explain(f) -> String:
+	var s := "Дух %d%% — чи хочуть битись.\nЗараз: %s\n\nЗгуртованість %d%% — чи лишаються разом.\nЗараз: %s" % [roundi(f.spirit_share() * 100.0), f.spirit_note(), roundi(f.bond_share() * 100.0), f.bond_note()]
+	if f.blocks.size() > 1:
+		var by := {}
+		for b in f.blocks:
+			if b.n > 0:
+				var q: Array = by.get(b.role, [0.0, 0])
+				by[b.role] = [q[0] + clampf(b.coh / maxf(0.01, b.coh0), 0.0, 1.0) * b.n, q[1] + b.n]
+		var parts: Array = []
+		for r in by:
+			parts.append("%s %d%%" % [str(view.sim.FORMS["_parts"][r]["name"]).to_lower(), roundi(by[r][0] / by[r][1] * 100.0)])
+		s += "\nЧастини: " + ", ".join(parts) + "."
+	s += "\n\nЛад %d%% — наскільки рівно стоять саме зараз.\nДисципліна %s — як швидко перешиковуються." % [roundi(f.cohesion() * 100.0), f.disc_name()]
+	return s + ("" if f.rigid() else "\nРядів: %d." % f.ranks())
 
 
 const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні", "own": "від своїх куль", "fled": "розбіглось", "taken": "у полоні", "stakes": "на кілках"}
