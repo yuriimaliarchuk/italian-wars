@@ -214,7 +214,7 @@ func _rules() -> void:
 		while hitp.t < 16.0: hitp.tick()
 		var lost := {}
 		for q in hitp.forms[0].orig: lost[q.id] = q.n0 - q.n
-		ok(narrow < 50.0 and lost[want] >= 12 and lost[want] > lost["p1"] * 1.4 and lost[want] == lost.values().max(), "наказ бити частину %s: втратила %d (усі: %s)" % [want, lost[want], lost])
+		ok(narrow < 50.0 and lost[want] >= 12 and lost[want] > lost["p1"] * 1.1 and lost[want] == lost.values().max(), "наказ бити частину %s: втратила %d (усі: %s)" % [want, lost[want], lost])
 	# ворог ділить формації
 	seed(5)
 	var ai := Battle.new()

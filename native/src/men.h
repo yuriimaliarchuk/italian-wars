@@ -19,7 +19,7 @@ class BattleNative : public godot::RefCounted {
 	inline float rf() { return (ru() >> 8) * (1.f / 16777216.f); }
 	inline float rr(float a, float b) { return a + (b - a) * rf(); }
 	std::vector<Shot> shots;
-	std::vector<float> hts; int hn = 0; float hsize = 0;
+	std::vector<float> hts; int hn = 0; float hsize = 0; float hrel = 0;
 	struct Rock { float x, y, r; }; std::vector<Rock> rocks;
 	struct Tree { float x, y, r, h; }; std::vector<Tree> trees; std::vector<int> thead, tnext;
 	std::vector<Man> men; std::vector<int> mhead, mnext;
