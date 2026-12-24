@@ -3,18 +3,46 @@
 // Скільки метрів за один повний крок коня (те саме в emit у men.cpp і block.gd).
 float horse_step(float speed) { return 1.2 + 0.35 * speed; }
 float horse_phase(vec4 cd, vec4 gt) { return (gt.x + cd.w * 40.0) / 6.2832; }
+#include "horse_clips.gdshaderinc"
+uniform sampler2D horse_anim : filter_nearest, repeat_disable;
+// Рядок запису r (дробовий) у блоці з 32, що починається з base; loop — по колу.
+vec3 horse_row(int col, int base, float x, bool loop) {
+	float i = floor(x); int a = int(i), b = loop ? (a + 1) % 32 : min(a + 1, 31);
+	return mix(texelFetch(horse_anim, ivec2(col, base + a), 0).xyz, texelFetch(horse_anim, ivec2(col, base + b), 0).xyz, x - i);
+}
+// Скільки в теперішньому русі кроку, легкого галопу й галопу із записів; решта — рись, її рахує формула.
+vec3 horse_gait(float speed) {
+	float trot = smoothstep(1.9, 3.0, speed), gal = smoothstep(5.2, 7.2, speed), full = smoothstep(8.5, 11.0, speed);
+	return vec3(1.0 - trot, gal * (1.0 - full), gal * full);
+}
+vec3 horse_loop(int col, vec3 w, float c) {
+	vec3 o = vec3(0.0); float x = fract(c) * 32.0;
+	for (int g = 0; g < 3; g++) if (w[g] > 0.0) o += w[g] * horse_row(col, g * 32, x, true);
+	return o;
+}
+// Разовий рух: 8 — дибки, 16 — хвицає.
+vec3 horse_once(int col, float k, float f) { return horse_row(col, k == 8.0 ? 96 : 128, clamp(f, 0.0, 1.0) * 31.0, false); }
+// Копито одного алюру: зсув уперед, угору, нахил. Доки стоїть, земля йде під ним рівно зі швидкістю коня.
+vec3 horse_hoof(int g, int leg, float c, float step_m) {
+	float v = fract(c - H_OFF[g][leg]), on = min(H_ON[g][leg], H_SWEEP[g][leg] / step_m);
+	vec3 r = horse_row(2 + leg, g * 32, v < on ? v / on * 16.0 : 16.0 + (v - on) / (1.0 - on) * 15.999, true);
+	r.x *= min(1.0, on * step_m / H_SWEEP[g][leg]);
+	return r;
+}
 // нахил уперед, підскок, зсув уперед, наскільки дибки
 vec4 horse_tilt(vec4 cd, vec4 gt, float now, float speed) {
 	float mv = clamp(speed, 0.0, 1.0), trot = smoothstep(1.9, 3.0, speed), gal = smoothstep(5.2, 7.2, speed), c = horse_phase(cd, gt);
 	float ground = min(0.62, 1.0 / horse_step(speed));
-	float up = -cos(12.5664 * (c - ground * 0.5)) * mix(0.010, 0.034, trot) * (1.0 - gal) + (0.055 * cos(6.2832 * (c - 0.92)) - 0.03) * gal;
-	float p = 0.085 * cos(6.2832 * (c - 0.50 - ground * 0.5)) * gal, k = floor(cd.y + 0.004), f = cd.y - k, a = 0.0;
+	vec3 rec = mv > 0.0 ? horse_loop(0, horse_gait(speed), c) : vec3(0.0);
+	float up = -cos(12.5664 * (c - ground * 0.5)) * 0.034 * trot * (1.0 - gal) + rec.y, fwd = rec.z * mv;
+	float p = rec.x, k = floor(cd.y + 0.004), f = cd.y - k, a = 0.0;
 	if (k == 8.0) { a = smoothstep(0.0, 0.34, f) * (1.0 - smoothstep(0.58, 0.95, f)); a *= 1.0 + 0.08 * sin(f * 22.0); }
 	if (k == 6.0) p -= 0.10 * pulse(sqrt(f));
-	float kick = k == 16.0 ? pulse(f) : 0.0;      // хвицає: перед униз, зад угору
-	return vec4(p * mv + 0.34 * kick - 0.86 * a, up * mv + 0.05 * kick - 0.13 * a, 0.10 * a, a);
+	vec4 t = vec4(p * mv, up * mv, fwd, a);
+	if (k == 8.0 || k == 16.0) t.xyz += horse_once(0, k, f);
+	return t;
 }
-Pose horse_trunk(vec4 t) { return about(rx(t.x), vec3(0.0, 1.20, mix(0.0, -0.50, clamp(t.w * 4.0, 0.0, 1.0))), vec3(0.0, t.y, t.z)); }
+Pose horse_trunk(vec4 t) { return about(rx(t.x), vec3(0.0, 1.20, 0.0), vec3(0.0, t.y, t.z)); }
 
 // fold — ноги підламались, limp — лежить
 Pose horse_pose(int id, vec4 cd, vec4 gt, float now, float speed, float fear, float limp, float fold) {
@@ -27,8 +55,9 @@ Pose horse_pose(int id, vec4 cd, vec4 gt, float now, float speed, float fear, fl
 	float ev = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.42, 0.55, u)) * (1.0 - mv) * alive * (1.0 - t.w), calm = (1.0 - gt.y) * (1.0 - fear);
 	if (calm < 0.5 && r < 0.30) r += 0.32;          // у бою не пасеться, а мотає головою
 	if (id == 21 || id == 31) {
-		float n = 0.26 * gal + 0.05 * trot * (1.0 - gal) + 0.055 * cos(12.5664 * (c + 0.12)) * mv * (1.0 - trot) - t.x * 0.7 - 0.10 * gt.y * (1.0 - gal) - 0.12 * fear + (s - 0.5) * 0.14 + 0.02 * sin(now * 0.9 + s * 40.0) * (1.0 - mv);
-		float side = 0.0, h = -0.55 * n + 0.10 * gt.y * (1.0 - gal), shake = 0.0;
+		float ka = floor(cd.y + 0.004); vec3 rn = mv > 0.0 ? horse_loop(1, horse_gait(speed), c) * mv : vec3(0.0); if (ka == 8.0 || ka == 16.0) rn += horse_once(1, ka, cd.y - ka) * alive;
+		float n = 0.05 * trot * (1.0 - gal) + rn.x - 0.10 * gt.y * (1.0 - gal) - 0.12 * fear + (s - 0.5) * 0.14 + 0.02 * sin(now * 0.9 + s * 40.0) * (1.0 - mv);
+		float side = 0.0, h = -0.55 * (n - rn.x) + rn.y * 0.6 + 0.10 * gt.y * (1.0 - gal), shake = 0.0;
 		if (r < 0.30) { n += 0.95 * ev; h += 0.25 * ev; }
 		else if (r < 0.62) { float q = sin(now * 7.0 + s * 9.0); n += (0.10 * q - 0.05) * ev; h += 0.24 * q * ev; }
 		else if (r < 0.80) side = (s < 0.5 ? -1.0 : 1.0) * 0.50 * ev;
@@ -40,7 +69,7 @@ Pose horse_pose(int id, vec4 cd, vec4 gt, float now, float speed, float fear, fl
 	}
 	if (id == 30 || id == 36) {
 		float w = now * (1.6 + s) + s * 30.0, sw = sin(w) * max(0.0, sin(w * 0.23 + s * 11.0));
-		float a = 0.06 + 0.70 * gal + 0.20 * trot + 0.05 * sin(6.2832 * c) * mv, b = 0.35 * sw * (1.0 - gal) * alive + 0.08 * sin(6.2832 * c) * mv;
+		vec3 gw = horse_gait(speed) * mv; float a = 0.06 + 0.20 * trot * (1.0 - gal) + (gw.y > 0.0 || gw.z > 0.0 ? horse_loop(1, vec3(0.0, gw.yz), c).z * 0.85 + 0.45 * gw.y : 0.0) + 0.05 * sin(6.2832 * c) * mv, b = 0.35 * sw * (1.0 - gal) * alive + 0.08 * sin(6.2832 * c) * mv;
 		Pose t0 = mul(tr, about(rz(b) * rx(a), vec3(0.0, 1.38, -0.86), vec3(0.0)));
 		if (id == 30) return t0;
 		return mul(t0, about(rz(0.9 * sin(w - 0.7) * max(0.0, sin(w * 0.23 + s * 11.0)) * (1.0 - gal) * alive) * rx(-0.10 + 0.25 * gal * sin(6.2832 * c - 1.0)), vec3(0.0, 1.00, -0.99), vec3(0.0)));
@@ -48,18 +77,21 @@ Pose horse_pose(int id, vec4 cd, vec4 gt, float now, float speed, float fear, fl
 	int leg = id >= 32 ? id - 32 : (id - 22) / 2, part = id >= 32 ? 2 : (id - 22) % 2; bool fr = leg < 2; float sd = leg % 2 == 0 ? -1.0 : 1.0, X = 0.15 * sd;
 	vec3 H0 = fr ? vec3(X, 1.28, 0.49) : vec3(X, 1.22, -0.52), K0 = fr ? vec3(X, 0.54, 0.530) : vec3(X, 0.55, -0.80), F0 = fr ? vec3(X, 0.14, 0.510) : vec3(X, 0.14, -0.725);
 	// черга копит: крок — чотири удари, рись — два навхрест, галоп — задні, передні й політ
-	float o0 = leg == 0 ? 0.25 : (leg == 1 ? 0.75 : (leg == 2 ? 0.0 : 0.5)), o1 = leg == 0 ? 0.5 : (leg == 1 ? 1.0 : (leg == 2 ? 0.0 : 0.5)), o2 = leg == 0 ? 0.43 : (leg == 1 ? 0.57 : (leg == 2 ? 0.0 : 0.13));
+	float o1 = leg == 0 ? 0.5 : (leg == 1 ? 1.0 : (leg == 2 ? 0.0 : 0.5));
 	float hs = horse_step(speed);
 	float ground = min(0.62, 1.0 / hs);
 	float reach = min(0.62 * hs, 1.0);
-	float v = fract(c - mix(mix(o0, o1, trot), o2, gal) + (s - 0.5) * 0.04), z, up, pa;
+	float v = fract(c - o1 + (s - 0.5) * 0.04), z, up, pa;
 	if (v < ground) { float q = v / ground, late = smoothstep(0.62, 1.0, q); z = reach * (0.5 - q); up = 0.07 * late; pa = 0.75 * late - 0.12 * (1.0 - smoothstep(0.0, 0.15, q)); }
 	else {
 		float w = (v - ground) / (1.0 - ground), b = sin(3.14159 * w);
-		z = reach * (w * w * (3.0 - 2.0 * w) - 0.5) - (fr ? 0.10 : 0.16) * gal * sin(6.2832 * w);
-		up = 0.07 * (1.0 - smoothstep(0.0, 0.4, w)) + (fr ? mix(mix(0.12, 0.22, trot), 0.44, gal) : mix(mix(0.09, 0.16, trot), 0.30, gal)) * sin(3.14159 * pow(w, 0.8));
-		pa = mix(0.75, -0.12, w * w) + mix(0.5, 1.0, gal) * b * (1.0 - w * 0.5);
+		z = reach * (w * w * (3.0 - 2.0 * w) - 0.5) ;
+		up = 0.07 * (1.0 - smoothstep(0.0, 0.4, w)) + (fr ? 0.22 : 0.16) * sin(3.14159 * pow(w, 0.8));
+		pa = mix(0.75, -0.12, w * w) + 0.5 * b * (1.0 - w * 0.5);
 	}
+	vec3 gw = horse_gait(speed); vec3 hf = vec3(z, up, pa) * trot * (1.0 - gal);
+	if (mv > 0.0) for (int g = 0; g < 3; g++) if (gw[g] > 0.0) hf += gw[g] * horse_hoof(g, leg, c + (s - 0.5) * 0.04, hs);
+	z = hf.x; up = hf.y; pa = hf.z;
 	float back = gt.z < -0.35 ? -1.0 : 1.0;
 	vec3 F = F0 + vec3(z * gt.w * back * 0.7, up, z * gt.z * back) * mv; pa *= mv;
 	if (mv < 1.0 && alive > 0.0) {
@@ -69,11 +101,12 @@ Pose horse_pose(int id, vec4 cd, vec4 gt, float now, float speed, float fear, fl
 		if (!fr) F.z += (fract(s * 53.0 + sd * 0.31) - 0.5) * 0.16 * (1.0 - mv);
 		if (fr && r >= 0.88 && (sd > 0.0) == (s > 0.5)) { float q = now * 6.5 + s * 20.0; F += vec3(0.0, 0.10 + 0.10 * max(0.0, cos(q)), 0.12 + 0.20 * sin(q)) * ev; pa += 0.6 * ev; }
 	}
-	if (t.w > 0.0) {
-		if (fr) { float q = now * 9.0 + sd * 1.2 + s * 30.0; F = mix(F, tr.r * vec3(X * 1.1, 0.62 + 0.14 * sin(q), 0.92 + 0.16 * cos(q)) + tr.o, clamp(t.w * 2.5, 0.0, 1.0)); pa = mix(pa, 1.1 - t.w * 0.86, t.w); }
-		else F += vec3(0.05 * sd, 0.0, 0.16) * t.w;
+	float ka = floor(cd.y + 0.004);
+	if (ka == 8.0 || ka == 16.0) {
+		// дибки й хвицання — із записів; у повітрі передні ще й гребуть
+		vec3 q = horse_once(2 + leg, ka, cd.y - ka) * alive; F += vec3(0.0, q.y, q.x); pa += q.z;
+		if (fr && ka == 8.0) { float w = now * 8.0 + sd * 1.3 + s * 30.0; F += vec3(0.0, 0.12 * sin(w), 0.10 * cos(w)) * t.w; }
 	}
-	if (!fr && floor(cd.y + 0.004) == 16.0) { float q = pulse(fract(cd.y + 0.004)); F = mix(F, tr.r * vec3(X, 0.92, -1.55) + tr.o, q * q); pa = mix(pa, 1.2, q); }
 	if (limp > 0.0) {
 		float k = fract(s * 29.0 + float(leg) * 0.37), kick = exp(-max(0.0, gt.w) * 0.25) * sin(now * (5.0 + k * 3.0) + k * 20.0) * gt.y;
 		F = mix(F, mix(F0 + vec3(0.0, 0.12 + 0.18 * k, (k - 0.5) * 0.55 + (fr ? 0.12 : -0.10) + 0.22 * kick), vec3(X * 1.2, fr ? 0.72 : 0.62, fr ? 0.36 : -0.42), fold), limp); pa = mix(pa, 0.35 + 0.6 * k + fold * 0.8, limp);

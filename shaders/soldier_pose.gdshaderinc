@@ -231,6 +231,9 @@ Pose arm(vec3 sh, vec3 hand, float sd, bool fore) {
 uniform sampler2D anim : filter_nearest, repeat_disable;
 uniform bool mocap = false;
 uniform float tossed = 0.0;      // яку частку пік уже кинуто
+uniform float prayer = 0.0;      // перед боєм стають на коліна (швейцарці й ландскнехти): 0…1
+// Хто молиться: майже всі, але встають і стають не разом.
+float prays(float s) { return fract(s * 77.0) < 0.85 ? smoothstep(0.55 * fract(s * 23.0), 0.55 * fract(s * 23.0) + 0.45, prayer) : 0.0; }
 uniform float repose = 0.0;  // давно стоять, ворога не видно: 0…1
 uniform float shot_t = -100.0;      // коли загін вистрілив востаннє
 struct Key { vec4 q; vec3 p; };
@@ -346,13 +349,21 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 	}
 	float a = floor(cd.y + 0.004), f = cd.y - a; int how = how_of(mo); float pick = fract(s * 47.0);
 	if (a == 3.0) {
-		vec4 c = two ? (how == 2 ? STAB : (how == 0 ? H_A2 : (how == 3 ? BUTT : H_A1))) : (how == 1 ? S_A1 : (how == 3 ? S_A2 : (how == 2 ? S_A5 : S_A4)));
+		vec4 c = two ? (how == 2 ? (pick < 0.5 ? THRUST : STAB) : (how == 0 ? H_A2 : (how == 3 ? BUTT : H_A1))) : (how == 1 ? S_A1 : (how == 3 ? S_A2 : (how == 2 ? S_A5 : S_A4)));
 		float u = f < 0.58 ? f / 0.58 * c.z : c.z + (f - 0.58) / 0.42 * (1.0 - c.z);
 		k = mixk(k, clip_at(c, id, u), smoothstep(0.0, 0.16, f) * (1.0 - smoothstep(0.84, 0.98, f)));
-	} else if (a == 5.0) k = mixk(k, clip_at(two ? H_HIT1 : S_HIT1, id, f), smoothstep(0.0, 0.14, f) * (1.0 - smoothstep(0.70, 0.98, f)));
+	} else if (a == 5.0) k = mixk(k, clip_at(two ? H_HIT1 : (pick < 0.5 ? DEFEND : S_HIT1), id, f), smoothstep(0.0, 0.14, f) * (1.0 - smoothstep(0.70, 0.98, f)));
 	else if (a == 6.0) k = mixk(k, clip_at(two ? (pick < 0.5 ? H_HIT2 : H_HIT3) : (mv > 0.6 ? HIT_WALK : (pick < 0.5 ? S_HIT2 : S_HIT3)), id, f), smoothstep(0.0, 0.10, f) * (1.0 - smoothstep(0.72, 0.98, f)));
+	else if (a == 7.0 && pick < 0.6) k = mixk(k, clip_at(KNOCK, id, f), smoothstep(0.0, 0.07, f) * (1.0 - smoothstep(0.88, 0.99, f)));      // збили: перекотився й устав
 	else if (a == 7.0) k = mixk(k, clip_at(D1, id, mix(0.56, 0.80, smoothstep(0.0, 0.20, f))), smoothstep(0.0, 0.07, f) * (1.0 - smoothstep(0.60, 0.98, f)));      // збили з ніг: упав навзнак, тоді встає
+	else if (a == 9.0 && pick < 0.4) k = mixk(k, clip_at(DIZZY, id, now * 0.42 + s * 7.0), smoothstep(0.0, 0.2, f) * (1.0 - smoothstep(0.8, 1.0, f)));      // приголомшений
+	else if (a == 13.0) k = mixk(k, clip_at(pick < 0.55 ? CHEER1 : CHEER2, id, now * (0.42 + 0.2 * s) + s * 9.0), smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.82, 0.97, f)));
 	else if (a == 11.0) k = mixk(k, clip_at(D2, id, 0.50 + 0.06 * sin(now * 1.7 + s * 9.0)), kneel_of(cd));
+	if (mv < 1.0 && a < 1.0 && gt.y < 0.5) {
+		// стоїть без діла: раз на пів хвилини розминає плечі
+		float T = 24.0 + s * 14.0, u = fract(now / T + s * 19.0) * T / 3.2;
+		if (u < 1.0) k = mixk(k, clip_at(SHAKE, id, u), smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.85, 1.0, u)) * (1.0 - mv) * (1.0 - gt.y));
+	}
 	return key_pose(k, id);
 }
 
@@ -360,7 +371,7 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float aim, float couch, float fear, float mo, float low) {
 	if (mocap && kind == 0 && (floor(cd.y + 0.004) == 14.0 || cd.w < tossed)) return recorded_pose(id, 2, vec4(cd.x, min(cd.y, 1.0), cd.zw), gt, now, speed, mo);      // без піки руки вільні
 	if (recorded(kind)) return recorded_pose(id, kind, cd, gt, now, speed, mo);
-	Pose p = bone_pose(id, kind, cd, gt, now, speed, aim, couch, 0.0, fear, mo, kneel_of(cd), 0.0, low);
+	Pose p = bone_pose(id, kind, cd, gt, now, speed, aim, couch, 0.0, fear, mo, max(kneel_of(cd), kind == 0 && prayer > 0.0 ? prays(cd.w) : 0.0), 0.0, low);
 	if (!mocap || (kind > 1 && duty == 0) || kind > 3) return p;
 	float mv = clamp(speed, 0.0, 1.0);
 	if (mv > 0.0 && id >= 2 && id <= 5) {
@@ -394,6 +405,8 @@ Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float 
 
 // Дрібне життя поверх будь-якої пози: переступають, озираються, перемовляються, поправляють капелюх, хрестяться, сідають,
 // а в бою — тріумфують і пригинаються від куль.
+// Зріст: від 1,60 до 1,90 м, середніх більше. Вершник і кінь ростуть разом, тож у них розкид малий.
+float tall(float s, int kind) { return kind < 4 ? 0.915 + 0.085 * (fract(s * 13.31) + fract(s * 41.73)) : 0.95 + s * 0.10; }
 float rnd(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
 // Сидить на траві: коліна вгору, руки на колінах, зброя поруч.
 Pose seat(int id, float s, float now) {
@@ -443,6 +456,17 @@ Pose lively(int id, int kind, Pose q, vec4 cd, vec4 gt, float now, float speed, 
 	if (kind > 0 && duty == 0 && fract(s * 61.0) < 0.42) {
 		float w = smoothstep(0.35 + 0.45 * fract(s * 17.0), 0.45 + 0.45 * fract(s * 17.0), repose) * calm;
 		if (w > 0.0) { q = mixp(q, seat(id, s, now), w); if (w > 0.5) return q; }
+	}
+	if (prayer > 0.0 && kind > 0 && duty == 0) {
+		// коліна на землі, голова схилена, зброя поруч
+		float w = prays(s) * calm;
+		if (w > 0.0) {
+			Pose r;
+			if (id == 10) r = Pose(ry(0.2) * rx(1.54), vec3(0.45, 0.05, -0.35));
+			else if (id == 11) r = Pose(rx(-1.5), vec3(-0.5, 0.08, 0.1));
+			else r = key_pose(clip_at(PRAY, id, 0.35 + 0.22 * sin(now * 0.35 + s * 20.0)), id);
+			q = mixp(q, r, w); if (w > 0.5) return q;
+		}
 	}
 	// вага з ноги на ногу
 	float sway = sin(now * (0.35 + s * 0.25) + s * 60.0); sway = sway * abs(sway) * calm;

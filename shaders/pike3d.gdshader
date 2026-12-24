@@ -19,7 +19,7 @@ void vertex() {
 	Pose q = body(0, cd, now, 0.0, fear, mo); b = q.r * b + q.o; d = q.r * d;
 	if (floor(cd.y + 0.004) == 15.0) { float df = cd.y - 15.0; b.y -= 0.19 * smoothstep(0.0, 0.14, df) * (1.0 - smoothstep(0.55, 0.96, df)); }
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
-	float size = 0.95 + cd.w * 0.10;
+	float size = tall(cd.w, 0);
 	vec3 wb = vec3(p.x, h, p.y) + (r * b.x + vec3(0.0, b.y, 0.0) + f * b.z) * size, wd = r * d.x + vec3(0.0, d.y, 0.0) + f * d.z;
 	along = VERTEX.y + 0.5;
 	vec3 w = wb + wd * along * len;

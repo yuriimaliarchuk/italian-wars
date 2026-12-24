@@ -6,7 +6,7 @@ var what_n := ""
 func mk(kind, name, buf: PackedFloat32Array, sh := "soldier", tint := Color("#a8262c"), nw := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % sh)
 	m.set_shader_parameter("kind", kind); m.set_shader_parameter("hmap", hm); m.set_shader_parameter("tint", tint); m.set_shader_parameter("now", nw)
-	m.set_shader_parameter("anim", load("res://assets/anim/men.res")); m.set_shader_parameter("mocap", not "--old" in OS.get_cmdline_user_args())
+	m.set_shader_parameter("horse_anim", load("res://assets/anim/horse.res")); m.set_shader_parameter("anim", load("res://assets/anim/men.res")); m.set_shader_parameter("mocap", not "--old" in OS.get_cmdline_user_args())
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Sculpt.make(name, 0)
 	mm.instance_count = buf.size() / 16; mm.buffer = buf; mm.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 40, 400))
 	m.set_shader_parameter("lowered", 1.0)
@@ -103,10 +103,12 @@ func _ready():
 		# рядки: стоїть, крок, рись, галоп, дибки; стовпці — час
 		var only := -1
 		for a in OS.get_cmdline_user_args(): if a.begins_with("--row="): only = int(a.trim_prefix("--row="))
+		var osp := -1.0      # --sp=7: інша швидкість замість рядкової
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--sp="): osp = float(a.trim_prefix("--sp="))
 		for row in 5:
 			if only >= 0 and row != only: continue
 			for i in 8:
-				var x: float = (i - 3.5) * 3.1; var z: float = (row - 2) * 3.6; var sp: float = [0.0, 1.6, 4.5, 10.8, 0.0][row]
+				var x: float = (i - 3.5) * 3.1; var z: float = (row - 2) * 3.6; var sp: float = [0.0, 1.6, 4.5, 10.8, 0.0][row] if osp < 0.0 else osp
 				var a: PackedFloat32Array = gait(x, z, 0.25, 8.05 + i * 0.12 if row == 4 else (0.0 if row == 0 else 1.0), sp / 20.0, i * 0.7854)
 				if row == 0: a[15] = 0.05 + i * 0.121
 				if i < 4: A.append_array(a)

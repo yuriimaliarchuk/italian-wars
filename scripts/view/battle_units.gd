@@ -6,6 +6,7 @@ const RIDERS := preload("res://assets/battle/riders.png")
 const CORPSES := preload("res://assets/battle/corpses.png")
 const SMOKE := preload("res://assets/battle/smoke.png")
 const ROW := {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "gun": 0, "lightgun": 0}
+const HORSE := preload("res://assets/anim/horse.res")     # рухи коня, запікає tools/bake_horse.py
 const MEN := preload("res://assets/anim/men.res")     # записані рухи, запікає tools/bake_anims.gd
 const PUFFS := 1800
 const DEAD := 6000
@@ -94,6 +95,8 @@ func _build_block3d(b, col: Color) -> void:
 	um.set_shader_parameter("kind", k[0])
 	um.set_shader_parameter("tint", col)
 	um.set_shader_parameter("anim", MEN)
+	um.set_shader_parameter("horse_anim", HORSE)
+	um.set_shader_parameter("loose", 0.45 if b.f.type in ["dutch", "brigade"] else 1.0)
 	um.set_shader_parameter("mocap", true)
 	um.set_shader_parameter("duty", {"music": 1, "flag": 2}.get(b.staff, 0))      # барабанщик не вимахує мечем
 	var mms: Array = [_mm(QuadMesh.new(), sm, b.n0, false, -20)]
@@ -284,6 +287,7 @@ func _build_fallen() -> void:
 		m.set_shader_parameter("kind", k if k < 7 else 2)
 		m.set_shader_parameter("hmap", hmap)
 		m.set_shader_parameter("anim", MEN)
+		m.set_shader_parameter("horse_anim", HORSE)
 		m.set_shader_parameter("mocap", true)
 		var mm := _mm(Sculpt.make(FALLEN[k], 1 if k < 5 or k > 6 else 2), null, 2600 if k < 2 else (900 if k < 7 else 200))
 		_last_mm.material_override = m
@@ -363,6 +367,13 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			v["foe_near"] = foe != null and foe.c.distance_to(b.c) < 170.0 and not sim.deploying
 		v["rest"] = clampf(float(v.get("rest", 0.0)) + get_process_delta_time() * (0.022 if idle else -0.9), 0.0, 1.0)
 		um.set_shader_parameter("repose", v["rest"])
+		# швейцарці й ландскнехти перед боєм ставали на коліна й молились
+		if sim.deploying and b.f.def.get("staff", "") in ["swiss", "landsknecht"] and b.role != "cav":
+			v["pray"] = move_toward(float(v.get("pray", 0.0)), 1.0, get_process_delta_time() * 0.22)
+			um.set_shader_parameter("prayer", v["pray"])
+		elif float(v.get("pray", 0.0)) > 0.0:
+			v["pray"] = move_toward(v["pray"], 0.0, get_process_delta_time() * 0.4)
+			um.set_shader_parameter("prayer", v["pray"])
 		um.set_shader_parameter("fear", fr)
 		if b.role == "pike":
 			v["mats"][2].set_shader_parameter("fear", fr)

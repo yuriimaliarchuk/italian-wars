@@ -8,6 +8,7 @@ const B := ["Hips", "Spine", "Neck", "Head", "LeftArm", "LeftForeArm", "LeftHand
 var sk: Skeleton3D
 var ap: AnimationPlayer
 var ix := {}
+var an := "mixamo_com"           # у збірках (ключ "anim") кліпів кілька в одному файлі
 
 
 func _find(n: Node, c: String) -> Node:
@@ -47,7 +48,7 @@ func _pt(k: String) -> Vector3:
 var glob: Array[Transform3D] = []
 
 func _pose(t: float) -> void:
-	var a := ap.get_animation("mixamo_com")
+	var a := ap.get_animation(an)
 	var loc: Array[Transform3D] = []
 	for b in sk.get_bone_count():
 		loc.append(sk.get_bone_rest(b))
@@ -120,8 +121,8 @@ func _clip(path: String, q: Dictionary, rows: Array) -> float:
 	ap = _find(n, "AnimationPlayer")
 	ix = {}
 	for b in B:
-		ix[b] = sk.find_bone("mixamorig_" + b)
-	var an := "mixamo_com"
+		ix[b] = maxi(sk.find_bone("mixamorig_" + b), sk.find_bone("mixamorig" + b))
+	an = q.get("anim", "mixamo_com")
 	var len := ap.get_animation(an).length
 	var t0 := float(q.get("from", 0.0))
 	var t1 := float(q.get("to", len))

@@ -12,6 +12,7 @@ uniform float now = 0.0;
 uniform float aim = 0.0;
 uniform float couch = 0.0;
 uniform float fear = 0.0;
+uniform float loose = 1.0;      // наскільки кожен іде своєю ногою
 uniform vec4 drill = vec4(0.0);          // порядок вогню, чий ряд, скільки рядів уже стріляли, готовність залпу (block.drill_m)
 uniform vec3 aim_rank = vec3(0.0, 0.0, 1.0);          // котрий ряд цілився, котрий цілиться, наскільки вже помінялись
 void vertex() {
@@ -25,6 +26,8 @@ void vertex() {
 		// кінь, що крутиться на місці, переступає
 		float go = smoothstep(0.0, 0.4, speed); gt.zw *= go; speed = max(speed, min(1.1, abs(MODEL_MATRIX[3].y) * 4.0));
 	}
+	// кожен іде своєю ногою: у ногу зі строєм не ходять, лише вишколені під барабан — трохи разом
+	if (kind < 4) gt.x += (fract(cd.w * 61.7) - 0.5) * 6.2832 * loose;
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	cd = smooth_act(cd, alpha);
 	vec4 pc = cd; float mo = MODEL_MATRIX[1].y;
@@ -48,8 +51,8 @@ void vertex() {
 		q = mul(Pose(rz(-clamp((INSTANCE_CUSTOM.x - MODEL_MATRIX[0].y) * 20.0 * speed / 9.8 * 0.6, -0.30, 0.30)), vec3(0.0)), q);
 	}
 	vec3 w = q.r * vx + q.o, n = q.r * NORMAL;
-	float size = 0.95 + cd.w * 0.10;
-	w *= size;
+	w *= tall(cd.w, kind);
+	if (kind > 0 && kind < 4 && id != 10 && id != 11) w.xz *= 0.95 + 0.13 * fract(cd.w * 29.7);      // худіші й кремезніші; пікінер лишається при древку
 	if (!wears(va, cd.w, cd.z)) w = vec3(0.0, -5.0, 0.0);
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;

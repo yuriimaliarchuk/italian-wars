@@ -1,5 +1,5 @@
 {
-	"_як_це_працює": "Анімації бійців із Mixamo. file — тека/назва FBX; from, to — який шматок брати, с; loop — кругова; hit — частка кліпу, коли влучає (нема — найшвидша мить клинка); weapon: two — дворучна, gun — рушниця, up — древко сторч; travel — лишити зсув тіла; yaw — довернути праворуч-уперед, градусів; lunge — частка випаду тіла вперед (1 — як у записі). Після змін: tools/bake_anims.gd",
+	"_як_це_працює": "Анімації бійців із Mixamo. file — тека/назва FBX; anim — назва кліпу, якщо у файлі їх кілька; from, to — який шматок брати, с; loop — кругова; hit — частка кліпу, коли влучає (нема — найшвидша мить клинка); weapon: two — дворучна, gun — рушниця, up — древко сторч; travel — лишити зсув тіла; yaw — довернути праворуч-уперед, градусів; lunge — частка випаду тіла вперед (1 — як у записі). Після змін: tools/bake_anims.gd",
 	"clips": {
 		"s_idle": {"file": "Sword/sword and shield idle", "loop": true},
 		"s_rest": {"file": "Sword/sword and shield idle (4)", "loop": true},
@@ -35,6 +35,15 @@
 		"d3": {"file": "Great/two handed sword death", "travel": true},
 		"d4": {"file": "Great/two handed sword death (2)", "travel": true},
 		"h_hit2": {"file": "Great/great sword impact (4)", "weapon": "two"},
-		"h_hit3": {"file": "Great/great sword impact (2)", "weapon": "two"}
+		"h_hit3": {"file": "Great/great sword impact (2)", "weapon": "two"},
+		"cheer1": {"file": "Moves/all", "anim": "Cheer_One_arm", "loop": true},
+		"cheer2": {"file": "Moves/all", "anim": "Cheering_Two_Hands", "loop": true},
+		"knock": {"file": "Moves/all", "anim": "Hit_Knockback"},
+		"pray": {"file": "Moves/all", "anim": "Pray"},
+		"dizzy": {"file": "Moves/all", "anim": "Dizzy", "loop": true},
+		"shake": {"file": "Moves/all", "anim": "Idle_ShakeOff"},
+		"d6": {"file": "Moves/all", "anim": "Spin_Death", "travel": true},
+		"thrust": {"file": "Moves/defend", "anim": "Spear_Thrust", "weapon": "two"},
+		"defend": {"file": "Moves/defend", "anim": "Defend"}
 	}
 }
