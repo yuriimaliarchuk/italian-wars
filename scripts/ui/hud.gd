@@ -181,7 +181,7 @@ func refresh() -> void:
 		i += 1
 	if not piece:
 		fname.text += "  ·  " + str(f.md()["name"])
-	fname.tooltip_text = f.md()["desc"] if not piece else "Стрільцям покажи ворога правою: битимуть його, лишаючись у строю. Наказ іти відокремлює частину. Shift — додати ще."
+	fname.tooltip_text = f.md()["desc"] if not piece else "Стрільцям покажи ворога правою: близького битимуть зі строю, до далекого підуть самі. Наказ іти відокремлює частину. Shift — додати ще."
 	_abilities(f if not piece else null)
 	%Fire.off = not f.fire
 	%Fire.tooltip_text = "Вогонь за готовністю: %s  [Y]" % ("так" if f.fire else "ні")

@@ -1203,9 +1203,21 @@ func mark_parts(foe) -> bool:
 	if parts.is_empty() or not selected.is_empty() or not parts.all(func(b): return b.role in ["shot", "musket"] and b.f.blocks.size() > 1):
 		return false
 	var any := false
+	var gone: Array = []
 	for b in parts:
-		any = sim.mark_foe(b, foe) or any
-	return any
+		if b.contact or b.ammo <= 0 or sim.mark_gap(b, foe) <= sim.STEP_OUT or not sim.may_split(b):
+			any = sim.mark_foe(b, foe) or any
+			continue
+		# далеко: рукав іде на постріл окремим загоном; B — вернути в стрій
+		var g = sim.split_part(b)
+		sim.order_attack(g, foe, false)
+		g.run = g.hurry
+		gone.append(g)
+	if not gone.is_empty():
+		parts = parts.filter(func(b): return not b.f in gone)
+		for g in gone:
+			if not g in selected: selected.append(g)
+	return any or not gone.is_empty()
 
 
 func order_line(a: Vector2, b: Vector2, queue := false) -> void:

@@ -150,7 +150,7 @@ func _part(p: Control, b) -> void:
 	_bar(p.get_node("%Spirit"), v, Style.bar_color(v))
 	p.get_node("%Chosen").visible = b in view.parts or (apart and g in view.selected)
 	p.get_node("%Marks").queue_redraw()
-	var st: String = "окремий загін: " + g.state_label() if apart else ("б'ють указану ціль: " + b.mark.name if b.mark != null else ("у строї. Покажи ворога правою — стрілятимуть у нього, не виходячи зі строю" if b.role in ["shot", "musket"] else "у строї. Вибери й дай наказ — відокремиться"))
+	var st: String = "окремий загін: " + g.state_label() if apart else ("б'ють указану ціль: " + b.mark.name if b.mark != null else ("у строї. Покажи ворога правою: близького битимуть зі строю, до далекого підуть окремим загоном" if b.role in ["shot", "musket"] else "у строї. Вибери й дай наказ — відокремиться"))
 	p.tooltip_text = "%s, %d із %d%s\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, ", набоїв %d" % b.ammo if b.is_shooter() else "", st]
 
 

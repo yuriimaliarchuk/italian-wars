@@ -104,7 +104,17 @@ func _find_foot(b):
 	return best
 
 
-## Гравець указав ціль одній частині формації: вона лишається у строю, повертається до ворога на своєму місці й б'є його, поки дістає.
+const STEP_OUT := 30.0          # на скільки рукав виступить зі строю, щоб дістати вказану ціль
+
+## Скільки метрів рукаву бракує до вказаної цілі, якщо міряти від його місця у строю.
+func mark_gap(b, foe) -> float:
+	var f = b.f
+	var home: Vector2 = f.c + f.right() * b.off.x + f.face * b.off.y
+	var e = foe.core()
+	return maxf(0.0, home.distance_to(e.c) - e.hd - b.hd - _range(b) * 0.85)
+
+
+## Гравець указав ціль одній частині формації: вона лишається при строю, виступає щонайбільше на STEP_OUT і б'є. Дальша ціль — справа окремого загону (battle_view.mark_parts).
 func mark_foe(b, foe) -> bool:
 	if not b.role in ["shot", "musket"] or b.n == 0 or b.contact or foe == null or not foe.active():
 		return false
@@ -114,7 +124,7 @@ func mark_foe(b, foe) -> bool:
 	b.mark = foe
 	b.target = null
 	b.fire_t = minf(b.fire_t, 1.5)
-	if _edge(b, foe.core()) > _range(b):
+	if mark_gap(b, foe) > STEP_OUT:
 		say(b.f.side, "%s: стрільці чекають, доки «%s» підійде на постріл" % [b.f.name, foe.name])
 	return true
 

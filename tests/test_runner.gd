@@ -1771,6 +1771,12 @@ func _mouse() -> void:
 	var foe = v.sim.forms[3]
 	foe.fire = false
 	v.sim.ai_sides = [false, false]
+	foe.auto = false
+	foe.c = a.c + a.face * 95.0 + a.right() * 40.0
+	foe.dest = foe.c
+	for x in foe.blocks:
+		x.c = foe.c
+		x.snap()
 	var sl = a.blocks.filter(func(x): return x.role == "shot")[1]
 	v.select_part(sl)
 	v.order_at(foe.c, false)
@@ -1779,6 +1785,21 @@ func _mouse() -> void:
 		v.sim.tick()
 		v.sim.events.clear()
 	ok(sl.last_fire > 0.0 and sl.target != null and sl.target.f == foe, "рукав стріляє саме у вказаного ворога")
+	# далека ціль: піки пішли, рукави теж ідуть, а не стоять (скарга гравця)
+	v.select([])
+	var far = v.sim.forms[2]
+	far.c = Vector2(150, -190)
+	for x in far.blocks:
+		x.c = far.c
+		x.snap()
+	var s2 = a.blocks.filter(func(x): return x.role == "shot")[0]
+	v.select_part(s2)
+	v.order_at(far.c, false)
+	var was: float = s2.c.distance_to(far.c)
+	for i in 300:
+		v.sim.tick()
+		v.sim.events.clear()
+	ok(s2.f != a and s2.f.order == "attack" and s2.c.distance_to(far.c) < was - 8.0, "до далекої цілі рукав іде сам: %.0f → %.0f м" % [was, s2.c.distance_to(far.c)])
 	v.sim.order_halt(a)
 	ok(sl.mark == null, "новий наказ формації знімає ціль")
 	m.queue_free()

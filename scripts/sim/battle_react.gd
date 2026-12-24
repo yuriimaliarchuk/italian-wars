@@ -267,8 +267,10 @@ func react_goal(b) -> Array:
 	if b.react == "post":
 		var look: Vector2 = f.face
 		if b.mark != null:
-			# указана ціль: місце своє у строю, лицем до неї
-			return [f.c + f.right() * b.off.x + f.face * b.off.y, (b.mark.core().c - b.c).normalized()]
+			# указана ціль: від свого місця у строю виступають рівно настільки, щоб дістати
+			var home: Vector2 = f.c + f.right() * b.off.x + f.face * b.off.y
+			var to: Vector2 = (b.mark.core().c - home).normalized()
+			return [home + to * minf(30.0, call("mark_gap", b, b.mark)), (b.mark.core().c - b.c).normalized()]
 		if b.target != null and b.target.n > 0:
 			look = (b.target.c - b.c).normalized()
 		return [b.post, look]

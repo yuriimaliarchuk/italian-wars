@@ -217,7 +217,7 @@ func _banner(font: Font, r: Rect2, f, k: float, foot: Vector2) -> void:
 	var v: float = f.resolve_share() if Gfx.simple else f.spirit_share()
 	draw_rect(Rect2(c.x - 13 * k, y + 3 * k, 26 * k * v, 2.4 * k), Style.bar_color(v).lightened(0.15))
 	if on or f.is_gen:
-		var txt := ("★ " + _last(f.name)) if f.is_gen else "%s %d" % [f.def["short"], f.men()]
+		var txt := ("★ " + _last(f.name)) if f.is_gen else "%s %d" % [f.def["short"] if f.core_role() != "" or f.is_guns() else "СТР", f.men()]
 		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		draw_rect(Rect2(c.x - tw / 2 - 4, y + 8 * k, tw + 8, 14), Color(0.08, 0.055, 0.035, 0.72))
 		draw_string(font, Vector2(c.x - tw / 2, y + 8 * k + 11), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Style.PAPER if mine else Color("#ffb8a4"))
