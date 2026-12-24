@@ -10,7 +10,7 @@ func _ai(f, dt: float) -> void:
 	f.ai_mode_t -= dt
 	if f.ai_t > 0.0:
 		return
-	f.ai_t = AI_STEP * randf_range(0.8, 1.2)
+	f.ai_t = AI_STEP * Dice.r.randf_range(0.8, 1.2)
 	var foe = nearest_foe(f)
 	if foe == null:
 		return

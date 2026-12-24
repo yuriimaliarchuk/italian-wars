@@ -179,9 +179,9 @@ func _shock_step(dt: float) -> void:
 			var al := d.dot(dir)
 			if al < near or al >= near + 7.0 * dt or absf(d.cross(dir)) > float(s[3]):
 				continue
-			b.vel[i] += dir * k * randf_range(0.5, 1.0)
-			if k > 1.9 and randf() < 0.3:
-				b.strike_pose(i, 7, randf_range(0.7, 0.95))
+			b.vel[i] += dir * k * Dice.r.randf_range(0.5, 1.0)
+			if k > 1.9 and Dice.r.randf() < 0.3:
+				b.strike_pose(i, 7, Dice.r.randf_range(0.7, 0.95))
 			elif k > 1.0:
 				b.strike_pose(i, 6)
 			else:
@@ -206,11 +206,11 @@ func _breathe() -> void:
 		var k := Vector2i(a.bid, b.bid)
 		var w: Array = _waves.get(k, [])
 		if w.is_empty() or t - float(w[1]) > 6.0:
-			w = [false, t + randf_range(float(B["PRESS_MIN"]), float(B["PRESS_MAX"]))]
+			w = [false, t + Dice.r.randf_range(float(B["PRESS_MIN"]), float(B["PRESS_MAX"]))]
 		elif t > float(w[1]):
 			w[0] = not w[0]
 			var tired: float = 1.0 + (a.f.fatigue + b.f.fatigue) * 0.004
-			w[1] = t + (randf_range(float(B["LULL_MIN"]), float(B["LULL_MAX"])) * tired if w[0] else randf_range(float(B["PRESS_MIN"]), float(B["PRESS_MAX"])))
+			w[1] = t + (Dice.r.randf_range(float(B["LULL_MIN"]), float(B["LULL_MAX"])) * tired if w[0] else Dice.r.randf_range(float(B["PRESS_MIN"]), float(B["PRESS_MAX"])))
 			if not w[0]:
 				events.append({"k": "surge", "p": (a.c + b.c) / 2.0, "n": mini(a.n, b.n)})
 		_waves[k] = w
@@ -356,7 +356,7 @@ func _pick(b, from: Vector2) -> int:
 	var best := 0
 	var bd := INF
 	for k in 6:
-		var i := randi() % int(b.n)
+		var i := Dice.r.randi() % int(b.n)
 		var d: float = b.pos[i].distance_squared_to(from)
 		if d < bd:
 			bd = d
@@ -370,18 +370,18 @@ func _way(b, cause: String, push: Vector3, way: int) -> int:
 	if b.role == "cav":
 		if way == 6:
 			return 6
-		return [0, 6, 6, 7][randi() % 4] if cause != "pike" and cause != "stakes" else [0, 7, 7][randi() % 3]
+		return [0, 6, 6, 7][Dice.r.randi() % 4] if cause != "pike" and cause != "stakes" else [0, 7, 7][Dice.r.randi() % 3]
 	if push.y >= 1.0:
 		return 0
 	if way >= 0:
 		return way
-	return [0, 1, 2, 3, 0, 3][randi() % 6]
+	return [0, 1, 2, 3, 0, 3][Dice.r.randi() % 6]
 
 
 ## push — куди й як сильно відкидає тіло (y — вгору), м/с.
 func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way := -1) -> void:
 	# полководець падає не першим: доки є охорона, його заступають
-	if b.f.is_gen and not b.f.gen_lost and b.n <= 12 and randf() < 1.0 / b.n:
+	if b.f.is_gen and not b.f.gen_lost and b.n <= 12 and Dice.r.randf() < 1.0 / b.n:
 		_lose_general(b.f, "dead")
 	var who := [b.st[i].x, b.seeds[i], b.slot_dep[i] if i < b.slot_dep.size() else 9.0, _way(b, cause, push, way)]
 	if call("_unhorse", b, i, cause, push):

@@ -18,7 +18,7 @@ var wear_tex: ImageTexture
 var _wind: Array = []            # матеріали, яким треба час
 
 
-func _build_world() -> void:
+func _build_world() -> void:      # override
 	Gfx.load_settings()
 	if not Gfx.full:
 		super()

@@ -157,7 +157,7 @@ func _send_forlorn(f) -> void:
 	say(f.side, "%s: пропаща ватага пішла вперед!" % f.name)
 
 
-func _react_all(dt: float) -> void:
+func _react_all(dt: float) -> void:      # override
 	for f in forms:
 		if f.perks != null and f.active() and f.think_t - dt <= 0.0 and not deploying:
 			_drill(f)
@@ -182,5 +182,5 @@ func _drill(f) -> void:
 			_send_forlorn(f)
 
 
-func _alert(f) -> float:
+func _alert(f) -> float:      # override
 	return 1.0 if f.perks == null else ALERT[clampi(f.xp, 0, 3)]

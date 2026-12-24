@@ -130,7 +130,7 @@ func merge(f, g) -> void:
 
 
 ## Комп'ютер зливає те, що від загонів лишилось, коли поруч тихо.
-func _plan(side: int) -> void:
+func _plan(side: int) -> void:      # override
 	super(side)
 	var weak: Array = forms.filter(func(f): return f.side == side and f.active() and not f.engaged and f.merge_to == null and f.type != "part" and f.men() < f.n0 * 0.55 and not _foe_near(f, 70.0))
 	if weak.size() < 2:

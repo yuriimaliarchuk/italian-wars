@@ -194,8 +194,8 @@ func _deserters(b) -> void:
 	var f = b.f
 	if f.is_cav() or f.is_guns() or not f.active():
 		return
-	if b.fear > 0.45 and b.n > 12 and f.fled < f.n0 * float(B["DESERT"]) and randf() < b.fear * TICK * 1.6:
-		var i: int = b.n - 1 - randi() % mini(b.cols, b.n)
+	if b.fear > 0.45 and b.n > 12 and f.fled < f.n0 * float(B["DESERT"]) and Dice.r.randf() < b.fear * TICK * 1.6:
+		var i: int = b.n - 1 - Dice.r.randi() % mini(b.cols, b.n)
 		if b.pk[i] != 10 and b.hot[i] == 0:
 			b.pk[i] = 10
 			b.pt[i] = 1.0
@@ -352,7 +352,7 @@ func _pair_up() -> void:
 			v.duel[he - v.gbase] = um
 
 
-func number_men() -> void:
+func number_men() -> void:      # override
 	var k := 0
 	var nb := 0
 	for f in forms:
@@ -379,23 +379,23 @@ func _jolt(b, i: int, v: Vector2, by, pair: bool, how := -1) -> void:
 	if by == null:
 		return
 	if by.f.side == b.f.side:          # на нього впав свій
-		b.strike_pose(i, 7 if v.length_squared() > 9.0 and randf() < 0.5 else 6, randf_range(0.6, 0.9))
+		b.strike_pose(i, 7 if v.length_squared() > 9.0 and Dice.r.randf() < 0.5 else 6, Dice.r.randf_range(0.6, 0.9))
 		return
 	if by.role == "cav":
 		if b.role != "cav" and v.length_squared() > 9.0:
-			b.strike_pose(i, 7, randf_range(0.75, 1.0))
+			b.strike_pose(i, 7, Dice.r.randf_range(0.75, 1.0))
 		elif b.role != "cav":
 			b.strike_pose(i, 6 if v.length_squared() > 2.5 else 12)
 	else:
 		b.strike_pose(i, 5 if b.role in ["sword", "halberd", "shot", "musket"] else 6, 0.5 if pair else 1.0, how)
 		# у парі б'ють по черзі: відбив — тепер його хід
 		if pair:
-			b.cd[i] = randf_range(0.42, 0.85)
+			b.cd[i] = Dice.r.randf_range(0.42, 0.85)
 
 
 ## Вага удару, м/с: алебарда й кінь відкидають, меч лише хитає.
 func _heft(b) -> float:
-	return randf_range(0.35, 1.0) * float({"halberd": 2.2, "cav": 2.0, "pike": 1.3}.get(b.role, 1.0))
+	return Dice.r.randf_range(0.35, 1.0) * float({"halberd": 2.2, "cav": 2.0, "pike": 1.3}.get(b.role, 1.0))
 
 
 ## Хто лежить, того добивають легше.
@@ -411,7 +411,7 @@ func _blow(by, who: int, v, m: int, p: float, pair: bool) -> int:
 		return 4
 	if by.luck[who] >= p * _down(v, m):
 		return -1
-	if pair and v.role != "cav" and by.role != "cav" and v.pk[m] == 0 and randf() < float(B["FINISH"]):
+	if pair and v.role != "cav" and by.role != "cav" and v.pk[m] == 0 and Dice.r.randf() < float(B["FINISH"]):
 		v.pk[m] = 11
 		v.pt[m] = v.DUR[11]
 		v.rx[m] = how
@@ -499,12 +499,12 @@ func _apply_native() -> void:
 			var way := _blow(b, b.strikes[i + 4], v, m, pw, pair)
 			if way >= 0:
 				if not dead.has(gi * 100000 + m):
-					dead[gi * 100000 + m] = [b, Vector3(dir.x, 0, dir.y) * _heft(b) * 1.5, 6 if b.role == "halberd" and v.role == "cav" and randf() < 0.75 else way]
+					dead[gi * 100000 + m] = [b, Vector3(dir.x, 0, dir.y) * _heft(b) * 1.5, 6 if b.role == "halberd" and v.role == "cav" and Dice.r.randf() < 0.75 else way]
 			elif way == -1:
 				var hv: float = _heft(b)
 				_jolt(v, m, dir * hv, b, pair, b.mo[who])
 				if hv > 2.0 and not pair and v.role != "cav":
-					v.strike_pose(m, 7, randf_range(0.6, 0.85))       # важкий удар збиває з ніг
+					v.strike_pose(m, 7, Dice.r.randf_range(0.6, 0.85))       # важкий удар збиває з ніг
 				if pair:
 					b.cd[who] = maxf(b.cd[who], v.cd[m] + 0.45)
 	var ids := dead.keys()
@@ -526,7 +526,7 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 			var hb = jobs[int(h[i])]
 			var hp: Vector2 = hb.pos[int(h[i + 1])]
 			var cv := cover_at(hp, hp - Vector2(h[i + 4], h[i + 6]))
-			if cv > 0.0 and randf() < (cv if kind != 1 else cv * 0.4):
+			if cv > 0.0 and Dice.r.randf() < (cv if kind != 1 else cv * 0.4):
 				events.append({"k": "ground", "p": Vector3(hp.x - h[i + 4] * 0.02, 0.8, hp.y - h[i + 6] * 0.02), "kind": 0, "low": true})
 				continue
 		if h[i] < 0.0:
@@ -537,19 +537,19 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 		var v := Vector3(h[i + 4], 0, h[i + 6])
 		if kind == 1:
 			b.shake = minf(0.7, b.shake + 0.012)
-			b.vel[int(h[i + 1])] += Vector2(-v.z, v.x).normalized() * (1.0 if randf() < 0.5 else -1.0) * float(B["JOLT_BALL"]) * randf()
+			b.vel[int(h[i + 1])] += Vector2(-v.z, v.x).normalized() * (1.0 if Dice.r.randf() < 0.5 else -1.0) * float(B["JOLT_BALL"]) * Dice.r.randf()
 		else:
 			b.shake = minf(0.75, b.shake + (1.0 if h[i + 8] > 0.0 else 0.25) / maxf(20.0, b.n) * float(B["SHOT_SHAKE"]) * (float(B["SALVO_FEAR"]) if kind == 3 else 1.0))
 		# поруч упав — сусіди здригаються; ядро валить і тих, хто стояв збоку
 		var at := int(h[i + 1])
 		for j: int in [at - 1, at + 1, at + int(b.cols), at - int(b.cols)]:
-			if randf() < (0.35 if kind == 1 else 0.55):
+			if Dice.r.randf() < (0.35 if kind == 1 else 0.55):
 				b.strike_pose(j, 7 if kind == 1 else 6)
 		if h[i + 8] > 0.0:
 			for j: int in [at - 2, at + 2, at + int(b.cols) + 1, at - int(b.cols) - 1, at + int(b.cols) - 1, at - int(b.cols) + 1]:
-				if j >= 0 and j < b.n and b.pk[j] == 0 and randf() < 0.4:
+				if j >= 0 and j < b.n and b.pk[j] == 0 and Dice.r.randf() < 0.4:
 					b.pk[j] = 15
-					b.pt[j] = b.DUR[15] * randf_range(0.5, 1.0)
+					b.pt[j] = b.DUR[15] * Dice.r.randf_range(0.5, 1.0)
 		if h[i + 8] <= 0.0:
 			b.strike_pose(at, 6)
 		if h[i + 8] > 0.0:
@@ -561,9 +561,9 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 	for d in dead:
 		var b = jobs[d[0]]
 		var own: bool = d[2] != null and d[2].side == b.f.side
-		var push: Vector3 = d[4].normalized() * randf_range(0.5, 1.8)
+		var push: Vector3 = d[4].normalized() * Dice.r.randf_range(0.5, 1.8)
 		if d[3] == 1:
-			push = d[4].normalized() * randf_range(3, 8) + Vector3(randf_range(-2, 2), randf_range(2, 6.5), randf_range(-2, 2))
+			push = d[4].normalized() * Dice.r.randf_range(3, 8) + Vector3(Dice.r.randf_range(-2, 2), Dice.r.randf_range(2, 6.5), Dice.r.randf_range(-2, 2))
 		if own:
 			_own_hit(b.f, d[2])
 		_kill(b, d[1], "own" if own else ("shot" if d[3] in [0, 3] else "cannon"), [1.0, 1.6, 1.5, float(B["SALVO_FEAR"])][d[3]], null if own else d[2], push)

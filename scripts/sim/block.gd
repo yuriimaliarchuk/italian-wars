@@ -4,6 +4,7 @@ extends RefCounted
 ## бійці відхилились від своїх місць, тому повороти, рів і втрати псують стрій самі собою.
 
 const SPACING := {"pike": 1.05, "shot": 1.15, "musket": 1.15, "sword": 1.1, "halberd": 1.1, "cav": 2.1, "gun": 1.9, "lightgun": 1.4}
+const Dice := preload("res://scripts/sim/dice.gd")
 const Shared := preload("res://scripts/sim/men_shared.gd")
 const DT := 0.05
 const CODE := {"pike": 0, "shot": 1, "musket": 2, "sword": 3, "halberd": 4, "cav": 5, "gun": 6, "lightgun": 7}
@@ -199,10 +200,10 @@ func setup(owner, d: Dictionary) -> void:
 	uid.resize(n)
 	duel.resize(n)
 	duel.fill(-1)
-	rng.seed = randi()
+	rng.seed = Dice.r.randi()
 	buf.resize(n * STRIDE)
 	for i in n:
-		seeds[i] = randf()
+		seeds[i] = Dice.r.randf()
 
 
 ## Б'ється поєдинками: усі, крім пікінерів і гармашів.
@@ -553,7 +554,7 @@ func knock(p: Vector2, r: float, dir: Vector2, power: float) -> void:
 func strike_pose(i: int, k: int, part := 1.0, how := -1) -> void:
 	if i < 0 or i >= n or pk[i] >= 7 and pk[i] < 12 and (k < 7 or k == 12) or pk[i] == 10 or k == 12 and pk[i] != 0:
 		return
-	rx[i] = how if how >= 0 else randi() % 4
+	rx[i] = how if how >= 0 else Dice.r.randi() % 4
 	pk[i] = k
 	pt[i] = DUR[k] * part
 

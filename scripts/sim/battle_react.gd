@@ -112,7 +112,7 @@ func _post_all(f) -> void:
 				b.post = b.c
 				b.post_t = t
 				b.foe = null
-				b.fire_t = minf(b.fire_t, randf_range(0.5, 1.5))
+				b.fire_t = minf(b.fire_t, Dice.r.randf_range(0.5, 1.5))
 		any = any or b.react == "post"
 	# частини розійшлись: межі формації — за справжніми місцями
 	if any or f.spread:

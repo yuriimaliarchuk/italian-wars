@@ -34,7 +34,7 @@ func _unhorse(b, i: int, cause: String, push: Vector3) -> bool:
 	if b.role != "cav" or b.staff != "" or not b.f.has_meta("afoot") or b.f.routed:
 		return false
 	var s = b.f.get_meta("afoot")
-	if s.n >= AFOOT or randf() > float(RISE.get(cause, 0.0)):
+	if s.n >= AFOOT or Dice.r.randf() > float(RISE.get(cause, 0.0)):
 		return false
 	for a in ["slots", "slot_ang", "slot_dep"]:
 		if s.get(a).size() < AFOOT:
@@ -43,7 +43,7 @@ func _unhorse(b, i: int, cause: String, push: Vector3) -> bool:
 			s.set(a, q)
 	var k: int = s.n
 	var p: Vector2 = b.pos[i]
-	var side := Vector2(-sin(b.st[i].x), cos(b.st[i].x)) * (1.0 if randf() < 0.5 else -1.0)
+	var side := Vector2(-sin(b.st[i].x), cos(b.st[i].x)) * (1.0 if Dice.r.randf() < 0.5 else -1.0)
 	p += side * 0.9
 	s.pos[k] = p
 	s.prev[k] = p
@@ -56,7 +56,7 @@ func _unhorse(b, i: int, cause: String, push: Vector3) -> bool:
 	s.slot_dep[k] = 0.0
 	s.pk[k] = 7
 	s.pt[k] = s.DUR[7]
-	s.cd[k] = randf_range(0.8, 1.6)
+	s.cd[k] = Dice.r.randf_range(0.8, 1.6)
 	s.uid[k] = 0
 	s.get_meta("prey")[k] = null
 	s.get_meta("calm")[k] = 0.0
@@ -115,24 +115,24 @@ func _afoot_men(f, s, dt: float) -> void:
 		s.slots[i] = p + d / l * (l - 1.35) if l > 1.6 else (p - d / l * 0.5 if l < 1.0 else p)
 		s.cd[i] -= dt
 		if l < 1.9 and s.cd[i] <= 0.0 and s.pk[i] == 0:
-			s.cd[i] = randf_range(1.1, 1.9)
-			s.mo[i] = randi() % 4
+			s.cd[i] = Dice.r.randf_range(1.1, 1.9)
+			s.mo[i] = Dice.r.randi() % 4
 			s.rx[i] = s.mo[i]
 			s.pk[i] = 3
 			s.pt[i] = s.DUR[3]
 			var v = foe[0]
 			if v.staff == "afoot":
-				if randf() < 0.16 and foe[1] < v.n:
+				if Dice.r.randf() < 0.16 and foe[1] < v.n:
 					_fell_afoot(v, foe[1])
 					prey[i] = null
 				else:
 					v.strike_pose(foe[1], 5, 1.0, s.mo[i])
-			elif v.role != "cav" and randf() < 0.13 * _down(v, foe[1]):
+			elif v.role != "cav" and Dice.r.randf() < 0.13 * _down(v, foe[1]):
 				_kill(v, foe[1], "blade", 1.0, f, Vector3(d.x / l, 0, d.y / l), 2)
 				prey[i] = null
 			else:
-				_jolt(v, foe[1], d / l * randf_range(0.6, 1.4), s, false, s.mo[i])
-		if l < 2.2 and randf() < 0.055 * dt * (1.6 if foe[0].role in ["halberd", "sword"] else 1.0):
+				_jolt(v, foe[1], d / l * Dice.r.randf_range(0.6, 1.4), s, false, s.mo[i])
+		if l < 2.2 and Dice.r.randf() < 0.055 * dt * (1.6 if foe[0].role in ["halberd", "sword"] else 1.0):
 			dead.append(i)
 	s.set_meta("calm", calm)
 	dead.reverse()
@@ -149,7 +149,7 @@ func _afoot_men(f, s, dt: float) -> void:
 
 
 func _fell_afoot(s, i: int) -> void:
-	events.append({"k": "dead", "p": s.pos[i], "v": Vector3.ZERO, "role": "afoot", "f": s.f.id, "who": [s.st[i].x, s.seeds[i], 0.0, randi() % 4]})
+	events.append({"k": "dead", "p": s.pos[i], "v": Vector3.ZERO, "role": "afoot", "f": s.f.id, "who": [s.st[i].x, s.seeds[i], 0.0, Dice.r.randi() % 4]})
 	_drop_afoot(s, i)
 
 

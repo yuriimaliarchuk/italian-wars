@@ -114,7 +114,7 @@ func _pikes_by(f, b, far: float):
 
 ## Не витримали: кожен біжить сам — за свої піки, а як їх нема, то геть від коней.
 func _scatter_men(f, b) -> void:
-	b.scat = randf_range(5.0, 7.0)
+	b.scat = Dice.r.randf_range(5.0, 7.0)
 	b.scat_n += 1
 	var foe := _nearest_to(b)
 	var away: Vector2 = (b.c - foe).normalized()
@@ -289,7 +289,7 @@ func _dent_step(a, b, ax: Vector2) -> void:
 	var pb: float = _force(b, side_hit(b, a))
 	var net := (pa - pb) / maxf(0.01, pa + pb)
 	if a.dent_to == 0.0 and b.dent_to == 0.0:
-		var at: Vector2 = (a.c + b.c) * 0.5 + ax.orthogonal() * randf_range(-0.6, 0.6) * minf(a.hw, b.hw)
+		var at: Vector2 = (a.c + b.c) * 0.5 + ax.orthogonal() * Dice.r.randf_range(-0.6, 0.6) * minf(a.hw, b.hw)
 		for x in [a, b]:
 			x.dent_x = clampf((at - x.c).dot(Vector2(-x.face.y, x.face.x)) / maxf(1.0, x.hw), -0.85, 0.85)
 	var lose = b if net > 0.0 else a

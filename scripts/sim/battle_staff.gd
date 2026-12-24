@@ -18,7 +18,7 @@ const FLAG_NEAR := 3.2
 var staff: Array = []
 
 
-func muster_staff() -> void:
+func muster_staff() -> void:      # override
 	var men := 0
 	for f in forms:
 		men += f.n0
@@ -116,7 +116,7 @@ func _staff_step(dt: float) -> void:
 		_station(s)
 		if s.n == 0:
 			_fallen_staff(s, dt)
-		elif h.contact and f.active() and randf() < 0.004 * dt:
+		elif h.contact and f.active() and Dice.r.randf() < 0.004 * dt:
 			_kill(s, 0, "blade", 1.0, null)
 	for f in forms:
 		if f.culture.is_empty() or not f.active():
@@ -173,7 +173,7 @@ func _flag_step(s, dt: float) -> void:
 		if f.gone and s.host.n > 0:
 			return                       # пішли з поля разом із прапором (чи злились) — він урятований
 		if s.n > 0 and s.host.n > 0:
-			if s.host.contact and f.active() and randf() < 0.004 * dt:
+			if s.host.contact and f.active() and Dice.r.randf() < 0.004 * dt:
 				_kill(s, 0, "blade", 1.0, null)
 			return
 		s.n = 0
@@ -249,7 +249,7 @@ func flags_of(side: int) -> Array:
 
 
 ## Ріг лякає: викликається в першу мить зіткнення (battle_combat._clash).
-func _horn(att, vict) -> void:
+func _horn(att, vict) -> void:      # override
 	if att.culture.has("dread") and _has(att.blocks[0], "music"):
 		vict.morale -= float(att.culture["dread"])
 		events.append({"k": "horn", "p": att.c})

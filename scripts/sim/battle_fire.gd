@@ -442,12 +442,12 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 		return
 	var hits := 0
 	for i in shooters:
-		if randf() < acc:
+		if Dice.r.randf() < acc:
 			hits += 1
 	for i in hits:
 		if tg.n == 0:
 			break
-		_kill(tg, _pick(tg, b.c), "shot", fear, b.f, Vector3(dir.x, 0, dir.y) * randf_range(0.5, 1.8))
+		_kill(tg, _pick(tg, b.c), "shot", fear, b.f, Vector3(dir.x, 0, dir.y) * Dice.r.randf_range(0.5, 1.8))
 	tg.shake = minf(0.75, tg.shake + float(hits) / maxf(20.0, tg.n) * float(B["SHOT_SHAKE"]) * fear)
 
 
@@ -480,7 +480,7 @@ func _bullets(b, tg, who: Array, fear: float) -> void:
 	for i in who:
 		if i >= b.n or tg.n == 0:
 			break
-		if randf() < float(B["MISFIRE"]) + 0.45 * rain:
+		if Dice.r.randf() < float(B["MISFIRE"]) + 0.45 * rain:
 			continue
 		var m: int = _pick(tg, b.pos[i])
 		if not b.pistol:
@@ -503,8 +503,8 @@ func _aim(s: PackedFloat32Array, b, from: Vector2, up0: float, at: Vector2, up1:
 	var kd := 0.0009 if kind == 1 else 0.0042           # опір повітря, як у native/src/men.cpp
 	var drop := 9.8 / (v0 * v0) * (exp(2.0 * kd * d) - 1.0 - 2.0 * kd * d) / (4.0 * kd * kd)
 	var rise := (height(at) + up1 - y0 + drop) / maxf(1.0, d)
-	var dir := (at - from).normalized().rotated(randfn(0.0, wob))
-	var pitch := rise + randfn(0.0, wob * 0.8)
+	var dir := (at - from).normalized().rotated(Dice.r.randfn(0.0, wob))
+	var pitch := rise + Dice.r.randfn(0.0, wob * 0.8)
 	var vh := v0 / sqrt(1.0 + pitch * pitch)
 	s.append_array([from.x + dir.x * 0.8, y0, from.y + dir.y * 0.8, dir.x * vh, pitch * vh, dir.y * vh, r, pw, b.f.id, b.f.side, kind, -1])
 
@@ -541,13 +541,13 @@ func _ball(b, from: Vector2, aim: Vector2, dir: Vector2, d: float, light: bool) 
 				if i < e.n:
 					var v: Vector2 = e.pos[i] - from
 					var al := v.dot(dir)
-					if al > 0.0 and al < reach and absf(v.cross(dir)) < (1.1 if light else 0.6) and randf() < float(B["PLOUGH"]):
-						_kill(e, i, "cannon", 1.6, b.f, Vector3(dir.x, 0, dir.y) * randf_range(3, 8) + Vector3(randf_range(-2, 2), randf_range(2, 6.5), randf_range(-2, 2)))
+					if al > 0.0 and al < reach and absf(v.cross(dir)) < (1.1 if light else 0.6) and Dice.r.randf() < float(B["PLOUGH"]):
+						_kill(e, i, "cannon", 1.6, b.f, Vector3(dir.x, 0, dir.y) * Dice.r.randf_range(3, 8) + Vector3(Dice.r.randf_range(-2, 2), Dice.r.randf_range(2, 6.5), Dice.r.randf_range(-2, 2)))
 						hits += 1
 						left -= 1
 					elif al > 0.0 and al < reach and absf(v.cross(dir)) < 2.4:
 						# хто поруч — того відкидає вбік
-						e.vel[i] += dir.orthogonal() * signf(v.dot(dir.orthogonal())) * float(B["JOLT_BALL"]) * randf()
+						e.vel[i] += dir.orthogonal() * signf(v.dot(dir.orthogonal())) * float(B["JOLT_BALL"]) * Dice.r.randf()
 				i -= 1
 			if hits > 0:
 				e.shake = minf(0.7, e.shake + 0.05 + hits * 0.012)
@@ -566,8 +566,8 @@ func _canister(b, tg, from: Vector2, dir: Vector2, d: float, light: bool) -> voi
 		return
 	var hits := 0
 	for i in (9 if light else 16):
-		if tg.n > 0 and randf() < 0.62 - d * 0.005:
-			_kill(tg, _pick(tg, from), "cannon", 1.5, b.f, Vector3(dir.x, 0, dir.y) * randf_range(2, 5) + Vector3.UP * randf_range(0.5, 2.5))
+		if tg.n > 0 and Dice.r.randf() < 0.62 - d * 0.005:
+			_kill(tg, _pick(tg, from), "cannon", 1.5, b.f, Vector3(dir.x, 0, dir.y) * Dice.r.randf_range(2, 5) + Vector3.UP * Dice.r.randf_range(0.5, 2.5))
 			hits += 1
 	if hits > 0:
 		tg.shake = minf(0.8, tg.shake + 0.08 + hits * 0.02)
@@ -585,7 +585,7 @@ func _blast() -> void:
 				b.ammo = 0
 				for i in 10:
 					if b.n > 4:
-						_kill(b, randi() % int(b.n), "cannon", 0.5, null, Vector3(randf_range(-7, 7), randf_range(5, 11), randf_range(-7, 7)))
+						_kill(b, Dice.r.randi() % int(b.n), "cannon", 0.5, null, Vector3(Dice.r.randf_range(-7, 7), Dice.r.randf_range(5, 11), Dice.r.randf_range(-7, 7)))
 			for o in forms:
 				for x in o.blocks:
 					if x.n > 0 and x.c.distance_to(f.c) < 45.0:

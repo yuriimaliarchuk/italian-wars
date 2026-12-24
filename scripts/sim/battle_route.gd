@@ -102,8 +102,8 @@ func _line_cost(g: AStarGrid2D, a: Vector2, b: Vector2) -> float:
 
 ## Рахуємо заздалегідь, щоб перший наказ не смикав картинку.
 func warm_routes() -> void:
-	for f in forms:
-		_route_grid(_route_class(f))
+	for k in COST:      # усі роди: загін без пік стає стрілецьким посеред бою
+		_route_grid(k)
 
 
 ## Куди йти просто зараз, щоб дійти до goal. Порожній маршрут — навпростець.

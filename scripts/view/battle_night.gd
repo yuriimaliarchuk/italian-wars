@@ -17,7 +17,7 @@ var _sheet: CanvasLayer
 var _sheet_mat: ShaderMaterial
 
 
-func build_scene() -> void:
+func build_scene() -> void:      # override
 	super()
 	_build_style()
 	_flame_mat = _shader_mat("flame")
@@ -80,7 +80,7 @@ func apply_style() -> void:
 
 # ---------- Ніч ----------
 
-func _frame_weather() -> void:
+func _frame_weather() -> void:      # override
 	super()
 	var nt: float = sim.night
 	var sn: DirectionalLight3D = _env0["sun"]

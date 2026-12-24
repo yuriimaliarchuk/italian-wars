@@ -1,0 +1,34 @@
+name: Перевірки
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+concurrency:
+  group: tests-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Ланцюжки без мовчазних перекрить
+        run: python3 tools/lint.py
+      - name: Godot 4.4.1
+        run: |
+          curl -fsSL -o /tmp/g.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          unzip -q /tmp/g.zip -d /tmp/godot
+          echo "G=/tmp/godot/Godot_v4.4.1-stable_linux.x86_64" >> "$GITHUB_ENV"
+      - name: Імпорт
+        run: timeout 600 $G --headless --path . --import || true
+      - name: Усі перевірки
+        run: |
+          set -o pipefail
+          timeout 1500 $G --headless --path . res://tests/test_runner.tscn 2>&1 | tee /tmp/out.txt | grep -E '^FAIL|ПОМИЛОК|SCRIPT ERROR' || true
+          ! grep -q 'SCRIPT ERROR' /tmp/out.txt
+          grep -q '^ПОМИЛОК: 0' /tmp/out.txt
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: журнал
+          path: /tmp/out.txt

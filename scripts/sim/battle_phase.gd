@@ -49,6 +49,7 @@ func settle(side: int) -> void:
 func begin() -> void:
 	deploying = false
 	call("place_works")
+	call("warm_routes")
 	call("_spot")
 	say(0, "До бою!")
 	say(1, "До бою!")

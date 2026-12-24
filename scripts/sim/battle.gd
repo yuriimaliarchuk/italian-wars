@@ -7,6 +7,7 @@ func tick() -> void:
 		_men_step()
 		return
 	t += TICK
+	ticks += 1
 	_find_contacts()
 	for f in forms:
 		if f.active():
@@ -54,6 +55,8 @@ func tick() -> void:
 	_smoke_step(TICK)
 	_field(TICK)
 	_check_end()
+	if tape != null:
+		tape.check(self)
 
 
 # ---------- Рух ----------
@@ -532,17 +535,17 @@ func _hunt(dt: float) -> void:
 				continue
 			var m := Vector2.ZERO
 			for k in 4:
-				m += b.pos[randi() % int(b.n)]
+				m += b.pos[Dice.r.randi() % int(b.n)]
 			b.c = m / 4.0
 			for h in hunters:
-				if b.n > 0 and h.c.distance_to(b.c) < 40.0 and randf() < dt * 7.0:
+				if b.n > 0 and h.c.distance_to(b.c) < 40.0 and Dice.r.randf() < dt * 7.0:
 					if quarter(f, h):
 						_capture(b, _pick(b, h.c), h)
 					else:
 						_kill(b, _pick(b, h.c), "hunt", 0.0, h)
 			for k in 6:
 				if b.n > 0:
-					var i := randi() % int(b.n)
+					var i := Dice.r.randi() % int(b.n)
 					var p: Vector2 = b.pos[i]
 					if absf(p.y) > HALF or absf(p.x) > HALF:
 						b.kill_at(i)
@@ -554,6 +557,52 @@ func _hunt(dt: float) -> void:
 
 
 # ---------- Накази гравця ----------
+
+## Почати бій за одну зі сторін: так само в грі й у відтворенні запису.
+func launch(k: String, side: int, dice := -1) -> void:
+	ai_sides = [side != 0, side != 1]
+	setup(k, dice)
+	call("warm_routes")
+	for f in forms:
+		if f.side == side:
+			f.order = "hold" if f.stance == "hold" else "idle"
+	_men_step()
+
+
+func record(side: int) -> void:
+	tape = Tape.new()
+	var picks := {}
+	for p in Doctrine.picks:
+		if p.begins_with(key + ":"):
+			picks[p] = Doctrine.picks[p].duplicate()
+	tape.head = {"v": Tape.VERSION, "battle": key, "side": side, "seed": dice_seed, "weather": weather_pick, "picks": picks, "os": OS.get_name() + " " + Engine.get_architecture_name(), "native": nat != null, "at": Time.get_datetime_string_from_system()}
+
+
+## Усе, що гравець міняє в бою, іде сюди: наказ виконується й лягає в запис.
+func cmd(what: String, args: Array = []):
+	if tape != null:
+		tape.add(ticks, what, args)
+	return callv(what, args)
+
+
+## Прості перемикачі загону: біг, вогонь, перестрілка…
+func put(f, what: String, on: bool) -> void:
+	f.set(what, on)
+
+
+func queue_to(f, to: Vector2, look: Vector2, run: bool) -> void:
+	f.path.append([to, look, run])
+
+
+func drop_path(f) -> void:
+	f.path = []
+
+
+func deploy(side: int) -> void:
+	set("deploying", true)
+	call("settle", side)
+	call("_spot")
+
 
 func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	if not f.active():
@@ -670,7 +719,7 @@ func order_halt(f) -> void:
 
 
 ## Кіннота не грузне в піках: удар видихся — вийти, розігнатися й ударити знову. У чоло на опущені піки вдруге не йде.
-func _auto_cav(f) -> bool:
+func _auto_cav(f) -> bool:      # override
 	if f.engaged:
 		if f.order != "attack" or f.charge_t > 0.0 or f.target == null or not f.target.active():
 			return false
@@ -742,7 +791,7 @@ func order_mode(f, m: String) -> void:
 
 
 ## Наказ, якого зчеплений загін виконати не може: сказати про це, але не щомиті.
-func refuse(f, why: String) -> void:
+func refuse(f, why: String) -> void:      # override
 	if t - f.refused_t > 2.0:
 		f.refused_t = t
 		say(f.side, "%s: %s" % [f.name, why])

@@ -6,7 +6,7 @@ extends "res://scripts/sim/battle_phase.gd"
 ##   — окремі мечники, алебарди й піки: вдарити ворога, що рубається поруч зі своїми, і вернутись на місце.
 ## Наказ гравця завжди старший. Комп'ютер має власну голову (battle_ai.gd).
 
-func _react_all(dt: float) -> void:
+func _react_all(dt: float) -> void:      # override
 	for f in forms:
 		if f.active() and f.think_t - dt <= 0.0 and f.auto and not ai_sides[f.side] and not deploying:
 			_auto(f)

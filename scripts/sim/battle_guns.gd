@@ -11,14 +11,14 @@ func _pieces(b) -> void:
 	if not b.guns.is_empty():
 		return
 	for i in (4 if b.role == "gun" else 1):
-		b.guns.append({"yaw": b.face.angle(), "load": randf_range(0.5, 3.0), "tg": null, "look_t": randf(), "fired": -99.0, "ranged": 0, "at": Vector2.ZERO})
+		b.guns.append({"yaw": b.face.angle(), "load": Dice.r.randf_range(0.5, 3.0), "tg": null, "look_t": Dice.r.randf(), "fired": -99.0, "ranged": 0, "at": Vector2.ZERO})
 
 
 func gun_pos(b, i: int) -> Vector2:
 	return b.c + b.face * 1.8 + Vector2(-b.face.y, b.face.x) * (i - (b.guns.size() - 1) / 2.0) * GAP
 
 
-func _battery(b, dt: float) -> void:
+func _battery(b, dt: float) -> void:      # override
 	_pieces(b)
 	var f = b.f
 	var light: bool = b.role == "lightgun"
@@ -46,7 +46,7 @@ func _battery(b, dt: float) -> void:
 		elif ready:
 			g["look_t"] = float(g["look_t"]) - dt
 			if float(g["look_t"]) <= 0.0 or g["tg"] == null or g["tg"].n == 0 or not g["tg"].f.active():
-				g["look_t"] = randf_range(0.8, 1.4)
+				g["look_t"] = Dice.r.randf_range(0.8, 1.4)
 				var pick: Array = _gun_target(b, p, g["tg"])
 				if pick[0] != g["tg"]:
 					g["ranged"] = 0
@@ -124,7 +124,7 @@ func _gun_line(b, p: Vector2, e) -> bool:
 func _one_gun(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:
 	var tg = g["tg"]
 	_spend(b)
-	g["load"] = float(B["RELOAD_LIGHT"] if light else B["RELOAD_GUN"]) * randf_range(0.9, 1.15) * (1.0 + 0.35 * rain)
+	g["load"] = float(B["RELOAD_LIGHT"] if light else B["RELOAD_GUN"]) * Dice.r.randf_range(0.9, 1.15) * (1.0 + 0.35 * rain)
 	g["fired"] = t
 	b.last_fire = t
 	# пристрілка: перше ядро навздогад, далі дедалі точніше, доки ціль на місці
@@ -133,10 +133,10 @@ func _one_gun(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:
 	g["at"] = tg.c
 	var miss: float = [1.7, 1.15, 0.8, 0.6][mini(int(g["ranged"]), 3)]
 	g["ranged"] = int(g["ranged"]) + 1
-	var aim: Vector2 = tg.pos[randi() % int(tg.n)]
+	var aim: Vector2 = tg.pos[Dice.r.randi() % int(tg.n)]
 	var d := from.distance_to(aim)
 	aim += tg.drift * (d / 165.0)
-	aim += Vector2(randfn(0.0, 0.6), randfn(0.0, 0.6)) * d * (0.02 + 0.05 * smoke_between(from, aim)) * miss
+	aim += Vector2(Dice.r.randfn(0.0, 0.6), Dice.r.randfn(0.0, 0.6)) * d * (0.02 + 0.05 * smoke_between(from, aim)) * miss
 	var dir := (aim - from).normalized()
 	events.append({"k": "recoil", "b": b, "i": i})
 	if d < float(B["CANISTER_LIGHT"] if light else B["CANISTER"]):

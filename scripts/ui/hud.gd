@@ -40,7 +40,7 @@ func _ready() -> void:
 	for i in SPEEDS.size():
 		var b: Button = %Speeds.get_child(i)
 		b.pressed.connect(func(): view.speed = SPEEDS[i]; view.paused = false)
-	%Hold.pressed.connect(func(): _each(func(f): view.sim.order_hold(f)))
+	%Hold.pressed.connect(func(): _each(func(f): view.sim.cmd("order_hold", [f])))
 	%Charge.pressed.connect(func(): view.order_charge())
 	%Give.pressed.connect(func(): view.give_ground())
 	%Work.pressed.connect(func(): view.put_work())
@@ -184,7 +184,7 @@ func refresh() -> void:
 		b.pressed.connect(func():
 			for g in view.selected:
 				if g.has_mode(m):
-					view.sim.order_mode(g, m)
+					view.sim.cmd("order_mode", [g, m])
 			refresh())
 		modes.add_child(b)
 		i += 1

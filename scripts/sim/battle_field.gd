@@ -71,7 +71,7 @@ func _open_line(a: Vector2, z: Vector2) -> bool:
 
 
 ## Удар чи залп від того, кого не бачили.
-func _ambush(vict, by) -> void:
+func _ambush(vict, by) -> void:      # override
 	if t < 3.0 or known(by) or vict == null or by == null or t - vict.ambush_t < 60.0 or not vict.active():
 		return
 	vict.ambush_t = t
@@ -106,13 +106,13 @@ func _generals(dt: float) -> void:
 
 
 ## Чи поруч живий полководець, щоб спинити втікачів.
-func _near_general(side: int, p: Vector2) -> bool:
+func _near_general(side: int, p: Vector2) -> bool:      # override
 	var g = general_of(side)
 	return g != null and g.c.distance_to(p) < float(B["GENERAL_R"]) * 1.2
 
 
 ## how: "dead", "taken", "fled"
-func _lose_general(f, how: String) -> void:
+func _lose_general(f, how: String) -> void:      # override
 	if not f.is_gen or f.gen_lost:
 		return
 	f.gen_lost = true
@@ -217,7 +217,7 @@ func _cross_works() -> void:
 					if Geometry2D.segment_intersects_segment(b.pos[i], b.prev[i] - b.vel[i] * 0.05, a, z) == null:
 						continue
 					if w["kind"] == "stakes":
-						if randf() < 0.4:
+						if Dice.r.randf() < 0.4:
 							_kill(b, i, "stakes", 1.0, null, Vector3(b.vel[i].x, 3.0, b.vel[i].y) * 0.4)
 							continue
 						b.vel[i] *= -0.15
@@ -343,7 +343,7 @@ func quarter(vict, by) -> bool:
 	var b: String = by.pike_school
 	if a in ["swiss", "landsknecht"] and b in ["swiss", "landsknecht"] and a != b:
 		return false
-	return randf() < (0.75 if vict.is_cav() else 0.4)
+	return Dice.r.randf() < (0.75 if vict.is_cav() else 0.4)
 
 
 func _capture(b, i: int, by) -> void:

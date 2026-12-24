@@ -4,7 +4,7 @@ extends "res://scripts/sim/battle_react.gd"
 ## Не рятує, коли гнати нікуди, коли видихлись або коли наздогнала кіннота.
 
 
-func _react_all(dt: float) -> void:
+func _react_all(dt: float) -> void:      # override
 	for f in forms:
 		if f.active() and f.think_t - dt <= 0.0:
 			_evade(f)
@@ -98,7 +98,7 @@ func _resume(f) -> void:
 
 
 ## Витратити набій. Скінчились — сказати про це, а окремому загонові ще й спинитись: у рукопашну без наказу не лізти.
-func _spend(b) -> void:
+func _spend(b) -> void:      # override
 	b.ammo -= 1
 	if b.ammo > 0:
 		return

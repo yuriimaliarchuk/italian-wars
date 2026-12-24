@@ -6,7 +6,7 @@ const FLANK_GAP := 42.0
 
 
 ## Чи час щось відокремити. Не частіше ніж раз на SPLIT_WAIT секунд.
-func _ai_split(f, foe) -> void:
+func _ai_split(f, foe) -> void:      # override
 	if f.blocks.size() < 3 or t < f.split_t or f.stance == "hold" or f.morale < f.morale0 * 0.45 or f.md().get("closed", false) and f.type != "battaglia":
 		return
 	if _enemy_cav_near(f, 120.0):
@@ -70,7 +70,7 @@ func _stray_shooters(f, r: float):
 
 
 ## Розум відокремленого загону.
-func _ai_part(f) -> void:
+func _ai_part(f) -> void:      # override
 	f.ai_wait += AI_STEP
 	var home_ok: bool = f.parent != null and not f.lost and f.parent.active()
 	var foe = f.target if f.target != null and f.target.active() else null

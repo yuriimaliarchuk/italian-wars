@@ -1,6 +1,7 @@
 extends RefCounted
 ## Формація (терція, баталія, бригада…): кілька частин, спільні дух, втома, наказ і шикування.
 
+const Dice := preload("res://scripts/sim/dice.gd")
 const Block := preload("res://scripts/sim/block.gd")
 
 var id := 0
@@ -192,7 +193,7 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 	pike_school = str(spec.get("pikes", d.get("pikes", "")))
 	if not spec.has("morale") or xp != 1:
 		morale0 += 6.0 * (xp - 1)
-	quality = randf_range(0.9, 1.1) * (1.0 + 0.05 * (xp - 1))
+	quality = Dice.r.randf_range(0.9, 1.1) * (1.0 + 0.05 * (xp - 1))
 	morale = morale0
 	for bd in d["blocks"]:
 		var b := Block.new()

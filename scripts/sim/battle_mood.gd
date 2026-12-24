@@ -63,7 +63,7 @@ func _dread(f) -> void:
 
 
 ## Звідки все посипалось: з найгіршої частини, від того боку, де найстрашніше. Спереду ще б'ються — тікати починають задні.
-func _on_rout(f) -> void:
+func _on_rout(f) -> void:      # override
 	var worst = null
 	for b in f.blocks:
 		if b.n > 0 and (worst == null or b.order - (0.4 if b.contact else 0.0) < worst.order - (0.4 if worst.contact else 0.0)):
@@ -123,10 +123,10 @@ func _rejoice(f, dt: float) -> void:
 		if b.n == 0 or b.is_shooter() and b.role in ["gun", "lightgun"]:
 			continue
 		for q in ceili(b.n * 0.55 * dt):
-			var i: int = randi() % int(b.n)
+			var i: int = Dice.r.randi() % int(b.n)
 			if b.pk[i] == 0 and b.hot[i] == 0:
 				b.pk[i] = 13
-				b.pt[i] = b.DUR[13] * randf_range(0.6, 1.0)
+				b.pt[i] = b.DUR[13] * Dice.r.randf_range(0.6, 1.0)
 
 
 ## Запальні пускаються навздогін без наказу. Що гірша дисципліна, то їх більше; хто тримає місце, той стоїть.
@@ -142,10 +142,10 @@ func _give_chase(f, foe) -> void:
 		b.chase = foe
 		var k := 0
 		for q in ceili(b.n * part * 3.0):
-			var i: int = randi() % mini(b.n, int(b.cols) * 3)      # перші шеренги
+			var i: int = Dice.r.randi() % mini(b.n, int(b.cols) * 3)      # перші шеренги
 			if b.pk[i] == 0 and k < b.n * part:
 				b.pk[i] = 14
-				b.pt[i] = b.DUR[14] * randf_range(0.6, 1.0)
+				b.pt[i] = b.DUR[14] * Dice.r.randf_range(0.6, 1.0)
 				k += 1
 		b.chasers = k
 	say(f.side, "%s: найзапальніші погнались за втікачами" % f.name)
@@ -177,10 +177,10 @@ func _chase(f, b) -> void:
 		for q in 5:
 			if prey.n == 0:
 				break
-			var m: int = randi() % int(prey.n)
+			var m: int = Dice.r.randi() % int(prey.n)
 			if prey.pos[m].distance_squared_to(b.pos[i]) < 2.6:
 				b.strike_pose(i, 3)
-				if randf() < 0.45:
+				if Dice.r.randf() < 0.45:
 					if quarter(foe, f):
 						_capture(prey, m, f)
 					else:
@@ -198,11 +198,11 @@ func _heave(b, dt: float) -> void:
 	b.heave_n -= dt
 	if b.heave_n > 0.0:
 		return
-	b.heave_n = randf_range(2.2, 4.2)
+	b.heave_n = Dice.r.randf_range(2.2, 4.2)
 	b.heave_t = 0.0
-	b.heave_a = randf_range(0.45, 0.8) * (0.6 + 0.4 * b.order)
+	b.heave_a = Dice.r.randf_range(0.45, 0.8) * (0.6 + 0.4 * b.order)
 	for q in int(b.n * 0.25):
-		var i: int = randi() % int(b.n)
+		var i: int = Dice.r.randi() % int(b.n)
 		if b.hot[i] == 0:
 			b.strike_pose(i, 12)
 	for ct in contacts:
@@ -216,13 +216,13 @@ func _heave(b, dt: float) -> void:
 # ---------- Під вогнем ----------
 
 ## По нас дали залп: перші шеренги пригинаються ще до того, як долетить.
-func _duck(b, k: float) -> void:
+func _duck(b, k: float) -> void:      # override
 	if b.n == 0 or b.f.is_cav():
 		return
 	var brave: float = clampf(1.25 - b.f.disc - 0.08 * b.f.xp, 0.15, 1.0)
 	var front: int = mini(b.n, maxi(int(b.cols) * 2, 8))
 	for q in int(front * k * brave):
-		var i: int = randi() % front
+		var i: int = Dice.r.randi() % front
 		if b.pk[i] == 0 and b.hot[i] == 0:
 			b.pk[i] = 15
-			b.pt[i] = b.DUR[15] * randf_range(0.6, 1.0)
+			b.pt[i] = b.DUR[15] * Dice.r.randf_range(0.6, 1.0)

@@ -5,6 +5,8 @@ extends RefCounted
 const U := preload("res://scripts/data_util.gd")
 const Formation := preload("res://scripts/sim/formation.gd")
 const Doctrine := preload("res://scripts/sim/doctrine.gd")
+const Dice := preload("res://scripts/sim/dice.gd")
+const Tape := preload("res://scripts/sim/tape.gd")
 const HALF := 300.0             # поле 600×600 м, центр у нулі
 const CELL := 10.0              # клітинка диму
 const GN := 60
@@ -15,6 +17,7 @@ static var FORMS := {}
 static var BATTLES := {}
 
 var key := ""
+var dice_seed := 0               # з нього починаються всі кості бою
 var spec := {}
 var forms: Array = []
 var by_id := {}                 # номер → формація (і ті, що вже злились назад)
@@ -24,6 +27,8 @@ var ditch: Array = []           # [a, b, пів ширини]
 var smoke := PackedFloat32Array()
 var smoke_t := 0.0
 var t := 0.0
+var ticks := 0
+var tape = null                 # «чорна скринька» (tape.gd); пише лише справжня гра
 var done := false
 var winner := -1
 var events: Array = []          # для картинки й звуку; показ забирає й чистить
@@ -60,9 +65,11 @@ static func load_data() -> void:
 
 const COUNTERMARCH := 1594       # відтоді стрільці вміють контрмарш
 
-func setup(k: String) -> void:
+func setup(k: String, dice := -1) -> void:
 	if B.is_empty():
 		load_data()
+	dice_seed = dice if dice >= 0 else randi()
+	Dice.r.seed = dice_seed
 	key = k
 	spec = BATTLES[k]
 	smoke.resize(GN * GN)
@@ -96,7 +103,7 @@ func setup(k: String) -> void:
 					b.style = FORMS["_pikes"][str(a.get("pikes", FORMS[a["type"]].get("pikes", "spanish")))]
 					b.j_reach = float(b.style["reach"])
 					b.j_tip = clampf(5.4 - float(b.style["behind"]), 3.6, 4.9)
-				b.fire_t = randf_range(1.0, 4.0)
+				b.fire_t = Dice.r.randf_range(1.0, 4.0)
 			forms.append(f)
 			by_id[f.id] = f
 			next_id = f.id
@@ -120,7 +127,7 @@ func setup(k: String) -> void:
 	_build_houses()
 	if use_native and ClassDB.class_exists("BattleNative"):
 		nat = ClassDB.instantiate("BattleNative")
-		nat.seed(randi())
+		nat.seed(Dice.r.randi())
 		_give_field()
 
 

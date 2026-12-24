@@ -10,7 +10,7 @@ var _planned := [false, false]
 var _met := [0.0, 0.0]          # скільки вже б'ється піхота цієї сторони
 
 
-func _field(dt: float) -> void:
+func _field(dt: float) -> void:      # override
 	super(dt)
 	_plan_t -= dt
 	if _plan_t <= 0.0 and not done:
@@ -230,7 +230,7 @@ func _wings(side: int, foot: Array, line: Array) -> void:
 			_set_duty(f, "")
 
 
-func _ai(f, dt: float) -> void:
+func _ai(f, dt: float) -> void:      # override
 	if f.duty != "" and f.engaged and f.duty != "rest":
 		_set_duty(f, "")
 	if f.duty == "" or f.is_gen or (not f.is_cav() and not f.engaged and f.duty != "rest" and _cav_threat(f) != null):
@@ -240,7 +240,7 @@ func _ai(f, dt: float) -> void:
 	f.ai_mode_t -= dt
 	if f.ai_t > 0.0:
 		return
-	f.ai_t = AI_STEP * randf_range(0.8, 1.2)
+	f.ai_t = AI_STEP * Dice.r.randf_range(0.8, 1.2)
 	var back := _back(f.side)
 	match f.duty:
 		"wait":
