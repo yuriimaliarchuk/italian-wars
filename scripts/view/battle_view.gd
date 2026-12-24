@@ -531,6 +531,7 @@ func _ambience(delta: float) -> void:
 	var roar := -60.0
 	var hum := -60.0
 	var ride := -60.0
+	var trot := -60.0
 	var feet := -60.0
 	if not quiet:
 		for f in sim.forms:
@@ -544,7 +545,10 @@ func _ambience(delta: float) -> void:
 			if not f.is_cav() and not f.is_guns():
 				hum = maxf(hum, -17.0 + g * 1.3 + (3.0 if f.engaged else 0.0))
 			elif f.is_cav() and f.moved > 0.4:
-				ride = maxf(ride, (-6.0 if f.run else -13.0) + g * 0.9)
+				if f.run:
+					ride = maxf(ride, -6.0 + g * 0.9)
+				else:
+					trot = maxf(trot, -11.0 + g * 0.9)
 			if f.engaged:
 				roar = maxf(roar, -11.0 + g)
 		if sim.deploying:
@@ -553,6 +557,7 @@ func _ambience(delta: float) -> void:
 	Snd.loop("melee", roar, delta)
 	Snd.loop("crowd", hum, delta)
 	Snd.loop("hooves", ride, delta)
+	Snd.loop("trot", trot, delta)
 	Snd.loop("march", feet, delta)
 	Snd.loop("rain", -60.0 if quiet or sim.rain < 0.05 else -26.0 + 14.0 * sim.rain, delta)
 	Snd.loop("field", -60.0 if paused else -20.0, delta)
@@ -561,7 +566,7 @@ func _ambience(delta: float) -> void:
 func _exit_tree() -> void:
 	get_viewport().scaling_3d_scale = 1.0
 	Snd.loop("drums", -80.0, 100.0)
-	for s in ["melee", "crowd", "hooves", "march", "field", "rain"]:
+	for s in ["melee", "crowd", "hooves", "trot", "march", "field", "rain"]:
 		Snd.loop(s, -80.0, 100.0)
 
 

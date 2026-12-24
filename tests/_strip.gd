@@ -21,6 +21,10 @@ func _ready():
 			if f.side == int(a["rout"]) and f.engaged and f.active():
 				v.target = f.blocks[0].c + f.face * f.blocks[0].hd; v.sim.rout(f); break
 		for q in int(float(a.get("after", "1.5")) * 20): v.sim.tick(); v.clock += 0.1; v._consume(); v._frame_scars(0.1, true)
+	if a.has("reform"):      # --reform=0.6: кіннота першої сторони стає вужче чи ширше просто зараз
+		v.sim.ai_sides = [false, false]
+		for f in v.sim.forms: if f.type in ["gendarmes", "reiters"] and f.side == 0: f.set_wide(f.wide * float(a["reform"])); break
+		for q in int(float(a.get("after", "0.5")) * 20): v.sim.tick(); v.clock += 0.1; v._consume()
 	v.selected = []
 	var at: String = a.get("at", "pike")
 	if at == "rout": pass

@@ -11,7 +11,8 @@ const SFX := {
 	"shout": [-7.0, ""], "groan": [-10.0, ""], "panic": [-6.0, ""], "cheer": [-6.0, ""], "neigh": [-9.0, ""], "horn": [-8.0, ""],
 	"win": [-5.0, "audio:built"], "lose": [-5.0, "audio:sad"], "click": [-14.0, "audio:click"],
 }
-const LOOPS := {"drums": "audio:drums", "march": "", "melee": "", "crowd": "", "hooves": "", "field": "", "rain": ""}
+## Без файла фоновий звук мовчить. Чернетки для них синтезує tools/make_sounds.py, у грі вони вимкнені.
+const LOOPS := {"drums": "audio:drums", "march": "", "melee": "", "crowd": "", "hooves": "", "trot": "", "field": "", "rain": ""}
 
 var on := true
 var _streams := {}          # назва → варіанти
@@ -34,6 +35,8 @@ func _ready() -> void:
 		_pool.append(p)
 	for n in LOOPS:
 		var v := _find(n)
+		if v.is_empty() and n == "trot":
+			v = _find("hooves")          # свій тупіт годиться й на рись
 		if v.is_empty() and LOOPS[n] != "":
 			v = [load(OLD + str(LOOPS[n]).trim_prefix("audio:") + ".ogg")]
 		if v.is_empty():

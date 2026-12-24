@@ -569,7 +569,7 @@ func emit(i: int, p: Vector2, q: Vector2, want: float, act: float, beat: float, 
 	var a0: float = m.x
 	var w0: float = m.z
 	var da: float = wrapf(want - m.x, -PI, PI)
-	var tm: float = 0.17 if j_role == 5 else 0.34
+	var tm: float = minf(0.17, 0.6 / maxf(1.0, p.distance_to(q) * 20.0)) if j_role == 5 else 0.34
 	m.w += (clampf(da * 0.26, -tm, tm) - m.w) * 0.42
 	if absf(da) < 0.03 and absf(m.w) < 0.02:
 		m.w = 0.0
@@ -612,17 +612,18 @@ func emit(i: int, p: Vector2, q: Vector2, want: float, act: float, beat: float, 
 ## Кінь не їздить боком: він повертає туди, куди йде, і лише підступає на крок убік чи назад. Кут — у rein_a.
 var rein_a: float = 0.0
 
-func rein(i: int, u: Vector2, want: Vector2, l: float, going: float) -> Vector2:
+func rein(i: int, u: Vector2, want: Vector2, l: float, going: float, arc: bool) -> Vector2:
 	var f1: Vector2 = Vector2(cos(st[i].x), sin(st[i].x))
 	var wl: float = want.length()
-	var go: bool = wl > 1.5 and (l > 3.0 or going > 1.0)
+	var al: float = want.dot(f1) / maxf(wl, 0.01)
+	var uf: float = u.dot(f1)
+	var go: bool = wl > 1.5 and (l > 1.2 or going > 1.0 or (l > 0.5 and al > 0.3 and uf > 0.5))
 	if go:
 		rein_a = want.angle()
-	var uf: float = u.dot(f1)
-	var lat: Vector2 = (u - f1 * uf).limit_length(0.45 if go else 0.9)
-	if go and want.dot(f1) < 0.35 * wl:
-		uf = minf(uf, 1.6)
-	return f1 * maxf(uf, -0.2 if go else -1.3) + lat
+	var lat: Vector2 = (u - f1 * uf).limit_length(0.35 if go else 0.6)
+	if go and al < 0.35:
+		uf = clampf(uf, 1.3, 2.2) if arc and l > 2.0 else minf(uf, 1.6)
+	return f1 * maxf(uf, -0.2 if go else -0.7) + lat
 
 
 ## Куди бігти просто зараз: до свого місця або до рогу квадрата пік, що стоїть на дорозі. Те саме, що detour у native/src/men.cpp.
@@ -804,7 +805,7 @@ func tick_men() -> void:
 				u0 = Vector2.ZERO
 			if j_role == 5:
 				rein_a = base + slot_ang[i]
-				u0 = rein(i, u0, want, l, going)
+				u0 = rein(i, u0, want, l, going, true)
 			if j_rocks:
 				u0 = around(p, u0, going > 0.4, seeds[i])
 			q = p + u0 * dt
@@ -1203,7 +1204,7 @@ func tick_fight() -> void:
 		u0 += soft((want - u0) * grip, 1.6 if charging else (0.8 if cav else 0.75))
 		if cav and pk[i] != 8:
 			rein_a = ang
-			var u2: Vector2 = rein(i, u0, want, l, drift.length_squared())
+			var u2: Vector2 = rein(i, u0, want, l, drift.length_squared(), e < 0 and not charging)
 			if e < 0:
 				ang = rein_a
 			if not charging:

@@ -33,7 +33,7 @@ static const float PI2 = 6.2831853f;
 static inline void emit(float *bf, S4 &m, V &pp, V p, V q, float want, float act, float dep, float s, bool cav, float beat, float mo) {
 	float a0 = m.a, w0 = m.w, da = std::remainder(want - m.a, PI2);
 	// поворот розганяється й гальмує, а не клацає
-	const float tm = cav ? 0.17f : 0.34f; float tv = clf(da * 0.26f, -tm, tm); m.v += (tv - m.v) * 0.42f; if (std::fabs(da) < 0.03f && std::fabs(m.v) < 0.02f) m.v = 0; m.a += m.v;
+	const float tm = cav ? std::min(0.17f, 0.6f / std::max(1.f, (q - p).len() * 20.f)) : 0.34f; float tv = clf(da * 0.26f, -tm, tm); m.v += (tv - m.v) * 0.42f; if (std::fabs(da) < 0.03f && std::fabs(m.v) < 0.02f) m.v = 0; m.a += m.v;
 	V d = q - p; float dist = d.len(), sp = dist * 20.f, dph;
 	if (cav) dph = PI2 * dist / (1.2f + 0.35f * sp); else dph = 3.14159f * dist / (0.45f + 0.15f * sp);
 	if (sp > 0.4f && d.x * std::cos(m.a) + d.y * std::sin(m.a) < -0.35f * dist) dph = -dph;      // задкує — і ноги назад
@@ -73,12 +73,14 @@ static inline V detour(const std::vector<Wall> &ws, V p, V g, float s) {
 	return out;
 }
 // Кінь не їздить боком: він повертає туди, куди йде, і лише підступає на крок убік чи назад.
-static inline V rein(const S4 &m, V u, V w, float l, float going, float &ang) {
-	V f{std::cos(m.a), std::sin(m.a)}; float wl = w.len(); bool go = wl > 1.5f && (l > 3.f || going > 1.f);
+// Хто вже їде до свого місця, доїжджає головою вперед і аж там повертається до фронту. Розвертається дугою, а не дзиґою (arc).
+static inline V rein(const S4 &m, V u, V w, float l, float going, float &ang, bool arc) {
+	V f{std::cos(m.a), std::sin(m.a)}; const float wl = w.len(), al = w.dot(f) / std::max(wl, 0.01f); float uf = u.dot(f);
+	const bool go = wl > 1.5f && (l > 1.2f || going > 1.f || (l > 0.5f && al > 0.3f && uf > 0.5f));
 	if (go) ang = std::atan2(w.y, w.x);
-	float uf = u.dot(f); V lat = u - f * uf; float ll = lat.len(); const float lm = go ? 0.45f : 0.9f; if (ll > lm) lat *= lm / ll;
-	if (go && w.dot(f) < 0.35f * wl) uf = std::min(uf, 1.6f);      // спершу розвернутись, тоді рушати
-	return f * std::max(uf, go ? -0.2f : -1.3f) + lat;
+	V lat = u - f * u.dot(f); float ll = lat.len(); const float lm = go ? 0.35f : 0.6f; if (ll > lm) lat *= lm / ll;
+	if (go && al < 0.35f) uf = arc && l > 2.f ? clf(uf, 1.3f, 2.2f) : std::min(uf, 1.6f);
+	return f * std::max(uf, go ? -0.2f : -0.7f) + lat;
 }
 static inline V soft(V dv, float lim) { float l = dv.len(); return l > lim ? dv * (lim / l) : dv; }
 
@@ -225,7 +227,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					if (b.crowd && b.role < 6) { V e = elbow(b.cbase + i, p, u, s); w += e * 5.f; u += e * 0.5f; }
 					u += soft((w - u) * (0.16f + s * 0.16f), 0.85f);
 					if (l < 0.12f && u.l2() < 0.02f) u = {0, 0};
-					float hdg = -99; if (b.role == 5) { hdg = base + b.sa[i]; u = rein(b.st[i], u, w, l, going, hdg); }
+					float hdg = -99; if (b.role == 5) { hdg = base + b.sa[i]; u = rein(b.st[i], u, w, l, going, hdg, true); }
 					if (b.rocks) u = around(p, u, going > 0.4f, s);
 					u = past(p, u, s);
 					q = p + u * DT; mv = k == 6 || k == 8 || (k == 13 && u.l2() < 4.f) || k == 15 || (k == 12 && u.l2() < 1.f) ? pose(k, b.pt[i]) : (u.l2() > 0.35f ? (hunt ? 14.f : (over ? 1.5f : 1.f)) : 0.f); ang = base + b.sa[i];
@@ -373,7 +375,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 			float wl = w.len(); if (wl > lim0) w *= lim0 / wl;
 			if (b.crowd && e < 0 && !charging) { V k2 = elbow(b.cbase + i, p, u, s); w += k2 * 5.f; u += k2 * 0.5f; }
 			u += soft((w - u) * grip, charging ? 1.6f : (cav ? 0.8f : 0.75f));
-			if (cav && b.pk[i] != 8) { float hdg = ang; V u2 = rein(b.st[i], u, w, l, going, hdg); if (e < 0) ang = hdg; u = charging ? u : u2; } float ul = u.len(); if (ul > (cav ? 24.f : 16.f)) u *= (cav ? 24.f : 16.f) / ul; else if (ul < 0.09f) { u = {0, 0}; ul = 0; }
+			if (cav && b.pk[i] != 8) { float hdg = ang; V u2 = rein(b.st[i], u, w, l, going, hdg, e < 0 && !b.fury); if (e < 0) ang = hdg; u = charging ? u : u2; } float ul = u.len(); if (ul > (cav ? 24.f : 16.f)) u *= (cav ? 24.f : 16.f) / ul; else if (ul < 0.09f) { u = {0, 0}; ul = 0; }
 			if (b.rocks) u = around(p, u, going > 0.4f, s);
 			u = past(p, u, s);
 			if (!cav && e < 0 && !b.back) ang = stride(b.st[i], u, ang, l, going);
