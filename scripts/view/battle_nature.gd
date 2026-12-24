@@ -427,7 +427,11 @@ func _frame_nature(cam: Camera3D, look: Vector2, dist: float, now: float) -> voi
 		return
 	# трава густа там, де око: ближче до камери, ніж до точки погляду
 	var c := Vector2(cam.position.x, cam.position.z).lerp(look, 0.55 if dist < 60.0 else 0.8)
-	for g in _grass:
-		g[0].visible = dist < 150.0
+	for i in _grass.size():
+		# здалеку травинка тонша за точку екрана: дрібне кільце зникає першим, велике — згодом, поволі присідаючи
+		var g: Array = _grass[i]
+		var far := 62.0 if i == 0 else 105.0
+		g[0].visible = dist < far
+		g[1].set_shader_parameter("tall", (0.30 if i == 0 else 0.36) * (1.0 - smoothstep(far * 0.75, far, dist)))
 		g[1].set_shader_parameter("centre", c)
 	sun.directional_shadow_max_distance = clampf(dist * 1.9 + 45.0, 70.0, 420.0)

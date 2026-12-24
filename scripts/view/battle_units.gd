@@ -102,6 +102,7 @@ func _build_block3d(b, col: Color) -> void:
 	var mms: Array = [_mm(QuadMesh.new(), sm, b.n0, false, -20)]
 	var mm := _mm(Sculpt.make(k[1], 2), null, b.n0)
 	_last_mm.material_override = um
+	var body := _last_mm
 	mms.append(mm)
 	var mats: Array = [sm, um]
 	if b.role == "pike":
@@ -115,7 +116,7 @@ func _build_block3d(b, col: Color) -> void:
 	mms.append(sh)
 	for m in mats:
 		m.set_shader_parameter("hmap", hmap)
-	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "lod": 2, "alt": "", "sh": sh})
+	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "lod": 2, "alt": "", "sh": sh, "node": body, "shade": _last_mm, "far": null, "col": col})
 
 
 func _build_units() -> void:
@@ -369,11 +370,45 @@ func clear_fallen() -> void:
 		_dead.visible_instance_count = 0
 
 
+## Здалеку боєць — картинка з двох трикутників, а тінь — пляма під ногами: так робив і Medieval II.
+const FAR := 90.0
+const FAR_PICS := {
+	"pike": preload("res://assets/battle/far_pike.png"), "shot": preload("res://assets/battle/far_shot.png"),
+	"sword": preload("res://assets/battle/far_sword.png"), "halberd": preload("res://assets/battle/far_halberd.png"),
+	"gun": preload("res://assets/battle/far_gun.png"), "gendarme": preload("res://assets/battle/far_gendarme.png"),
+	"reiter": preload("res://assets/battle/far_reiter.png")}
+var _quad: QuadMesh
+
+func _far_quad() -> QuadMesh:
+	if _quad == null:
+		_quad = QuadMesh.new()
+	return _quad
+
+
+func _far(v: Dictionary, kind: String, on: bool) -> void:
+	var horse: bool = kind in ["gendarme", "reiter"]
+	if on and v["far"] == null:
+		var m := _shader_mat("far")
+		m.set_shader_parameter("hmap", hmap)
+		m.set_shader_parameter("tint", v["col"])
+		m.set_shader_parameter("size", Vector2(80, 72) * 0.0475 if horse else Vector2(48, 56) * 0.05)
+		v["far"] = m
+	if on:
+		v["far"].set_shader_parameter("atlas", FAR_PICS[kind])
+		v["far"].set_shader_parameter("kind", {"pike": 0, "shot": 1, "sword": 2, "halberd": 3, "gun": 4, "gendarme": 5, "reiter": 6}[kind])
+	v["node"].material_override = v["far"] if on else v["mats"][1]
+	v["shade"].visible = not on
+	v["mats"][0].set_shader_parameter("blob", 1.0 if on else 0.0)
+	v["mats"][0].set_shader_parameter("quad", Vector2(3.4, 1.7) if horse else Vector2(1.5, 1.0))
+
+
 ## Ближчим загонам — докладніша сітка.
 func _lod(v: Dictionary, eye: Vector3) -> void:
 	var b = v["b"]
 	var d := eye.distance_to(to3(b.c)) - Vector2(b.hw, b.hd).length() * 0.6
-	var l := 0 if d < 18.0 else (1 if d < 48.0 else (2 if d < 120.0 else 3))
+	var l := 0 if d < 18.0 else (1 if d < 48.0 else (2 if d < FAR else 3))
+	if FAR_PICS.has(v["mesh"]) and d > (FAR if v["lod"] == 4 else FAR + 12.0):
+		l = 4
 	# аркебузири в рукопашній — з мечами
 	var kind: String = v["mesh"]
 	if kind == "shot" and b.f.active() and b.blade:
@@ -381,9 +416,10 @@ func _lod(v: Dictionary, eye: Vector3) -> void:
 	if l != v["lod"] or kind != v["alt"]:
 		v["lod"] = l
 		v["alt"] = kind
-		v["mms"][1].mesh = Sculpt.make(kind, l)
+		v["mms"][1].mesh = Sculpt.make(kind, l) if l < 4 else _far_quad()
 		v["sh"].mesh = Sculpt.make(kind, 2 if l == 0 else 3)
 		v["mats"][1].set_shader_parameter("kind", 2 if kind == "sword" else _kind(b)[0])
+		_far(v, kind, l == 4)
 
 
 func _frame_units3d(alpha: float, eye: Vector3) -> void:
@@ -398,7 +434,7 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			m.set_shader_parameter("alpha", alpha)
 			m.set_shader_parameter("now", clock)
 		v["mats"][0].set_shader_parameter("sel", mark_color(b))
-		v["mms"][0].visible_instance_count = b.n if mark_color(b).a > 0.0 and call("shown", b.f) else 0
+		v["mms"][0].visible_instance_count = b.n if (mark_color(b).a > 0.0 or v["lod"] == 4) and call("shown", b.f) else 0
 		var um: ShaderMaterial = v["mats"][1]
 		var fr := _ease(v, "fear", b.fear if live else 0.0)
 		# довго стоять без ворога — дехто сідає; рушили чи загроза — підводяться
@@ -432,6 +468,12 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			var ready: bool = b.fire_t < 1.3 or sim.t - b.last_fire < 0.5
 			v["low"] = move_toward(float(v.get("low", 0.0)), 1.0 if ready else 0.0, get_process_delta_time() * 1.3)
 			um.set_shader_parameter("drill", Vector4(b.drill_m, float(b.turn), float(b.drill_n) if b.drill_m == 1 else (0.0 if _behind_works(b) else 1.0), v["low"]))
+		if v["lod"] == 4:
+			for k in ["aim", "couch", "aim_rank"]:
+				var x = um.get_shader_parameter(k)
+				if x != null:
+					v["far"].set_shader_parameter(k, x)
+			v["far"].set_shader_parameter("alpha", alpha)
 		um.set_shader_parameter("aim", _ease(v, "aim", 1.0 if live and b.aim != Vector2.ZERO and (b.role in ["shot", "musket"] or b.pistol) else 0.0))
 		if b.role == "pike":
 			for m in [um, v["mats"][2]]:

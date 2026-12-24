@@ -7,6 +7,7 @@ uniform vec2 quad = vec2(1.5, 1.0);
 uniform vec4 sel : source_color = vec4(0.0);     // позначка під ногами: вибраний, ціль, місце в майбутньому строю
 uniform bool ring = false;             // повна картинка: тонке кільце замість плями
 uniform float dot_size = 1.15;
+uniform float blob = 0.0;                // далекий загін: замість справжньої тіні пляма
 void vertex() {
 	vec2 p = m_pos(MODEL_MATRIX, alpha);
 	p += (fract(vec2(INSTANCE_CUSTOM.w * 7.3, INSTANCE_CUSTOM.w * 13.7)) - 0.5) * 0.38;    // живий стрій, не шахівниця
@@ -20,6 +21,7 @@ void vertex() {
 void fragment() {
 	float d = length(UV - 0.5);
 	ALBEDO = sel.a > 0.0 ? sel.rgb * (d < 0.3 ? 1.0 : 0.35) : vec3(0.10, 0.08, 0.05);
-	if (ring) { ALBEDO = sel.rgb; ALPHA = sel.a * 0.85 * smoothstep(0.50, 0.46, d) * smoothstep(0.34, 0.39, d); }
+	if (ring && blob > 0.5 && sel.a <= 0.0) { ALBEDO = vec3(0.05, 0.05, 0.03); ALPHA = smoothstep(0.5, 0.12, d) * 0.5; }
+	else if (ring) { ALBEDO = sel.rgb; ALPHA = sel.a * 0.85 * smoothstep(0.50, 0.46, d) * smoothstep(0.34, 0.39, d); }
 	else ALPHA = sel.a > 0.0 ? sel.a * smoothstep(0.46, 0.38, d) : smoothstep(0.5, 0.1, length(UV - 0.5)) * 0.42;
 }
