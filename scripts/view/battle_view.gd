@@ -215,7 +215,7 @@ func _process(delta: float) -> void:
 	_frame_shots()
 	_frame_scars(delta, not paused and not sim.deploying)
 	_frame_marks(delta)
-	_frame_ground(delta, sim.side_forms(player_side) if show_all() else selected)
+	_frame_ground(delta, sim.side_forms(player_side) if show_all() else (selected if parts.is_empty() or not selected.is_empty() else [parts[0].f]))
 	_ambience(delta)
 	for m in marks:
 		m["t"] += delta

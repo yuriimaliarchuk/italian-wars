@@ -105,5 +105,5 @@ func _frame_ground(delta: float, list: Array) -> void:
 	_arc_t -= delta
 	if _arc_t <= 0.0:
 		_arc_t = 0.1
-		# дальність потрібна, коли розставляєш або сам питаєш (пробіл): у бою вона лише заважає дивитись
-		show_arcs([] if not sim.deploying and not call("show_all") else list.filter(func(f): return not f.engaged).slice(0, 12))
+		# вибраних стрільців видно завжди, доки не в рукопашній; пробіл показує всіх своїх
+		show_arcs(list.filter(func(f): return not f.engaged).slice(0, 12))
