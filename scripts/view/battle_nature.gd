@@ -85,7 +85,9 @@ func _light() -> void:
 	sun.shadow_blur = 0.8
 	sun.shadow_normal_bias = 1.6
 	sun.shadow_bias = 0.08
-	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+	# два шари тіней замість чотирьох: на око те саме, а малювати вдвічі менше
+	sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	sun.directional_shadow_split_1 = 0.28
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_max_distance = 260.0
 	add_child(sun)
@@ -391,14 +393,14 @@ func _adapt(delta: float) -> void:
 	var fps := Engine.get_frames_per_second()
 	_slow = _slow + delta if fps < 42.0 else maxf(0.0, _slow - delta * 0.5)
 	_fast = _fast + delta if fps > 54.0 else 0.0
-	var soft: bool = sun.directional_shadow_mode == DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var soft: bool = sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
 	if _slow > 2.5:
 		_slow = 0.0
 		_fast = 0.0
 		if _warm - _raised < 15.0:
 			_hold = 60.0
 		if not soft:
-			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
 		elif vp.scaling_3d_scale > SCALE_MIN + 0.01:
 			_set_scale(vp.scaling_3d_scale - 0.1)
 	elif _fast > 6.0 and _hold <= 0.0 and (soft or vp.scaling_3d_scale < 0.99):
@@ -407,7 +409,7 @@ func _adapt(delta: float) -> void:
 		if vp.scaling_3d_scale < 0.99:
 			_set_scale(vp.scaling_3d_scale + 0.1)
 		else:
-			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS
+			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
 
 
 ## Дрібнішу картинку збільшує FSR: краї лишаються чіткими, а не мильними.

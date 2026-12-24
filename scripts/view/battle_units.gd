@@ -102,16 +102,20 @@ func _build_block3d(b, col: Color) -> void:
 	var mms: Array = [_mm(QuadMesh.new(), sm, b.n0, false, -20)]
 	var mm := _mm(Sculpt.make(k[1], 2), null, b.n0)
 	_last_mm.material_override = um
-	_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
 	mms.append(mm)
 	var mats: Array = [sm, um]
 	if b.role == "pike":
 		var pm := _shader_mat("pike3d")
 		mms.append(_mm(QuadMesh.new(), pm, b.n0))
 		mats.append(pm)
+	# тінь кидає окрема груба модель: тіні малюються до чотирьох разів, і докладна там лише гальмує
+	var sh := _mm(Sculpt.make(k[1], 3), null, b.n0)
+	_last_mm.material_override = um
+	_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
+	mms.append(sh)
 	for m in mats:
 		m.set_shader_parameter("hmap", hmap)
-	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "lod": 2, "alt": ""})
+	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "lod": 2, "alt": "", "sh": sh})
 
 
 func _build_units() -> void:
@@ -279,7 +283,12 @@ func _cannon_model(k: float) -> Node3D:
 
 
 const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter"]
-var _fallen: Array = []         # [MultiMesh, матеріал, скільки вже]
+var _fallen: Array = []         # матеріали за родом
+## Полеглі лежать клітинками поля: далекі клітинки прості й без тіней, а ті, що поза кадром, відеокарта пропускає.
+const CELL := 60.0
+const CELL_MAX := 700
+var _graves := {}               # Vector3i(рід, x, y) → {mm, node, n, at, lod}
+var _graves_t := 0.0
 
 func _build_fallen() -> void:
 	for k in FALLEN.size():
@@ -289,11 +298,44 @@ func _build_fallen() -> void:
 		m.set_shader_parameter("anim", MEN)
 		m.set_shader_parameter("horse_anim", HORSE)
 		m.set_shader_parameter("mocap", true)
-		var mm := _mm(Sculpt.make(FALLEN[k], 1 if k < 5 or k > 6 else 2), null, 2600 if k < 2 else (900 if k < 7 else 200))
-		_last_mm.material_override = m
-		_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		_fallen.append(m)
+
+
+func _grave(k: int, p: Vector2) -> Dictionary:
+	var key := Vector3i(k, floori(p.x / CELL), floori(p.y / CELL))
+	if not _graves.has(key):
+		var mid := (Vector2(key.y, key.z) + Vector2(0.5, 0.5)) * CELL
+		var mm := _mm(Sculpt.make(FALLEN[k], 2), null, 48)
+		_last_mm.material_override = _fallen[k]
 		mm.visible_instance_count = 0
-		_fallen.append([mm, m, 0])
+		mm.custom_aabb = AABB(Vector3(mid.x - CELL / 2.0 - 8.0, -12, mid.y - CELL / 2.0 - 8.0), Vector3(CELL + 16.0, 50, CELL + 16.0))
+		_graves[key] = {"mm": mm, "node": _last_mm, "n": 0, "at": mid, "lod": 2, "k": k}
+	var g: Dictionary = _graves[key]
+	var mm2: MultiMesh = g["mm"]
+	if g["n"] >= mm2.instance_count and mm2.instance_count < CELL_MAX:
+		var old: PackedFloat32Array = mm2.buffer
+		mm2.instance_count = mini(CELL_MAX, mm2.instance_count * 2)
+		old.resize(mm2.instance_count * 16)
+		mm2.buffer = old
+	return g
+
+
+func _frame_graves(eye: Vector3) -> void:
+	for m in _fallen:
+		m.set_shader_parameter("now", clock)
+	_graves_t -= get_process_delta_time()
+	if _graves_t > 0.0:
+		return
+	_graves_t = 0.2
+	for g in _graves.values():
+		var c: Vector2 = g["at"]
+		var d := Vector2(maxf(0.0, absf(eye.x - c.x) - CELL / 2.0), maxf(0.0, absf(eye.z - c.y) - CELL / 2.0)).length()
+		d = Vector2(d, eye.y).length()
+		var l := 1 if d < 24.0 else (2 if d < 70.0 else 3)
+		if l != g["lod"]:
+			g["lod"] = l
+			g["mm"].mesh = Sculpt.make(FALLEN[g["k"]], l)
+		g["node"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < 45.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := false) -> void:
@@ -302,11 +344,11 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 		k = 6
 	if role == "afoot" and f.orig[0].pistol:
 		k = 8
-	var d: Array = _fallen[k]
-	var mm: MultiMesh = d[0]
-	var i: int = d[2] % mm.instance_count
-	d[2] += 1
-	mm.visible_instance_count = mini(d[2], mm.instance_count)
+	var g := _grave(k, p)
+	var mm: MultiMesh = g["mm"]
+	var i: int = g["n"] % mm.instance_count
+	g["n"] += 1
+	mm.visible_instance_count = mini(g["n"], mm.instance_count)
 	# лишається тим самим: дивиться туди ж, та сама одежа; падає від удару — назад або вперед
 	var fall := maxf(0.5, 2.0 * v.y / 9.8) if v.y >= 1.0 else 1.05
 	var yaw := float(who[0]) + randf_range(-0.9, 0.9) * (0.15 if role == "cav" else 1.0)        # ніхто не падає рівно в ряд
@@ -319,9 +361,9 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 
 ## Повтор почався спочатку: поле знову чисте.
 func clear_fallen() -> void:
-	for d in _fallen:
-		d[2] = 0
-		(d[0] as MultiMesh).visible_instance_count = 0
+	for g in _graves.values():
+		g["n"] = 0
+		(g["mm"] as MultiMesh).visible_instance_count = 0
 	_dead_i = 0
 	if _dead != null:
 		_dead.visible_instance_count = 0
@@ -331,7 +373,7 @@ func clear_fallen() -> void:
 func _lod(v: Dictionary, eye: Vector3) -> void:
 	var b = v["b"]
 	var d := eye.distance_to(to3(b.c)) - Vector2(b.hw, b.hd).length() * 0.6
-	var l := 0 if d < 26.0 else (1 if d < 75.0 else (2 if d < 170.0 else 3))
+	var l := 0 if d < 18.0 else (1 if d < 48.0 else (2 if d < 120.0 else 3))
 	# аркебузири в рукопашній — з мечами
 	var kind: String = v["mesh"]
 	if kind == "shot" and b.f.active() and b.blade:
@@ -340,12 +382,12 @@ func _lod(v: Dictionary, eye: Vector3) -> void:
 		v["lod"] = l
 		v["alt"] = kind
 		v["mms"][1].mesh = Sculpt.make(kind, l)
+		v["sh"].mesh = Sculpt.make(kind, 2 if l == 0 else 3)
 		v["mats"][1].set_shader_parameter("kind", 2 if kind == "sword" else _kind(b)[0])
 
 
 func _frame_units3d(alpha: float, eye: Vector3) -> void:
-	for d in _fallen:
-		d[1].set_shader_parameter("now", clock)
+	_frame_graves(eye)
 	for v in vis:
 		var b = v["b"]
 		if b.n == 0:
@@ -433,7 +475,7 @@ func _upload() -> void:
 				mm.buffer = b.buf
 		if Gfx.full and b.n > 0:
 			# малюємо лише те, що в кадрі
-			var r: float = 85.0 if b.near or b.gone_n > 0 else Vector2(b.hw, b.hd).length() + 14.0
+			var r: float = 85.0 if b.gone_n > 0 else Vector2(b.hw, b.hd).length() + (32.0 if b.near else 14.0)
 			var bx := AABB(Vector3(b.c.x - r, -8, b.c.y - r), Vector3(r * 2.0, 40, r * 2.0)) if b.f.active() else AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
 			for mm in v["mms"]:
 				mm.custom_aabb = bx
