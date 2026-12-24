@@ -35,7 +35,7 @@ void vertex() {
 		if (drill.x < 1.5) {
 			if (rank < drill.z - 0.5) low = abs(rank - drill.y) < 0.5 ? 1.0 - smoothstep(0.3, 1.5, since) : 1.0;
 			if (abs(rank - mod(drill.y + drill.z - 1.0, max(1.0, drill.z))) < 0.5 && drill.z > 1.5) low = smoothstep(1.1, 2.1, since);
-		} else { pc.z = rank < 2.5 ? 1.0 - drill.w : 1.0; low = rank < 0.5 ? drill.w : (rank < 1.5 ? 0.34 * drill.w : 0.0); }
+		} else { pc.z = rank < 2.5 ? 1.0 - drill.w : 1.0; low = rank < 0.5 ? drill.w : (rank < 1.5 ? 0.34 * drill.w : 0.0); low *= drill.z; }
 		low *= aim * (1.0 - clamp(speed, 0.0, 1.0)) * step(cd.y, 2.9);
 	}
 	Pose q = any_pose(id, kind, pc, gt, now, speed, aim, couch, fear, mo, low);

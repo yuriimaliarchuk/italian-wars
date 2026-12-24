@@ -27,6 +27,13 @@ func _ready():
 		for f in v.sim.forms: if f.type in ["gendarmes", "reiters"] and f.side == 0: f.set_wide(f.wide * float(a["reform"])); break
 		for q in int(float(a.get("after", "0.5")) * 20): v.sim.tick(); v.clock += 0.1; v._consume()
 	v.selected = []
+	if a.has("volley"):      # --volley: перші аркебузири гравця б'ють залпом трьох рядів, знімаємо за мить до нього
+		var sh = v.sim.forms.filter(func(f): return f.type == "arquebus" and f.side == 0)[0]
+		v.sim.ai_sides = [false, true]; sh.perks = []; sh.counter = false; sh.skirmish = false; sh.auto = false
+		v.sim.order_hold(sh)
+		var g = sh.blocks[0]
+		while v.sim.t < 200.0 and not (g.last_fire > 0.0 and g.fire_t < 1.3 and v.sim.t - g.last_fire > 4.0): v.sim.tick(); v.clock += 0.1; v._consume()
+		v.target = g.pos[g.cols / 2]; a["at"] = "rout"
 	var at: String = a.get("at", "pike")
 	if at == "rout": pass
 	elif at.begins_with("unit:"):      # unit:shot:0 — перший загін цього роду на цьому боці

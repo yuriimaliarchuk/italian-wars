@@ -290,12 +290,12 @@ func _shoot(b, dt: float) -> void:
 		var men := _ready_men(b, tg, r * b.cols, (r + 1) * b.cols)
 		for e in men:
 			_volley(b, e, men[e], _edge(b, e), 1.0)
-			b.shot_any = true
+			b.spent += 1.0 / (all * men.size())
 			b.drill_n = clampi(r + 1, b.drill_n, rk)
 		b.turn = (r + 1) % rk
 		b.fire_t = reload / all
-		if b.turn == 0 and b.shot_any:
-			b.shot_any = false
+		if b.spent >= 0.999:
+			b.spent -= 1.0
 			_spend(b)
 		return
 	_volley(b, tg, range(mini(b.cols, b.n)), d, 1.0)
@@ -333,7 +333,7 @@ func _drilled(b, tg, rk: int) -> void:
 		b.spent -= 1.0
 		_spend(b)
 	if f.counter:
-		b.fire_t = _reload_foot(b) * COUNTER_LOAD / rk
+		b.fire_t = _reload_foot(b) * (COUNTER_LOAD if f.perks != null else 1.0) / rk
 		b.rot_t = t
 		if nat == null:
 			b.countermarch()
