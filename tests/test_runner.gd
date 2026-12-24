@@ -133,7 +133,7 @@ func _budget() -> void:
 	var x := 0.0
 	for i in 2000000: x += sin(i)
 	var unit := (Time.get_ticks_usec() - a) / 1000.0
-	seed(4)
+	seed(4 + dice - 7)
 	var s = Battle.new()
 	s.ai_sides = [true, true]
 	s.setup("rocroi")
@@ -266,7 +266,7 @@ func _rules() -> void:
 		dice -= 5
 		ok(narrow < 50.0 and lost[want] >= 60 and lost[want] > lost["p1"] * 1.25 and lost[want] == lost.values().max(), "наказ бити частину %s: за п'ять боїв втратила %d (усі: %s)" % [want, lost[want], lost])
 	# ворог ділить формації
-	seed(5)
+	seed(5 + dice - 7)
 	var ai := Battle.new()
 	ai.ai_sides = [true, true]
 	ai.setup("breitenfeld")
@@ -567,7 +567,7 @@ func _scenes() -> void:
 	var seen := {}
 	for q in ["marignano", "breitenfeld", "cerignola", "rocroi"]:
 		var w = Battle.new()
-		seed(3)
+		seed(3 + dice - 7)
 		w.ai_sides = [true, true]
 		w.setup(q)
 		while not w.done and w.t < 260.0 and not (seen.has("reserve") and seen.has("wing") and (seen.has("flank") or seen.has("relief"))):
@@ -657,7 +657,7 @@ func _field() -> void:
 	# ліс ховає, постріл видає
 	Battle.BATTLES["_f"] = {"name": "", "sides": ["А", "Б"], "hints": ["", ""], "forests": [{"x": 0, "y": 40, "r": 34}],
 		"army0": [{"type": "arquebus", "x": 0, "y": 40, "stance": "hold"}], "army1": [{"type": "battaglia", "x": 0, "y": 150}]}
-	seed(3)
+	seed(3 + dice - 7)
 	var s = Battle.new()
 	s.ai_sides = [false, false]
 	s.setup("_f")
@@ -1025,7 +1025,7 @@ func _initiative(pike: Dictionary) -> void:
 
 func _battles() -> void:
 	for k in ["push", "cerignola", "breitenfeld"]:
-		seed(3)
+		seed(3 + dice - 7)
 		var b := Battle.new()
 		b.ai_sides = [true, true]
 		b.setup(k)
@@ -1046,7 +1046,7 @@ func _battles() -> void:
 func _loners() -> void:
 	for ty in ["tercio", "brigade", "colunela", "battaglia"]:
 		for left in Battle.FORMS[ty]["blocks"].size():
-			seed(3)
+			seed(3 + dice - 7)
 			var s = duel({"type": ty, "x": 0, "y": 60}, {"type": "gendarmes", "x": -270, "y": 280}, 0.5)
 			var f = s.forms[0]
 			var before := {}
@@ -1216,7 +1216,7 @@ func _view() -> void:
 
 ## Кіннота й піки, парні сутички, хода коней.
 func _duel(kind: String, dir: Vector2) -> Array:
-	seed(4)
+	seed(4 + dice - 7)
 	Battle.BATTLES["_q"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": [], "army0": [{"type": kind, "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}], "army1": [{"type": "gendarmes", "x": 0, "y": 90}, {"type": "gendarmes", "x": 280, "y": 280}]}
 	var s = Battle.new()
 	s.ai_sides = [false, false]
@@ -1301,7 +1301,7 @@ func _horses() -> void:
 ## Обхід перешкод, дисципліна, нідерландці й приплив.
 func _routes() -> void:
 	for q in [["breitenfeld", 0, Vector2(-10, 90), Vector2(0, -90), "село"], ["marignano", 0, Vector2(-135, 75), Vector2(-135, -60), "село Мариньяно"], ["pavia", 2, Vector2(-95, 85), Vector2(-95, -60), "гай"]]:
-		seed(2)
+		seed(2 + dice - 7)
 		var s = Battle.new()
 		s.ai_sides = [false, false]
 		s.setup(q[0])
@@ -1316,7 +1316,7 @@ func _routes() -> void:
 			if s.rough(f.c) > 0.3 or s.in_forest(f.c): bad_t += 0.05
 		ok(bad_t < 1.0 and f.c.distance_to(q[3]) < 6.0, "%s обходить: %s (%.1f с у ньому, за %.0f с)" % [f.name, q[4], bad_t, s.t])
 	# навпростець, коли перешкод нема; у саме село — теж іде
-	seed(2)
+	seed(2 + dice - 7)
 	var v = Battle.new()
 	v.ai_sides = [false, false]
 	v.setup("breitenfeld")
@@ -1331,7 +1331,7 @@ func _routes() -> void:
 	# дисципліна: той самий загін, різний вишкіл
 	var took := []
 	for d in [0.4, 0.9]:
-		seed(3)
+		seed(3 + dice - 7)
 		var s = Battle.new()
 		s.ai_sides = [false, false]
 		s.setup("nieuwpoort")
@@ -1350,7 +1350,7 @@ func _routes() -> void:
 		took.append([a, s.t - t0])
 	ok(took[0][0] > took[1][0] * 1.2 and took[0][1] > took[1][1] * 1.5, "дисципліна: подвоюють ряди за %.1f і %.1f с, збираються за %.1f і %.1f с" % [took[0][0], took[1][0], took[0][1], took[1][1]])
 	# приплив
-	seed(3)
+	seed(3 + dice - 7)
 	var n = Battle.new()
 	n.ai_sides = [false, false]
 	n.setup("nieuwpoort")
@@ -1574,7 +1574,7 @@ func _staff_men() -> void:
 func _walking() -> void:
 	for ty in ["tercio", "brigade", "arquebus"]:
 		for away in [Vector2(0, 25), Vector2(25, 0), Vector2(0, 60)]:
-			seed(3)
+			seed(3 + dice - 7)
 			var s = duel({"type": ty, "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}, 0.5)
 			var f = s.forms[0]
 			f.auto = false
@@ -1590,7 +1590,7 @@ func _walking() -> void:
 							steps += 1
 							wrong += int(absf(wrapf(v.angle() - b.st[k].x, -PI, PI)) > 0.9)
 			ok(steps > 0 and wrong < steps * 0.12 and f.c.distance_to(f.dest) < 1.5 and f.face.dot(Vector2(0, -1)) > 0.99, "%s на %s: ідуть лицем уперед, стали фронтом (не так %d%% кроків)" % [ty, away, 100 * wrong / maxi(1, steps)])
-	seed(3)
+	seed(3 + dice - 7)
 	var q = duel({"type": "brigade", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 150}, 0.5)
 	var g = q.forms[0]
 	g.auto = true
@@ -1608,7 +1608,7 @@ func _walking() -> void:
 
 ## Загін іде крізь загін: люди розминаються, а не зливаються. Утікачі розхитують резерв, крізь який біжать.
 func _crowded() -> void:
-	seed(3)
+	seed(3 + dice - 7)
 	var s = duel({"type": "landsknecht", "x": 0, "y": 0}, {"type": "arquebus", "x": -270, "y": 280}, 0.5)
 	var f = s.forms[0]
 	var g = s.forms[1]
@@ -1771,7 +1771,7 @@ func _weight() -> void:
 func _near_attack() -> void:
 	var res := {}
 	for q in [["полководець", "general", "battery", 14, false], ["кіннота", "gendarmes", "arquebus", 18, false], ["тримає місце", "gendarmes", "battery", 14, true], ["піки", "gendarmes", "battaglia", 26, false], ["піхота", "battaglia", "arquebus", 14, false]]:
-		seed(5)
+		seed(5 + dice - 7)
 		var s = Battle.new()
 		s.ai_sides = [false, false]
 		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": q[1], "x": 0, "y": 0}, {"type": "battaglia", "x": -250, "y": 200}], "army1": [{"type": q[2], "x": 0, "y": 40}, {"type": "battaglia", "x": 280, "y": 280}]}
@@ -1938,7 +1938,7 @@ func _mouse() -> void:
 func _own_fire() -> void:
 	var res := {}
 	for how in ["сам", "наказ"]:
-		seed(7)
+		seed(7 + dice - 7)
 		var s = Battle.new()
 		s.ai_sides = [false, false]
 		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": "battaglia", "x": 0, "y": 0}, {"type": "arquebus", "x": 0, "y": 55}], "army1": [{"type": "battaglia", "x": 0, "y": 32}, {"type": "gendarmes", "x": 280, "y": 280}]}
