@@ -1,4 +1,4 @@
-extends "res://scripts/sim/battle_route.gd"
+extends "res://scripts/sim/battle_mood.gd"
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
@@ -34,6 +34,7 @@ func tick() -> void:
 			_move(f, TICK)
 	_friends_apart()
 	_fight(TICK)
+	_mood(TICK)
 	for f in forms:
 		if f.active():
 			for b in f.blocks:
@@ -529,7 +530,7 @@ func _hunt(dt: float) -> void:
 					var p: Vector2 = b.pos[i]
 					if absf(p.y) > HALF or absf(p.x) > HALF:
 						b.kill_at(i)
-			if b.n > 0 and absf(b.c.y) > HALF + 5.0:
+			if b.n > 0 and maxf(absf(b.c.y), absf(b.c.x)) > HALF + 5.0:
 				b.n = 0
 			left += b.n
 		if left == 0:

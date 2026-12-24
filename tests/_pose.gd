@@ -2,6 +2,7 @@ extends Node3D
 ## Студія поз. --what=duel|fall|cav
 const Sculpt := preload("res://scripts/view/soldier_mesh.gd")
 var hm: ImageTexture
+var what_n := ""
 func mk(kind, name, buf: PackedFloat32Array, sh := "soldier", tint := Color("#a8262c"), nw := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % sh)
 	m.set_shader_parameter("kind", kind); m.set_shader_parameter("hmap", hm); m.set_shader_parameter("tint", tint); m.set_shader_parameter("now", nw)
@@ -18,12 +19,12 @@ func mk(kind, name, buf: PackedFloat32Array, sh := "soldier", tint := Color("#a8
 func man(x, z, ang, act, how, s): return PackedFloat32Array([x, x, 1, x, ang, how, 0, 0, z, z, 1, z, ang, act, 0.0, s])
 func gait(x, z, ang, act, d, ph, rank := 0.0):
 	var v: Vector2 = Vector2.from_angle(ang) * d
-	return PackedFloat32Array([x, x - v.x, 1, x + v.x, ang, 0, ph, 0, z, z - v.y, 1, z + v.y, ang, act, rank, 0.5])
+	return PackedFloat32Array([x, x - v.x, 1, x + v.x, ang, 0, ph, 0, z, z - v.y, 1, z + v.y, ang, act, rank, 0.5 if what_n != "sit" else [0.017, 0.033, 0.05, 0.066, 0.082, 0.099][int(absf(x) * 2.0) % 6]])
 func fal(x, z, t0, way, s, fw, vx := 0.0): return PackedFloat32Array([t0, 0, way, x, vx, 0.0, s, 0.05, 0, fw, 0, z, 0.66, 0.15, 0.17, 1])
 func _ready():
 	var im := Image.create(4, 4, false, Image.FORMAT_RF); hm = ImageTexture.create_from_image(im)
 	var what := "duel"
-	for a in OS.get_cmdline_user_args(): if a.begins_with("--what="): what = a.trim_prefix("--what=")
+	for a in OS.get_cmdline_user_args(): if a.begins_with("--what="): what = a.trim_prefix("--what="); what_n = what
 	var l := DirectionalLight3D.new(); l.rotation = Vector3(-0.8, 0.5, 0); l.shadow_enabled = true; add_child(l)
 	var e := WorldEnvironment.new(); e.environment = Environment.new(); e.environment.background_mode = Environment.BG_COLOR; e.environment.background_color = Color("#9fb3c2"); e.environment.ambient_light_source = 2; e.environment.ambient_light_color = Color.WHITE; e.environment.ambient_light_energy = 0.6; add_child(e)
 	var g := MeshInstance3D.new(); var pm := PlaneMesh.new(); pm.size = Vector2(200, 200); var gm := StandardMaterial3D.new(); gm.albedo_color = Color("#74803f"); pm.material = gm; g.mesh = pm; add_child(g)
@@ -76,6 +77,28 @@ func _ready():
 			gg[2] = 1.0; gg[10] = 1.0; C.append_array(gg)
 		mk(1, "shot", C)
 		cam.position = Vector3(0, 6.5, 13); cam.look_at(Vector3(0, 0.5, 0.0)); cam.fov = 48
+	elif what == "sit":
+		for i in 12:
+			var g3: PackedFloat32Array = gait((i % 6 - 2.5) * 1.9, -1.0 + 2.2 * (i / 6), 0.9, 0.0, 0.0, 0.0); g3[2] = 0.0; g3[10] = 0.0
+			var m1 := mk(3, "halberd", g3); m1.set_shader_parameter("repose", 1.0)
+		cam.position = Vector3(0, 3.5, 9); cam.look_at(Vector3(0, 0.4, 0)); cam.fov = 46
+	elif what == "mood":
+		# рядки: тріумф, пригнулись, сидять, прапороносець і дрібні рухи
+		var C := PackedFloat32Array(); var F := PackedFloat32Array(); var K := PackedFloat32Array()
+		for i in 8:
+			var x: float = (i - 3.5) * 1.9
+			var q: Array = [[-5.5, 13.0 + 0.1 + i * 0.11], [-2.6, 15.0 + 0.05 + i * 0.12], [0.4, 0.0], [3.4, 0.0]]
+			for r in 4:
+				var g2: PackedFloat32Array = gait(x, q[r][0], 1.3, q[r][1], 0.0, 0.0); g2[15] = 0.03 + i * 0.12; g2[2] = 0.0; g2[10] = 0.0
+				if r == 2: g2[15] = [0.0, 0.017, 0.033, 0.05, 0.066, 0.082, 0.099, 0.115][i]
+				if r == 3 and i == 7: F.append_array(g2)
+				elif i % 4 == 0: A.append_array(g2)
+				elif i % 4 == 1: B.append_array(g2)
+				elif i % 4 == 2: C.append_array(g2)
+				elif r != 2: K.append_array(g2)
+		for m0 in [mk(2, "sword", A), mk(3, "halberd", B, "soldier", Color("#33489a")), mk(1, "shot", C, "soldier", Color("#c08a2e")), mk(0, "pike", K, "soldier", Color("#3a7a4a"))]: m0.set_shader_parameter("repose", 1.0); m0.set_shader_parameter("now", 3.3); m0.set_shader_parameter("lowered", 0.0)
+		var fm := mk(2, "ensign", F); fm.set_shader_parameter("duty", 2)
+		cam.position = Vector3(0, 6.5, 13); cam.look_at(Vector3(0, 0.7, -0.6)); cam.fov = 46
 	elif what == "fall":
 		for way in 5:
 			for i in 8:

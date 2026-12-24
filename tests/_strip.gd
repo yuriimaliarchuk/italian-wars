@@ -15,10 +15,16 @@ func _ready():
 		cf.c = tf.c + Vector2(0, 75); cf.face = Vector2(0, -1); cf.blocks[0].snap(); tf.face = Vector2(0, 1); tf.blocks[0].snap(); v.sim.order_attack(cf, tf, true)
 		while not cf.engaged: v.sim.tick(); v.clock += 0.1; v._consume()
 	m.get_node("%Hud").hide()
-	while v.sim.t < float(a.get("t", "45")): v.sim.tick(); v.clock += 0.1; v._consume()
+	while v.sim.t < float(a.get("t", "45")): v.sim.tick(); v.clock += 0.1; v._consume(); v._frame_scars(0.1, true)
+	if a.has("rout"):      # --rout=сторона: перший загін цієї сторони, що б'ється, тікає просто зараз
+		for f in v.sim.forms:
+			if f.side == int(a["rout"]) and f.engaged and f.active():
+				v.target = f.blocks[0].c + f.face * f.blocks[0].hd; v.sim.rout(f); break
+		for q in int(float(a.get("after", "1.5")) * 20): v.sim.tick(); v.clock += 0.1; v._consume(); v._frame_scars(0.1, true)
 	v.selected = []
 	var at: String = a.get("at", "pike")
-	if at.begins_with("unit:"):      # unit:shot:0 — перший загін цього роду на цьому боці
+	if at == "rout": pass
+	elif at.begins_with("unit:"):      # unit:shot:0 — перший загін цього роду на цьому боці
 		for f in v.sim.forms:
 			if f.side == int(at.split(":")[2]):
 				for b in f.blocks:
@@ -38,7 +44,7 @@ func _ready():
 		var d := float(a.get("step", "0.1"))
 		v.clock += d; acc += d * 0.5
 		while acc >= 0.05: acc -= 0.05; v.sim.tick(); v._consume()
-		v._upload(); v._puff_mat.set_shader_parameter("now", v.clock)
+		v._frame_scars(d, true); v._upload(); v._puff_mat.set_shader_parameter("now", v.clock)
 		v._frame_units(acc / 0.05); v.shake = 0.0; v._place_cam(); v._frame_nature(v.cam, v.target, v.dist, v.clock); v._frame_weather()
 		await get_tree().process_frame; await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png("%s_%02d.png" % [a.get("out", "/tmp/strip"), k])

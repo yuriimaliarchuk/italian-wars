@@ -82,7 +82,8 @@ func _build_block3d(b, col: Color) -> void:
 	um.set_shader_parameter("kind", k[0])
 	um.set_shader_parameter("tint", col)
 	um.set_shader_parameter("anim", MEN)
-	um.set_shader_parameter("mocap", b.staff != "music")      # барабанщик не вимахує мечем
+	um.set_shader_parameter("mocap", true)
+	um.set_shader_parameter("duty", {"music": 1, "flag": 2}.get(b.staff, 0))      # барабанщик не вимахує мечем
 	var mms: Array = [_mm(QuadMesh.new(), sm, b.n0, false, -20)]
 	var mm := _mm(Sculpt.make(k[1], 2), null, b.n0)
 	_last_mm.material_override = um
@@ -161,6 +162,7 @@ func _build_units() -> void:
 	pl.size = Vector2.ONE
 	if Gfx.full:
 		_build_fallen()
+		call("_build_scars")
 		return
 	_dead_mat = _shader_mat("corpse")
 	_dead_mat.set_shader_parameter("atlas", CORPSES)
@@ -334,6 +336,14 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		v["mms"][0].visible_instance_count = b.n if mark_color(b).a > 0.0 and call("shown", b.f) else 0
 		var um: ShaderMaterial = v["mats"][1]
 		var fr := _ease(v, "fear", b.fear if live else 0.0)
+		# довго стоять без ворога — дехто сідає; рушили чи загроза — підводяться
+		var idle: bool = live and b.f.order in ["idle", "hold"] and b.f.moved < 0.1 and not b.near and b.aim == Vector2.ZERO and b.react == "" and b.drift.length_squared() < 0.05 and not bool(v.get("foe_near", true))
+		if clock > float(v.get("look_t", 0.0)):
+			v["look_t"] = clock + 1.5 + randf()
+			var foe = sim.nearest_foe(b.f)
+			v["foe_near"] = foe != null and foe.c.distance_to(b.c) < 170.0 and not sim.deploying
+		v["rest"] = clampf(float(v.get("rest", 0.0)) + get_process_delta_time() * (0.022 if idle else -0.9), 0.0, 1.0)
+		um.set_shader_parameter("repose", v["rest"])
 		um.set_shader_parameter("fear", fr)
 		if b.role == "pike":
 			v["mats"][2].set_shader_parameter("fear", fr)
@@ -486,9 +496,30 @@ func _frame_units(alpha: float) -> void:
 			fl.rotation.x = move_toward(fl.rotation.x, 1.45, 0.03)
 			continue
 		fl.rotation.x = move_toward(fl.rotation.x, 0.0, 0.05)       # зібрались — корогву підняли
+		var fb = pb.crew.get("flag") if pb.crew.has("flag") else (f.orig[0].crew.get("flag") if f.orig[0].f == f else null)
+		if fb != null:
+			if fb.n > 0:
+				var h := _in_hand(fb, alpha)
+				fl.position = h if fl.position == Vector3.ZERO or fl.position.distance_to(h) > 8.0 else fl.position.lerp(h, 0.5)
+			else:
+				fl.rotation.x = move_toward(fl.rotation.x, 1.45, 0.09)      # прапороносець упав, і прапор із ним
+			fl.visible = f.men() > 0 and call("shown", f)
+			continue
 		var tp := to3(pb.c - f.face * pb.hd * 0.3)
 		fl.position = fl.position.lerp(tp, 0.15) if fl.position != Vector3.ZERO else tp
 		fl.visible = f.men() > 0 and call("shown", f)
+
+
+## Де древко прапора: у руках прапороносця. Місце рахуємо так само, як шейдер бійця (motion.gdshaderinc).
+func _in_hand(b, a: float) -> Vector3:
+	var q: PackedFloat32Array = b.buf
+	var p := Vector2(q[1], q[9]) * 0.5 * (1.0 - a) * (1.0 - a) + Vector2(q[0], q[8]) * (0.5 + a - a * a) + Vector2(q[3], q[11]) * 0.5 * a * a
+	var s: float = q[15]
+	p += (Vector2(fposmod(s * 7.3, 1.0), fposmod(s * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.38
+	var fw := Vector2.from_angle(lerp_angle(q[4], q[12], a))
+	var h := to3(p + Vector2(-fw.y, fw.x) * (0.17 if b.role != "cav" else 0.30) + fw * 0.24)
+	h.y += 0.0 if b.role != "cav" else 0.9
+	return h
 
 
 func recoil(b, i: int) -> void:

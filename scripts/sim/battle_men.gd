@@ -525,6 +525,11 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 		for j: int in [at - 1, at + 1, at + int(b.cols), at - int(b.cols)]:
 			if randf() < (0.35 if kind == 1 else 0.55):
 				b.strike_pose(j, 7 if kind == 1 else 6)
+		if h[i + 8] > 0.0:
+			for j: int in [at - 2, at + 2, at + int(b.cols) + 1, at - int(b.cols) - 1, at + int(b.cols) - 1, at - int(b.cols) + 1]:
+				if j >= 0 and j < b.n and b.pk[j] == 0 and randf() < 0.4:
+					b.pk[j] = 15
+					b.pt[j] = b.DUR[15] * randf_range(0.5, 1.0)
 		if h[i + 8] <= 0.0:
 			b.strike_pose(at, 6)
 		if h[i + 8] > 0.0:

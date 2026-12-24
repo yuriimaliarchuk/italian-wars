@@ -8,6 +8,7 @@ uniform float alpha = 1.0;
 uniform float now = 0.0;
 uniform float fear = 0.0;
 uniform float len = 5.4;
+uniform float tossed = 0.0;      // яку частку пік уже кинуто
 varying float along;
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
@@ -16,6 +17,7 @@ void vertex() {
 	cd = smooth_act(cd, alpha);
 	vec3 b, d, hr, hl; float mo = MODEL_MATRIX[1].y; pike_line(cd, now, mo, b, d, hr, hl);
 	Pose q = body(0, cd, now, 0.0, fear, mo); b = q.r * b + q.o; d = q.r * d;
+	if (floor(cd.y + 0.004) == 15.0) { float df = cd.y - 15.0; b.y -= 0.19 * smoothstep(0.0, 0.14, df) * (1.0 - smoothstep(0.55, 0.96, df)); }
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
 	float size = 0.95 + cd.w * 0.10;
 	vec3 wb = vec3(p.x, h, p.y) + (r * b.x + vec3(0.0, b.y, 0.0) + f * b.z) * size, wd = r * d.x + vec3(0.0, d.y, 0.0) + f * d.z;
@@ -26,6 +28,7 @@ void vertex() {
 	float width = max(0.038, length(v) * 0.0008);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v) * 0.7 + s * VERTEX.x * 1.4, 0.0)).xyz);
 	w += s * VERTEX.x * width;
+	if (cd.w < tossed) w.y = -50.0;
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 }
 void fragment() {

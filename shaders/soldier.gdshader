@@ -25,6 +25,7 @@ void vertex() {
 	vec4 pc = cd; float mo = MODEL_MATRIX[1].y;
 	if (kind == 1) pc.z = 1.0 - mix(step(abs(cd.z - aim_rank.x), 0.5), step(abs(cd.z - aim_rank.y), 0.5), aim_rank.z);      // 0 — цілиться, 1 — заряджає
 	Pose q = any_pose(id, kind, pc, gt, now, speed, aim, couch, fear, mo);
+	q = lively(id, kind, q, pc, gt, now, speed, fear);
 	if (!recorded(kind)) q = mul(body(kind, cd, now, speed, fear, mo), q);
 	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
 	float size = 0.95 + cd.w * 0.10;

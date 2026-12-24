@@ -39,7 +39,7 @@ var cd := PackedFloat32Array()         # за скільки боєць удар
 var st := PackedVector4Array()         # пам'ять тіла: куди дивиться, фаза кроку, стійка 0…1, швидкість повороту
 var pp := PackedVector2Array()         # де був два тики тому: з трьох точок картинка малює плавну криву
 var gait := 0.0                        # спільний крок строю
-var pk := PackedByteArray()            # стан бійця: 0 звичайний, 3–4 довів удар, 5 відбив, 6 здригнувся, 7 збитий, 8 кінь дибки, 9 вагається, 10 тікає сам, 11 поранений на коліні, 12 підпирає передніх
+var pk := PackedByteArray()            # стан бійця: 0 звичайний, 3–4 довів удар, 5 відбив, 6 здригнувся, 7 збитий, 8 кінь дибки, 9 вагається, 10 тікає сам, 11 поранений на коліні, 12 підпирає передніх, 13 тріумфує, 14 погнався за втікачами, 15 пригнувся від куль
 var mo := PackedByteArray()            # яким ударом замахнувся: 0 згори, 1 навідліг, 2 укол, 3 зворотний, 4 добиває
 var rx := PackedByteArray()            # на який удар відповідає (+8 — не встиг): пара грає одну сцену
 var luck := PackedFloat32Array()       # жереб удару кинуто ще на замаху, тож супротивник знає, чи встигне
@@ -110,6 +110,20 @@ var go := Vector2.ZERO             # де частина має стати
 var go_v := Vector2.ZERO           # і як швидко це місце рухається
 var j_walls := PackedFloat32Array()   # квадрати пік, які оббігають: x, y, лице x, y, пів ширини, пів глибини
 var j_crowd: bool = false         # тісно: бійці розминаються (лише в модулі C++)
+var j_away := Vector2(0, 1)       # куди тікають
+var j_panic := Vector2.ZERO       # звідки пішла паніка
+var j_chase := Vector2.ZERO       # за ким погнались запальні
+var bow := 0.0                    # вигин строю в тиску: центр уперед чи назад, м
+var bow_to := 0.0
+var heave_t := 9.0                # поштовх, що котиться крізь ряди: скільки вже триває
+var heave_a := 0.0                # і який: + ззаду наперед, − спереду назад
+var heave_n := 0.0
+var wave := 0.0                   # хвиля шеренги на марші, м
+var wave_ph := 0.0
+var stretch := 0.0                # наскільки задні відстають, м на ряд
+var chasers := 0
+var chase                         # чия це здобич
+var dressing := false             # підтягуються після розтягу
 var j_ditch := false
 var j_da := Vector2.ZERO
 var j_dab := Vector2.ZERO
@@ -519,7 +533,7 @@ func knock(p: Vector2, r: float, dir: Vector2, power: float) -> void:
 
 ## Боєць переходить у стан k (див. pk), якщо не зайнятий чимось важливішим.
 func strike_pose(i: int, k: int, part := 1.0, how := -1) -> void:
-	if i < 0 or i >= n or pk[i] >= 7 and pk[i] != 12 and (k < 7 or k == 12) or pk[i] == 10 or k == 12 and pk[i] != 0:
+	if i < 0 or i >= n or pk[i] >= 7 and pk[i] < 12 and (k < 7 or k == 12) or pk[i] == 10 or k == 12 and pk[i] != 0:
 		return
 	rx[i] = how if how >= 0 else randi() % 4
 	pk[i] = k
@@ -534,7 +548,7 @@ func run_job() -> void:
 		tick_men()
 
 
-const DUR: Array[float] = [1.0, 1.0, 1.0, 0.25, 0.25, 0.5, 0.5, 1.9, 1.1, 1.0, 1.0, 1.5, 0.8]
+const DUR: Array[float] = [1.0, 1.0, 1.0, 0.25, 0.25, 0.5, 0.5, 1.9, 1.1, 1.0, 1.0, 1.5, 0.8, 2.2, 6.0, 1.1]
 const WIND: float = 0.35
 
 
@@ -693,7 +707,7 @@ func tick_men() -> void:
 	var dr: Vector2 = Vector2.ZERO if creep else drift
 	var routed: bool = j_routed
 	var speed: float = j_speed
-	var away: Vector2 = Vector2(0.0, 1.0 if j_side == 0 else -1.0)
+	var away: Vector2 = j_away
 	var fw: Vector2 = face
 	var rt: Vector2 = Vector2(-fw.y, fw.x)
 	var base: float = atan2(fw.y, fw.x)
@@ -730,8 +744,8 @@ func tick_men() -> void:
 			q = p + u0 * dt
 			mv = pose_code(pz, pt[i])
 			ang = st[i].x
-		elif routed and pz != 10 and rout_e < (1.0 - slot_dep[i] / maxd) * 1.6 + seeds[i] * 0.9:
-			u0 *= 0.7                 # тікати починають задні, перші ще стоять
+		elif routed and pz != 10 and rout_e < minf(5.0, p.distance_to(j_panic) / 9.0) + seeds[i] * 0.9:
+			u0 *= 0.7                 # паніка котиться від того місця, де найгірше
 			q = p + u0 * dt
 		elif routed or pz == 10:
 			var s := seeds[i]
@@ -794,7 +808,7 @@ func tick_men() -> void:
 			if j_rocks:
 				u0 = around(p, u0, going > 0.4, seeds[i])
 			q = p + u0 * dt
-			mv = pose_code(pz, pt[i]) if pz == 6 or pz == 8 or (pz == 12 and u0.length_squared() < 1.0) else ((1.5 if over else 1.0) if u0.length_squared() > 0.35 else 0.0)
+			mv = pose_code(pz, pt[i]) if pz in [6, 8, 13, 15] or (pz == 12 and u0.length_squared() < 1.0) else ((1.5 if over else 1.0) if u0.length_squared() > 0.35 else 0.0)
 			ang = base + slot_ang[i]
 			if j_role == 5:
 				ang = rein_a
@@ -863,7 +877,6 @@ func tick_fight() -> void:
 	var ghead: PackedFloat32Array = sh.head
 	var gdep: PackedFloat32Array = sh.dep
 	var gvel: PackedVector2Array = sh.vel
-	var away: float = 1.0 if j_side == 0 else -1.0
 	var reach: float = REACH[j_role] * j_reach
 	var leash: float = LEASH[j_role]
 	var charging: bool = j_charge
@@ -893,7 +906,7 @@ func tick_fight() -> void:
 			cd[i] = maxf(cd[i], 0.6)
 			var home := p + d
 			if pz == 10:
-				var run := Vector2(0.0, away).rotated((seeds[i] - 0.5) * 1.6)
+				var run := j_away.rotated((seeds[i] - 0.5) * 1.6)
 				u0 = u0.lerp(run * lim0 * (0.8 + seeds[i] * 0.4), 0.18)
 				ang = run.angle()
 			else:

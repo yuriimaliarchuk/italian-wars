@@ -19,7 +19,7 @@ mat3 along_y(vec3 d, vec3 hint) { vec3 x = normalize(cross(d, hint) + vec3(1e-5,
 // Симуляція рахує 20 разів на секунду; між тиками дію доводить alpha.
 vec4 smooth_act(vec4 cd, float alpha) {
 	float k = floor(cd.y + 0.004), f = cd.y - k;
-	float rate = k == 3.0 || k == 4.0 ? 0.083 : (k == 5.0 || k == 6.0 ? 0.1 : (k == 7.0 ? 0.026 : (k == 8.0 ? 0.045 : (k == 11.0 ? 0.033 : (k == 12.0 ? 0.0625 : 0.0)))));
+	float rate = k == 3.0 || k == 4.0 ? 0.083 : (k == 5.0 || k == 6.0 ? 0.1 : (k == 7.0 ? 0.026 : (k == 8.0 ? 0.045 : (k == 11.0 ? 0.033 : (k == 12.0 ? 0.0625 : (k == 13.0 ? 0.0227 : (k == 15.0 ? 0.0455 : 0.0)))))));
 	if (f > 0.004) cd.y = k + min(0.985, f + alpha * rate);
 	return cd;
 }
@@ -91,6 +91,7 @@ struct Hold { vec3 g; vec3 d; vec3 rh; vec3 lh; float side; };      // збро�
 // Школа піки: у кожного війська свій хват (data/formations.json → _pikes).
 uniform vec4 pike_st = vec4(1.40, 0.10, 0.02, 0.10);      // висота задньої руки, скільки древка за нею, нахил першого ряду, на скільки вище кожен наступний
 uniform vec4 pike_mo = vec4(4.0, 1.0, 0.0, 1.9);          // скільки рядів опускає піки, сила тичка, замах іде згори, нахил на плечі в поході
+uniform int duty = 0;      // 1 — барабанщик: від записів лише хода; 2 — прапороносець: обидві руки на древку
 uniform float brace = 0.0;        // проти кінноти: тильник у землі під ногою
 uniform float carry = 0.0;        // похід: піка на плечі
 uniform float lowered = 0.0;
@@ -123,6 +124,7 @@ void pike_line(vec4 cd, float now, float mo, out vec3 b, out vec3 d, out vec3 rh
 		lunge = smoothstep(0.20, 0.58, cf) * (1.0 - smoothstep(0.62, 0.95, cf)); hy -= 0.16 * lunge;
 	}
 	low += pike_mo.z * 0.10 * clamp(-jab, 0.0, 0.4);
+	if (ck == 13.0) bu.y += (0.22 + 0.22 * sin(now * (7.0 + s * 3.0) + s * 40.0)) * smoothstep(0.0, 0.12, cf) * (1.0 - smoothstep(0.82, 0.97, cf));      // трясуть піками
 	vec3 dl = vec3(0.0, sin(low), cos(low));
 	vec3 rl = vec3(0.13, pike_st.x + min(z, 3.0) * 0.05 + hy, -0.02) + dl * jab;
 	// уперта в землю
@@ -158,6 +160,9 @@ Hold hold_of(int kind, vec4 cd, float gw, float still, float now, float aim, flo
 		h.lh = mix(mix(vec3(-0.25, 0.93, 0.08 + 0.10 * sin(now * 4.0 + s * 9.0) * (1.0 - still)), h.g + h.d * 1.05, load), h.g + h.d * 0.72 + vec3(0.0, -0.03, 0.0), k);
 		return h;
 	}
+	if (kind == 2 && duty == 2) {
+		h.g = vec3(0.17, 1.12, 0.24); h.d = vec3(0.0, 1.0, 0.0); h.rh = h.g; h.lh = vec3(0.15, 1.45, 0.24); return h;
+	}
 	if (kind == 2) {
 		vec3 g0 = vec3(0.30, 0.98, 0.16), d0 = normalize(vec3(0.05, 0.55, 0.85));
 		vec3 g1 = vec3(0.32, 1.22, 0.26), d1 = normalize(vec3(-0.15, 0.95, 0.45));
@@ -192,7 +197,7 @@ Hold hold_of(int kind, vec4 cd, float gw, float still, float now, float aim, flo
 	if (kind == 5) {
 		vec3 g0 = vec3(0.30, 1.02, 0.22), d0 = normalize(vec3(0.04 + (s - 0.5) * 0.08, 1.0, 0.12));
 		vec3 g1 = vec3(0.26, 1.16, 0.12), d1 = normalize(vec3(-0.06, 0.04 + (s - 0.5) * 0.10, 1.0));
-		float k = max(couch, gw);
+		float k = duty == 2 ? 0.0 : max(couch, gw);
 		h.g = mix(g0, g1, k); h.d = normalize(mix(d0, d1, k));
 		if (hit) h.g.z += 0.18 * sw;
 		h.rh = h.g; h.lh = vec3(-0.08, 1.02, 0.34); return h;
@@ -225,6 +230,7 @@ Pose arm(vec3 sh, vec3 hand, float sd, bool fore) {
 // Меч і алебарда рухаються за записами цілком; пікінери й стрільці беруть із них ходу, а стрільці ще й прицілювання.
 uniform sampler2D anim : filter_nearest, repeat_disable;
 uniform bool mocap = false;
+uniform float repose = 0.0;  // давно стоять, ворога не видно: 0…1
 uniform float shot_t = -100.0;      // коли загін вистрілив востаннє
 struct Key { vec4 q; vec3 p; };
 Key mixk(Key a, Key b, float w) { return Key(normalize(mix(a.q, dot(a.q, b.q) < 0.0 ? -b.q : b.q, w)), mix(a.p, b.p, w)); }
@@ -335,7 +341,7 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 	return arm(shL, h.lh + wo, -1.0, id == 7);
 }
 
-bool recorded(int kind) { return mocap && (kind == 2 || kind == 3); }
+bool recorded(int kind) { return mocap && duty == 0 && (kind == 2 || kind == 3); }
 
 Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float mo) {
 	bool two = kind == 3;
@@ -363,7 +369,7 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float aim, float couch, float fear, float mo) {
 	if (recorded(kind)) return recorded_pose(id, kind, cd, gt, now, speed, mo);
 	Pose p = bone_pose(id, kind, cd, gt, now, speed, aim, couch, 0.0, fear, mo, kneel_of(cd), 0.0);
-	if (!mocap || kind > 1) return p;
+	if (!mocap || (kind > 1 && duty == 0) || kind > 3) return p;
 	float mv = clamp(speed, 0.0, 1.0);
 	if (mv > 0.0 && id >= 2 && id <= 5) {
 		float ph = (gt.x + cd.w * 0.5) / (gt.z < -0.4 ? -6.2832 : 6.2832), run = smoothstep(4.4, 7.0, speed);
@@ -391,6 +397,86 @@ Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float 
 		}
 	}
 	return p;
+}
+
+// Дрібне життя поверх будь-якої пози: переступають, озираються, перемовляються, поправляють капелюх, хрестяться, сідають,
+// а в бою — тріумфують і пригинаються від куль.
+float rnd(float x) { return fract(sin(x * 12.9898) * 43758.5453); }
+// Сидить на траві: коліна вгору, руки на колінах, зброя поруч.
+Pose seat(int id, float s, float now) {
+	float lean = 0.16 + 0.14 * fract(s * 31.0) + 0.02 * sin(now * 1.1 + s * 30.0), sd = id < 4 ? -1.0 : 1.0;
+	if (id >= 2 && id <= 5) {
+		float up = 1.95 + 0.25 * fract(s * 43.0 + sd * 0.3); vec3 hip = vec3(0.105 * sd, 0.93, 0.0), kn = vec3(0.105 * sd, 0.52, 0.0);
+		Pose t = about(rz(sd * (0.12 + 0.2 * fract(s * 19.0))) * rx(-up), hip, vec3(0.0, -0.77, 0.0));
+		if (id % 2 == 0) return t;
+		vec3 k = t.r * kn + t.o; mat3 r = rx(-(0.35 + (up - 1.95) * 1.6)); return Pose(r, k - r * kn);
+	}
+	Pose b = about(rx(lean), vec3(0.0, 0.95, 0.0), vec3(0.0, -0.77, 0.0));
+	if (id == 0) return b;
+	if (id == 1) return mul(b, about(rx(-0.1) * ry(0.6 * sin(now * 0.25 + s * 60.0)), vec3(0.0, 1.5, 0.0), vec3(0.0)));
+	if (id == 10) return Pose(ry(0.35) * rx(1.54), vec3(0.45, 0.05, -0.55));
+	if (id == 11) return Pose(rx(-1.5), vec3(-0.55, 0.08, 0.1));
+	sd = id < 8 ? -1.0 : 1.0; bool fore = id == 7 || id == 9;
+	return arm(b.r * vec3(0.205 * sd, 1.41, 0.0) + b.o, vec3(0.17 * sd, 0.42, 0.36), sd, fore);
+}
+Pose lively(int id, int kind, Pose q, vec4 cd, vec4 gt, float now, float speed, float fear) {
+	if (!mocap || kind > 3) return q;
+	float s = cd.w, a = floor(cd.y + 0.004), f = cd.y - a; bool upper = id < 2 || id > 5;
+	const vec3 HIP = vec3(0.0, 0.95, 0.0);
+	if (a == 13.0) {
+		float e = smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.82, 0.97, f)), pump = sin(now * (7.0 + s * 3.0) + s * 40.0);
+		if (kind > 0 && duty == 0) {
+			const vec3 SR = vec3(0.205, 1.41, 0.0), SL = vec3(-0.205, 1.41, 0.0);
+			vec3 hr = vec3(0.27, 1.84 + 0.10 * pump, 0.10 + 0.06 * pump), hl = vec3(-0.27, 1.82 + 0.10 * sin(now * 8.0 + s * 70.0), 0.12);
+			bool both = fract(s * 9.0) > 0.45;
+			if (id == 8 || id == 9) q = mixp(q, arm(SR, hr, 1.0, id == 9), e);
+			else if (id == 10) q = mixp(q, Pose(rx(0.28 * pump) * rz(-0.18), hr), e);
+			else if (both && (id == 6 || id == 7)) q = mixp(q, arm(SL, hl, -1.0, id == 7), e);
+			else if (both && id == 11) q = mixp(q, Pose(rx(-0.4), hl), e);
+		}
+		if (id == 1) q = mul(about(rx(-0.25 * e), vec3(0.0, 1.5, 0.0), vec3(0.0)), q);
+		return q;
+	}
+	if (a == 15.0) {
+		float e = smoothstep(0.0, 0.14, f) * (1.0 - smoothstep(0.55, 0.96, f)), side = fract(s * 41.0) - 0.5;
+		if (id >= 2 && id <= 5) return mixp(q, key_pose(clip_at(CROUCH, id, 0.30 + s * 0.2), id), e);
+		q = mul(about(rx((kind == 0 ? 0.16 : 0.42) * e) * ry(side * 0.5 * e), HIP, vec3(0.0, -0.19 * e, 0.05 * e)), q);
+		if (id == 1) q = mul(about(rx(0.30 * e), vec3(0.0, 1.35, 0.1), vec3(0.0)), q);
+		return q;
+	}
+	float calm = (1.0 - clamp(speed * 1.5, 0.0, 1.0)) * (1.0 - gt.y) * step(a, 1.9) * (1.0 - fear);
+	if (calm <= 0.01) return q;
+	// сіли відпочити
+	if (kind > 0 && duty == 0 && fract(s * 61.0) < 0.42) {
+		float w = smoothstep(0.35 + 0.45 * fract(s * 17.0), 0.45 + 0.45 * fract(s * 17.0), repose) * calm;
+		if (w > 0.0) { q = mixp(q, seat(id, s, now), w); if (w > 0.5) return q; }
+	}
+	// вага з ноги на ногу
+	float sway = sin(now * (0.35 + s * 0.25) + s * 60.0); sway = sway * abs(sway) * calm;
+	if (upper) q = mul(about(rz(-0.035 * sway) * ry(0.05 * sway), HIP, vec3(0.030 * sway, 0.0, 0.0)), q);
+	float T = 6.0 + s * 6.0, x = now / T + s * 13.0, u = fract(x), r = rnd(floor(x) + s * 78.2);
+	float e = smoothstep(0.0, 0.09, u) * (1.0 - smoothstep(0.34, 0.44, u)) * calm;
+	if (e <= 0.0) return q;
+	const vec3 NECK = vec3(0.0, 1.5, 0.0);
+	if (r < 0.22) {      // заговорив до сусіда
+		float sd = s < 0.5 ? -1.0 : 1.0, talk = sin(now * 5.0 + s * 20.0) * 0.06;
+		if (upper && kind > 0) q = mul(about(ry(sd * 0.45 * e), HIP, vec3(0.0)), q);
+		if (id == 1) q = mul(about(ry(sd * 0.75 * e) * rx(talk * e), NECK, vec3(0.0)), q);
+	} else if (r < 0.45) {      // озирнувся
+		if (id == 1) q = mul(about(ry(sin(u * 14.0) * 0.9 * e), NECK, vec3(0.0)), q);
+	} else if (r < 0.60 && kind != 2 && duty == 0) {      // поправив капелюх
+		if (id == 6 || id == 7) q = mixp(q, arm(vec3(-0.205, 1.41, 0.0), vec3(-0.10, 1.74 + 0.02 * sin(now * 9.0), 0.13), -1.0, id == 7), e);
+		if (id == 1) q = mul(about(rx(0.14 * e), NECK, vec3(0.0)), q);
+	} else if (r < 0.70 && kind < 2) {      // перехрестився
+		float c = u / 0.36 * 4.0; vec3 h0 = vec3(0.02, 1.68, 0.15), h1 = vec3(0.02, 1.15, 0.22), h2 = vec3(-0.15, 1.42, 0.17), h3 = vec3(0.17, 1.42, 0.17);
+		vec3 h = c < 1.0 ? h0 : (c < 2.0 ? mix(h0, h1, smoothstep(0.0, 0.5, c - 1.0)) : (c < 3.0 ? mix(h1, h2, smoothstep(0.0, 0.5, c - 2.0)) : mix(h2, h3, smoothstep(0.0, 0.5, c - 3.0))));
+		if (kind == 0 && (id == 8 || id == 9)) q = mixp(q, arm(vec3(0.205, 1.41, 0.0), h, 1.0, id == 9), e);
+		if (kind == 1 && (id == 6 || id == 7)) q = mixp(q, arm(vec3(-0.205, 1.41, 0.0), h * vec3(-1.0, 1.0, 1.0), -1.0, id == 7), e);
+		if (id == 1) q = mul(about(rx(0.22 * e), NECK, vec3(0.0)), q);
+	} else if (r < 0.80) {      // потягнувся, розправив плечі
+		if (upper) q = mul(about(rx(-0.13 * e), HIP, vec3(0.0)), q);
+	}
+	return q;
 }
 
 // чи є ця деталь у цього бійця

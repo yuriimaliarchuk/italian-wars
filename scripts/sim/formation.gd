@@ -128,6 +128,9 @@ var speed_k := 1.0              # крок і втома від перків
 var tire_k := 1.0
 var own_work := false           # укриття від перка: не з запасу сторони
 var lost := false               # це вона: у стрій не вертається
+var flee := Vector2.ZERO        # куди тікають (battle_mood)
+var dread: Array = []           # страх, що ще не дійшов: [коли, скільки]
+var joy := 0.0                  # ворог побіг: ще стільки секунд радіють
 var losses := {}                # причина → скільки впало
 var kills := 0
 

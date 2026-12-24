@@ -147,7 +147,7 @@ static func make(kind: String, lod: int) -> ArrayMesh:
 	if not _cache.has(key):
 		var m = load("res://scripts/view/soldier_mesh.gd").new()
 		m.q = lod
-		var base: String = {"captain": "halberd", "drummer": "sword", "fifer": "sword", "horner": "sword", "captain_horse": "gendarme", "trumpeter": "reiter"}.get(kind, kind)
+		var base: String = {"captain": "halberd", "drummer": "sword", "fifer": "sword", "horner": "sword", "ensign": "sword", "cornet": "gendarme", "captain_horse": "gendarme", "trumpeter": "reiter"}.get(kind, kind)
 		m.who = kind if base != kind else ""
 		if base in ["gendarme", "reiter"]:
 			m._horse(base == "gendarme")
@@ -257,11 +257,11 @@ func _man(kind: String) -> void:
 ## Капітан: шарф через плече, капелюх із великим пером, клинок. Музика: барабан, флейта, ріг, сурма з прапорцем.
 func _staff_dress(kind: String) -> void:
 	var gold := Color("#d9a93a")
-	if kind != "captain_horse" and kind != "trumpeter":
+	if not kind in ["captain_horse", "trumpeter", "cornet"]:
 		brush(HEAD, Color("#2c211a"), 0.0, 0.0, 0.95)
 		lathe(Vector3(0, 1.74, 0), Vector3(0, 1.93, -0.02), [[0, 0.0], [0, 0.25], [0.05, 0.245], [0.10, 0.11], [0.75, 0.098], [0.97, 0.08], [1, 0.0]], 12)
 	brush(HEAD, Color(1, 1, 1) if kind.begins_with("captain") else Color(0.95, 0.95, 0.95), 0.0 if kind.begins_with("captain") else 1.0, 0.0, 1.0)
-	var up := 0.12 if kind == "captain_horse" else 0.0
+	var up := 0.12 if kind in ["captain_horse", "cornet"] else 0.0
 	lathe(Vector3(0.09, 1.82 + up, 0.05), Vector3(0.11, 2.12 + up, -0.42), [[0, 0.015], [0.3, 0.085], [0.75, 0.08], [1, 0.0]], 7, 0.6, 1.5)
 	if kind.begins_with("captain"):
 		brush(BODY, gold, 0.0, 0.0, 0.7)
@@ -307,7 +307,7 @@ func _staff_dress(kind: String) -> void:
 
 
 func _headgear(kind: String) -> void:
-	if who in ["captain", "drummer", "fifer", "horner"]:
+	if who in ["captain", "drummer", "fifer", "horner", "ensign"]:
 		return
 	if kind == "gendarme":
 		brush(HEAD, STEEL, 0.0, 0.9, 0.3)

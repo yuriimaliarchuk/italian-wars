@@ -11,6 +11,10 @@ const MAC := 600
 var sun: DirectionalLight3D
 var macro: ImageTexture
 var _grass: Array = []
+const WEAR := 600
+var wear := PackedByteArray()    # витоптане й кров (battle_scars.gd)
+var wear_new := false
+var wear_tex: ImageTexture
 var _wind: Array = []            # матеріали, яким треба час
 
 
@@ -145,6 +149,13 @@ func _paint_macro() -> void:
 	macro = ImageTexture.create_from_image(im)
 
 
+func _wear() -> ImageTexture:
+	if wear_tex == null:
+		wear.resize(WEAR * WEAR * 2)
+		wear_tex = ImageTexture.create_from_image(Image.create_from_data(WEAR, WEAR, false, Image.FORMAT_RG8, wear))
+	return wear_tex
+
+
 func _ground_mat(strip := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
@@ -152,6 +163,7 @@ func _ground_mat(strip := false) -> ShaderMaterial:
 	m.set_shader_parameter("detail", GROUND)
 	m.set_shader_parameter("detail_n", GROUND_N)
 	m.set_shader_parameter("strip", strip)
+	m.set_shader_parameter("wear", _wear())
 	return m
 
 
@@ -228,6 +240,7 @@ func _grass_ring(cell: float, radius: float, inner: float, tall: float) -> void:
 	m.shader = load("res://shaders/grass.gdshader")
 	for k in {"hmap": hmap, "macro": macro, "cell": cell, "radius": radius, "inner": inner, "tall": tall}:
 		m.set_shader_parameter(k, {"hmap": hmap, "macro": macro, "cell": cell, "radius": radius, "inner": inner, "tall": tall}[k])
+	m.set_shader_parameter("wear", _wear())
 	mesh.surface_set_material(0, m)
 	var n := int(ceil(radius / cell))
 	var mm := MultiMesh.new()

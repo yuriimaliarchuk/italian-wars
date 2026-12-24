@@ -305,6 +305,9 @@ func _push(a, b, ax: Vector2, pen: float, sa: String, sb: String, dt: float) -> 
 	else:
 		var weak = b if net > 0.0 else a
 		weak.shake = minf(0.9, weak.shake + absf(net) * 0.15 * dt)
+	# стрій гнеться: у переможця середина випинається, у того, кого тиснуть, — западає
+	a.bow_to = clampf(net * 3.0, -1.0, 1.0) * 1.5
+	b.bow_to = clampf(-net * 3.0, -1.0, 1.0) * 1.5
 	# Лінія стоїть. Задкує лише той, чий стрій уже зламано, і повільно; хто тримає місце — не задкує взагалі.
 	var back = b if net > 0.0 else a
 	var give := clampf((float(B["GIVE_ORDER"]) - back.order) / float(B["GIVE_ORDER"]), 0.0, 1.0)
@@ -413,6 +416,15 @@ func _morale(f, dt: float) -> void:
 		rout(f)
 
 
+## Перевизначають у battle_mood.
+func _on_rout(_f) -> void:
+	pass
+
+
+func _duck(_b, _k: float) -> void:
+	pass
+
+
 func rout(f) -> void:
 	if f.routed:
 		return
@@ -429,9 +441,12 @@ func rout(f) -> void:
 			continue
 		var d: float = o.c.distance_to(f.c)
 		if o.side == f.side and d < 110.0:
-			o.morale -= float(B["ROUT_NEAR"]) * (0.4 if f.is_guns() else 1.0)
+			# страх доходить хвилею: хто далі, той побачить пізніше
+			o.dread.append([t + d / 28.0, float(B["ROUT_NEAR"]) * (0.4 if f.is_guns() else 1.0)])
+			o.dread.sort_custom(func(p, q): return p[0] < q[0])
 		elif o.side != f.side and d < 60.0:
 			o.morale = minf(o.morale0, o.morale + 6.0)
+	_on_rout(f)
 
 
 const REASONS := {

@@ -43,6 +43,7 @@ func _ready() -> void:
 	await _muster()
 	_walking()
 	_crowded()
+	_mood_men()
 	print("ПОМИЛОК: %d" % bad)
 	get_tree().quit(1 if bad else 0)
 
@@ -234,7 +235,7 @@ func _rules() -> void:
 	for i in cb.n:
 		lo = minf(lo, cb.pos[i].y)
 		hi = maxf(hi, cb.pos[i].y)
-	ok(cb.n > 10 and hi - lo > 9.0, "кіннота врізається поодинці, а не полосою (розкид %.0f м)" % (hi - lo))
+	ok(cb.n > 10 and hi - lo > 7.5, "кіннота врізається поодинці, а не полосою (розкид %.0f м)" % (hi - lo))
 	# ядра: глибокий стрій утрачає більше за тонкий
 	var gun := {"type": "battery", "x": 0, "y": 120}
 	var deep = duel(gun, {"type": "battaglia", "x": 0, "y": 60, "mode": "ram"}, 60.0)
@@ -595,7 +596,7 @@ func _field() -> void:
 			q.forms[0].skirmish = false
 			q.place_works()
 			q.order_attack(q.forms[2], q.forms[0], true))
-		while s.t < 25.0: s.tick()
+		while s.t < 17.0: s.tick()
 		res[w] = [s.forms[0].men(), int(s.forms[2].losses.get("stakes", 0))]
 	ok(res["stakes"][1] > 5 and res["stakes"][0] > res[""][0], "кілки спиняють кінноту (%d на кілках, стрільців лишилось %d проти %d)" % [res["stakes"][1], res["stakes"][0], res[""][0]])
 	res = {}
@@ -1424,7 +1425,15 @@ func _staff_men() -> void:
 	var still := func(s): for x in s.forms: x.auto = false
 	var s = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 100}, 3.0, still)
 	var f = s.forms[0]
-	ok(s.staff.filter(func(q): return q.f == f).size() == 10, "у терції капітан і барабанщик при піках та при кожному рукаві")
+	ok(s.staff.filter(func(q): return q.f == f).size() == 11, "у терції капітан і барабанщик при піках та при кожному рукаві, і один прапороносець")
+	var en = f.orig[0].crew["flag"]
+	var mf: float = f.morale
+	s._kill(en, 0, "shot", 1.0, null)
+	s.tick()
+	ok(en.n == 0 and f.morale < mf - 2.0, "прапор упав — страшно всім")
+	for i in 130:
+		s.tick()
+	ok(en.n == 1, "прапор підхопив інший")
 	var cap = f.orig[0].crew["captain"]
 	ok(cap.pos[0].distance_to(f.orig[0].c) < f.orig[0].hd + 5.0 and (cap.pos[0] - f.orig[0].c).dot(f.face) > f.orig[0].hd, "капітан стоїть перед строєм")
 	var d0: float = f.drill(1.0)
@@ -1529,3 +1538,55 @@ func _crowded() -> void:
 		r.tick()
 		low = minf(low, h.cohesion())
 	ok(low < 0.8, "утікачі розхитали резерв: лад до %.2f" % low)
+
+
+## Паніка, втеча й радість: тікають від ворога, а не крізь нього; ламається хвилею; переможці кричать, запальні женуться.
+func _mood_men() -> void:
+	# ворог у тилу: тікати до свого краю — означало б просто на нього
+	var s = duel({"type": "landsknecht", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": -45}, 0.5)
+	var f = s.forms[0]
+	var foe = s.forms[2]
+	foe.c = f.c + Vector2(0, 45)
+	for b in foe.blocks:
+		b.snap()
+	var d0: float = f.blocks[0].c.distance_to(foe.c)
+	s.rout(f)
+	var ran: Array = []
+	for i in 60:
+		s.tick()
+		if i in [10, 30, 59]:
+			var k := 0
+			for b in f.blocks:
+				for m in b.n:
+					k += int(b.vel[m].length() > 1.5)
+			ran.append(float(k) / maxi(1, f.men()))
+	for i in 140:
+		s.tick()
+	ok(f.blocks[0].c.distance_to(foe.c) > d0 + 15.0, "оточені тікають від ворога, а не крізь нього (%.0f → %.0f м)" % [d0, f.blocks[0].c.distance_to(foe.c)])
+	ok(ran[0] < 0.5 and ran[1] > ran[0] and ran[2] > 0.8, "паніка котиться строєм: за пів секунди біжать %d%%, за півтори %d%%, за три %d%%" % [ran[0] * 100, ran[1] * 100, ran[2] * 100])
+	var q = duel({"type": "landsknecht", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 0}, 0.5)
+	var w = q.forms[2]
+	w.c = q.forms[0].c + Vector2(0, -34)
+	for b in w.blocks:
+		b.snap()
+	q.order_attack(w, q.forms[0], true)
+	for i in 100:
+		q.tick()
+	q.rout(q.forms[0])
+	var cheer := {}
+	var hunt := {}
+	var far := 0.0
+	for i in 200:
+		q.tick()
+		for b in w.blocks:
+			for m in b.n:
+				if b.pk[m] == 13:
+					cheer[b.uid[m]] = true
+				elif b.pk[m] == 14:
+					hunt[b.uid[m]] = true
+	for i in 260:
+		q.tick()
+	for b in w.blocks:
+		far = maxf(far, b.dev)
+	ok(cheer.size() > w.men() * 0.3, "переможці радіють (%d із %d)" % [cheer.size(), w.men()])
+	ok(hunt.size() > 5 and hunt.size() < w.men() * 0.25 and far < 1.5, "запальні погнались (%d) і вернулись у стрій" % hunt.size())

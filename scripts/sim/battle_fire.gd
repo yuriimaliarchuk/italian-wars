@@ -360,6 +360,7 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 		acc *= 1.4
 	var dir: Vector2 = (tg.c - b.c).normalized()
 	events.append({"k": "volley", "b": b, "count": shooters, "who": who, "dir": dir, "salvo": fear > 1.5})
+	_duck(tg, clampf(shooters / 60.0, 0.1, 0.45) * (1.6 if fear > 1.5 else 1.0))
 	_ambush(tg.f, b.f)
 	b.last_fire = t
 	for i in 3:

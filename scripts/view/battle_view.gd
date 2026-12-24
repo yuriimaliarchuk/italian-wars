@@ -1,4 +1,4 @@
-extends "res://scripts/view/battle_night.gd"
+extends "res://scripts/view/battle_scars.gd"
 ## Показ бою: крутить симуляцію, розбирає її події (залпи, ядра, вибухи) на картинку й звук, приймає накази мишею.
 
 signal changed          # змінився вибір
@@ -213,6 +213,7 @@ func _process(delta: float) -> void:
 	_frame_night(clampf(_acc / sim.TICK, 0.0, 1.0))
 	_frame_goal(delta)
 	_frame_shots()
+	_frame_scars(delta, not paused and not sim.deploying)
 	_frame_marks(delta)
 	_frame_ground(delta, sim.side_forms(player_side) if show_all() else selected)
 	_ambience(delta)
@@ -283,6 +284,7 @@ func seek(k: int, fresh := false) -> void:
 	if k < r_tick or fresh:
 		_r_ev = 0
 		clear_fallen()
+		clear_scars()
 	for i in PUFFS:
 		_puffs.set_instance_transform(i, Transform3D(Basis(Vector3(-999, 0, 0), Vector3.UP, Vector3.BACK), Vector3.ZERO))
 	while _r_ev < rec.events.size() and int(rec.events[_r_ev][0]) < k:
@@ -290,6 +292,7 @@ func seek(k: int, fresh := false) -> void:
 		clock = _replay_clock(int(rec.events[_r_ev][0]))
 		if e["k"] == "dead":
 			corpse(e["p"], e["role"], e["f"], e["v"], e["who"])
+			bleed(e["p"], e["role"])
 		elif e["k"] == "prisoner":
 			kneel(e["p"], e["role"], e["f"], e["who"])
 		_r_ev += 1
@@ -313,6 +316,9 @@ func _consume() -> void:
 		match e["k"]:
 			"dead":
 				corpse(e["p"], e["role"], e["f"], e["v"], e["who"])
+				bleed(e["p"], e["role"])
+				if e["role"] == "pike" and randf() < 0.75:
+					drop_pike(e["p"], float(e["who"][0]) + randf_range(-0.8, 0.8))
 			"volley":
 				_fx_volley(e)
 			"cannon":
