@@ -51,7 +51,7 @@ func duel(a: Dictionary, b: Dictionary, sec: float, prep := Callable()) -> Objec
 	s.setup("_t")
 	for f in s.forms:
 		f.quality = 1.0
-		f.auto = false      # самостійність перевіряємо окремо
+		f.auto = false; f.alert = false      # самостійність перевіряємо окремо
 	if prep.is_valid():
 		prep.call(s)
 	while s.t < sec and not s.done:
@@ -65,6 +65,11 @@ func _ready() -> void:
 		if q.begins_with("--dice="): dice = int(q.trim_prefix("--dice="))
 	if "--tape" in OS.get_cmdline_user_args():
 		await _tape()
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit()
+		return
+	if "--obey" in OS.get_cmdline_user_args():
+		for fn in [_autonomy, _near_attack, _obey, _cavalry, _mouse, _picture, _tape]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -88,6 +93,8 @@ func _ready() -> void:
 	await _group(_cavalry)
 	await _group(_weight)
 	await _group(_near_attack)
+	await _group(_obey)
+	await _group(_picture)
 	await _group(_mark_part)
 	await _group(_mouse)
 	await _group(_own_fire)
@@ -858,7 +865,7 @@ func _autonomy() -> void:
 	for on in [true, false]:
 		var s = duel({"type": "colunela", "x": 0, "y": 0, "mode": "front"}, {"type": "gendarmes", "x": 0, "y": 150}, 0.5)
 		var f = s.forms[0]
-		f.auto = on
+		f.auto = on; f.alert = on
 		s.order_attack(s.forms[2], f, true)
 		s.forms[2].target = f
 		var turned := false
@@ -868,7 +875,7 @@ func _autonomy() -> void:
 		ok(not turned, "колунела без їжака кінноти їжаком не стає")
 		s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 150}, 0.5)
 		f = s.forms[0]
-		f.auto = on
+		f.auto = on; f.alert = on
 		s.order_attack(s.forms[2], f, true)
 		for i in 500:
 			s.tick()
@@ -881,7 +888,7 @@ func _autonomy() -> void:
 		# ворог у зоні, але за спиною
 		s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 65}, 0.5, func(q): q.order_hold(q.forms[2]))
 		f = s.forms[0]
-		f.auto = on
+		f.auto = on; f.alert = on
 		f.face = Vector2(0, 1)
 		for b in f.blocks:
 			b.face = f.face
@@ -1228,7 +1235,7 @@ func _duel(kind: String, dir: Vector2) -> Array:
 	for b in c.blocks:
 		b.face = c.face
 		b.snap()
-	f.auto = false
+	f.auto = false; f.alert = false
 	s.order_hold(f)
 	s.order_attack(c, f, true)
 	return [s, f, c]
@@ -1305,7 +1312,7 @@ func _routes() -> void:
 		var s = Battle.new()
 		s.ai_sides = [false, false]
 		s.setup(q[0])
-		for g in s.forms: g.auto = false
+		for g in s.forms: g.auto = false; g.alert = false
 		var f = s.forms[q[1]]
 		f.c = q[2]
 		for b in f.blocks: b.snap()
@@ -1320,7 +1327,7 @@ func _routes() -> void:
 	var v = Battle.new()
 	v.ai_sides = [false, false]
 	v.setup("breitenfeld")
-	for g in v.forms: g.auto = false
+	for g in v.forms: g.auto = false; g.alert = false
 	var m = v.forms[0]
 	v.order_move(m, m.c + Vector2(0, -20))
 	v.tick()
@@ -1335,7 +1342,7 @@ func _routes() -> void:
 		var s = Battle.new()
 		s.ai_sides = [false, false]
 		s.setup("nieuwpoort")
-		for g in s.forms: g.auto = false
+		for g in s.forms: g.auto = false; g.alert = false
 		var f = s.forms[0]
 		f.disc = d
 		s.order_hold(f)
@@ -1354,7 +1361,7 @@ func _routes() -> void:
 	var n = Battle.new()
 	n.ai_sides = [false, false]
 	n.setup("nieuwpoort")
-	for g in n.forms: g.auto = false
+	for g in n.forms: g.auto = false; g.alert = false
 	var w = n.forms[0]
 	w.c = Vector2(-160, 100)
 	for b in w.blocks: b.snap()
@@ -1408,7 +1415,7 @@ func _doctrines() -> void:
 	var shots := {}
 	for p in [[], ["countermarch"]]:
 		var s = duel(_doc("tercio", p, 35.0), {"type": "landsknecht", "x": 0, "y": 35}, 0.0)
-		s.forms[0].auto = false
+		s.forms[0].auto = false; s.forms[0].alert = false
 		s.forms[2].fire = false
 		var at: Array = []
 		var most := 0
@@ -1526,7 +1533,7 @@ func _cavalry() -> void:
 
 
 func _staff_men() -> void:
-	var still := func(s): for x in s.forms: x.auto = false
+	var still := func(s): for x in s.forms: x.auto = false; x.alert = false
 	var s = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 100}, 3.0, still)
 	var f = s.forms[0]
 	ok(s.crew.staff.filter(func(q): return q.f == f).size() == 13, "у терції капітан і барабанщик при піках та при кожному рукаві, і три прапороносці")
@@ -1577,7 +1584,7 @@ func _walking() -> void:
 			seed(3 + dice - 7)
 			var s = duel({"type": ty, "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}, 0.5)
 			var f = s.forms[0]
-			f.auto = false
+			f.auto = false; f.alert = false
 			s.order_move(f, f.c + away, f.face)
 			var steps := 0
 			var wrong := 0
@@ -1780,7 +1787,7 @@ func _near_attack() -> void:
 		var o = s.forms[2]
 		o.fire = false
 		o.skirmish = false
-		o.auto = false
+		o.auto = false; o.alert = false
 		a.c = o.c + (a.c - o.c).normalized() * (a.blocks[0].hd + o.blocks[0].hd + q[3] * 0.6)
 		a.dest = a.c
 		for b in a.blocks: b.snap()
@@ -1796,7 +1803,7 @@ func _near_attack() -> void:
 
 ## Прапор лежить, поруч чужі, своїх нема — забрали: дух падає, підсумок про це знає.
 func _colors() -> void:
-	var s = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 100}, 1.0, func(q): for x in q.forms: x.auto = false; x.fire = false)
+	var s = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 100}, 1.0, func(q): for x in q.forms: x.auto = false; x.alert = false; x.fire = false)
 	var f = s.forms[0]
 	var e = s.forms[2]
 	var en = f.colors[2]
@@ -1812,7 +1819,7 @@ func _colors() -> void:
 
 ## Рукаву показали на частину терції — б'є саме її, хоч інші ближче (скарга гравця).
 func _mark_part() -> void:
-	var s = duel({"type": "tercio", "x": 0, "y": 45}, {"type": "tercio", "x": 0, "y": 45}, 0.5, func(q): for x in q.forms: x.auto = false; x.skirmish = false; x.order = "hold")
+	var s = duel({"type": "tercio", "x": 0, "y": 45}, {"type": "tercio", "x": 0, "y": 45}, 0.5, func(q): for x in q.forms: x.auto = false; x.alert = false; x.skirmish = false; x.order = "hold")
 	var a = s.forms[0]
 	var e = s.forms[2]
 	e.fire = false
@@ -1900,7 +1907,7 @@ func _mouse() -> void:
 	var foe = v.sim.forms[3]
 	foe.fire = false
 	v.sim.ai_sides = [false, false]
-	foe.auto = false
+	foe.auto = false; foe.alert = false
 	foe.c = a.c + a.face * 95.0 + a.right() * 40.0
 	foe.dest = foe.c
 	for x in foe.blocks:
@@ -2004,3 +2011,68 @@ func _tape() -> void:
 func _jitter() -> void:
 	var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0)
 	ok(dz["змін зброї"] > 0 and dz["з них скоріше 3 с"] <= 2 and dz["скоріше 2 с"] <= 6, "стрільці не смикаються між мечем і аркебузою: %s" % dz)
+
+
+## Наказ гравця понад усе: поки загін іде чи атакує, ніщо саме не міняє ні наказу, ні місця, ні цілі, ні шикування.
+func _obey() -> void:
+	for ty in ["tercio", "battaglia", "colunela", "dutch", "brigade", "landsknecht", "gendarmes", "arquebus"]:
+		for foe in ["gendarmes", "battaglia"]:
+			for auto in [false, true]:
+				var s = duel({"type": ty, "x": 0, "y": 40}, {"type": foe, "x": 45, "y": 15}, 0.3)
+				var f = s.forms[0]
+				f.auto = auto
+				f.alert = true
+				f.skirmish = auto            # перестрілка — окремий вибір гравця, її перевіряємо не тут
+				if ty == "arquebus": f.skirmish = false
+				var to := Vector2(-60, -80)
+				s.cmd("order_move", [f, to, Vector2.ZERO, false])
+				s.order_hold(s.forms[2])
+				var mode: String = f.mode
+				var broke := ""
+				for i in 700:
+					s.tick()
+					s.events.clear()
+					if f.routed or f.order == "idle" and f.c.distance_to(to) < 2.0: break
+					if f.order != "move": broke = "наказ став «%s»" % f.order
+					elif f.dest.distance_to(to) > 0.5: broke = "місце змінилось"
+					elif f.mode != mode: broke = "шикування стало «%s»" % f.mode
+					if broke != "": break
+				ok(broke == "", "%s, поруч %s, самостійність %s: іде, куди послали%s" % [ty, foe, auto, "" if broke == "" else " — ні: " + broke])
+
+
+## Картинка: крива не завмирає, коли тик узяли трохи зарано, а камера розганяється й гальмує плавно.
+func _picture() -> void:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 3
+	var acc := 0.0
+	var ready := false
+	var ticks := 0
+	var was := 0.0
+	var worst := 0.0
+	for i in 4000:
+		var d := maxf(0.004, rng.randfn(1.0 / 60.0, 0.003)) * 0.5
+		acc += d
+		while acc >= 0.05 or ready:
+			acc -= 0.05
+			ticks += 1
+			ready = false
+		var pos: float = ticks + clampf(acc / 0.05, -0.4, 1.0)
+		if i > 0: worst = maxf(worst, absf((pos - was) * 0.05 - d))
+		was = pos
+		ready = acc + d >= 0.05
+	ok(worst < 0.0005, "нерівні кадри: картинка не завмирає й не стрибає (найбільша похибка %.2f мс)" % (worst * 1000.0))
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("push", 0)
+	var v = m.view
+	v.set_process(false)
+	var steps: Array = []
+	var p: Vector2 = v.target
+	for i in 80:
+		v.glide(Vector2(1, 0) if i < 40 else Vector2.ZERO, 0.0, 0.040 if i == 20 else 0.0167)
+		steps.append(v.target.distance_to(p))
+		p = v.target
+	ok(steps[0] < steps[10] * 0.35 and absf(steps[20] - steps[19]) < steps[19] * 0.25 and steps[41] > steps[79] and steps[79] < 0.01, "камера: розгін %.2f → %.2f м, довгий кадр %.2f, зупинка %.3f" % [steps[0], steps[19], steps[20], steps[79]])
+	m.queue_free()
+	await get_tree().process_frame

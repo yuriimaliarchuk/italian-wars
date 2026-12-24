@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled;
 #include "motion.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
-uniform float alpha = 1.0;
+global uniform float war_alpha;
+#define alpha war_alpha
 uniform vec2 quad = vec2(1.5, 1.0);
 uniform vec4 sel : source_color = vec4(0.0);     // позначка під ногами: вибраний, ціль, місце в майбутньому строю
 uniform bool ring = false;             // повна картинка: тонке кільце замість плями

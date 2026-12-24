@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled, depth_draw_never;
 // Дощ: риски довкола камери. Місце кожної — з номера, падіння — з часу, тож симулювати нічого не треба.
-uniform float now = 0.0;
+global uniform float war_now;
+#define now war_now
 uniform float power = 0.0;
 varying float a;
 void vertex() {

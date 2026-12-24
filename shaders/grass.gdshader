@@ -4,7 +4,8 @@ render_mode cull_disabled, skip_vertex_transform;
 uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform sampler2D macro : source_color, filter_linear, repeat_disable;
 uniform sampler2D wear : filter_linear, repeat_disable;
-uniform float now = 0.0;
+global uniform float war_now;
+#define now war_now
 uniform vec2 centre = vec2(0.0);
 uniform float cell = 0.8;
 uniform float radius = 40.0;

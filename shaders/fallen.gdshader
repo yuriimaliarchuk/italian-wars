@@ -4,7 +4,8 @@ render_mode skip_vertex_transform, cull_front;
 #include "soldier_pose.gdshaderinc"
 #include "soldier_look.gdshaderinc"
 uniform int kind = 0;
-uniform float now = 0.0;
+global uniform float war_now;
+#define now war_now
 uniform sampler2D hmap : filter_linear, repeat_disable;
 void vertex() {
 	vec3 a = MODEL_MATRIX[0].xyz, b = MODEL_MATRIX[1].xyz;

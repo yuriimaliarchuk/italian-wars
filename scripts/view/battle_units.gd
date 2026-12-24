@@ -322,8 +322,6 @@ func _grave(k: int, p: Vector2) -> Dictionary:
 
 
 func _frame_graves(eye: Vector3) -> void:
-	for m in _fallen:
-		m.set_shader_parameter("now", clock)
 	_graves_t -= get_process_delta_time()
 	if _graves_t > 0.0:
 		return
@@ -422,18 +420,38 @@ func _lod(v: Dictionary, eye: Vector3) -> void:
 		_far(v, kind, l == 4)
 
 
+var _tact := 0
+var _eye := Vector3.INF
+var _was := {}                  # матеріал → {параметр: останнє значення}
+
+## Параметр шейдера — на відеокарту, лише коли він змінився: загонів сотні, а міняється за кадр кілька чисел.
+func _put(m: ShaderMaterial, k: String, x) -> void:
+	var c = _was.get(m)
+	if c == null:
+		c = {}
+		_was[m] = c
+	var o = c.get(k)
+	if o != null and (o == x or x is float and absf(o - x) < 0.0005):
+		return
+	c[k] = x
+	m.set_shader_parameter(k, x)
+
+
 func _frame_units3d(alpha: float, eye: Vector3) -> void:
 	_frame_graves(eye)
+	_tact = (_tact + 1) % 4
+	var jump: bool = eye.distance_to(_eye) > 12.0      # камера перескочила — оновити всіх одразу
+	_eye = eye
+	var turn := _tact
 	for v in vis:
 		var b = v["b"]
-		if b.n == 0:
+		turn += 1
+		# далекі — картинки: дрібниці в них можна освіжати через три кадри на четвертий
+		if b.n == 0 or not jump and v["lod"] == 4 and turn % 4 != 0:
 			continue
 		_lod(v, eye)
 		var live: bool = b.f.active()
-		for m in v["mats"]:
-			m.set_shader_parameter("alpha", alpha)
-			m.set_shader_parameter("now", clock)
-		v["mats"][0].set_shader_parameter("sel", mark_color(b))
+		_put(v["mats"][0], "sel", mark_color(b))
 		v["mms"][0].visible_instance_count = b.n if (mark_color(b).a > 0.0 or v["lod"] == 4) and call("shown", b.f) else 0
 		var um: ShaderMaterial = v["mats"][1]
 		var fr := _ease(v, "fear", b.fear if live else 0.0)
@@ -444,17 +462,17 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			var foe = sim.ai.nearest_foe(b.f)
 			v["foe_near"] = foe != null and foe.c.distance_to(b.c) < 170.0 and not sim.phase.deploying
 		v["rest"] = clampf(float(v.get("rest", 0.0)) + get_process_delta_time() * (0.022 if idle else -0.9), 0.0, 1.0)
-		um.set_shader_parameter("repose", v["rest"])
+		_put(um, "repose", v["rest"])
 		# швейцарці й ландскнехти перед боєм ставали на коліна й молились
 		if sim.phase.deploying and b.f.def.get("staff", "") in ["swiss", "landsknecht"] and b.role != "cav":
 			v["pray"] = move_toward(float(v.get("pray", 0.0)), 1.0, get_process_delta_time() * 0.22)
-			um.set_shader_parameter("prayer", v["pray"])
+			_put(um, "prayer", v["pray"])
 		elif float(v.get("pray", 0.0)) > 0.0:
 			v["pray"] = move_toward(v["pray"], 0.0, get_process_delta_time() * 0.4)
-			um.set_shader_parameter("prayer", v["pray"])
-		um.set_shader_parameter("fear", fr)
+			_put(um, "prayer", v["pray"])
+		_put(um, "fear", fr)
 		if b.role == "pike":
-			v["mats"][2].set_shader_parameter("fear", fr)
+			_put(v["mats"][2], "fear", fr)
 		# ряди міняються плавно: один підіймає аркебузу, другий опускає
 		var rk := 0.0 if str(b.f.md()["fire"]) == "salvo" else float(b.turn)
 		if rk != float(v.get("rk1", rk)):
@@ -462,25 +480,24 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			v["rkt"] = 0.0
 		v["rk1"] = rk
 		v["rkt"] = minf(1.0, float(v.get("rkt", 1.0)) + get_process_delta_time() * 1.6)
-		um.set_shader_parameter("aim_rank", Vector3(float(v.get("rk0", rk)), rk, smoothstep(0.0, 1.0, float(v["rkt"]))))
+		_put(um, "aim_rank", Vector3(float(v.get("rk0", rk)), rk, smoothstep(0.0, 1.0, float(v["rkt"]))))
 		if b.role in ["shot", "musket"]:
 			# три ряди разом: за мить до залпу перший стає на коліно, другий пригинається
 			var ready: bool = b.fire_t < 1.3 or sim.t - b.last_fire < 0.5
 			v["low"] = move_toward(float(v.get("low", 0.0)), 1.0 if ready else 0.0, get_process_delta_time() * 1.3)
-			um.set_shader_parameter("drill", Vector4(b.drill_m, float(b.turn), float(b.drill_n) if b.drill_m == 1 else (0.0 if _behind_works(b) else 1.0), v["low"]))
+			_put(um, "drill", Vector4(b.drill_m, float(b.turn), float(b.drill_n) if b.drill_m == 1 else (0.0 if _behind_works(b) else 1.0), v["low"]))
 		if v["lod"] == 4:
 			for k in ["aim", "couch", "aim_rank"]:
 				var x = um.get_shader_parameter(k)
 				if x != null:
-					v["far"].set_shader_parameter(k, x)
-			v["far"].set_shader_parameter("alpha", alpha)
-		um.set_shader_parameter("aim", _ease(v, "aim", 1.0 if live and b.aim != Vector2.ZERO and (b.role in ["shot", "musket"] or b.pistol) else 0.0))
+					_put(v["far"], k, x)
+		_put(um, "aim", _ease(v, "aim", 1.0 if live and b.aim != Vector2.ZERO and (b.role in ["shot", "musket"] or b.pistol) else 0.0))
 		if b.role == "pike":
 			for m in [um, v["mats"][2]]:
 				_pike_look(m, b, live)
 		if b.role == "cav" and not b.pistol:
 			v["couch"] = move_toward(float(v.get("couch", 0.0)), 1.0 if live and b.f.run and b.f.order == "attack" and b.f.moved > 1.0 or b.contact else 0.0, 0.03)
-			um.set_shader_parameter("couch", v["couch"])
+			_put(um, "couch", v["couch"])
 
 
 ## Числа частини симуляція міняє 10 разів на секунду; картинка веде їх плавно.
@@ -496,15 +513,15 @@ var _pikes_eased := {}
 ## Хват піки: школа війська, похід на плечі, упертий тильник проти кінноти.
 func _pike_look(m: ShaderMaterial, b, live: bool) -> void:
 	var e: Dictionary = _pikes_eased.get_or_add(m, {})
-	m.set_shader_parameter("lowered", _ease(e, "low", b.lowered if live else 0.0))
-	m.set_shader_parameter("brace", _ease(e, "br", b.brace if live else 0.0))
-	m.set_shader_parameter("carry", _ease(e, "ca", b.carry if live else 0.0))
+	_put(m, "lowered", _ease(e, "low", b.lowered if live else 0.0))
+	_put(m, "brace", _ease(e, "br", b.brace if live else 0.0))
+	_put(m, "carry", _ease(e, "ca", b.carry if live else 0.0))
 	var s: Dictionary = b.style
 	if s.is_empty() or m.has_meta("styled"):
 		return
 	m.set_meta("styled", true)
-	m.set_shader_parameter("pike_st", Vector4(float(s["height"]), float(s["behind"]), float(s["tilt"]), float(s["step"])))
-	m.set_shader_parameter("pike_mo", Vector4(float(s["ranks"]), float(s["thrust"]), float(s["over"]), float(s["carry"])))
+	_put(m, "pike_st", Vector4(float(s["height"]), float(s["behind"]), float(s["tilt"]), float(s["step"])))
+	_put(m, "pike_mo", Vector4(float(s["ranks"]), float(s["thrust"]), float(s["over"]), float(s["carry"])))
 
 
 ## Після кожного тику: нові позиції — на відеокарту.
@@ -556,6 +573,8 @@ func mark_color(_b) -> Color:
 
 ## Щокадру: частка тику, опущені піки, пози.
 func _frame_units(alpha: float) -> void:
+	RenderingServer.global_shader_parameter_set("war_alpha", alpha)
+	RenderingServer.global_shader_parameter_set("war_now", clock)
 	if Gfx.full:
 		_frame_units3d(alpha, get_viewport().get_camera_3d().position if get_viewport().get_camera_3d() != null else Vector3.ZERO)
 	for v in ([] if Gfx.full else vis):
@@ -563,24 +582,21 @@ func _frame_units(alpha: float) -> void:
 		if b.n == 0:
 			continue
 		var mats: Array = v["mats"]
-		for m in mats:
-			m.set_shader_parameter("alpha", alpha)
-			m.set_shader_parameter("now", clock)
-		mats[0].set_shader_parameter("sel", mark_color(b))
+		_put(mats[0], "sel", mark_color(b))
 		var um: ShaderMaterial = mats[1]
 		if b.role in ["shot", "musket"]:
 			# у рукопашній — мечі замість аркебуз
-			um.set_shader_parameter("row", 4.0 if b.f.active() and (b.react == "melee" or b.contact) else 1.0)
-			mats[2].set_shader_parameter("show", 0.0 if b.f.active() and (b.react == "melee" or b.contact) else 1.0)
-			mats[2].set_shader_parameter("aim", 1.0 if b.f.active() and b.aim != Vector2.ZERO else 0.0)
+			_put(um, "row", 4.0 if b.f.active() and (b.react == "melee" or b.contact) else 1.0)
+			_put(mats[2], "show", 0.0 if b.f.active() and (b.react == "melee" or b.contact) else 1.0)
+			_put(mats[2], "aim", 1.0 if b.f.active() and b.aim != Vector2.ZERO else 0.0)
 		var live: bool = b.f.active()
 		var acts := 0.0
 		if live and b.role == "pike" and b.lowered > 0.5:
 			acts = 4.0
 		if live and b.role == "cav" and b.f.moved > 1.0 and b.f.run:
 			acts = 0.0
-		um.set_shader_parameter("act_ranks", acts)
-		um.set_shader_parameter("aim", 1.0 if live and b.aim != Vector2.ZERO and b.role in ["shot", "musket"] else 0.0)
+		_put(um, "act_ranks", acts)
+		_put(um, "aim", 1.0 if live and b.aim != Vector2.ZERO and b.role in ["shot", "musket"] else 0.0)
 		if b.role == "pike":
 			_pike_look(mats[2], b, live)
 	for b in guns:

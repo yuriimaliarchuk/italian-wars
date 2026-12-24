@@ -7,7 +7,8 @@ uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform vec3 tint : source_color = vec3(0.7, 0.2, 0.2);
 uniform vec2 size = vec2(2.4, 2.8);      // метрів на клітинку
 uniform int kind = 0;
-uniform float alpha = 1.0;
+global uniform float war_alpha;
+#define alpha war_alpha
 uniform float aim = 0.0;
 uniform float couch = 0.0;
 uniform vec3 aim_rank = vec3(0.0, 0.0, 1.0);

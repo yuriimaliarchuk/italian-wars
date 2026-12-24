@@ -4,8 +4,10 @@ render_mode cull_disabled, skip_vertex_transform;
 #include "motion.gdshaderinc"
 #include "soldier_pose.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
-uniform float alpha = 1.0;
-uniform float now = 0.0;
+global uniform float war_alpha;
+#define alpha war_alpha
+global uniform float war_now;
+#define now war_now
 uniform float fear = 0.0;
 uniform float len = 5.4;
 

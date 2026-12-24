@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode cull_disabled, depth_prepass_alpha;
 uniform sampler2D tex : source_color, filter_linear_mipmap_anisotropic;
-uniform float now = 0.0;
+global uniform float war_now;
+#define now war_now
 uniform vec3 tone : source_color = vec3(0.5, 0.6, 0.3);
 varying float sh;
 void vertex() {

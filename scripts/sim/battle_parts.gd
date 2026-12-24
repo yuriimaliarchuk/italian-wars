@@ -69,6 +69,7 @@ func split_part(b):
 	g.fire = f.fire
 	g.skirmish = f.skirmish
 	g.auto = f.auto
+	g.alert = f.alert
 	g.culture = f.culture
 	g.doctrine = f.doctrine
 	g.perks = null if f.perks == null else f.perks.filter(func(p): return p in ["countermarch", "shelter"])

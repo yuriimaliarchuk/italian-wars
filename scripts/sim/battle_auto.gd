@@ -1,15 +1,17 @@
 class_name WarAuto
 extends WarSystem
-## Самостійність загонів гравця (f.auto, кнопка U): що робить командир на місці, поки гравець дивиться деінде.
+## Наказ гравця понад усе: поки загін іде чи атакує за наказом, тут не міняють ні цілі, ні місця, ні шикування.
+## Без наказу, завжди: вдарити ворога, що підійшов упритул, і вернутись; стрільцям, які нікого не дістають, — повернутись до ворога.
+## Самостійність (f.auto, кнопка U; спершу вимкнена) додає:
 ##   — кіннота летить на піки: стати їжаком чи стіною, а минеться — вернути шикування, яке було;
 ##   — піхота підійшла до вогневої лінії: рукави на крила, піки вперед;
 ##   — ворог у зоні чи суне збоку, а стріляти нікому: повернутись до нього;
 ##   — окремі мечники, алебарди й піки: вдарити ворога, що рубається поруч зі своїми, і вернутись на місце.
-## Наказ гравця завжди старший. Комп'ютер має власну голову (battle_ai.gd).
+## Комп'ютер має власну голову (battle_ai.gd).
 
 func _react_all(dt: float) -> void:
 	for f in war.forms:
-		if f.active() and f.think_t - dt <= 0.0 and f.auto and not war.ai_sides[f.side] and not war.phase.deploying:
+		if f.active() and f.think_t - dt <= 0.0 and (f.alert or f.auto) and not war.ai_sides[f.side] and not war.phase.deploying:
 			_auto(f)
 	war.skirmish._react_all(dt)
 
@@ -17,11 +19,12 @@ func _react_all(dt: float) -> void:
 func _auto(f) -> void:
 	if f.is_cav() and war._auto_cav(f):
 		return
-	_auto_mode(f)
+	if f.auto and not f.order in ["move", "attack", "give"]:
+		_auto_mode(f)
 	if f.evading or f.engaged or not f.order in ["idle", "hold"]:
 		f.auto_turn = 0.0
 		return
-	if f.order == "idle" and (_auto_near(f) or _auto_help(f)):
+	if f.order == "idle" and (_auto_near(f) or f.auto and _auto_help(f)):
 		return
 	_auto_face(f)
 
@@ -136,7 +139,7 @@ func _auto_face(f) -> void:
 	if f.md().get("closed", false) or f.is_cav() or f.is_guns():
 		return
 	var to := Vector2.ZERO
-	var foe = _threat(f, false, 45.0)
+	var foe = _threat(f, false, 45.0) if f.auto else null
 	if foe != null and f.face.dot((foe.c - f.c).normalized()) < 0.64:
 		to = foe.c - f.c
 	elif f.fire:

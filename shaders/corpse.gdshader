@@ -3,7 +3,8 @@ render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled;
 // Полеглий: падає або летить по дузі, крутиться, лягає й лишається на полі. Матриця екземпляра — це дані:
 // стовпець 0 — час смерті й горизонтальна швидкість, 1 — швидкість угору, кут, розмір, 2 — картинка; початок — де ляже.
 uniform sampler2D atlas : source_color, filter_linear_mipmap;
-uniform float now = 0.0;
+global uniform float war_now;
+#define now war_now
 varying vec3 tint;
 varying float col;
 void vertex() {

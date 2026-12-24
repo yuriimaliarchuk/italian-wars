@@ -200,27 +200,23 @@ func _remount(f, s, i: int) -> void:
 
 func _foe_for(f, p: Vector2):
 	var best = null
-	var bd := 11.0 * 11.0
+	var bd := 11.0
 	for o in war.forms:
 		if o.side == f.side or not o.active():
 			continue
+		var l: Array = o.blocks if o.c.distance_to(p) < o.radius + 24.0 else []
 		if o.has_meta("afoot"):
-			var s = o.get_meta("afoot")
-			for i in s.n:
-				var d2: float = s.pos[i].distance_squared_to(p)
-				if d2 < bd and s.pk[i] != 7:
-					bd = d2
-					best = [s, i]
-		if o.c.distance_to(p) > o.radius + 24.0:
-			continue
-		for b in o.blocks:
-			if b.n == 0 or b.c.distance_to(p) > b.hw + b.hd + 12.0:
+			l = l + [o.get_meta("afoot")]
+		for b in l:
+			if b.n == 0 or b.staff != "afoot" and b.c.distance_to(p) > b.hw + b.hd + 12.0:
 				continue
-			for i in b.n:
-				var d: float = b.pos[i].distance_squared_to(p)
-				if b.role == "pike" and b.lowered > 0.5:
-					d += 9.0
-				if d < bd:
-					bd = d
-					best = [b, i]
+			var i: int = war.nat.nearest(b.pos, b.pk, b.n, p, bd + 1.0)
+			if i < 0:
+				continue
+			var d: float = b.pos[i].distance_to(p)
+			if b.role == "pike" and b.lowered > 0.5:
+				d = sqrt(d * d + 9.0)          # на вістря без потреби не лізуть
+			if d < bd:
+				bd = d
+				best = [b, i]
 	return best

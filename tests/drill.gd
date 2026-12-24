@@ -17,7 +17,7 @@ func _ready() -> void:
 			s.ai_sides = [false, false]
 			s.setup("_d")
 			var f = s.forms[0]
-			f.auto = false
+			f.auto = false; f.alert = false
 			for i in 20:
 				s.tick()
 			var fw: Vector2 = f.face

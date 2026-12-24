@@ -3,8 +3,10 @@ render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled;
 // Піка — окрема 3D-жердина. Перші ряди опускають її вперед, задні тримають дедалі вище.
 #include "motion.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
-uniform float alpha = 1.0;
-uniform float now = 0.0;
+global uniform float war_alpha;
+#define alpha war_alpha
+global uniform float war_now;
+#define now war_now
 uniform float lowered = 0.0;
 uniform vec4 pike_st = vec4(1.40, 0.10, 0.02, 0.10);
 uniform vec4 pike_mo = vec4(4.0, 1.0, 0.0, 1.9);

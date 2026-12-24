@@ -33,7 +33,7 @@ static func run(what: String, foe: String, side: String, trace := false) -> Dict
 			b.c = f.c + f.right() * b.off.x + f.face * b.off.y
 			b.snap()
 	s.order_hold(f)
-	f.auto = false
+	f.auto = false; f.alert = false
 	if what == "атака":
 		s.order_attack(c, f, false)
 		c.run = c.hurry

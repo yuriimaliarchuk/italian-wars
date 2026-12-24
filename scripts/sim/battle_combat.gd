@@ -318,11 +318,23 @@ func _push(a, b, ax: Vector2, pen: float, sa: String, sb: String, dt: float) -> 
 	var give := clampf((float(war.B["GIVE_ORDER"]) - back.order) / float(war.B["GIVE_ORDER"]), 0.0, 1.0)
 	if give > 0.0 and back.f.order != "hold":
 		var mv: Vector2 = ax * signf(net) * give * float(war.B["PUSH_SPEED"]) * dt
-		back.f.c += mv
+		back.f.nudge += mv
 		var on = a if back == b else b
 		if on.f.order != "hold" and on.f.order != "give":
-			on.f.c += mv            # переможець іде слідом; хто тримає місце — лишається
+			on.f.nudge += mv            # переможець іде слідом; хто тримає місце — лишається
 	_separate(a, b, ax, pen)
+
+
+## Кілька сутичок разом тягнуть загін у різні боки: складаємо все й посуваємо центр один раз, з розгоном, а не ривком.
+func _ease_apart() -> void:
+	for f in war.forms:
+		if f.nudge == Vector2.ZERO and f.nudge_v == Vector2.ZERO:
+			continue
+		f.nudge_v = f.nudge_v.lerp(f.nudge, 0.3).limit_length(0.3 if f.charge_t > 0.0 else 0.11)
+		if f.nudge_v.length_squared() < 0.000001:
+			f.nudge_v = Vector2.ZERO
+		f.c += f.nudge_v
+		f.nudge = Vector2.ZERO
 
 
 func _separate(a, b, ax: Vector2, pen: float) -> void:
@@ -335,8 +347,8 @@ func _separate(a, b, ax: Vector2, pen: float) -> void:
 		var gb: bool = b.f.order in ["attack", "move"]
 		var k := 0.5 if ga == gb or a.role == "cav" or b.role == "cav" else (1.0 if ga else 0.0)
 		var s := minf(over, 0.02 if a.f.breaking or b.f.breaking else 0.35)     # хто відривається, того не виштовхує
-		a.f.c -= ax * s * k
-		b.f.c += ax * s * (1.0 - k)
+		a.f.nudge -= ax * s * k
+		b.f.nudge += ax * s * (1.0 - k)
 
 
 func _force(b, sd: String) -> float:

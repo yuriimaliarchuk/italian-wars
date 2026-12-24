@@ -70,7 +70,6 @@ func _kind(kind: String) -> void:
 	mat.set_shader_parameter("horse_anim", load("res://assets/anim/horse.res"))
 	mat.set_shader_parameter("mocap", true)
 	mat.set_shader_parameter("loose", 0.0)
-	mat.set_shader_parameter("alpha", 1.0)
 	mat.set_shader_parameter("hmap", ImageTexture.create_from_image(hm))
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D

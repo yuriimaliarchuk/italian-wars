@@ -29,6 +29,7 @@ protected:
 	static void _bind_methods();
 public:
 	void seed(int64_t s) { rs = uint64_t(s) * 0x9E3779B97F4A7C15ull | 1; }
+	int nearest(const godot::PackedVector2Array &pos, const godot::PackedByteArray &pk, int n, const godot::Vector2 &p, float r) const;
 	void set_heights(const godot::PackedFloat32Array &h, int n, float size);
 	void set_trees(const godot::PackedFloat32Array &t);       // x, y, радіус, висота
 	void set_rocks(const godot::PackedFloat32Array &t);       // x, y, радіус: хати

@@ -15,7 +15,6 @@ const WEAR := 600
 var wear := PackedByteArray()    # витоптане й кров (battle_scars.gd)
 var wear_new := false
 var wear_tex: ImageTexture
-var _wind: Array = []            # матеріали, яким треба час
 
 
 func _build_world() -> void:      # override
@@ -91,6 +90,9 @@ func _light() -> void:
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_max_distance = 260.0
 	add_child(sun)
+	quality = Quality.new(get_viewport(), sun, env)
+	if get_viewport() is Window:
+		(get_viewport() as Window).size_changed.connect(quality.apply)
 
 
 ## Карта кольорів поля: луки, витоптане, лани по краях, рів. a — скільки тут трави.
@@ -263,7 +265,6 @@ func _grass_ring(cell: float, radius: float, inner: float, tall: float) -> void:
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
 	_grass.append([node, m])
-	_wind.append(m)
 
 
 ## Дерево: стовбур із гілками й крона з карток листя, нормалі дивляться від середини крони — світло лягає м'яко.
@@ -315,7 +316,6 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	lm.set_shader_parameter("tex", LEAVES)
 	lm.set_shader_parameter("tone", Color("#87955f") if kind == 0 else Color("#58704c"))
 	me.surface_set_material(1, lm)
-	_wind.append(lm)
 	return me
 
 
@@ -370,59 +370,21 @@ func _farms(rng: RandomNumberGenerator) -> void:
 	_scatter_mm(roof, rs)
 
 
-## Якщо кадрів замало, малюємо сцену трохи дрібнішою й розтягуємо: інтерфейс лишається чітким. Полегшало — вертаємо якість.
-## Спершу жертвуємо тінями, а роздільність нижче SCALE_MIN не опускаємо: далі картинка сиплеться на квадрати.
-const SCALE_MIN := 0.7
-
-var _slow := 0.0
-var _fast := 0.0
-var _warm := 0.0
-var _hold := 0.0            # підняли якість, а кадри знову впали: стільки секунд більше не пробуємо
-var _raised := -99.0
+const Quality := preload("res://scripts/view/quality.gd")
+var quality                      # під скільки кадрів тягне комп'ютер (quality.gd)
 
 func _adapt(delta: float) -> void:
-	_warm += delta
-	_hold = maxf(0.0, _hold - delta)
-	if _warm < 4.0 or DisplayServer.get_name() == "headless":
+	if quality == null:
 		return
 	# згорнуте чи неактивне вікно система сама пригальмовує — це не привід псувати картинку
-	if not get_window().has_focus() or get_window().mode == Window.MODE_MINIMIZED or delta > 0.5:
-		_slow = 0.0
-		return
-	var vp := get_viewport()
-	var fps := Engine.get_frames_per_second()
-	_slow = _slow + delta if fps < 42.0 else maxf(0.0, _slow - delta * 0.5)
-	_fast = _fast + delta if fps > 54.0 else 0.0
-	var soft: bool = sun.directional_shadow_mode == DirectionalLight3D.SHADOW_ORTHOGONAL
-	if _slow > 2.5:
-		_slow = 0.0
-		_fast = 0.0
-		if _warm - _raised < 15.0:
-			_hold = 60.0
-		if not soft:
-			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_ORTHOGONAL
-		elif vp.scaling_3d_scale > SCALE_MIN + 0.01:
-			_set_scale(vp.scaling_3d_scale - 0.1)
-	elif _fast > 6.0 and _hold <= 0.0 and (soft or vp.scaling_3d_scale < 0.99):
-		_fast = 0.0
-		_raised = _warm
-		if vp.scaling_3d_scale < 0.99:
-			_set_scale(vp.scaling_3d_scale + 0.1)
-		else:
-			sun.directional_shadow_mode = DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS
+	var w := get_window()
+	quality.frame(delta, _look_dist, DisplayServer.get_name() == "headless" or not w.has_focus() or w.mode == Window.MODE_MINIMIZED)
 
 
-## Дрібнішу картинку збільшує FSR: краї лишаються чіткими, а не мильними.
-func _set_scale(k: float) -> void:
-	var vp := get_viewport()
-	k = clampf(k, SCALE_MIN, 1.0)
-	vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if k < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
-	vp.scaling_3d_scale = k
+var _look_dist := 100.0
 
-
-func _frame_nature(cam: Camera3D, look: Vector2, dist: float, now: float) -> void:
-	for m in _wind:
-		m.set_shader_parameter("now", now)
+func _frame_nature(cam: Camera3D, look: Vector2, dist: float, _now: float) -> void:
+	_look_dist = dist
 	if _grass.is_empty():
 		return
 	# трава густа там, де око: ближче до камери, ніж до точки погляду
