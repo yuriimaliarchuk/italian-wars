@@ -53,6 +53,11 @@ func _ready() -> void:
 		Battle.weather_pick = ks[(ks.find(Battle.weather_pick) + 1) % ks.size()]
 		Snd.play("click")
 		_look())
+	%Morale.pressed.connect(func():
+		Gfx.simple = not Gfx.simple
+		Gfx.save()
+		Snd.play("click")
+		_look())
 	_look()
 
 
@@ -70,5 +75,6 @@ func open_tab(id: String) -> void:
 
 
 func _look() -> void:
+	%Morale.text = "Бойовий дух: %s" % ("однією смужкою" if Gfx.simple else "дух і згуртованість")
 	%Look.text = "Картинка: %s" % ("проста, спрайти" if not Gfx.full else ("гравюра" if Gfx.ink else "повна, об'ємна"))
 	%Weather.text = "Погода: %s" % {"": "як у битві", "clear": "ясно", "rain": "дощ", "fog": "ранковий туман", "change": "мінлива", "dusk": "вечір і ніч", "night": "ніч"}[Battle.weather_pick]

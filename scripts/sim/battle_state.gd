@@ -83,6 +83,7 @@ func setup(k: String) -> void:
 			else:
 				f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and a["type"] != "reiters"
 			f.setup(forms.size(), s, a, FORMS[a["type"]] if f.perks == null else Doctrine.apply(FORMS[a["type"]], f.doctrine, f.perks))
+			f.pic = str(a.get("pic", ""))
 			f.disc = clampf(f.disc + f.disc_perk, 0.1, 1.0)
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
 			f.morale = f.morale0

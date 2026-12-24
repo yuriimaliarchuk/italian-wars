@@ -108,6 +108,12 @@ toggle_mode = true
 custom_minimum_size = Vector2(42, 0)
 text = "4×"
 
+[node name="Morale" type="Button" parent="Top/H"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+text = "Дух"
+
 [node name="HelpBtn" type="Button" parent="Top/H"]
 unique_name_in_owner = true
 layout_mode = 2
@@ -224,6 +230,8 @@ theme_override_constants/separation = 8
 
 [node name="Diagram" type="Control" parent="Bottom/Row/Panel"]
 unique_name_in_owner = true
+visible = false
+editor_description = "Жива схема формації згори. Прибрана з екрана: усе видно на полі. Увімкнути — поставити visible."
 layout_mode = 2
 custom_minimum_size = Vector2(112, 112)
 clip_contents = true
@@ -469,7 +477,9 @@ bbcode_enabled = true
 fit_content = true
 mouse_filter = 2
 text = "[b]Миша[/b]
-Ліва — вибрати чи обвести рамкою, подвійна — всі такі самі, Shift — додати. Alt+ліва — частина формації.
+Ліва — вибрати чи обвести рамкою, подвійна — всі такі самі, Ctrl (Cmd) чи Shift — додати. На картках Shift — від і до.
+Alt+ліва — частина формації. Alt і тягнути — перенести вибраних строєм, ще й Ctrl — повернути стрій.
+Картка рукава, а тоді права по ворогу — рукав стріляє в нього, не виходячи зі строю.
 Права по землі — іти, подвійна — бігом, протягнути — поставити лінією, Shift — додати точку шляху.
 Права по ворогу — атакувати: піки йдуть у рукопашну, стрільці стають на постріл. Alt — навпаки.
 Гармати стоять: права по ворогу вказує ціль, а везуть їх, лише коли вибрано самі гармати.

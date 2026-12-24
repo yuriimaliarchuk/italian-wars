@@ -3,6 +3,7 @@ extends Button
 ## Літера клавіші — в кутку, пояснення — у підказці під курсором.
 
 const Style := preload("res://scripts/ui/style.gd")
+const Look := preload("res://scripts/ui/skin.gd")
 
 @export var kind := ""
 @export var key := ""
@@ -13,13 +14,17 @@ var mode := ""
 
 func _init() -> void:
 	focus_mode = Control.FOCUS_NONE
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	custom_minimum_size = Vector2(40, 34)
 
 
 func _draw() -> void:
 	var ink := Color(Style.INK, 0.3 if disabled else 1.0)
 	var c := size / 2.0 + Vector2(-3, 1)
-	match kind:
+	var own := Look.tex("icons/" + (kind if kind != "mode" else "mode_" + mode))
+	if own != null:
+		draw_texture_rect(own, Look.fit(own, Rect2(Vector2(4, 3), size - Vector2(8, 6))), false, Color(1, 1, 1, 0.35 if disabled else 1.0))
+	match kind if own == null else "":
 		"mode": _mode(c, ink)
 		"hold":       # щит
 			draw_colored_polygon(_pts(c, [-9, -9, 9, -9, 9, 1, 0, 11, -9, 1]), ink)

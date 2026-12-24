@@ -95,11 +95,33 @@ func _find_foot(b):
 				s -= 60.0
 			if e == b.target:
 				s -= 18.0            # не кидатись щоразу на іншого
+			if o == b.mark:
+				s -= 500.0           # гравець указав сам
 			if s < bs:
 				bs = s
 				best = e
 	b.target = best
 	return best
+
+
+## Гравець указав ціль одній частині формації: вона лишається у строю, повертається до ворога на своєму місці й б'є його, поки дістає.
+func mark_foe(b, foe) -> bool:
+	if not b.role in ["shot", "musket"] or b.n == 0 or b.contact or foe == null or not foe.active():
+		return false
+	if b.ammo <= 0:
+		call("refuse", b.f, "набої скінчились")
+		return false
+	b.mark = foe
+	b.target = null
+	b.fire_t = minf(b.fire_t, 1.5)
+	if _edge(b, foe.core()) > _range(b):
+		say(b.f.side, "%s: стрільці чекають, доки «%s» підійде на постріл" % [b.f.name, foe.name])
+	return true
+
+
+func clear_marks(f) -> void:
+	for b in f.blocks:
+		b.mark = null
 
 
 const FIRE_ARC := 0.643        # косинус 50°: далі вбік боєць із шеренги не стріляє
@@ -165,6 +187,8 @@ const MUZZLE := 14.0
 
 func bold(b, e) -> bool:
 	var f = b.f
+	if e != null and b.mark != null and b.mark == e.f:
+		return true
 	return e != null and not ai_sides[f.side] and f.order == "attack" and not f.close_in and f.target == e.f
 
 
@@ -230,7 +254,7 @@ func _shoot(b, dt: float) -> void:
 	# у шикуванні «без вогню» стрільці однаково б'ють, якщо видно ворога: чи не заступають свої, вирішує can_hit
 	if how == "hold" and b.role in ["shot", "musket"]:
 		how = "roll"
-	if not f.fire or how == "hold":
+	if not f.fire and b.mark == null or how == "hold":
 		b.fire_t = 0.3
 		return
 	# на марші стріляти ніяк; коли стрій ще перешиковується — теж

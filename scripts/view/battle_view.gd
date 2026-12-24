@@ -15,6 +15,10 @@ var selected: Array = []
 var hover                        # ворожа частина під курсором, коли є кому атакувати
 var _ghost_t := 0.0
 var parts: Array = []            # вибрані частини формацій; наказ відокремить їх
+var carry_from := Vector2.INF    # Alt і ліва: перенести вибраних строєм
+var carry_turn := false          # разом із Ctrl — повернути
+var _ctrl_left := false          # на Mac Ctrl+клік приходить як права кнопка
+var _add := false
 var drag_from := Vector2.INF     # права кнопка: наказ
 var drag_to := Vector2.INF
 var box_from := Vector2.INF      # ліва: рамка
@@ -640,6 +644,10 @@ func _frame_marks(delta: float) -> void:
 		if _ghost_t <= 0.0:
 			_ghost_t = 0.04
 			show_ghosts(line_plan(pick(drag_from), pick(drag_to)))
+	elif carry_from != Vector2.INF and carry_from.distance_to(drag_to) > DRAG:
+		if _ghost_t <= 0.0:
+			_ghost_t = 0.04
+			show_ghosts(carry_plan(pick(carry_from), pick(drag_to), carry_turn))
 	elif _ghost_t <= 0.0:
 		_ghost_t = 0.3
 		var plan: Array = []
@@ -698,7 +706,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 	if sim == null:
 		return
 	if ev is InputEventMouseButton:
-		match ev.button_index:
+		var btn: int = ev.button_index
+		if btn == MOUSE_BUTTON_RIGHT and (ev.pressed and ev.ctrl_pressed or not ev.pressed and _ctrl_left):
+			_ctrl_left = ev.pressed
+			btn = MOUSE_BUTTON_LEFT
+		match btn:
 			MOUSE_BUTTON_WHEEL_UP:
 				if ev.pressed: zoom_at(ev.position, 1.12)
 			MOUSE_BUTTON_WHEEL_DOWN:
@@ -709,10 +721,25 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if replaying:
 					pass
 				elif ev.pressed:
-					box_from = ev.position
-					box_to = ev.position
+					_add = ev.shift_pressed or ev.meta_pressed or ev.ctrl_pressed
+					if ev.alt_pressed and not (selected.is_empty() and parts.is_empty()):
+						carry_from = ev.position
+						carry_turn = ev.ctrl_pressed or ev.meta_pressed
+						drag_to = ev.position
+					else:
+						box_from = ev.position
+						box_to = ev.position
+				elif carry_from != Vector2.INF:
+					if carry_from.distance_to(ev.position) > DRAG:
+						carry(pick(carry_from), pick(ev.position), carry_turn, ev.shift_pressed)
+					else:
+						var w1 := pick(ev.position)
+						var f1 = form_at(w1, player_side)
+						if f1 != null:
+							select_part(part_at(w1, f1), _add)
+					carry_from = Vector2.INF
 				elif box_from != Vector2.INF:
-					var add: bool = ev.shift_pressed or ev.meta_pressed or ev.ctrl_pressed
+					var add := _add
 					if box_from.distance_to(ev.position) > DRAG:
 						var r := Rect2(box_from, Vector2.ZERO).expand(ev.position)
 						select(sim.side_forms(player_side).filter(func(f): return f.active() and f.blocks.any(func(b): return b.n > 0 and r.has_point(on_screen(b.c)))), add)
@@ -732,7 +759,6 @@ func _unhandled_input(ev: InputEvent) -> void:
 				if replaying:
 					pass
 				elif ev.pressed:
-					commit()
 					drag_from = ev.position
 					drag_to = ev.position
 					_dbl = ev.double_click
@@ -748,8 +774,11 @@ func _unhandled_input(ev: InputEvent) -> void:
 			pitch += ev.relative.y * 0.005
 		if box_from != Vector2.INF:
 			box_to = ev.position
-		if drag_from != Vector2.INF:
+		var from: Vector2 = drag_from if drag_from != Vector2.INF else carry_from
+		if from != Vector2.INF:
 			drag_to = ev.position
+			if from.distance_to(drag_to) > DRAG:
+				commit()             # тягнуть — отже, це наказ іти: вибрані частини відокремлюються
 	elif ev is InputEventMagnifyGesture:
 		zoom_at(ev.position, ev.factor)
 	elif ev is InputEventPanGesture:
@@ -1074,10 +1103,14 @@ func order_charge() -> void:
 
 
 func order_at(w: Vector2, dbl: bool, queue := false) -> void:
+	var foe = form_at(w, 1 - player_side) if not sim.deploying else null
+	if foe != null and not dbl and mark_parts(foe):
+		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
+		changed.emit()
+		return
 	commit()
 	if selected.is_empty():
 		return
-	var foe = form_at(w, 1 - player_side) if not sim.deploying else null
 	if foe == null and not sim.deploying and banner_at.is_valid():
 		var q = banner_at.call(get_viewport().get_mouse_position())
 		if q != null and q.side != player_side:
@@ -1148,7 +1181,35 @@ func _go(f, to: Vector2, look: Vector2, run: bool, queue: bool) -> void:
 		sim.order_move(f, to, look, run)
 
 
+## Перенести вибраних так, як вони стоять одне до одного: a → b. turn — не нести, а повернути довкола середини.
+func carry_plan(a: Vector2, b: Vector2, turn: bool) -> Array:
+	var go: Array = selected.filter(func(f): return f.active() and not _stays(f))
+	var mid := Vector2.ZERO
+	for f in go:
+		mid += f.c / go.size()
+	var ang := (a - mid).angle_to(b - mid) if turn else 0.0
+	return go.map(func(f): return [f, mid + (f.c - mid).rotated(ang) + (Vector2.ZERO if turn else b - a), f.face.rotated(ang), f.wide])
+
+
+func carry(a: Vector2, b: Vector2, turn := false, queue := false) -> void:
+	commit()
+	for p in carry_plan(a, b, turn):
+		_go(p[0], p[1], p[2], p[0].hurry, queue)
+	changed.emit()
+
+
+## Вибрано лише стрільців із формацій і показано на ворога: стріляють саме вони, а формація робить своє.
+func mark_parts(foe) -> bool:
+	if parts.is_empty() or not selected.is_empty() or not parts.all(func(b): return b.role in ["shot", "musket"] and b.f.blocks.size() > 1):
+		return false
+	var any := false
+	for b in parts:
+		any = sim.mark_foe(b, foe) or any
+	return any
+
+
 func order_line(a: Vector2, b: Vector2, queue := false) -> void:
+	commit()
 	for p in line_plan(a, b):
 		if _stays(p[0]):
 			continue

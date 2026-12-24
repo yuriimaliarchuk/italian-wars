@@ -87,6 +87,20 @@ func _post_all(f) -> void:
 	for b in f.blocks:
 		if not b.role in ["shot", "musket", "lightgun"]:
 			continue
+		if b.mark != null:
+			if not b.mark.active() or b.ammo <= 0 or b.contact:
+				b.mark = null
+				if b.react == "post":
+					_calm(b)
+			elif f.order == "move" or f.md().get("closed", false) or f.evading:
+				if b.react == "post":
+					_calm(b)             # на марші й у їжаку не до цілі: повернуться до неї потім
+			elif b.react in ["", "post"] and b.n > 0:
+				b.react = "post"
+				b.post_t = t
+				b.foe = null
+			any = any or b.react == "post"
+			continue
 		if b.react == "post":
 			if not go or b.n == 0 or b.ammo <= 0 or b.contact or (t - b.last_fire > 9.0 and t - b.post_t > 9.0 and find_target(b) == null):
 				_calm(b)
@@ -132,6 +146,10 @@ func _react(f, b, cav) -> void:
 		b.foe = foot
 		return
 	if b.react == "post":
+		return
+	if b.mark != null and b.n > 0 and f.order != "move":
+		b.react = "post"
+		b.foe = null
 		return
 	if not f.free:
 		_calm(b)
@@ -248,6 +266,9 @@ func react_goal(b) -> Array:
 	var f = b.f
 	if b.react == "post":
 		var look: Vector2 = f.face
+		if b.mark != null:
+			# указана ціль: місце своє у строю, лицем до неї
+			return [f.c + f.right() * b.off.x + f.face * b.off.y, (b.mark.core().c - b.c).normalized()]
 		if b.target != null and b.target.n > 0:
 			look = (b.target.c - b.c).normalized()
 		return [b.post, look]

@@ -2,6 +2,7 @@ extends Button
 ## Кнопка перка: малюнок і назва. У бою — компактна, на екрані вишколу — картка з плюсом і ціною.
 
 const Style := preload("res://scripts/ui/style.gd")
+const Look := preload("res://scripts/ui/skin.gd")
 const KIND := {"passive": "уміють завжди", "toggle": "режим", "once": "разовий наказ"}
 const W := 236.0
 
@@ -18,6 +19,7 @@ func setup(p: String, n: String, k: String) -> void:
 	label = n
 	key = k
 	focus_mode = Control.FOCUS_NONE
+	mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	custom_minimum_size = Vector2(164, 46)
 
 
@@ -48,6 +50,10 @@ func _draw() -> void:
 
 
 func _icon(c: Vector2, ink: Color, a: float) -> void:
+	var own := Look.tex("icons/perk_" + id)
+	if own != null:
+		draw_texture_rect(own, Look.fit(own, Rect2(c - Vector2(18, 18), Vector2(36, 36))), false, Color(1, 1, 1, a))
+		return
 	var red := Color(Style.RED, a)
 	match id:
 		"muskets", "guns":       # дула: довге — мушкет, багато — більше аркебуз

@@ -550,6 +550,7 @@ func _hunt(dt: float) -> void:
 func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	if not f.active():
 		return
+	clear_marks(f)
 	f.order = "move"
 	f.balk = false
 	f.merge_to = null
@@ -568,6 +569,7 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 	if not f.active() or foe == null or not foe.active():
 		return
+	clear_marks(f)
 	f.order = "attack"
 	f.merge_to = null
 	f.in_place = false
@@ -627,6 +629,7 @@ func _give(f, dt: float) -> void:
 ## «Стій»: скасувати наказ, лишитись у тому ж строю й напрямі.
 func order_halt(f) -> void:
 	if f.active():
+		clear_marks(f)
 		f.order = "idle"
 		f.merge_to = null
 		f.path = []
@@ -678,6 +681,7 @@ func _auto_cav(f) -> bool:
 
 func order_hold(f) -> void:
 	if f.active():
+		clear_marks(f)
 		f.merge_to = null
 		f.order = "hold"
 		f.auto_home = []

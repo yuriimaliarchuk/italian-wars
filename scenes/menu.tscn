@@ -124,3 +124,12 @@ focus_mode = 0
 custom_minimum_size = Vector2(300, 40)
 tooltip_text = "Дощ гасить ґноти й розмочує землю, туман ховає війська."
 text = "Погода"
+
+[node name="Morale" type="Button" parent="V/Opts"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(300, 40)
+tooltip_text = "Однією смужкою, як у Total War, або докладно: дух і згуртованість окремо.
+Міняється лише показ, бій іде за тими самими правилами."
+text = "Бойовий дух"

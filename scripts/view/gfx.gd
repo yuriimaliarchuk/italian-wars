@@ -5,6 +5,7 @@ const PATH := "user://settings.cfg"
 static var full := true
 static var ink := false             # стиль гравюри (N у бою)
 static var lines := 0               # лінії цілей: 0 свої, 1 усі, 2 жодних (клавіша «кома»)
+static var simple := true          # бойовий дух однією смужкою, як у Total War; false — дух і згуртованість окремо. Механіка та сама
 static var _read := false
 
 
@@ -16,6 +17,7 @@ static func load_settings() -> void:
 	if c.load(PATH) == OK:
 		full = bool(c.get_value("gfx", "full", true))
 		ink = bool(c.get_value("gfx", "ink", false))
+		simple = bool(c.get_value("gfx", "simple", true))
 		lines = int(c.get_value("gfx", "lines", 0))
 	for a in OS.get_cmdline_user_args():
 		if a == "--simple": full = false
@@ -30,4 +32,5 @@ static func save() -> void:
 	c.set_value("gfx", "full", full)
 	c.set_value("gfx", "ink", ink)
 	c.set_value("gfx", "lines", lines)
+	c.set_value("gfx", "simple", simple)
 	c.save(PATH)

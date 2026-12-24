@@ -72,6 +72,18 @@ func _phase(_dt: float) -> void:
 			_try_rally(f)
 
 
+## Скільки людей треба, щоб утікачі могли зібратись.
+func _rally_need(f) -> float:
+	return f.n0 * (0.28 if f.is_cav() else 0.35)
+
+
+## Уже не вернуться: полягли, злились з іншими, пішли з поля або зібратись не зможуть.
+func lost_for_good(f) -> bool:
+	if f.gone or f.men() == 0:
+		return true
+	return f.routed and (f.is_gen or f.is_guns() or f.rallies >= 2 or f.men() < _rally_need(f))
+
+
 ## Утікачі можуть зібратися один раз: якщо їх не женуть і людей ще вистачає.
 func _try_rally(f) -> void:
 	if f.rout_t < 0.0:
@@ -79,7 +91,7 @@ func _try_rally(f) -> void:
 	if f.is_gen:
 		return
 	var here: bool = f.men() > 0 and _near_general(f.side, f.blocks[0].c)
-	if (f.rallied and not (here and f.rallies < 2)) or done or t - f.rout_t < float(B["RALLY_TIME"]) * (0.5 if here else 1.0) or f.men() < f.n0 * (0.28 if f.is_cav() else 0.35) or f.is_guns():
+	if (f.rallied and not (here and f.rallies < 2)) or done or t - f.rout_t < float(B["RALLY_TIME"]) * (0.5 if here else 1.0) or f.men() < _rally_need(f) or f.is_guns():
 		return
 	var mid := Vector2.ZERO
 	for b in f.blocks:

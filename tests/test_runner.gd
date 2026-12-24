@@ -30,6 +30,11 @@ func duel(a: Dictionary, b: Dictionary, sec: float, prep := Callable()) -> Objec
 
 func _ready() -> void:
 	Battle.load_data()
+	if "--mouse" in OS.get_cmdline_user_args():
+		await _mouse()
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit()
+		return
 	_data()
 	_shape()
 	_rules()
@@ -40,6 +45,7 @@ func _ready() -> void:
 	_cavalry()
 	_weight()
 	_near_attack()
+	await _mouse()
 	_own_fire()
 	var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0)
 	ok(dz["змін зброї"] > 0 and dz["з них скоріше 3 с"] <= 2 and dz["скоріше 2 с"] <= 6, "стрільці не смикаються між мечем і аркебузою: %s" % dz)
@@ -1693,6 +1699,71 @@ func _near_attack() -> void:
 			hit = hit or a.order == "attack"
 		res[q[0]] = hit
 	ok(res["полководець"] and res["кіннота"] and res["піхота"] and not res["тримає місце"] and not res["піки"], "ворог поруч без наказу, хто вдарив: %s" % res)
+
+
+func _click(v, p: Vector2, btn: int, mods := {}, to = null) -> void:
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = btn
+		e.pressed = down
+		e.position = p if down or to == null else to
+		for k in mods: e.set(k, mods[k])
+		v._unhandled_input(e)
+		if down and to != null:
+			var mv := InputEventMouseMotion.new()
+			mv.position = to
+			v._unhandled_input(mv)
+
+
+## Миша, як у Total War: Ctrl і Shift додають (на Mac Ctrl+клік — це права кнопка), Alt несе вибраних строєм, рукав із картки б'є вказаного ворога, лишаючись у строю.
+func _mouse() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	Battle.BATTLES["_t"] = {"name": "", "desc": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": "tercio", "x": -20, "y": 40}, {"type": "arquebus", "x": 45, "y": 40}], "army1": [{"type": "battaglia", "x": -20, "y": 45}, {"type": "arquebus", "x": 60, "y": 70}]}
+	m.start("_t", 0)
+	var v = m.view
+	v.begin()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var a = v.sim.forms[0]
+	var b = v.sim.forms[1]
+	var pa: Vector2 = v.on_screen(a.c)
+	var pb: Vector2 = v.on_screen(b.c)
+	var got: Array = []
+	for q in [[1, {"shift_pressed": true}], [1, {"ctrl_pressed": true}], [2, {"ctrl_pressed": true}], [1, {"meta_pressed": true}]]:
+		_click(v, pa, 1)
+		_click(v, pb, q[0], q[1])
+		got.append(v.selected.size())
+	ok(got == [2, 2, 2, 2] and a.order != "move", "клік із Shift, Ctrl, Ctrl на Mac і Cmd додає загін: %s" % [got])
+	var hud = m.get_node("%Hud")
+	v.select([a])
+	hud.card_click(hud._cards[1], true, false)
+	ok(v.selected.size() == 2, "Ctrl по картці додає загін")
+	v.select([])
+	hud.card_click(hud._cards[0], false, false)
+	hud.card_click(hud._cards[1], false, true)
+	ok(v.selected.size() == 2, "Shift по картках вибирає від і до")
+	var gap: Vector2 = b.c - a.c
+	_click(v, pa, 1, {"alt_pressed": true}, pa + Vector2(60, -40))
+	ok(a.order == "move" and b.order == "move" and (b.dest - a.dest).distance_to(gap) < 0.5 and a.dest.distance_to(a.c) > 3.0, "Alt: стрій перенесли, відстані ті самі")
+	v.sim.order_hold(a)
+	v.sim.order_hold(b)
+	# рукав
+	var foe = v.sim.forms[3]
+	foe.fire = false
+	v.sim.ai_sides = [false, false]
+	var sl = a.blocks.filter(func(x): return x.role == "shot")[1]
+	v.select_part(sl)
+	v.order_at(foe.c, false)
+	ok(sl.f == a and a.blocks.size() == 5 and sl.mark == foe and a.order == "hold", "рукаву вказали ціль: він у строю, формація тримає місце")
+	for i in 600:
+		v.sim.tick()
+		v.sim.events.clear()
+	ok(sl.last_fire > 0.0 and sl.target != null and sl.target.f == foe, "рукав стріляє саме у вказаного ворога")
+	v.sim.order_halt(a)
+	ok(sl.mark == null, "новий наказ формації знімає ціль")
+	m.queue_free()
+	await get_tree().process_frame
 
 
 func _own_fire() -> void:

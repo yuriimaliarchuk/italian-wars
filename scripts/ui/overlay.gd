@@ -3,6 +3,7 @@ extends Control
 ## Прапорець читається здалеку: герб — чиї, значок над ним — рід військ, стрілка збоку — наказ, крапки — скільки людей, смужка — дух.
 
 const Style := preload("res://scripts/ui/style.gd")
+const Look := preload("res://scripts/ui/skin.gd")
 const Gfx := preload("res://scripts/view/gfx.gd")
 const MINE := Color("#2f6b2c")
 const FOE := Color("#8f1f16")
@@ -35,6 +36,10 @@ func _draw() -> void:
 	for m in view.marks:
 		var s: Vector2 = view.on_screen(m["p"], 0.3)
 		draw_arc(s, 8.0 + m["t"] * 26.0, 0, TAU, 28, Color(Style.RED if m["foe"] else Style.PAPER, 1.0 - m["t"] / 0.9), 3.0, true)
+	for f in view.selected + view.parts.map(func(b): return b.f):
+		for b in f.blocks:
+			if b.mark != null and b.n > 0 and b.mark.active() and view.shown(b.mark):
+				_arc_line(b.c, b.mark.core().c, Color(1.0, 0.45, 0.2, 0.75), 2.0, 0.05, true)
 	if view.box_from != Vector2.INF and view.box_from.distance_to(view.box_to) > view.DRAG:
 		var r := Rect2(view.box_from, Vector2.ZERO).expand(view.box_to)
 		draw_rect(r, Color(1, 0.95, 0.7, 0.12))
@@ -209,7 +214,7 @@ func _banner(font: Font, r: Rect2, f, k: float, foot: Vector2) -> void:
 	draw_rect(Rect2(c.x - 15 * k, y - 3 * k, 30 * k, 9.5 * k), Color(0.08, 0.055, 0.035, 0.72))
 	for i in 6:
 		draw_circle(Vector2(c.x + (i - 2.5) * 4.6 * k, y), 1.6 * k, Style.PAPER if share * 6.0 > i + 0.15 else Color(Style.PAPER, 0.22))
-	var v := clampf(f.morale / f.morale0, 0.0, 1.0)
+	var v: float = f.resolve_share() if Gfx.simple else f.spirit_share()
 	draw_rect(Rect2(c.x - 13 * k, y + 3 * k, 26 * k * v, 2.4 * k), Style.bar_color(v).lightened(0.15))
 	if on or f.is_gen:
 		var txt := ("★ " + _last(f.name)) if f.is_gen else "%s %d" % [f.def["short"], f.men()]
@@ -221,6 +226,10 @@ func _banner(font: Font, r: Rect2, f, k: float, foot: Vector2) -> void:
 ## Значок роду військ: навскісні піки, аркебуза, меч, алебарда, кінська голова, гармата, корона.
 func _role(o: Vector2, f, k: float) -> void:
 	var ink := Style.INK
+	var own := Look.tex("icons/role_" + ("general" if f.is_gen else ("gun" if f.is_guns() else ("cav" if f.is_cav() else (f.core_role() if f.core_role() != "" else "shot")))))
+	if own != null:
+		draw_texture_rect(own, Look.fit(own, Rect2(o - Vector2(6, 6) * k, Vector2(12, 12) * k)), false)
+		return
 	if f.is_gen:
 		draw_colored_polygon(_pts(o, k, [-5, 3.5, -5, -3, -2.4, 0, 0, -4.5, 2.4, 0, 5, -3, 5, 3.5]), Style.GOLD.darkened(0.25))
 		return

@@ -6,7 +6,9 @@ signal menu
 signal again
 
 const Icon := preload("res://scripts/ui/icon_button.gd")
-const Card := preload("res://scripts/ui/card.gd")
+const Card := preload("res://scenes/card.tscn")
+const Cursors := preload("res://scripts/ui/cursors.gd")
+const Gfx := preload("res://scripts/view/gfx.gd")
 const Perk := preload("res://scripts/ui/perk_button.gd")
 const SPEEDS := [0.5, 1.0, 2.0, 4.0]
 
@@ -60,6 +62,12 @@ func _ready() -> void:
 			view.seek(int(v)))
 	%HelpBtn.pressed.connect(func(): %Help.visible = not %Help.visible)
 	%Help.hide()
+	%Morale.pressed.connect(func():
+		Gfx.simple = not Gfx.simple
+		Gfx.save()
+		refresh())
+	for b in find_children("*", "BaseButton", true, false):
+		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	%Start.pressed.connect(func(): view.begin(); refresh())
 
 
@@ -77,26 +85,40 @@ func bind(v) -> void:
 	result.hide()
 	_lines = []
 	_seen_log = 0
+	_from = null
 	for c in cards.get_children():
 		c.queue_free()
 	_cards = []
 	var mine: Array = view.my_forms()
 	for i in mine.size():
-		var c := Card.new()
-		c.setup(mine[i], i + 1, view)
-		c.pick_form.connect(_pick)
-		c.pick_part.connect(func(b): view.select_part(b, Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_META) or Input.is_key_pressed(KEY_CTRL)))
+		var c := Card.instantiate()
 		cards.add_child(c)
+		c.setup(mine[i], i + 1, view)
+		c.pick_form.connect(card_click)
+		c.pick_part.connect(view.select_part)
 		_cards.append(c)
 	_say(view.sim.spec["desc"], "#ffffff")
 	_say("Порада: " + view.sim.spec["hints"][view.player_side], "#f0c860")
 	refresh()
 
 
-func _pick(f) -> void:
-	if f in view.selected and view.selected.size() == 1:
-		view.target = f.c
-	view.pick_form(f, Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META))
+var _from = null                 # від якої картки Shift вибирає ряд
+
+## Картки, як у Total War: Ctrl (Cmd) додає по одній, Shift бере всі від попередньої до цієї, подвійний клік із Ctrl — всі такі самі.
+func card_click(c, ctrl: bool, shift: bool, dbl := false) -> void:
+	var f = c.form
+	if ctrl and dbl:
+		view.select(view.sim.side_forms(view.player_side).filter(func(g): return g.type == f.type))
+	elif shift and _from != null and _from != c and _cards.has(_from):
+		var a: int = _cards.find(_from)
+		var z: int = _cards.find(c)
+		view.select(_cards.slice(mini(a, z), maxi(a, z) + 1).filter(func(q): return q.visible).map(func(q): return q.form), ctrl)
+		return
+	else:
+		if not ctrl and f in view.selected and view.selected.size() == 1:
+			view.target = f.c
+		view.pick_form(f, ctrl or shift)
+	_from = c
 
 
 func _each(fn: Callable) -> void:
@@ -117,7 +139,9 @@ func _say(text: String, color: String) -> void:
 
 func refresh() -> void:
 	for c in _cards:
-		c.queue_redraw()
+		c.refresh()
+	%Morale.text = "Дух: просто" if Gfx.simple else "Дух: докладно"
+	%Morale.tooltip_text = "Показувати бойовий дух однією смужкою, як у Total War, чи дух і згуртованість окремо. Правила бою ті самі."
 	var piece: bool = not view.parts.is_empty()
 	panel.visible = piece or not view.selected.is_empty()
 	if not panel.visible:
@@ -157,7 +181,7 @@ func refresh() -> void:
 		i += 1
 	if not piece:
 		fname.text += "  ·  " + str(f.md()["name"])
-	fname.tooltip_text = f.md()["desc"] if not piece else "Дай наказ — частина стане окремим загоном. Shift — додати ще."
+	fname.tooltip_text = f.md()["desc"] if not piece else "Стрільцям покажи ворога правою: битимуть його, лишаючись у строю. Наказ іти відокремлює частину. Shift — додати ще."
 	_abilities(f if not piece else null)
 	%Fire.off = not f.fire
 	%Fire.tooltip_text = "Вогонь за готовністю: %s  [Y]" % ("так" if f.fire else "ні")
@@ -240,6 +264,7 @@ func _sec(t: float) -> float:
 
 
 func _process(_d: float) -> void:
+	Cursors.show(view, self)
 	if view == null or view.sim == null:
 		return
 	var s = view.sim
@@ -285,13 +310,15 @@ func _process(_d: float) -> void:
 		var am: int = f.ammo_left() if view.parts.is_empty() else (view.parts[0].ammo if view.parts[0].is_shooter() else -1)
 		var pb = null if view.parts.is_empty() else view.parts[0]
 		var bond: float = f.bond_share() if pb == null else clampf(pb.coh / maxf(0.01, pb.coh0), 0.0, 1.0)
-		%Stats.text = "Дух %d%%  ·  Згуртованість %d%%  ·  втома %d%%%s" % [roundi(f.spirit_share() * 100.0), roundi(bond * 100.0), f.fatigue, "" if am < 0 else "  ·  набоїв %d" % am]
+		%Stats.text = "Бойовий дух %d%%  ·  втома %d%%%s" % [roundi(minf(f.spirit_share(), bond) * 100.0), f.fatigue, "" if am < 0 else "  ·  набоїв %d" % am] if Gfx.simple else "Дух %d%%  ·  Згуртованість %d%%  ·  втома %d%%%s" % [roundi(f.spirit_share() * 100.0), roundi(bond * 100.0), f.fatigue, "" if am < 0 else "  ·  набоїв %d" % am]
 		%Stats.tooltip_text = _explain(f)
 
 
 
 ## Підказка під рядком загону: що означають числа й решта подробиць, яким не місце на екрані.
 func _explain(f) -> String:
+	if Gfx.simple:
+		return "Бойовий дух %d%% — чи тримаються й чи хочуть битись.\nЗараз: %s\n\nДокладніше — кнопка «Дух» угорі." % [roundi(f.resolve_share() * 100.0), f.resolve_note()]
 	var s := "Дух %d%% — чи хочуть битись.\nЗараз: %s\n\nЗгуртованість %d%% — чи лишаються разом.\nЗараз: %s" % [roundi(f.spirit_share() * 100.0), f.spirit_note(), roundi(f.bond_share() * 100.0), f.bond_note()]
 	if f.blocks.size() > 1:
 		var by := {}
