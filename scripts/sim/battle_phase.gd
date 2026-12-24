@@ -79,7 +79,7 @@ func _try_rally(f) -> void:
 	if f.is_gen:
 		return
 	var here: bool = f.men() > 0 and _near_general(f.side, f.blocks[0].c)
-	if (f.rallied and not (here and f.rallies < 2)) or done or t - f.rout_t < float(B["RALLY_TIME"]) * (0.5 if here else 1.0) or f.men() < f.n0 * 0.35 or f.is_guns():
+	if (f.rallied and not (here and f.rallies < 2)) or done or t - f.rout_t < float(B["RALLY_TIME"]) * (0.5 if here else 1.0) or f.men() < f.n0 * (0.28 if f.is_cav() else 0.35) or f.is_guns():
 		return
 	var mid := Vector2.ZERO
 	for b in f.blocks:
@@ -109,6 +109,7 @@ func _try_rally(f) -> void:
 	f.job = "home" if f.type == "part" else ""
 	f.set_mode("battle")
 	f.gather_t = 16.0
+	f.reform_t = t + 30.0
 	f.regroup_t = 0.0
 	if f.blocks.size() == 1:
 		call("_home_here", f)

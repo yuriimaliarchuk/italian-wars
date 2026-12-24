@@ -27,7 +27,7 @@
 		]
 	},
 	"doc_colunela": {
-		"spirit": [0, 5],
+		"spirit": [5, 0],
 		"tab": "doctrines",
 		"year": 1503,
 		"name": "Колунели й швейцарці, 1503",
@@ -70,7 +70,7 @@
 		]
 	},
 	"doc_dutch": {
-		"spirit": [17, 0],
+		"spirit": [22, 0],
 		"tab": "doctrines",
 		"year": 1600,
 		"name": "Муштра проти терції, 1600",

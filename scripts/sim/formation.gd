@@ -131,6 +131,7 @@ var own_work := false           # укриття від перка: не з за
 var lost := false               # це вона: у стрій не вертається
 var flee := Vector2.ZERO        # куди тікають (battle_mood)
 var dread: Array = []           # страх, що ще не дійшов: [коли, скільки]
+var reform_t := 0.0             # до цього часу лаштуються після втечі, а не йдуть у бій (battle_ai._ai_reform)
 var gather_t := 0.0             # збираються після бою (battle_steady)
 var regroup_t := 0.0
 var fought := false

@@ -14,6 +14,8 @@ func _ai(f, dt: float) -> void:
 	var foe = nearest_foe(f)
 	if foe == null:
 		return
+	if f.reform_t > t and _ai_reform(f, foe):
+		return
 	if f.is_gen:
 		call("_ai_general", f)
 	elif f.type == "part":
@@ -29,6 +31,22 @@ func _ai(f, dt: float) -> void:
 	else:
 		_ai_foot(f, foe)
 		_ai_split(f, foe)
+
+
+## Щойно зібрались після втечі: спершу стрій і віддих, а вже потім у бій. Ворог близько — відходять од нього й збираються далі.
+func _ai_reform(f, foe) -> bool:
+	if f.engaged:
+		f.reform_t = 0.0
+		return false
+	var v: Vector2 = f.c - foe.c
+	if v.length() < 60.0 + f.body + foe.body:
+		if f.order != "move":
+			_go(f, f.c + v.normalized() * 60.0, -v.normalized())
+	elif f.order != "idle" and f.order != "hold":
+		_halt(f, -v.normalized())
+	if f.gather_t <= 0.0 and f.cohesion() > 0.8 and f.morale > f.morale0 * 0.75:
+		f.reform_t = 0.0
+	return true
 
 
 ## Ворога не видно: оборонець стоїть, наступ іде до мети битви, а без мети — туди, де ворог має бути.
@@ -222,11 +240,12 @@ func _ai_foot(f, foe) -> void:
 				_ai_mode(f, "battle", 3.0)
 				_hit(f, foe, d < 30.0)
 			elif d < 20.0:
-				_ai_mode(f, "battle", 4.0)
+				_ai_mode(f, "battle", 10.0)
 				_halt(f, look)
-			elif d < 80.0 or f.stance == "hold":
-				if not _cav_near(f):
-					_ai_mode(f, "line", 6.0)
+			elif d < (100.0 if f.order in ["idle", "hold"] else 80.0) or f.stance == "hold":
+				# тонка лінія — лише коли надовго: підійшли, кінноти нема, ворог ще не під носом
+				if f.mode != "line" and d > 32.0 and not _cav_near(f):
+					_ai_mode(f, "line", 12.0)
 				_halt(f, look)
 			else:
 				_ai_mode(f, "battle")
