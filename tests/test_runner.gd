@@ -1783,6 +1783,22 @@ func _mouse() -> void:
 	v.select([a])
 	hud.card_click(hud._cards[1], true, false)
 	ok(v.selected.size() == 2, "Ctrl по картці додає загін")
+	# картка: велика — лише піки, подвійний клік — уся формація, вкладка — разом із відокремленими
+	var e1 := InputEventMouseButton.new()
+	e1.button_index = 1
+	e1.pressed = true
+	v.select([])
+	hud._cards[0].get_node("%Main").gui_input.emit(e1)
+	ok(v.parts == [a.orig[0]] and v.selected.is_empty(), "велика картка вибирає лише піки")
+	e1.double_click = true
+	hud._cards[0].get_node("%Main").gui_input.emit(e1)
+	ok(v.selected == [a] and v.parts.is_empty(), "подвійний клік вибирає всю формацію")
+	var part = v.sim.split_part(a.orig[2])
+	v.select([])
+	e1.double_click = false
+	hud._cards[0].get_node("%Tab").gui_input.emit(e1)
+	ok(v.selected.size() == 2 and part in v.selected and a in v.selected, "вкладка вибирає формацію разом із відокремленим рукавом")
+	v.sim.rejoin(part)
 	v.select([])
 	hud.card_click(hud._cards[0], false, false)
 	hud.card_click(hud._cards[1], false, true)

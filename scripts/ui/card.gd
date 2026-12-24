@@ -1,9 +1,11 @@
 extends Container
-## Картка формації. Вигляд — у scenes/card.tscn і scenes/card_part.tscn (розміри, місця, шрифти), тут лише наповнення.
+## Картка формації: вкладка зверху — вся формація разом із відокремленими, велика картка — її основа (піки, вершники), малі — решта частин.
+## Подвійний клік по будь-якій частині теж вибирає всю формацію. Вигляд — у scenes/card.tscn і scenes/card_part.tscn (розміри, місця, шрифти), тут лише наповнення.
 ## Картинка: ui/cards/<pic битви>.png, далі <рід загону>.png, далі <рід військ>.png, а нема — намальований боєць (ІНТЕРФЕЙС.md).
 
 signal pick_form(card, ctrl, shift, dbl)
 signal pick_part(b, add)
+signal wheel(d)
 
 const Style := preload("res://scripts/ui/style.gd")
 const Look := preload("res://scripts/ui/skin.gd")
@@ -19,6 +21,7 @@ static var _icons := {}
 var form
 var num := 0
 var view
+var main                        # основа: велика картка
 var own := false                # картинка своя, а не намальована
 var _t := 0.0
 
@@ -27,32 +30,32 @@ func setup(f, n: int, v) -> void:
 	form = f
 	num = n
 	view = v
-	var role: String = "cav" if f.is_cav() else ("gun" if f.is_guns() else "officer")
-	var core: String = f.core_role() if f.core_role() != "" else f.orig[0].role
-	var pic := Look.first(["cards/" + str(f.pic), "cards/" + f.type, "cards/" + ("general" if f.is_gen else core)] if f.pic != "" else ["cards/" + f.type, "cards/" + ("general" if f.is_gen else core)])
+	main = f.orig[0]
+	var role: String = "officer" if f.is_gen and main.role != "cav" else main.role
+	var kind: String = "general" if f.is_gen else main.role
+	var pic := Look.first((["cards/" + str(f.pic)] if f.pic != "" else []) + ["cards/" + f.type, "cards/" + kind])
 	own = pic != null
-	%Picture.texture = pic if own else icon(role, Color(f.def["color"]), f.orig[0].pistol)
+	%Picture.texture = pic if own else icon(role, Color(f.def["color"]), main.pistol)
 	if own:
 		%Picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 	%Title.text = "%d %s" % [n, f.def.get("card", f.name) if f.name == f.def["name"] else f.name]
-	%Main.gui_input.connect(func(ev):
-		if Look.left(ev):
-			%Main.accept_event()
+	%Tab.gui_input.connect(func(ev):
+		if _roll(ev): %Tab.accept_event()
+		elif Look.left(ev):
+			%Tab.accept_event()
 			pick_form.emit(self, ev.ctrl_pressed or ev.meta_pressed, ev.shift_pressed, ev.double_click))
+	%Main.gui_input.connect(_part_input.bind(%Main, main))
 	%Marks.draw.connect(_marks)
 	if f.orig.size() > 1:
-		%Parts.columns = ceili(f.orig.size() / 2.0)
-		for b in f.orig:
+		%Parts.columns = maxi(1, ceili((f.orig.size() - 1) / 2.0))
+		for b in f.orig.slice(1):
 			var p := PART.instantiate()
 			p.set_meta("b", b)
 			%Parts.add_child(p)
 			var t := Look.tex("cards/part_" + b.role)
 			p.get_node("%Picture").texture = t if t != null else icon(b.role, Color(f.def["color"]))
 			p.get_node("%Marks").draw.connect(_part_marks.bind(p, b))
-			p.gui_input.connect(func(ev):
-				if Look.left(ev):
-					p.accept_event()
-					pick_part.emit(b, ev.ctrl_pressed or ev.meta_pressed or ev.shift_pressed))
+			p.gui_input.connect(_part_input.bind(p, b))
 	else:
 		%Parts.hide()
 	refresh()
@@ -86,6 +89,34 @@ func _process(d: float) -> void:
 		refresh()
 
 
+func _roll(ev: InputEvent) -> bool:
+	if ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN, MOUSE_BUTTON_WHEEL_LEFT, MOUSE_BUTTON_WHEEL_RIGHT]:
+		wheel.emit(-1 if ev.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_LEFT] else 1)
+		return true
+	return false
+
+
+## Частина: клік — лише вона, подвійний — уся формація. З одної частини формація — це вона сама.
+func _part_input(ev: InputEvent, node: Control, b) -> void:
+	if _roll(ev):
+		node.accept_event()
+		return
+	if not Look.left(ev):
+		return
+	node.accept_event()
+	var ctrl: bool = ev.ctrl_pressed or ev.meta_pressed
+	if form.orig.size() == 1 or ev.double_click and not ctrl:
+		pick_form.emit(self, ctrl, ev.shift_pressed, ev.double_click)
+	else:
+		pick_part.emit(b, ctrl or ev.shift_pressed)
+
+
+## Вибрано всю формацію: і стрій, і все, що від нього відокремили.
+func whole() -> bool:
+	var l: Array = view.whole(form)
+	return not l.is_empty() and l.all(func(f): return f in view.selected)
+
+
 ## Чи картка ще потрібна: загін живий, може зібратись, або живе бодай один відокремлений від нього.
 func alive() -> bool:
 	return not view.sim.lost_for_good(form) or form.orig.any(func(b): return b.f != form and not view.sim.lost_for_good(b.f))
@@ -99,22 +130,56 @@ func refresh() -> void:
 	if not visible:
 		return
 	var col := Color(form.def["color"])
-	var dead: bool = not form.active()
-	%Back.color = Color("#a89c84") if dead else Style.PAPER_D.lerp(col, 0.28)
-	%Picture.modulate.a = 0.35 if dead else 1.0
-	%Men.text = str(form.men())
-	%State.text = form.state_label()
-	%State.modulate = Style.RED if form.engaged or dead else Color(Style.INK, 0.75)
-	var v: float = 0.0 if dead else (form.resolve_share() if Gfx.simple else form.spirit_share())
+	var on := whole()
+	# вкладка: формація загалом
+	var men := 0
+	var spirit := 0.0
+	var bond := 0.0
+	for f in view.whole(form):
+		var k: int = f.men()
+		men += k
+		spirit += k * (f.resolve_share() if Gfx.simple else f.spirit_share())
+		bond += k * f.bond_share()
+	spirit /= maxf(1.0, men)
+	bond /= maxf(1.0, men)
+	%TabBack.color = Style.INK if on else Style.PAPER_D.lerp(col, 0.40)
+	%Title.modulate = Color(Style.PAPER) if on else Color.WHITE
+	%Title.add_theme_color_override("font_color", Color.WHITE if on else Style.INK)
+	%All.add_theme_color_override("font_color", Style.PAPER if on else Style.INK)
+	%All.text = str(men) if form.orig.size() > 1 else ""
+	%Title.offset_right = -32.0 if form.orig.size() > 1 else -4.0
+	_bar(%TabSpirit, spirit, Style.bar_color(spirit))
+	%TabBond.visible = not Gfx.simple
+	_bar(%TabBond, bond, Color("#4a6f9c") if bond > 0.35 else Style.RED)
+	%Tab.tooltip_text = _tip()
+	# основа
+	var g = main.f
+	var gone: bool = main.n == 0 or view.sim.lost_for_good(g)
+	var dead: bool = gone or not g.active()
+	var apart: bool = g != form
+	%Back.color = Color("#a89c84") if dead else (Style.PAPER_D.lerp(col, 0.28) if not apart else Color("#dfe8c4"))
+	%Apart.visible = apart and not dead
+	%Picture.modulate.a = 0.3 if dead else 1.0
+	%Men.text = str(main.n)
+	%State.text = "нема" if gone else g.state_label()
+	%State.modulate = Style.RED if g.engaged or dead else Color(Style.INK, 0.75)
+	var v: float = 0.0 if dead else (g.resolve_share() if Gfx.simple else g.spirit_share())
 	_bar(%Spirit, v, Style.bar_color(v))
 	%Bond.visible = not Gfx.simple
-	var bs: float = 0.0 if dead else form.bond_share()
+	var bs: float = 0.0 if dead else clampf(main.coh / maxf(0.01, main.coh0), 0.0, 1.0)
 	_bar(%Bond, bs, Color("#4a6f9c") if bs > 0.35 else Style.RED)
-	%Chosen.visible = form in view.selected
+	%Chosen.visible = main in view.parts or g in view.selected and (not on or form.orig.size() == 1)
 	%Marks.queue_redraw()
-	%Main.tooltip_text = _tip()
+	%Main.tooltip_text = _tip() if form.orig.size() == 1 else _part_tip(main)
+	queue_redraw()
 	for p in %Parts.get_children():
 		_part(p, p.get_meta("b"))
+
+
+## Вибрана вся формація — золота рамка довкола всього.
+func _draw() -> void:
+	if view != null and view.sim != null and form.orig.size() > 1 and whole():
+		draw_rect(Rect2(Vector2(-3, -3), size + Vector2(6, 6)).intersection(Rect2(Vector2(-3, 0), size + Vector2(6, 0))), Style.GOLD, false, 4.0)
 
 
 ## Смужка: тло й усередині «Fill», ширина якого — частка.
@@ -148,10 +213,16 @@ func _part(p: Control, b) -> void:
 	p.get_node("%Men").modulate = Style.RED if g.engaged else Style.INK
 	var v: float = g.resolve_share() if Gfx.simple else g.spirit_share()
 	_bar(p.get_node("%Spirit"), v, Style.bar_color(v))
-	p.get_node("%Chosen").visible = b in view.parts or (apart and g in view.selected)
+	p.get_node("%Chosen").visible = b in view.parts or g in view.selected and not whole()
 	p.get_node("%Marks").queue_redraw()
+	p.tooltip_text = _part_tip(b)
+
+
+func _part_tip(b) -> String:
+	var g = b.f
+	var apart: bool = g != form
 	var st: String = "окремий загін: " + g.state_label() if apart else ("б'ють указану ціль: %s, %s" % [b.mark.f.name, str(view.sim.FORMS["_parts"][b.mark.role]["name"]).to_lower() if view.sim.FORMS["_parts"].has(b.mark.role) else "весь загін"] if b.mark != null else ("у строї. Покажи ворога правою: близького битимуть зі строю, до далекого підуть окремим загоном" if b.role in ["shot", "musket"] else "у строї. Вибери й дай наказ — відокремиться"))
-	p.tooltip_text = "%s, %d із %d%s\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, ", набоїв %d" % b.ammo if b.is_shooter() else "", st]
+	return "%s, %d із %d%s\n%s" % [view.sim.FORMS["_parts"][b.role]["name"], b.n, b.n0, ", набоїв %d" % b.ammo if b.is_shooter() else "", st] + "\nПодвійний клік — уся формація."
 
 
 # ---------- Дрібні значки поверх картки ----------
@@ -160,13 +231,13 @@ func _marks() -> void:
 	var m: Control = %Marks
 	var f := get_theme_font("font", "Label")
 	var w: float = m.size.x
-	if form == null or not form.active():
+	if form == null or main.n == 0:
 		return
 	# капітан, музика: сірі — полягли
 	for i in (2 if not form.culture.is_empty() else 0):
 		var who: String = ["captain", "music"][i]
 		var ok: bool = form.orig[0].crew.has(who) and form.orig[0].crew[who].n > 0
-		var q := Vector2(12, 28 + i * 15)
+		var q := Vector2(12, 14 + i * 15)
 		var cc := Color(Style.INK, 0.95) if ok else Color(Style.RED, 0.8)
 		var t := Look.tex("icons/" + who)
 		if own:
@@ -190,7 +261,7 @@ func _marks() -> void:
 	# прапори: несуть, лежить (блимає), забрали
 	for i in form.colors.size():
 		var s = form.colors[i]
-		var q := Vector2(w - 10 - i * 12, 23)
+		var q := Vector2(w - 10 - i * 12, 8)
 		if form.colors.size() < 2 and s.flag_s == 0 or s.flag_s == 1 and int(Time.get_ticks_msec() / 300) % 2 == 0:
 			continue
 		var pc := Color(Style.INK, 0.9) if s.flag_s == 0 else Style.RED
@@ -207,9 +278,9 @@ func _marks() -> void:
 		m.draw_string(f, Vector2(6, 80), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#a8741a"))
 	var g: int = view.group_of(form)
 	if g > 0:
-		m.draw_circle(Vector2(w - 13, 48), 9.0, Style.INK)
-		m.draw_string(f, Vector2(w - 22, 52), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
-	if form.orig.size() == 1 and (form.orig[0].is_shooter() or form.orig[0].pistol):
+		m.draw_circle(Vector2(w - 13, 36), 9.0, Style.INK)
+		m.draw_string(f, Vector2(w - 22, 40), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
+	if main.is_shooter() or main.pistol:
 		_ammo(m, Vector2(w - 9, 40) if own else Vector2(6, 48), form.orig[0])
 
 

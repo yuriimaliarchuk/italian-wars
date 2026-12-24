@@ -19,6 +19,15 @@ corner_radius_top_right = 4
 corner_radius_bottom_right = 4
 corner_radius_bottom_left = 4
 
+[sub_resource type="StyleBoxEmpty" id="rim"]
+content_margin_left = 4.0
+content_margin_right = 4.0
+
+[sub_resource type="StyleBoxEmpty" id="clear"]
+content_margin_left = 8.0
+content_margin_right = 8.0
+content_margin_bottom = 6.0
+
 [node name="Hud" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -199,7 +208,18 @@ theme_override_font_sizes/font_size = 20
 tooltip_text = "Enter"
 text = "До бою!"
 
+[node name="Paper" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 1
+anchor_right = 1
+anchor_bottom = 1
+offset_top = -130
+
 [node name="Bottom" type="PanelContainer" parent="."]
+mouse_filter = 2
+theme_override_styles/panel = SubResource("clear")
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 0
@@ -207,26 +227,33 @@ anchor_top = 1
 anchor_right = 1
 anchor_bottom = 1
 offset_left = 0
-offset_top = -130
+offset_top = -166
 offset_right = 0
 offset_bottom = 0
 
 [node name="Row" type="HBoxContainer" parent="Bottom"]
+mouse_filter = 2
 layout_mode = 2
 theme_override_constants/separation = 10
 
 [node name="Scroll" type="ScrollContainer" parent="Bottom/Row"]
+unique_name_in_owner = true
+mouse_filter = 2
+theme_override_styles/panel = SubResource("rim")
 layout_mode = 2
 size_flags_horizontal = 3
 vertical_scroll_mode = 0
 
 [node name="Cards" type="HBoxContainer" parent="Bottom/Row/Scroll"]
 unique_name_in_owner = true
+mouse_filter = 2
+size_flags_vertical = 8
 layout_mode = 2
 theme_override_constants/separation = 8
 
 [node name="Panel" type="HBoxContainer" parent="Bottom/Row"]
 unique_name_in_owner = true
+size_flags_vertical = 8
 layout_mode = 2
 theme_override_constants/separation = 8
 
@@ -480,6 +507,7 @@ fit_content = true
 mouse_filter = 2
 text = "[b]Миша[/b]
 Ліва — вибрати чи обвести рамкою, подвійна — всі такі самі, Ctrl (Cmd) чи Shift — додати. На картках Shift — від і до.
+Вкладка над картками (чи подвійний клік по картці) — вся формація, картка — лише ця частина, 1–9 — теж уся формація.
 Alt+ліва — частина формації. Alt і тягнути — перенести вибраних строєм, ще й Ctrl — повернути стрій.
 Картка рукава, а тоді права по ворогу — рукав б'є близького зі строю, а до далекого йде окремим загоном (B — вернути).
 Права по землі — іти, подвійна — бігом, протягнути — поставити лінією, Shift — додати точку шляху.

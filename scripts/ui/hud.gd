@@ -96,6 +96,7 @@ func bind(v) -> void:
 		c.setup(mine[i], i + 1, view)
 		c.pick_form.connect(card_click)
 		c.pick_part.connect(view.select_part)
+		c.wheel.connect(func(d): %Scroll.scroll_horizontal += d * 60)
 		_cards.append(c)
 	_say(view.sim.spec["desc"], "#ffffff")
 	_say("Порада: " + view.sim.spec["hints"][view.player_side], "#f0c860")
@@ -112,12 +113,18 @@ func card_click(c, ctrl: bool, shift: bool, dbl := false) -> void:
 	elif shift and _from != null and _from != c and _cards.has(_from):
 		var a: int = _cards.find(_from)
 		var z: int = _cards.find(c)
-		view.select(_cards.slice(mini(a, z), maxi(a, z) + 1).filter(func(q): return q.visible).map(func(q): return q.form), ctrl)
+		view.select(_cards.slice(mini(a, z), maxi(a, z) + 1).filter(func(q): return q.visible).reduce(func(a2, q): return a2 + view.whole(q.form), []), ctrl)
 		return
 	else:
-		if not ctrl and f in view.selected and view.selected.size() == 1:
-			view.target = f.c
-		view.pick_form(f, ctrl or shift)
+		var all: Array = view.whole(f)
+		if not (ctrl or shift) and not all.is_empty() and view.selected == all:
+			view.target = all[0].c
+		if (ctrl or shift) and not all.is_empty() and all.all(func(g): return g in view.selected):
+			view.select(view.selected.filter(func(g): return not g in all))
+		elif all.size() > 1 or ctrl or shift:
+			view.select(all, ctrl or shift)
+		else:
+			view.pick_form(all[0] if not all.is_empty() else f)
 	_from = c
 
 
@@ -152,7 +159,9 @@ func refresh() -> void:
 	%Split.kind = "join" if act in ["join", "gather"] else "split"
 	%Split.tooltip_text = {"split": "Відокремити вибрані частини", "join": "Повернути загін у стрій", "gather": "Зібрати всі загони назад", "all": "Роз'єднати формацію на загони", "": "Роз'єднати нічого"}[act] + "  [B]\nОдну частину вибирай малою карткою ліворуч чи Alt+клік на полі."
 	diagram.form = f
-	fname.text = f.name if view.selected.size() == 1 else "Вибрано формацій: %d" % view.selected.size()
+	var root = f.parent if f.parent != null else f
+	var one: bool = view.selected.size() == 1 or view.selected.all(func(g): return g == root or g.parent == root)      # розділена, але та сама формація
+	fname.text = (f.name if view.selected.size() == 1 else root.name + ", усі загони") if one else "Вибрано формацій: %d" % view.selected.size()
 	for c in modes.get_children():
 		modes.remove_child(c)
 		c.queue_free()
@@ -273,6 +282,7 @@ func _process(_d: float) -> void:
 	%Deploy.visible = s.deploying
 	%Replay.visible = view.replaying
 	$Bottom.visible = not view.replaying
+	%Paper.visible = not view.replaying
 	if view.replaying:
 		var last: int = view.rec.frames.size() * 2
 		_bar_self = true

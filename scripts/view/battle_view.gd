@@ -803,6 +803,11 @@ func group_of(f) -> int:
 	return 0
 
 
+## Формація разом із відокремленими від неї загонами.
+func whole(f) -> Array:
+	return ([f] + sim.children(f)).filter(func(g): return g.active() and not g.blocks.is_empty())
+
+
 ## Клік по загону з групи вибирає всю групу; ще раз по ньому ж — лише його.
 func pick_form(f, add := false) -> void:
 	if f == null:
@@ -933,9 +938,10 @@ func _key(ev: InputEventKey) -> void:
 		var mine := my_forms()
 		var i := kc - KEY_1
 		if i < mine.size():
-			if mine[i] in selected and not ev.shift_pressed and selected.size() == 1:
-				target = mine[i].c
-			select([mine[i]], ev.shift_pressed)
+			var all := whole(mine[i])
+			if not all.is_empty() and not ev.shift_pressed and selected == all:
+				target = all[0].c
+			select(all, ev.shift_pressed)
 	elif kc in [KEY_Z, KEY_X, KEY_C, KEY_V]:
 		commit()
 		for f in selected:
