@@ -87,8 +87,9 @@ func _post_all(f) -> void:
 	for b in f.blocks:
 		if not b.role in ["shot", "musket", "lightgun"]:
 			continue
+		call("keep_mark", b)
 		if b.mark != null:
-			if not b.mark.active() or b.ammo <= 0 or b.contact:
+			if b.ammo <= 0 or b.contact:
 				b.mark = null
 				if b.react == "post":
 					_calm(b)
@@ -269,8 +270,8 @@ func react_goal(b) -> Array:
 		if b.mark != null:
 			# указана ціль: від свого місця у строю виступають рівно настільки, щоб дістати
 			var home: Vector2 = f.c + f.right() * b.off.x + f.face * b.off.y
-			var to: Vector2 = (b.mark.core().c - home).normalized()
-			return [home + to * minf(30.0, call("mark_gap", b, b.mark)), (b.mark.core().c - b.c).normalized()]
+			var to: Vector2 = (b.mark.c - home).normalized()
+			return [home + to * minf(30.0, call("mark_gap", b, b.mark)), (b.mark.c - b.c).normalized()]
 		if b.target != null and b.target.n > 0:
 			look = (b.target.c - b.c).normalized()
 		return [b.post, look]

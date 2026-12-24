@@ -70,6 +70,7 @@ func find_target(b):
 ## Стрільці стоять, як поставлено: ціль — та частина, до якої дістає хоч хтось із шеренги.
 func _find_foot(b):
 	b.seen = []
+	keep_mark(b)
 	var best = null
 	var bs := INF
 	var rng := _range(b)
@@ -95,11 +96,13 @@ func _find_foot(b):
 				s -= 60.0
 			if e == b.target:
 				s -= 18.0            # не кидатись щоразу на іншого
-			if o == b.mark:
+			if e == b.mark:
 				s -= 500.0           # гравець указав сам
 			if s < bs:
 				bs = s
 				best = e
+	if best != null and best == b.mark:
+		b.seen = [best]          # б'ють лише вказане: решта шеренги, що не дістає, чекає
 	b.target = best
 	return best
 
@@ -107,25 +110,36 @@ func _find_foot(b):
 const STEP_OUT := 30.0          # на скільки рукав виступить зі строю, щоб дістати вказану ціль
 
 ## Скільки метрів рукаву бракує до вказаної цілі, якщо міряти від його місця у строю.
-func mark_gap(b, foe) -> float:
+func mark_gap(b, e) -> float:
 	var f = b.f
 	var home: Vector2 = f.c + f.right() * b.off.x + f.face * b.off.y
-	var e = foe.core()
 	return maxf(0.0, home.distance_to(e.c) - e.hd - b.hd - _range(b) * 0.85)
 
 
 ## Гравець указав ціль одній частині формації: вона лишається при строю, виступає щонайбільше на STEP_OUT і б'є. Дальша ціль — справа окремого загону (battle_view.mark_parts).
-func mark_foe(b, foe) -> bool:
-	if not b.role in ["shot", "musket"] or b.n == 0 or b.contact or foe == null or not foe.active():
+## Указану частину вибили — далі б'ють найближчу з її загону; загону нема — ціль знято.
+func keep_mark(b) -> void:
+	var m = b.mark
+	if m == null or m.n > 0 and m.f.active():
+		return
+	b.mark = null
+	if m.f.active():
+		for x in m.f.blocks:
+			if x.n > 0 and (b.mark == null or x.c.distance_squared_to(b.c) < b.mark.c.distance_squared_to(b.c)):
+				b.mark = x
+
+
+func mark_foe(b, e) -> bool:
+	if not b.role in ["shot", "musket"] or b.n == 0 or b.contact or e == null or e.n == 0 or not e.f.active():
 		return false
 	if b.ammo <= 0:
 		call("refuse", b.f, "набої скінчились")
 		return false
-	b.mark = foe
+	b.mark = e
 	b.target = null
 	b.fire_t = minf(b.fire_t, 1.5)
-	if mark_gap(b, foe) > STEP_OUT:
-		say(b.f.side, "%s: стрільці чекають, доки «%s» підійде на постріл" % [b.f.name, foe.name])
+	if mark_gap(b, e) > STEP_OUT:
+		say(b.f.side, "%s: стрільці чекають, доки «%s» підійде на постріл" % [b.f.name, e.f.name])
 	return true
 
 
@@ -197,7 +211,7 @@ const MUZZLE := 14.0
 
 func bold(b, e) -> bool:
 	var f = b.f
-	if e != null and b.mark != null and b.mark == e.f:
+	if e != null and b.mark == e:
 		return true
 	return e != null and not ai_sides[f.side] and f.order == "attack" and not f.close_in and f.target == e.f
 

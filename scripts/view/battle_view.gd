@@ -1104,7 +1104,7 @@ func order_charge() -> void:
 
 func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 	var foe = form_at(w, 1 - player_side) if not sim.deploying else null
-	if foe != null and not dbl and mark_parts(foe):
+	if foe != null and not dbl and mark_parts(part_at(w, foe)):
 		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
 		changed.emit()
 		return
@@ -1199,18 +1199,19 @@ func carry(a: Vector2, b: Vector2, turn := false, queue := false) -> void:
 
 
 ## Вибрано лише стрільців із формацій і показано на ворога: стріляють саме вони, а формація робить своє.
-func mark_parts(foe) -> bool:
+func mark_parts(e) -> bool:
 	if parts.is_empty() or not selected.is_empty() or not parts.all(func(b): return b.role in ["shot", "musket"] and b.f.blocks.size() > 1):
 		return false
 	var any := false
 	var gone: Array = []
 	for b in parts:
-		if b.contact or b.ammo <= 0 or sim.mark_gap(b, foe) <= sim.STEP_OUT or not sim.may_split(b):
-			any = sim.mark_foe(b, foe) or any
+		if b.contact or b.ammo <= 0 or sim.mark_gap(b, e) <= sim.STEP_OUT or not sim.may_split(b):
+			any = sim.mark_foe(b, e) or any
 			continue
 		# далеко: рукав іде на постріл окремим загоном; B — вернути в стрій
 		var g = sim.split_part(b)
-		sim.order_attack(g, foe, false)
+		sim.order_attack(g, e.f, false, e)
+		sim.mark_foe(b, e)
 		g.run = g.hurry
 		gone.append(g)
 	if not gone.is_empty():

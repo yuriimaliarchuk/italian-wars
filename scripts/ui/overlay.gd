@@ -38,8 +38,8 @@ func _draw() -> void:
 		draw_arc(s, 8.0 + m["t"] * 26.0, 0, TAU, 28, Color(Style.RED if m["foe"] else Style.PAPER, 1.0 - m["t"] / 0.9), 3.0, true)
 	for f in view.selected + view.parts.map(func(b): return b.f):
 		for b in f.blocks:
-			if b.mark != null and b.n > 0 and b.mark.active() and view.shown(b.mark):
-				_arc_line(b.c, b.mark.core().c, Color(1.0, 0.45, 0.2, 0.75), 2.0, 0.05, true)
+			if b.mark != null and b.n > 0 and b.mark.n > 0 and b.mark.f.active() and view.shown(b.mark.f):
+				_arc_line(b.c, b.mark.c, Color(1.0, 0.45, 0.2, 0.75), 2.0, 0.05, true)
 	if view.box_from != Vector2.INF and view.box_from.distance_to(view.box_to) > view.DRAG:
 		var r := Rect2(view.box_from, Vector2.ZERO).expand(view.box_to)
 		draw_rect(r, Color(1, 0.95, 0.7, 0.12))

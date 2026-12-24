@@ -31,6 +31,7 @@ func duel(a: Dictionary, b: Dictionary, sec: float, prep := Callable()) -> Objec
 func _ready() -> void:
 	Battle.load_data()
 	if "--mouse" in OS.get_cmdline_user_args():
+		_mark_part()
 		await _mouse()
 		_staff_men()
 		_colors()
@@ -47,6 +48,7 @@ func _ready() -> void:
 	_cavalry()
 	_weight()
 	_near_attack()
+	_mark_part()
 	await _mouse()
 	_own_fire()
 	var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0)
@@ -1720,6 +1722,29 @@ func _colors() -> void:
 	ok(s.flags_of(0)[1] == 1 and s.summary()["sides"][0]["flags"][1] == 1, "підсумок рахує втрачені прапори")
 
 
+## Рукаву показали на частину терції — б'є саме її, хоч інші ближче (скарга гравця).
+func _mark_part() -> void:
+	var s = duel({"type": "tercio", "x": 0, "y": 45}, {"type": "tercio", "x": 0, "y": 45}, 0.5, func(q): for x in q.forms: x.auto = false; x.skirmish = false; x.order = "hold")
+	var a = s.forms[0]
+	var e = s.forms[2]
+	e.fire = false
+	for b in a.blocks: b.fire_t = 0.5
+	var sl = a.blocks.filter(func(x): return x.role == "shot")[0]
+	for aim in e.blocks.filter(func(x): return x.role == "shot" and s.mark_gap(sl, x) < 30.0).slice(0, 3):
+		s.mark_foe(sl, aim)
+		var got := {}
+		for i in 500:
+			s.tick()
+			s.events.clear()
+			if sl.target != null and sl.last_fire > s.t - 0.06: got[sl.target.id] = true
+		ok(got.keys() == [aim.id], "показали на «%s» — б'ють лише її: %s" % [aim.id, got.keys()])
+	var last = sl.mark
+	for i in last.n: last.pos[i] = last.pos[i]
+	last.n = 0
+	s.keep_mark(sl)
+	ok(sl.mark != null and sl.mark != last and sl.mark.f == e, "вказану частину вибили — б'ють сусідню з того ж загону")
+
+
 func _click(v, p: Vector2, btn: int, mods := {}, to = null) -> void:
 	for down in [true, false]:
 		var e := InputEventMouseButton.new()
@@ -1780,7 +1805,7 @@ func _mouse() -> void:
 	var sl = a.blocks.filter(func(x): return x.role == "shot")[1]
 	v.select_part(sl)
 	v.order_at(foe.c, false)
-	ok(sl.f == a and a.blocks.size() == 5 and sl.mark == foe and a.order == "hold", "рукаву вказали ціль: він у строю, формація тримає місце")
+	ok(sl.f == a and a.blocks.size() == 5 and sl.mark == foe.blocks[0] and a.order == "hold", "рукаву вказали ціль: він у строю, формація тримає місце")
 	for i in 600:
 		v.sim.tick()
 		v.sim.events.clear()
