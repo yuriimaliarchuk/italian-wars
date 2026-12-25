@@ -104,6 +104,9 @@ var behind := 0.0              # пам'ять про удар у спину: г
 var engage_t := 0.0
 var think_t := 0.0
 var wide := 1.0                 # ширина строю відносно звичайної; глибина міняється навпаки
+var serry := 0                  # зімкнений стрій: 0 — самі, 1 — наказано, −1 — заборонено (battle_serry.gd)
+var serry_t := 0.0
+var serry_on := false
 var free := true                # частини діють самі (battle_react.gd)
 var routed := false
 var gone := false
@@ -635,6 +638,8 @@ func state_label() -> String:
 		return "не йдуть!"
 	if breaking:
 		return "відриваються"
+	if serry_on and not engaged and blocks.any(func(b): return b.role == "pike" and b.serr > 0.02 and b.serr < 0.95):
+		return "змикаються"
 	if order == "give":
 		return "відступають"
 	if gallop:

@@ -39,6 +39,7 @@ var mood: WarMood
 var steady: WarSteady
 var afoot: WarAfoot
 var evolve: WarEvolve
+var serry: WarSerry
 
 var key := ""
 var dice_seed := 0               # з нього починаються всі кості бою
@@ -150,6 +151,7 @@ func setup(k: String, dice := -1) -> void:
 	crowd.number_men()
 	crew.muster_staff()
 	steady.muster_coh()
+	serry.muster()
 	afoot.muster_afoot()
 	_plant()
 	_build_houses()

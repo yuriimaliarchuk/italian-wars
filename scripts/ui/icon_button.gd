@@ -10,6 +10,7 @@ const Look := preload("res://scripts/ui/skin.gd")
 @export var off := false          # режим вимкнено: піктограма перекреслена
 var form                          # для kind = "mode"
 var mode := ""
+var fill := -1.0                  # смужка внизу: скільки вже зроблено, 0…1
 
 
 func _init() -> void:
@@ -81,8 +82,16 @@ func _draw() -> void:
 			for y in [-6.0, 0.0, 6.0]:
 				for x in [-2.5, 2.5]:
 					draw_circle(c + Vector2(x, y), 2.2, Style.GREEN if not disabled else ink)
+		"serry":      # піки сходяться плече до плеча
+			var gap := lerpf(6.5, 3.2, maxf(0.0, fill))
+			for i in 5:
+				var x := (i - 2) * gap
+				draw_line(c + Vector2(x, 8), c + Vector2(x, -8), ink, 2.2, true)
+				draw_colored_polygon(_pts(c + Vector2(x, -8), [-2, 0, 2, 0, 0, -5]), Style.RED if not disabled else ink)
 		"deeper": _grid(c, 3, 6, ink)
 		"wider": _grid(c, 7, 2, ink)
+	if fill > 0.0 and not disabled:
+		draw_rect(Rect2(5, size.y - 5, (size.x - 20) * fill, 2.5), Style.GREEN)
 	if off and not disabled:
 		draw_line(Vector2(6, size.y - 6), Vector2(size.x - 9, 6), Style.RED, 3.0, true)
 	draw_string(get_theme_font("font", "Label"), Vector2(size.x - 11, size.y - 4), key, HORIZONTAL_ALIGNMENT_LEFT, -1, 10, Color(ink, ink.a * 0.8))

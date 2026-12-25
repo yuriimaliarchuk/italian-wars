@@ -111,7 +111,7 @@ func _clash(att, vict) -> void:
 			if lat > y.hw * 0.55 + x.hw * 0.3:
 				continue
 		if att.is_cav() and spd > 1.2 and not war.in_forest(y.c):
-			if y.role == "pike" and sh == "front" and y.order > 0.45 and y.lowered > 0.55:
+			if y.role == "pike" and sh == "front" and y.order > 0.45 and y.lowered > 0.55 and y.serr > 0.5:
 				att.morale -= 22.0 + 6.0 * y.brace          # уперту піку кінь не відіб'є
 				x.shake = minf(0.8, x.shake + 0.45)
 				att.moved = 0.0
@@ -364,7 +364,7 @@ func _force(b, sd: String) -> float:
 	var dp := minf(float(war.B["DEPTH_MAX"]), b.depth())
 	if b.allround:
 		dp *= 0.6
-	var v: float = k * (1.0 + 0.06 * dp) * (0.55 + 0.45 * b.order) * clampf(b.f.morale / 70.0, 0.5, 1.15) * float(b.f.md()["push"]) * b.f.quality
+	var v: float = k * (1.0 + 0.06 * dp) * (0.55 + 0.45 * b.order) * clampf(b.f.morale / 70.0, 0.5, 1.15) * float(b.f.md()["push"]) * b.f.quality * war.serry.press(b)
 	if b.f.charge_t > 0.0:
 		v *= 1.35
 	if sd != "front":

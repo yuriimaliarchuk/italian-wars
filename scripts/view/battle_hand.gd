@@ -495,6 +495,8 @@ func _key(ev: InputEventKey) -> void:
 		toggle_free()
 	elif kc == KEY_U:
 		toggle_auto()
+	elif kc == KEY_PERIOD:
+		toggle_serry()
 	elif kc == KEY_T:
 		toggle_skirmish()
 	elif kc == KEY_Y:
@@ -519,6 +521,18 @@ func toggle_free() -> void:
 	var on: bool = not selected.all(func(f): return f.free)
 	for f in selected:
 		sim.cmd("put", [f, "free", on])
+	view.changed.emit()
+
+
+## Піки, по колу: самі → зімкнутись зараз → не змикатись.
+func toggle_serry() -> void:
+	commit()
+	var list: Array = selected.filter(func(f): return sim.serry.share(f) >= 0.0)
+	if list.is_empty():
+		return
+	var next: int = {0: 1, 1: -1, -1: 0}[list[0].serry]
+	for f in list:
+		sim.cmd("order_serry", [f, next])
 	view.changed.emit()
 
 

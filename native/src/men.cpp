@@ -107,7 +107,7 @@ static const int BINS = 24;      // смуг тиску по ширині час
 // Знімок однієї частини: масиви беремо з block.gd, рахуємо й кладемо назад.
 struct B {
 	Object *o; int n, role, side, gid, gbase = 0, lane, aim_gid;
-	PackedVector2Array pos, prev, vel, slots; PackedFloat32Array cd, seeds, sang, sdep, buf, apt; PackedByteArray apk, amo, arx; PackedFloat32Array alu; uint8_t *mo, *rx; float *lu; bool rocks; float killp, low, brace, tip; PackedVector4Array ast; PackedVector2Array app; S4 *st; V *pp; float gait; PackedInt32Array uid, duel; PackedByteArray hot;
+	PackedVector2Array pos, prev, vel, slots; PackedFloat32Array cd, seeds, sang, sdep, buf, apt; PackedByteArray apk, amo, arx; PackedFloat32Array alu; uint8_t *mo, *rx; float *lu; bool rocks; float killp, low, brace, tip, hold; PackedVector4Array ast; PackedVector2Array app; S4 *st; V *pp; float gait; PackedInt32Array uid, duel; PackedByteArray hot;
 	V *p, *pv, *v; const V *sl; float *c_, *bf, *pt; uint8_t *pk; float reach_k, march, press, fear, rout_e; const float *sd, *sa, *sz; const int *u; int *du; uint8_t *ho;
 	V c, drift, fw, aim, da, dab; float dw, speed, rag, hw, order; bool routed, near_, charge, flee, back, ditch, in_ditch, single;
 	std::vector<int32_t> strikes, ask_me, ask_he, hit_who, shove_who; std::vector<Vector3> hit_v; std::vector<Vector2> shove_v;
@@ -151,7 +151,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 		b.loose = o->get(SN("loose")); if (b.loose) { b.ldir = v2(o->get(SN("loose_dir"))); b.loose_t = o->get(SN("loose_t")); b.go = v2(o->get(SN("go"))); b.gov = v2(o->get(SN("go_v"))); PackedFloat32Array w = o->get(SN("j_walls")); for (int q = 0; q + 5 < w.size(); q += 6) b.walls.push_back({V{w[q], w[q + 1]}, V{w[q + 2], w[q + 3]}, w[q + 4], w[q + 5]}); } b.ditch = o->get(SN("j_ditch")); b.da = v2(o->get(SN("j_da"))); b.dab = v2(o->get(SN("j_dab"))); b.dw = o->get(SN("j_dw")); b.in_ditch = o->get(SN("in_ditch"));
 		b.c = v2(o->get(SN("c"))); b.drift = v2(o->get(SN("drift"))); b.fw = v2(o->get(SN("face"))); b.aim = v2(o->get(SN("aim"))); b.rag = o->get(SN("rag")); b.hw = o->get(SN("hw")); b.order = o->get(SN("order"));
 		b.ast = o->get(SN("st")); b.app = o->get(SN("pp")); b.st = (S4 *)b.ast.ptrw(); b.pp = (V *)b.app.ptrw(); b.gait = o->get(SN("gait")); b.reach_k = o->get(SN("j_reach")); b.march = o->get(SN("march")); b.press = o->get(SN("press")); b.fear = o->get(SN("fear")); b.rout_e = o->get(SN("rout_e")); b.apk = o->get(SN("pk")); b.apt = o->get(SN("pt")); b.pk = b.apk.ptrw(); b.pt = b.apt.ptrw();
-		b.amo = o->get(SN("mo")); b.arx = o->get(SN("rx")); b.alu = o->get(SN("luck")); b.mo = b.amo.ptrw(); b.rx = b.arx.ptrw(); b.lu = b.alu.ptrw(); b.rocks = bool(o->get(SN("j_rocks"))); b.killp = o->get(SN("kill_p")); b.low = o->get(SN("lowered")); b.brace = o->get(SN("brace")); b.tip = o->get(SN("j_tip"));
+		b.amo = o->get(SN("mo")); b.arx = o->get(SN("rx")); b.alu = o->get(SN("luck")); b.mo = b.amo.ptrw(); b.rx = b.arx.ptrw(); b.lu = b.alu.ptrw(); b.rocks = bool(o->get(SN("j_rocks"))); b.killp = o->get(SN("kill_p")); b.low = o->get(SN("lowered")); b.brace = o->get(SN("brace")); b.tip = o->get(SN("j_tip")); b.hold = o->get(SN("j_hold"));
 		b.single = b.role >= 1 && b.role <= 5;
 		b.has_foe = o->get(SN("j_has_foe")); b.fury = o->get(SN("j_fury")); if (b.has_foe) { b.fc = v2(o->get(SN("j_foe"))); b.ff = v2(o->get(SN("j_foe_face"))); b.fh = v2(o->get(SN("j_foe_half"))); b.foe_pike = o->get(SN("j_foe_pike")); }
 		b.pos = o->get(SN("pos")); b.prev = o->get(SN("prev")); b.vel = o->get(SN("vel")); b.slots = o->get(SN("slots")); b.cd = o->get(SN("cd")); b.seeds = o->get(SN("seeds"));
@@ -487,7 +487,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					V f{std::cos(ghd[j]), std::sin(ghd[j])}, a = p - gp[j]; float vin = -u.dot(f); if (vin < 3.f) continue;
 					float L = q.tip * (1.f - 0.2f * q.brace), al = a.dot(f); if (al > L || al + vin * DT <= L) continue;
 					if (std::fabs(f.x * a.y - f.y * a.x) > 0.55f) continue;
-					float hold = (0.40f + 0.45f * q.brace) * (0.35f + 0.65f * q.order) * clf(vin / 7.f, 0.6f, 1.15f);
+					float hold = q.hold * (0.40f + 0.45f * q.brace) * (0.35f + 0.65f * q.order) * clf(vin / 7.f, 0.6f, 1.15f);
 					if (rf() > hold) { u *= 0.88f; if (rf() < 0.5f) { gpk[j] = 6; b.shove_who.push_back(j); b.shove_v.push_back(Vector2(u.x * 0.22f, u.y * 0.22f)); } continue; }      // відбило вбік чи тріснула
 					stop = true; b.pk[i] = 8; b.pt[i] = DUR[8];
 					if (rf() < (0.34f + 0.26f * q.brace) * clf(vin / 8.f, 0.5f, 1.2f)) { b.hit_who.push_back(-1 - i); b.hit_v.push_back(Vector3(u.x, 2.5f, u.y) * 0.5f); }

@@ -71,6 +71,7 @@ func _ready() -> void:
 	if "--gunners" in OS.get_cmdline_user_args():
 		await _group(_overhead)
 		await _group(_behind)
+		await _group(_serry)
 		await _group(_swords)
 		await _group(_gunners)
 		print("ПОМИЛОК: %d" % bad)
@@ -110,6 +111,7 @@ func _ready() -> void:
 	await _group(_evolve)
 	await _group(_overhead)
 	await _group(_behind)
+	await _group(_serry)
 	await _group(_swords)
 	await _group(_gunners)
 	await _group(_picture)
@@ -941,6 +943,57 @@ func _swords() -> void:
 		struck += int(hit)
 	dice -= 4
 	ok(went >= 3 and struck >= 2, "мечники колунели кидаються на загрузлу кінноту (%d із 4), дістались до неї %d" % [went, struck])
+
+
+## Зімкнений стрій: сам устигає проти далекої кінноти, наказ і заборона слухаються, рукави підходять слідом.
+func _serry() -> void:
+	seed(dice)
+	var c = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 200}, 0.0)
+	var f = c.forms[0]
+	var b = f.blocks[0]
+	f.auto = false
+	c.order_hold(f)
+	for i in 40:
+		c.tick()
+		c.events.clear()
+	var wide: float = b.hw
+	ok(b.serr == 0.0, "без ворога поруч піки в похідному строю")
+	c.cmd("order_serry", [f, 1])
+	for i in 60:
+		c.tick()
+		c.events.clear()
+	ok(b.serr > 0.2 and b.serr < 0.8, "за 3 с змикаються лише наполовину: %.2f" % b.serr)
+	for i in 160:
+		c.tick()
+		c.events.clear()
+	ok(b.serr == 1.0 and b.hw < wide * 0.85, "зімкнулись: фронт %.1f → %.1f м" % [wide * 2.0, b.hw * 2.0])
+	var side = f.blocks[1]
+	ok(absf(side.off.x + side.tuck) - side.hw - b.hw < 3.0, "рукав підійшов до пік: щілина %.1f м" % (absf(side.off.x + side.tuck) - side.hw - b.hw))
+	ok(c.serry.pace(f) < 0.9 and c.serry.press(b) > float(c.B["OPEN_PUSH"]) and c.serry.ball(b) > 1.0, "зімкнені: крок %.2f, тиск %.2f, ядра %.2f" % [c.serry.pace(f), c.serry.press(b), c.serry.ball(b)])
+	c.cmd("order_serry", [f, -1])
+	for i in 260:
+		c.tick()
+		c.events.clear()
+	ok(b.serr == 0.0, "заборонено — розімкнулись")
+	c.close()
+	var lost := [0, 0]
+	for k in 2:
+		for d in 2:
+			seed(dice + d)
+			var s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 200}, 0.0)
+			var g = s.forms[0]
+			var h = s.forms[2]
+			g.auto = false
+			g.serry = -k
+			s.order_hold(g)
+			h.face = (g.c - h.c).normalized()
+			s.order_attack(h, g, true)
+			while s.t < 35.0 and not s.done:
+				s.tick()
+				s.events.clear()
+			lost[k] += g.n0 - g.men()
+			s.close()
+	ok(lost[1] > lost[0] * 1.5, "кіннота в чоло: зімкнулись самі — %d, заборонено — %d" % lost)
 
 
 ## Удар кінноти в тил ламає квадрат раніше, ніж той втратить половину; спереду він стоїть.

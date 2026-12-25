@@ -28,6 +28,9 @@ func settle(side: int) -> void:
 			var ex: float = absf(f.face.y) * r[1] + absf(f.face.x) * r[2]
 			var ey: float = absf(f.face.y) * r[2] + absf(f.face.x) * r[1]
 			m = m.max(o.abs() + Vector2(ex, ey))
+		for b in f.blocks:      # піки в похідному строю ширші за креслення
+			var o: Vector2 = f.right() * (b.off.x + b.tuck) + f.face * b.off.y
+			m = m.max(o.abs() + Vector2(absf(f.face.y) * b.hw + absf(f.face.x) * b.hd, absf(f.face.y) * b.hd + absf(f.face.x) * b.hw))
 		m = m.min(z.size / 2.0 - Vector2.ONE)
 		f.c = f.c.clamp(z.position + m, z.end - m)
 		f.order = "hold" if f.order == "hold" or f.stance == "hold" else "idle"

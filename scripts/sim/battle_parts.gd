@@ -69,6 +69,7 @@ func split_part(b):
 	g.fire = f.fire
 	g.skirmish = f.skirmish
 	g.auto = f.auto
+	g.serry = f.serry
 	g.alert = f.alert
 	g.culture = f.culture
 	g.doctrine = f.doctrine
@@ -86,6 +87,7 @@ func split_part(b):
 	g.c = b.c
 	g.face = b.face
 	g.dest = b.c
+	b.tuck = 0.0
 	b.f = g
 	g.set_mode("battle", false, true)
 	_shrink(f)

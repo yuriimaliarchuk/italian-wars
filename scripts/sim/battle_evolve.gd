@@ -28,7 +28,7 @@ func step(f, dt: float) -> void:
 			continue
 		if b.ev_hit > CAUGHT and b.ev_left > b.n * 0.12:
 			_caught(f, b)
-		elif b.ev_t > 40.0 or b.ev_hit > CAUGHT or b.scat > 0.0 or f.breaking:
+		elif b.ev_t > 40.0 or b.ev_hit > CAUGHT or b.scat > 0.0 or f.order == "move" and f.break_t > 0.0:
 			b.reslot()          # решту доведе звичайний порядок
 
 

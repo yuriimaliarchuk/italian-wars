@@ -47,6 +47,7 @@ func _ready() -> void:
 	%Run.pressed.connect(func(): view.hand.toggle_run())
 	%Auto.pressed.connect(func(): view.hand.toggle_auto())
 	%Free.pressed.connect(func(): view.hand.toggle_free())
+	%Serry.pressed.connect(func(): view.hand.toggle_serry())
 	%Skirm.pressed.connect(func(): view.hand.toggle_skirmish())
 	%Deeper.pressed.connect(func(): view.hand.reshape(-1))
 	%Wider.pressed.connect(func(): view.hand.reshape(1))
@@ -205,6 +206,11 @@ func refresh() -> void:
 	%Free.off = not f.free
 	%Free.tooltip_text = "Ініціатива: %s  [I]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну на поміч." % ("так" if f.free else "ні")
 	%Free.disabled = f.blocks.size() < 2
+	%Serry.disabled = view.sim.serry.share(f) < 0.0
+	%Serry.off = f.serry < 0
+	%Serry.toggle_mode = true
+	%Serry.set_pressed_no_signal(f.serry > 0)
+	%Serry.tooltip_text = "Зімкнений стрій: %s  [.]\nЗімкнені піки тиснуть сильніше й спиняють кінноту, але повзуть, втомлюються, не біжать, і ядра беруть більше людей.\nСамі змикаються, коли ворог уже близько, і можуть не встигнути. Натискай по колу: самі → зімкнутись зараз → не змикатись." % {0: "самі вирішують", 1: "зімкнутись зараз", -1: "не змикатись"}[f.serry]
 	var lim: Vector2 = f.wide_limits()
 	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
 	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
@@ -217,7 +223,7 @@ func refresh() -> void:
 	%Give.tooltip_text = "Поволі відступати  [J]\nКрок за кроком назад, лицем до ворога, не перестаючи битись. Натисни вдруге, щоб стати."
 	%Work.disabled = view.sim.land.work_kinds(f).is_empty()
 	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.land.works_left(view.player_side)]
-	for b in [%Split, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
+	for b in [%Split, %Serry, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
 		b.queue_redraw()
 
 
@@ -317,6 +323,10 @@ func _process(_d: float) -> void:
 		var f = view.hand.selected[0] if view.hand.parts.is_empty() else view.hand.parts[0].f
 		if view.hand.parts.is_empty() and _abil_state(f) != _abil_key:
 			_abilities(f)
+		var close: float = view.sim.serry.share(f)
+		if absf(%Serry.fill - close) > 0.01:
+			%Serry.fill = close
+			%Serry.queue_redraw()
 		var am: int = f.ammo_left() if view.hand.parts.is_empty() else (view.hand.parts[0].ammo if view.hand.parts[0].is_shooter() else -1)
 		var pb = null if view.hand.parts.is_empty() else view.hand.parts[0]
 		var bond: float = f.bond_share() if pb == null else clampf(pb.coh / maxf(0.01, pb.coh0), 0.0, 1.0)

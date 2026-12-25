@@ -143,7 +143,7 @@ func _one_gun(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:
 	if d < float(war.B["CANISTER_LIGHT"] if light else war.B["CANISTER"]):
 		war.fire._canister(b, tg, from, dir, d, light)
 	else:
-		war.fire._ball(b, from, aim, dir, d, light)
+		war.fire._ball(b, from, aim, dir, d, light, war.serry.ball(tg))
 
 
 ## Чи батарею справді везуть: заради кількох кроків гармат не чіпляють.

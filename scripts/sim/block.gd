@@ -175,6 +175,9 @@ var brace := 0.0           # проти кінноти: піки вперті в
 var carry := 0.0           # похід: піки на плечі
 var j_tip: float = 4.6     # скільки піки стирчить уперед: на цю лінію й налітають коні
 var j_reach: float = 1.0   # на скільки далі чи ближче дістає піка: залежить від хвату
+var serr := 0.0            # піки: 0 — похідний стрій, 1 — зімкнений (battle_serry.gd)
+var tuck := 0.0            # на скільки підсунутись до пік, що зімкнулись
+var j_hold := 1.0          # чи втримає піка коня
 var lowered := 0.0         # піки: 0 — вгору, 1 — опущені
 var fire_t := 0.0
 var ammo := 0
@@ -255,7 +258,7 @@ func rebuild() -> void:
 	if n == 0:
 		return
 	if layout.has("hollow"):
-		_slots_hollow(int(round(float(layout["hollow"]) / sp)))
+		_slots_hollow(int(round(float(layout["hollow"]) / SPACING[role])))
 	elif layout.has("wedge"):
 		_slots_wedge()
 	else:
@@ -340,7 +343,7 @@ func snap() -> void:
 	face = f.face
 	var fw := face
 	var rt := Vector2(-fw.y, fw.x)
-	c = f.c + rt * off.x + fw * off.y
+	c = f.c + rt * (off.x + tuck) + fw * off.y
 	go = c
 	loose = false
 	ev_left = 0

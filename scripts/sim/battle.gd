@@ -3,7 +3,7 @@ extends WarState
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
-const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "doctrine", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot", "evolve"]
+const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "doctrine", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot", "evolve", "serry"]
 
 func _init() -> void:
 	combat = WarCombat.new(self)
@@ -27,6 +27,7 @@ func _init() -> void:
 	steady = WarSteady.new(self)
 	afoot = WarAfoot.new(self)
 	evolve = WarEvolve.new(self)
+	serry = WarSerry.new(self)
 
 
 func tick() -> void:
@@ -42,8 +43,9 @@ func tick() -> void:
 			f.face_t = maxf(0.0, f.face_t - TICK)
 			f.breaking = false
 			evolve.step(f, TICK)
+			serry.step(f, TICK)
 			f.break_t = 2.5 if f.engaged else maxf(0.0, f.break_t - TICK)
-			if f.stale and not f.engaged:
+			if f.stale and not f.engaged and not (f.order == "move" and f.break_t > 0.0):      # спершу відірватись, тоді шикуватись
 				f.stale = false
 				f.set_mode(f.mode)
 			if f.target != null and not f.target.active():
@@ -106,7 +108,7 @@ func _turn(f, want: Vector2, dt: float) -> float:
 		f.reface(-f.face)
 		return 0.0
 	if not thin and absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
-		f.face_t = 3.0 / f.drill(1.2)
+		f.face_t = 3.0 / f.drill(1.2) / serry.turn(f)
 		f.reface(want)
 		return 0.0
 	var rate := _turn_rate(f)
@@ -119,7 +121,7 @@ func _thin(f) -> bool:
 
 
 func _turn_rate(f) -> float:
-	var r: float = float(B["TURN"]) * (2.6 if f.is_cav() else 1.0) * (0.5 if f.engaged else 1.0) * (clampf(30.0 / f.body, 0.6, 1.2))
+	var r: float = serry.turn(f) * float(B["TURN"]) * (2.6 if f.is_cav() else 1.0) * (0.5 if f.engaged else 1.0) * (clampf(30.0 / f.body, 0.6, 1.2))
 	# крайній у шерензі має встигнути пішки: що ширший стрій, то повільніше заходить
 	return r if f.is_cav() else minf(r, crowd.base_speed(f) * f.drill(0.6) / f.half)
 
@@ -224,7 +226,8 @@ func _move(f, dt: float) -> void:
 			spd *= 0.8           # підходять риссю, бережуть коней для галопу
 		if f.gather_t > 0.0 and not f.engaged and not f.evading:
 			spd *= 0.12 if f.order == "attack" else 0.4        # спершу зібратись
-		if f.run and f.fatigue < 85.0 and not f.breaking:
+		spd *= serry.pace(f)
+		if f.run and f.fatigue < 85.0 and not f.breaking and serry.share(f) < 0.6:
 			spd *= float(B["GALLOP_RUN"] if f.gallop else B["RUN"])
 			f.fatigue = minf(100.0, f.fatigue + dt * 1.6 * f.tire_k)
 			# бігом щільного ряду не втримаєш
@@ -315,7 +318,7 @@ func _move(f, dt: float) -> void:
 	var rt: Vector2 = f.right()
 	var bs: float = (crowd.base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
 	for b in f.blocks:
-		var g: Vector2 = f.c + rt * b.off.x + f.face * b.off.y
+		var g: Vector2 = f.c + rt * (b.off.x + b.tuck) + f.face * b.off.y
 		var look2: Vector2 = f.face
 		if b.react != "":
 			var rg := react.react_goal(b)
@@ -380,7 +383,7 @@ func _move(f, dt: float) -> void:
 			b.lowered = move_toward(b.lowered, want, dt * 0.9)
 			# проти кінноти — тильник у землю; з місця не зійдеш
 			var still: bool = not walking and f.moved < 0.4
-			b.brace = move_toward(b.brace, 1.0 if still and b.ev_left == 0 and not _foot_near(b) and react._cav_close(f) != null else 0.0, dt * 1.4)
+			b.brace = move_toward(b.brace, b.serr if still and b.ev_left == 0 and not _foot_near(b) and react._cav_close(f) != null else 0.0, dt * 1.4)
 			b.carry = move_toward(b.carry, 1.0 if want == 0.0 and f.moved > 1.0 and not f.engaged else 0.0, dt * 0.8)
 
 
@@ -655,7 +658,7 @@ func record(side: int) -> void:
 
 
 ## Накази, які виконує не сам бій, а котрась із систем.
-const CMD := {"begin": "phase", "settle": "phase", "split_part": "parts", "rejoin": "parts", "mark_foe": "fire", "use_ability": "doctrine", "cycle_work": "land", "order_merge": "merge"}
+const CMD := {"begin": "phase", "settle": "phase", "split_part": "parts", "rejoin": "parts", "mark_foe": "fire", "use_ability": "doctrine", "cycle_work": "land", "order_merge": "merge", "order_serry": "serry"}
 
 ## Усе, що гравець міняє в бою, іде сюди: наказ виконується й лягає в запис.
 func cmd(what: String, args: Array = []):
