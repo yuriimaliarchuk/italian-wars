@@ -17,7 +17,12 @@ void vertex() {
 	vec3 c = MODEL_MATRIX[3].xyz;
 	float size = cd.x;
 	col = vec3(0.93, 0.91, 0.86);
-	if (cd.z > 0.5 && cd.z < 1.5) {
+	if (cd.z > 3.5) {
+		// грудка дерну: вилітає й падає
+		float t = now - birth, an0 = cd.w * 97.0, v0 = 1.2 + 2.6 * fract(cd.w * 31.0), up0 = 3.0 + 3.4 * fract(cd.w * 57.0);
+		c.xz += vec2(cos(an0), sin(an0)) * v0 * t; c.y += up0 * t - 4.9 * t * t;
+		a = t >= 0.0 && t < cd.y ? 1.0 : 0.0; col = mix(vec3(0.20, 0.14, 0.08), vec3(0.24, 0.27, 0.11), step(0.6, fract(cd.w * 13.0))) * lit;
+	} else if (cd.z > 0.5 && cd.z < 1.5) {
 		a = u < 1.0 && u >= 0.0 ? 1.0 - u * 0.4 : 0.0;
 		col = vec3(1.0, 0.78, 0.45);
 	} else {

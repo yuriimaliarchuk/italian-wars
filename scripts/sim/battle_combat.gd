@@ -118,22 +118,25 @@ func _clash(att, vict) -> void:
 				att.bounced = true
 				war.say(att.side, "%s: напоролись на піки!" % att.name)
 				war.events.append({"k": "rear", "p": x.c})
+				_crash(x, y, 0.85)
 				return
 			var fm: float = war.steady.formed(att)
 			att.formed_k = fm
 			x.j_mass = (1.15 if not x.pistol else 0.92) * lerpf(0.55, 1.0, fm)
 			att.charge_t = float(war.B["CHARGE_TIME"]) * lerpf(0.45, 1.0, fm)
 			att.clash_t = war.t
-			war.events.append({"k": "impact", "p": x.c.lerp(y.c, 0.5), "side": x.face.orthogonal(), "w": minf(x.hw, y.hw + y.hd), "dir": att.face, "k2": fm})
+			_crash(x, y, 0.6 + 0.6 * fm)
 			_shock(x, y, lerpf(0.55, 1.12, fm) * (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1))
 			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * lerpf(0.6, 1.08, fm) * float(att.md()["push"]))
 			vict.morale -= 9.0 * lerpf(0.5, 1.1, fm)
 			war.say(att.side, ("%s: зімкнений удар по %s" if fm > 0.72 else "%s: врізались урозсип, удар по %s слабкий") % [att.name, _part_name(y)])
 		elif not att.is_cav() and spd > 1.2 and x.role == "pike":
 			att.charge_t = 3.0
+			_crash(x, y, 0.55 if att.run else 0.35)
 			_shock(x, y, (2.3 if att.run else 1.5) * float(att.md()["push"]))
 			_shock(y, x, 0.9)
 		elif not att.is_cav() and spd > 1.2:
+			_crash(x, y, 0.45 if att.run else 0.25)
 			_shock(x, y, 1.7 if att.run else 1.1)
 			y.shake = minf(0.8, y.shake + 0.10 * float(att.md()["push"]) * (1.5 if att.run else 1.0) * x.order)
 		if sh == "rear":
@@ -143,6 +146,11 @@ func _clash(att, vict) -> void:
 			vict.morale -= 8.0
 			war.say(vict.side, "%s: удар у фланг!" % vict.name)
 		return
+
+
+## Удар для картинки й звуку: x налетів на y. Стається щоразу, коли маса спиняється об масу, хоч би хто переміг; на бій не впливає.
+func _crash(x, y, power: float) -> void:
+	war.events.append({"k": "impact", "p": y.c + (x.c - y.c).normalized() * minf(y.hd, y.hw), "side": x.face.orthogonal(), "w": minf(x.hw, y.hw + y.hd), "dir": x.f.face, "k2": power, "horse": x.role == "cav", "by": x, "to": y})
 
 
 ## Удар загону котиться крізь ряди: перші падають, другі задкують, треті підпирають їх плечима.

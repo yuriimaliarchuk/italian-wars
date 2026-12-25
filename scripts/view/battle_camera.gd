@@ -9,6 +9,8 @@ var yaw := 0.0
 var pitch := 0.62
 var dist := 170.0
 var shake := 0.0
+var kick := 0.0                 # поштовх від удару: камеру підкидає, і вона вертається, мов на пружині
+var _kick_v := 0.0
 
 
 func build_camera() -> void:
@@ -45,7 +47,12 @@ func place_cam() -> void:
 	var k: float = shake * shake * clampf(dist * 0.012, 0.04, 0.6)
 	var w := Time.get_ticks_msec() * 0.001
 	cam.h_offset = (sin(w * 31.0) + 0.6 * sin(w * 47.0 + 1.3)) * k * 0.6
-	cam.v_offset = (sin(w * 37.0 + 0.7) + 0.6 * sin(w * 53.0)) * k * 0.6
+	cam.v_offset = (sin(w * 37.0 + 0.7) + 0.6 * sin(w * 53.0)) * k * 0.6 + kick * clampf(dist * 0.02, 0.12, 1.2)
+
+
+## near — з якої віддалі ще відчутно, power — сила.
+func hit(p: Vector2, power: float, near: float) -> void:
+	_kick_v -= power * clampf(1.0 - cam.position.distance_to(to3(p)) / near, 0.0, 1.0)
 
 
 func frame_lens(dt: float) -> void:
@@ -60,6 +67,10 @@ func frame_lens(dt: float) -> void:
 	if Input.is_physical_key_pressed(KEY_E): turn += 1.4
 	glide(m.limit_length(1.0), turn, dt)
 	shake = maxf(0.0, shake - dt * 1.2)
+	for i in 2:
+		var h := minf(dt, 0.05) * 0.5
+		_kick_v += (-190.0 * kick - 15.0 * _kick_v) * h
+		kick += _kick_v * h
 	place_cam()
 
 

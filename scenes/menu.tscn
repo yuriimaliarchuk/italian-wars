@@ -113,7 +113,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 4
 focus_mode = 0
-custom_minimum_size = Vector2(300, 40)
+custom_minimum_size = Vector2(230, 40)
 tooltip_text = "Повна картинка: об'ємні бійці, тіні, трава. Проста — пласкі спрайти, для слабших комп'ютерів."
 text = "Картинка: повна"
 
@@ -121,17 +121,25 @@ text = "Картинка: повна"
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(300, 40)
+custom_minimum_size = Vector2(230, 40)
 tooltip_text = "Сама — підбирає під комп'ютер, щоб рух був рівний.
 Найкраща — усе на повну, хоч би скільки кадрів лишилось.
 Швидка — найлегша, для слабких відеокарт."
 text = "Якість"
 
+[node name="Cursor" type="Button" parent="V/Opts"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(190, 40)
+tooltip_text = "Розмір курсора. Свої малюнки клади в ui/cursors, як саме — у файлі ІНТЕРФЕЙС.md."
+text = "Курсор"
+
 [node name="Weather" type="Button" parent="V/Opts"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(300, 40)
+custom_minimum_size = Vector2(230, 40)
 tooltip_text = "Дощ гасить ґноти й розмочує землю, туман ховає війська."
 text = "Погода"
 
@@ -139,7 +147,7 @@ text = "Погода"
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(300, 40)
+custom_minimum_size = Vector2(230, 40)
 tooltip_text = "Однією смужкою, як у Total War, або докладно: дух і згуртованість окремо.
 Міняється лише показ, бій іде за тими самими правилами."
 text = "Бойовий дух"

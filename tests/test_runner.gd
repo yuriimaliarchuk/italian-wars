@@ -68,6 +68,12 @@ func _ready() -> void:
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
+	if "--gunners" in OS.get_cmdline_user_args():
+		await _group(_swords)
+		await _group(_gunners)
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit()
+		return
 	if "--evolve" in OS.get_cmdline_user_args():
 		await _group(_evolve)
 		print("ПОМИЛОК: %d" % bad)
@@ -100,6 +106,8 @@ func _ready() -> void:
 	await _group(_near_attack)
 	await _group(_obey)
 	await _group(_evolve)
+	await _group(_swords)
+	await _group(_gunners)
 	await _group(_picture)
 	await _group(_mark_part)
 	await _group(_mouse)
@@ -864,6 +872,71 @@ func _alive() -> void:
 		s.tick()
 		br = maxf(br, s.forms[0].core().brace)
 	ok(br > 0.8 and a.brace < 0.1, "проти кінноти піки вперті в землю, проти піхоти — ні (%.1f, %.1f)" % [br, a.brace])
+
+
+## Наказ аркебузирам терції: стріляють по вказаному, а за мечі беруться лише без набоїв.
+func _gunners() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	for how in ["права", "подвійна", "F", "без набоїв"]:
+		m.start("rocroi", 0)
+		var v = m.view
+		v.begin()
+		v.set_process(false)
+		v.sim.ai_sides = [false, false]
+		var foe = v.sim.forms.filter(func(q): return q.side == 1 and q.core_role() == "pike")[0]
+		var f = v.sim.forms.filter(func(q): return q.side == 0 and q.core_role() == "pike" and q.has_shot())[0]
+		for q in v.sim.forms: if q != foe and q != f: q.c = Vector2(280, 280 if q.side == 0 else -280)
+		for q in v.sim.forms: for b in q.blocks: b.snap()
+		f.c = foe.c + foe.face * 75.0
+		f.face = -foe.face
+		for b in f.blocks: b.snap()
+		f.auto = false; foe.auto = false; foe.fire = false
+		v.sim.order_hold(foe)
+		var g = f.blocks.filter(func(b): return b.role in ["shot", "musket"])[0]
+		if how == "без набоїв": g.ammo = 0
+		v.hand.selected = []
+		v.hand.parts = [g]
+		if how == "F" or how == "без набоїв": v.hand.order_charge()
+		else: v.hand.order_at(foe.core().c, how == "подвійна")
+		var melee := false
+		var shots: int = g.ammo
+		for i in 500:
+			v.sim.tick()
+			v.sim.events.clear()
+			melee = melee or g.react == "melee" or g.f.close_in and g.f.core_role() == ""
+		if how == "без набоїв": ok(melee, "аркебузири без набоїв за наказом ідуть у рукопашну")
+		else: ok(not melee and g.ammo < shots and not g.contact, "аркебузири, наказ «%s»: стріляють (набоїв %d → %d), у рукопашну не йдуть" % [how, shots, g.ammo])
+	m.queue_free()
+
+
+## Кіннота загрузла в колунелі збоку — мечники з резерву йдуть її стягувати, а не дивляться.
+func _swords() -> void:
+	var went := 0
+	var struck := 0
+	for d in 4:
+		dice += 1
+		var s = duel({"type": "colunela", "x": 0, "y": 0}, {"type": "gendarmes", "x": -90, "y": 0}, 0.0)
+		var f = s.forms[0]
+		var h = s.forms[2]
+		h.face = Vector2(-signf(h.c.x), 0)
+		h.blocks[0].snap()
+		s.order_attack(h, f, true)
+		var b = f.blocks.filter(func(q): return q.role == "sword")[0]
+		var t0 := -1.0
+		var ran := false
+		var hit := false
+		while s.t < 34.0:
+			s.tick()
+			s.events.clear()
+			if t0 < 0.0 and s.react._bogged(f): t0 = s.t
+			ran = ran or t0 >= 0.0 and s.t - t0 < 3.5 and (b.react == "melee" or b.contact)
+			hit = hit or b.near and b.hot.count(1) > 8
+		went += int(ran)
+		struck += int(hit)
+	dice -= 4
+	ok(went >= 3 and struck >= 2, "мечники колунели кидаються на загрузлу кінноту (%d із 4), дістались до неї %d" % [went, struck])
 
 
 ## Перебудова: перша шеренга стоїть, решта йде рядами; коштує часу; поки йдуть, не стріляють; застали — кепсько.
@@ -2143,6 +2216,19 @@ func _picture() -> void:
 		was = pos
 		ready = acc + d >= 0.05
 	ok(worst < 0.0005, "нерівні кадри: картинка не завмирає й не стрибає (найбільша похибка %.2f мс)" % (worst * 1000.0))
+	# курсори: кожен малюнок є, у кожному з трьох розмірів, і точка прицілу всередині
+	var Gfx = load("res://scripts/view/gfx.gd")
+	var Cur := load("res://scripts/ui/cursors.gd")
+	var was_cur: String = Gfx.cursor
+	var fits := true
+	for sz: String in Cur.SIZES:
+		Gfx.cursor = sz
+		for n in ["arrow", "button", "select", "add", "box", "move", "attack", "shoot", "far", "carry", "turn", "no", "attack_down"]:
+			var im = Cur.made(n)
+			var want: float = float(Cur.data()["sizes"][sz]) * (0.84 if n.ends_with("_down") else 1.0)
+			fits = fits and im != null and absf(maxf(im.get_width(), im.get_height()) - want) <= 1.0
+	Gfx.cursor = was_cur
+	ok(fits, "курсори є в усіх розмірах: %s" % [Cur.data()["sizes"]])
 	# автоякість: без запасу спускається, із запасом вертається, на межі не гойдається
 	var Q := load("res://scripts/view/quality.gd")
 	for x in [["зблизька важко, здалеку легко", func(st, tm): return (35.0 if tm < 60.0 else 110.0) * (1.0 + 0.25 * st), 144.0, 0],

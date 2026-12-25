@@ -45,6 +45,25 @@ func _think(f) -> void:
 			_react(f, b, cav)
 
 
+## Найближчий до нас вершник.
+func _rider(b, e) -> Vector2:
+	var best: Vector2 = e.c
+	var bd := INF
+	for i in range(0, e.n, 2):
+		var d: float = b.c.distance_squared_to(e.pos[i])
+		if d < bd and e.pk[i] != 10:
+			bd = d
+			best = e.pos[i]
+	return best
+
+
+## Чи зчепилась із нами кіннота, що вже не мчить.
+func _bogged(f) -> bool:
+	return war.contacts.any(func(ct):
+		var e = ct[1] if ct[0].f == f else (ct[0] if ct[1].f == f else null)
+		return e != null and e.role == "cav" and not e.f.gallop and e.f.active())
+
+
 ## Не передумувати щомиті: нове рішення раніше ніж за MIND секунд беруть лише з доброї причини.
 func _firm(f, b, old: Array) -> void:
 	if b.react == old[0]:
@@ -90,14 +109,17 @@ func _post_all(f) -> void:
 			continue
 		war.fire.keep_mark(b)
 		if b.mark != null:
-			if b.ammo <= 0 or b.contact:
+			if b.ammo <= 0:
 				b.mark = null
-				if b.react == "post":
+				if b.react in ["post", "melee"]:
 					_calm(b)
+			elif b.contact:
+				if b.react == "post":
+					_calm(b)             # відбиваються, а відіб'ються — знову до цілі
 			elif f.order == "move" or f.md().get("closed", false) or f.evading:
 				if b.react == "post":
 					_calm(b)             # на марші й у їжаку не до цілі: повернуться до неї потім
-			elif b.react in ["", "post"] and b.n > 0:
+			elif b.react in ["", "post", "melee"] and b.n > 0:
 				b.react = "post"
 				b.post_t = war.t
 				b.foe = null
@@ -149,7 +171,7 @@ func _react(f, b, cav) -> void:
 		return
 	if b.react == "post":
 		return
-	if b.mark != null and b.n > 0 and f.order != "move":
+	if b.mark != null and b.n > 0 and f.order != "move" and not b.contact:
 		b.react = "post"
 		b.foe = null
 		return
@@ -158,7 +180,11 @@ func _react(f, b, cav) -> void:
 		return
 	b.react_t = maxf(0.0, b.react_t - THINK)
 	# перший удар приймає стрій; за мить решта бачить, куди бити
-	if f.engage_t < float(war.B["JOIN_TIME"]) or b.role == "pike":
+	# коні б'ють і відскакують: чекати нічого, загрузлого вершника стягують одразу
+	var wait := float(war.B["JOIN_TIME"])
+	if b.role in ["sword", "halberd"] and _bogged(f):
+		wait = 0.8
+	if f.engage_t < wait or b.role == "pike":
 		_calm(b)
 		return
 	# є набої й видно ворога — стріляти, а не бігти з мечем
@@ -168,6 +194,10 @@ func _react(f, b, cav) -> void:
 			b.foe = foot
 		else:
 			_calm(b)
+		return
+	# у гравця стрільці з набоями самі за мечі не беруться: хай і чекають, доки відкриється постріл
+	if shooter and f.fire and b.ammo > 0 and not b.contact and not war.ai_sides[f.side]:
+		_calm(b)
 		return
 	# піки тримають лінію; рішення частини живе кілька секунд, а не змінюється щомиті
 	if b.react == "melee" and b.react_t > 0.0 and b.foe != null and b.foe.n > 0 and b.foe.f.active():
@@ -227,6 +257,8 @@ func _pick_foe(f, b):
 			if b.is_shooter() and (e.role == "cav" or e.allround):
 				continue
 			var s: float = b.c.distance_to(e.c)
+			if e.role == "cav":
+				s = b.c.distance_to(_rider(b, e))      # лава широка: рахуємо до найближчого вершника, а не до її середини
 			if s > (38.0 if b.is_shooter() else 50.0):
 				continue
 			if e == b.foe:
@@ -323,6 +355,12 @@ func react_goal(b) -> Array:
 				used += x.hw * 2.0 + 0.8
 		return [e.c + rt * sd * (e.hw + b.hd + 0.8) + e.face * (e.hd - b.hw - used), -rt * sd]
 	b.flank = 0.0
+	if e.role == "cav":
+		# до тих вершників, що ближче, а не в середину лави; далеко від своїх не біжать
+		var p := _rider(b, e)
+		if p.distance_to(f.c) < f.radius + 22.0:
+			var w: Vector2 = (b.c - p).normalized()
+			return [p + w * (b.hd * 0.5 + 0.8), -w]
 	var u: Vector2 = (b.c - e.c).normalized()
 	var ext: float = e.hw * absf(u.dot(Vector2(-e.face.y, e.face.x))) + e.hd * absf(u.dot(e.face))
 	return [e.c + u * (minf(ext, e.hw + e.hd) + b.hd + 0.8), -u]

@@ -610,15 +610,14 @@ func order_charge() -> void:
 	for f in selected:
 		if f.is_guns():
 			continue
-		# самі стрільці, що вже йдуть у рукопашну, вертаються до стрільби
-		var back: bool = f.core_role() == "" and f.order == "attack" and f.close_in and f.has_shot() and not f.engaged
-		sim.cmd("order_attack", [f, f.target if f.target != null else sim.ai.nearest_foe(f), not back])
+		# самі стрільці з набоями атакують вогнем; у рукопашну — коли набоїв нема або з Alt
+		sim.cmd("order_attack", [f, f.target if f.target != null else sim.ai.nearest_foe(f), f.core_role() != "" or not f.has_shot()])
 	view.changed.emit()
 
 
 func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 	var foe = form_at(w, 1 - player_side) if not sim.phase.deploying else null
-	if foe != null and not dbl and mark_parts(part_at(w, foe)):
+	if foe != null and not Input.is_key_pressed(KEY_ALT) and mark_parts(part_at(w, foe), dbl):
 		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
 		view.changed.emit()
 		return
@@ -635,7 +634,7 @@ func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 			# Alt — навпаки: стрільці йдуть у рукопашну, а формація з піками лише стріляє
 			var alt := Input.is_key_pressed(KEY_ALT)
 			var gunmen: bool = f.core_role() == ""
-			sim.cmd("order_attack", [f, foe, dbl or alt and gunmen, part_at(w, foe), alt and not gunmen])
+			sim.cmd("order_attack", [f, foe, alt if gunmen else dbl, part_at(w, foe), alt and not gunmen])
 			sim.cmd("put", [f, "run", dbl or f.hurry])
 		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
 	else:
@@ -713,7 +712,7 @@ func carry(a: Vector2, b: Vector2, turn := false, queue := false) -> void:
 
 
 ## Вибрано лише стрільців із формацій і показано на ворога: стріляють саме вони, а формація робить своє.
-func mark_parts(e) -> bool:
+func mark_parts(e, run := false) -> bool:
 	if parts.is_empty() or not selected.is_empty() or not parts.all(func(b): return b.role in ["shot", "musket"] and b.f.blocks.size() > 1):
 		return false
 	var any := false
@@ -726,7 +725,7 @@ func mark_parts(e) -> bool:
 		var g = sim.cmd("split_part", [b])
 		sim.cmd("order_attack", [g, e.f, false, e])
 		sim.cmd("mark_foe", [b, e])
-		sim.cmd("put", [g, "run", g.hurry])
+		sim.cmd("put", [g, "run", run or g.hurry])
 		gone.append(g)
 	if not gone.is_empty():
 		parts = parts.filter(func(b): return not b.f in gone)

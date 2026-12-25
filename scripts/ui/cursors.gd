@@ -1,12 +1,29 @@
 extends RefCounted
 ## Курсор показує, що станеться від кліку. Малюнки — ui/cursors/<назва>.png; <назва>_down.png — коли кнопку натиснуто (нема — той самий, трохи менший).
+## Розміри й точки прицілу — ui/cursors/cursors.json, котрий із розмірів — кнопка «Курсор» у меню.
 
 const Look := preload("res://scripts/ui/skin.gd")
-## Точка, якою курсор цілиться, частками розміру малюнка.
-const HOT := {"arrow": Vector2(0.1, 0.1), "select": Vector2(0.1, 0.1), "add": Vector2(0.1, 0.1), "button": Vector2(0.38, 0.08), "move": Vector2(0.5, 0.9)}
+const Gfx := preload("res://scripts/view/gfx.gd")
+const FILE := "res://ui/cursors/cursors.json"
+const SIZES := {"small": "малий", "normal": "звичайний", "big": "великий"}
 
 static var now := ""
-static var _small := {}
+static var _made := {}          # назва й розмір → готовий малюнок
+static var _data := {}
+
+
+static func data() -> Dictionary:
+	if _data.is_empty():
+		var d = JSON.parse_string(FileAccess.get_file_as_string(FILE))
+		_data = d if d is Dictionary else {"sizes": {}, "points": {}}
+	return _data
+
+
+## Розмір змінили в меню: показати одразу.
+static func refresh() -> void:
+	now = ""
+	put("arrow", Input.CURSOR_ARROW)
+	put("button", Input.CURSOR_POINTING_HAND)
 
 
 static func show(view, hud: Control) -> void:
@@ -22,27 +39,35 @@ static func show(view, hud: Control) -> void:
 
 
 static func put(n: String, shape: int) -> void:
-	var name := n.trim_suffix("_down")
-	var t = Look.tex("cursors/" + n)
-	if t == null and n.ends_with("_down"):
-		t = _smaller(name)
+	if DisplayServer.get_name() == "headless":
+		return
+	var t = made(n)
 	if t == null:
 		Input.set_custom_mouse_cursor(null, shape)
 		return
-	Input.set_custom_mouse_cursor(t, shape, t.get_size() * HOT.get(name, Vector2(0.5, 0.5)))
+	var p: Array = data().get("points", {}).get(n.trim_suffix("_down"), [0.5, 0.5])
+	Input.set_custom_mouse_cursor(t, shape, t.get_size() * Vector2(float(p[0]), float(p[1])))
 
 
-static func _smaller(name: String):
-	if not _small.has(name):
-		var t := Look.tex("cursors/" + name)
+## Малюнок потрібного розміру: довша сторона — стільки точок, скільки обрано в меню.
+static func made(n: String):
+	var key := n + Gfx.cursor
+	if not _made.has(key):
+		var name := n.trim_suffix("_down")
+		var own := Look.tex("cursors/" + n)
+		var t := own if own != null else Look.tex("cursors/" + name)
 		if t == null:
 			return null
 		var im := t.get_image()
 		if im.is_compressed():
 			im.decompress()
-		im.resize(int(im.get_width() * 0.84), int(im.get_height() * 0.84), Image.INTERPOLATE_LANCZOS)
-		_small[name] = ImageTexture.create_from_image(im)
-	return _small[name]
+		var side: float = clampf(float(data().get("sizes", {}).get(Gfx.cursor, 27)), 8.0, 128.0)
+		if own == null:
+			side *= 0.84
+		var k := side / maxf(im.get_width(), im.get_height())
+		im.resize(maxi(1, roundi(im.get_width() * k)), maxi(1, roundi(im.get_height() * k)), Image.INTERPOLATE_LANCZOS)
+		_made[key] = ImageTexture.create_from_image(im)
+	return _made[key]
 
 
 ## Що станеться, якщо клацнути тут.

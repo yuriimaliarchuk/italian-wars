@@ -78,6 +78,29 @@ Pose body(int kind, vec4 cd, float now, float speed, float fear, float mo) {
 	return Pose(mat3(1.0), vec3(0.0));
 }
 
+// Вага: усе тіло разом, від стоп. lean — інерція, sway — нахил у поворот, dread — на нас летить кіннота (0…1, хвилею від першого ряду).
+uniform float dread = 0.0;
+uniform vec2 jolt = vec2(-99.0, 0.0);      // коли вдарило й як сильно: поштовх іде від першого ряду до останнього
+Pose heft(int kind, int id, vec4 cd, float lean, float sway, float now) {
+	float s = cd.w, age = now - jolt.x - cd.z * 0.085 - s * 0.10, j = 0.0;
+	if (age > 0.0 && age < 1.0) j = jolt.y * (smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.12, 0.62, age)) - 0.25 * pulse((age - 0.55) / 0.4)) * exp(-cd.z * 0.10);
+	if (kind >= 5) {
+		// кінь присідає на задні, і коли рве з місця, і коли спиняють; вершника кидає туди, куди несло
+		Pose h = about(rx(-0.07 * max(lean, 0.0) - 0.24 * max(-lean, 0.0) - 0.30 * j * (0.4 + s)), vec3(0.0, 0.2, -0.8), vec3(0.0, -0.05 * max(-lean, 0.0), 0.0));
+		if (id < 20) h = mul(h, about(rx(-0.30 * lean + 0.55 * j), vec3(0.0, 1.45, 0.0), vec3(0.0)));
+		return h;
+	}
+	float a = 0.27 * lean * (0.75 + 0.5 * fract(s * 19.0)), y = -0.03 * abs(lean) - 0.07 * abs(j);
+	a -= 0.34 * j * (0.6 + 0.8 * fract(s * 43.0));
+	if (dread > 0.0 && floor(cd.y + 0.004) < 3.0) {
+		float w = smoothstep(0.0, 0.45, dread * 1.7 - min(cd.z, 4.0) * 0.17 - s * 0.35);
+		// перші впираються ногою; без пік — горбляться й відхиляються; задні підставляють плече
+		float to = kind == 0 ? 0.15 : (cd.z < 1.5 ? -0.13 + 0.10 * fract(s * 31.0) : 0.13);
+		a += to * w; y -= (kind == 0 ? 0.08 : 0.11) * w;
+	}
+	return Pose(rx(a) * rz(sway), vec3(0.0, y, 0.0));
+}
+
 // Шлях клинка: де руків'я і куди дивиться зброя, u — від кінця замаху до кінця удару.
 void swing(int how, bool two, float u, out vec3 g, out vec3 d) {
 	float m = sin(3.14159 * u);

@@ -22,14 +22,25 @@ var _last := {}
 var _loops := {}            # фонові звуки: назва → плеєр
 
 
+## Шина, що пропускає лише низ: з того самого запису виходить глухий удар.
+const LOW := "Low"
+
 func _ready() -> void:
+	if AudioServer.get_bus_index(LOW) < 0:
+		var bus := AudioServer.bus_count
+		AudioServer.add_bus(bus)
+		AudioServer.set_bus_name(bus, LOW)
+		AudioServer.set_bus_send(bus, "Master")
+		var cut := AudioEffectLowPassFilter.new()
+		cut.cutoff_hz = 260.0
+		AudioServer.add_bus_effect(bus, cut)
 	for s in SFX:
 		_streams[s] = _find(s)
 	for s in SFX:
 		var alt: String = SFX[s][1]
 		if _streams[s].is_empty() and alt != "":
 			_streams[s] = [load(OLD + alt.trim_prefix("audio:") + ".ogg")] if alt.begins_with("audio:") else _streams[alt]
-	for i in 20:
+	for i in 28:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)
@@ -77,6 +88,25 @@ func loop(n: String, db: float, delta: float) -> void:
 		l.stop()
 
 
+## Той самий звук, але лише його низ.
+func low(n: String, gain: float, pitch: float) -> void:
+	var v: Array = _streams[n]
+	if not on or gain < -24.0 or v.is_empty():
+		return
+	for p in _pool:
+		if not p.playing:
+			_start(p, v[randi() % v.size()], float(SFX[n][0]) + gain, pitch, LOW)
+			return
+
+
+func _start(p: AudioStreamPlayer, s: AudioStream, db: float, pitch: float, bus: String) -> void:
+	p.stream = s
+	p.bus = bus
+	p.volume_db = db
+	p.pitch_scale = pitch * randf_range(0.94, 1.06)
+	p.play()
+
+
 ## gain — поправка гучності в дБ (далекі звуки тихіші).
 func play(n: String, gain := 0.0, pitch := 1.0) -> void:
 	var v: Array = _streams[n]
@@ -93,8 +123,5 @@ func play(n: String, gain := 0.0, pitch := 1.0) -> void:
 	_was[n] = k
 	for p in _pool:
 		if not p.playing:
-			p.stream = v[k]
-			p.volume_db = float(SFX[n][0]) + gain
-			p.pitch_scale = pitch * randf_range(0.94, 1.06)
-			p.play()
+			_start(p, v[k], float(SFX[n][0]) + gain, pitch, "Master")
 			return

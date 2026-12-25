@@ -10,4 +10,7 @@ vec2 m_vel(mat4 m, float a) {          // метрів за тик
 }
 float m_ang(mat4 m, float now_ang, float a) { return mix(m[0].y, now_ang, a); }
 float m_gait(mat4 m, float a) { return m[2].y - m[3].y * (1.0 - a); }
-float m_guard(mat4 m, float a) { return mix(m[2].z, m[2].x, a); }
+// У стійці два числа: 2·(нахил у сотих) + стійка 0…1. Нахил рахує модуль: + розганяється, − гальмує.
+float un_guard(float v) { return v - 2.0 * floor(v * 0.5); }
+float m_guard(mat4 m, float a) { return mix(un_guard(m[2].z), un_guard(m[2].x), a); }
+float m_lean(mat4 m, float a) { return mix(floor(m[2].z * 0.5), floor(m[2].x * 0.5), a) * 0.01; }

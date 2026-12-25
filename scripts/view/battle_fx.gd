@@ -26,12 +26,7 @@ func consume() -> void:
 				for i in 6:
 					units.puff(to3(e["p"] + Vector2(randf_range(-9, 9), randf_range(-5, 5)), 0.5), 4.0, 3.0, 2)
 			"impact":
-				# удар лави: земля летить уздовж усього фронту, камера здригається
-				for i in 34:
-					var q: Vector2 = e["p"] + e["side"] * randf_range(-e["w"], e["w"]) + e["dir"] * randf_range(-2.0, 5.0)
-					units.puff(to3(q, randf_range(0.2, 1.2)), randf_range(2.0, 4.6), randf_range(1.2, 2.6), 2, randf() * 0.5)
-				lens.shake = maxf(lens.shake, 1.35 * float(e.get("k2", 1.0)) * clampf(1.0 - lens.cam.position.distance_to(to3(e["p"])) / 160.0, 0.0, 1.0))
-				Snd.play("clash", _gain(e["p"]) + 7.0, 0.8)
+				_impact(e)
 			"scatter":
 				Snd.play("panic", _gain(e["p"]) - 4.0)
 				view.alert.emit(e["p"], e["side"], "waver")
@@ -95,6 +90,60 @@ func consume() -> void:
 				lens.shake = maxf(lens.shake, 0.55 * clampf(b.n / 60.0, 0.3, 1.0) * clampf(1.0 - lens.cam.position.distance_to(to3(f.c)) / 70.0, 0.0, 1.0))
 			for i in (4 if f.gallop else 1):
 				units.puff(to3(b.pos[randi() % int(b.n)], 0.3), 3.2, 2.6, 2)
+			if f.gallop and lens.cam.position.distance_to(to3(f.c)) < 110.0:
+				for i in 5:
+					units.puff(to3(b.pos[randi() % int(b.n)], 0.15), randf_range(0.10, 0.26), 1.5, 4, randf() * 0.1)
+
+
+## Маса спинилась об масу: земля летить уздовж усього фронту, камеру підкидає, а крізь ряди котиться поштовх.
+func _impact(e: Dictionary) -> void:
+	var k: float = e.get("k2", 1.0)
+	var horse: bool = e.get("horse", true)
+	var far := lens.cam.position.distance_to(to3(e["p"]))
+	for i in int((40 if horse else 22) * k) + 6:
+		var q: Vector2 = e["p"] + e["side"] * randf_range(-e["w"], e["w"]) - e["dir"] * randf_range(-1.0, 3.0)
+		units.puff(to3(q, randf_range(0.2, 1.0)), randf_range(2.0, 4.6) * (1.0 if horse else 0.7), randf_range(1.4, 3.2), 2, randf() * 0.5)
+	if far < 140.0:
+		for i in int((110 if horse else 30) * k):
+			units.puff(to3(e["p"] + e["side"] * randf_range(-e["w"], e["w"]) - e["dir"] * randf_range(-0.5, 3.5), 0.15), randf_range(0.14, 0.36), 1.7, 4, randf() * 0.45)
+	for b in [e.get("by"), e.get("to")]:
+		if b != null:
+			units.jolt(b, k)
+	lens.shake = maxf(lens.shake, (1.35 if horse else 0.7) * k * clampf(1.0 - far / 160.0, 0.0, 1.0))
+	lens.hit(e["p"], (6.0 if horse else 3.0) * k, 150.0)
+	_crash(e["p"], k, horse)
+
+
+## Удар лави — не один звук, а кілька внапуск: глухий низ, тоді залізо вздовж фронту.
+func _crash(p: Vector2, k: float, horse: bool) -> void:
+	var g := _gain(p)
+	if horse:
+		Snd.low("cannon", g - 2.0 + 4.0 * k, 0.45)
+	Snd.play("clash", g + 3.0 + 4.0 * k, 0.8)
+	for i in (4 if horse else 2):
+		get_tree().create_timer(0.07 + i * 0.09 + randf() * 0.04).timeout.connect(func():
+			Snd.play("clash", g + 4.0 - i * 1.5, randf_range(0.62, 0.95))
+			Snd.low("clash", g + 6.0 - i, 0.5))
+
+
+var _dropped := -9.0
+
+
+## Тіло вдарилось об землю: пил і глухе «гуп». Кінь — важче. Далеко від камери — нічого.
+func drop(p: Vector2, horse: bool, delay: float) -> void:
+	var far := lens.cam.position.distance_to(to3(p))
+	if far > 75.0:
+		return
+	units.puff(to3(p, 0.15), 2.6 if horse else 1.3, 1.6 if horse else 1.0, 2, delay)
+	if horse:
+		for i in 5:
+			units.puff(to3(p, 0.1), randf_range(0.12, 0.28), 1.4, 4, delay)
+	if clock - _dropped < (0.05 if horse else 0.12) or far > 45.0:
+		return
+	_dropped = clock
+	get_tree().create_timer(delay).timeout.connect(func():
+		Snd.low("clash", _gain(p) + (8.0 if horse else 1.0), 0.42 if horse else 0.6)
+		if horse: lens.hit(p, 1.1, 40.0))
 
 
 var _yelled := -9.0

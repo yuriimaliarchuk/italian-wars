@@ -15,6 +15,7 @@ uniform float aim = 0.0;
 uniform float couch = 0.0;
 uniform float fear = 0.0;
 uniform float loose = 1.0;      // наскільки кожен іде своєю ногою
+uniform vec2 gaze = vec2(0.0);          // куди дивиться загроза (кут) і наскільки вона займає думки
 uniform vec4 drill = vec4(0.0);          // порядок вогню, чий ряд, скільки рядів уже стріляли, готовність залпу (block.drill_m)
 uniform vec3 aim_rank = vec3(0.0, 0.0, 1.0);          // котрий ряд цілився, котрий цілиться, наскільки вже помінялись
 void vertex() {
@@ -52,6 +53,13 @@ void vertex() {
 		if (!recorded(kind)) q0 = mul(body(kind, c0, now, speed, fear, was.y), q0);
 		q = mixp(q, q0, fade);
 	}
+	if (id == 1 && gaze.y > 0.0 && kind < 5 && cd.y < 3.0) {
+		// голови повертаються до ворога: не всі разом і не весь час
+		float rel = atan(sin(gaze.x - cd.x), cos(gaze.x - cd.x)), mind = smoothstep(0.25, 0.55, fract(cd.w * 53.0 + now * 0.07 * (0.6 + cd.w)));
+		q = mul(about(ry(clamp(rel, -1.15, 1.15) * gaze.y * mind * step(abs(rel), 2.4)), vec3(0.0, 1.5, 0.0), vec3(0.0)), q);
+	}
+	float swing_in = kind < 5 ? -clamp((INSTANCE_CUSTOM.x - MODEL_MATRIX[0].y) * 20.0 * speed / 9.8 * 0.4, -0.2, 0.2) : 0.0;
+	q = mul(heft(kind, id, cd, m_lean(MODEL_MATRIX, alpha), swing_in, now), q);
 	vec3 vx = VERTEX;
 	if (kind >= 5) {
 		if (id >= 20) vx = horse_cloth(vx, id, floor(UV2.x * 0.5 + 0.01), cd, gt, now, speed);

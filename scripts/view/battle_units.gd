@@ -319,6 +319,7 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 	var i: int = g["n"] % mm.instance_count
 	g["n"] += 1
 	mm.visible_instance_count = mini(g["n"], mm.instance_count)
+	fx.drop(p + Vector2(v.x, v.z) * (maxf(0.5, 2.0 * v.y / 9.8) if v.y >= 1.0 else 0.6), role == "cav", maxf(0.5, 2.0 * v.y / 9.8) if v.y >= 1.0 else (1.15 if role == "cav" else 0.95))
 	# лишається тим самим: дивиться туди ж, та сама одежа; падає від удару — назад або вперед
 	var fall := maxf(0.5, 2.0 * v.y / 9.8) if v.y >= 1.0 else 1.05
 	var yaw := float(who[0]) + randf_range(-0.9, 0.9) * (0.15 if role == "cav" else 1.0)        # ніхто не падає рівно в ряд
@@ -471,8 +472,8 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		if jump or turn % 4 == 0 and eye.distance_to(v.get("eye", Vector3.INF)) > 1.5:
 			_pour(v, eye)
 		var live: bool = b.f.active()
-		_put(v["mats"][0], "sel", hand.hand.mark_color(b))
-		v["mms"][0].visible_instance_count = b.n if (hand.hand.mark_color(b).a > 0.0 or v["lod"] == 4) and shown(b.f) else 0
+		_put(v["mats"][0], "sel", hand.mark_color(b))
+		v["mms"][0].visible_instance_count = b.n if (hand.mark_color(b).a > 0.0 or v["lod"] == 4) and shown(b.f) else 0
 		var um: ShaderMaterial = v["mats"][1]
 		var fr := _ease(v, "fear", b.fear if live else 0.0)
 		# довго стоять без ворога — дехто сідає; рушили чи загроза — підводяться
@@ -480,6 +481,8 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		if clock > float(v.get("look_t", 0.0)):
 			v["look_t"] = clock + 1.5 + randf()
 			var foe = sim.ai.nearest_foe(b.f)
+			if foe != null:
+				v["gaze"] = Vector2((foe.c - b.c).angle(), Vector2(v.get("gaze", Vector2.ZERO)).y)
 			v["foe_near"] = foe != null and foe.c.distance_to(b.c) < 170.0 and not sim.phase.deploying
 		v["rest"] = clampf(float(v.get("rest", 0.0)) + get_process_delta_time() * (0.022 if idle else -0.9), 0.0, 1.0)
 		_put(um, "repose", v["rest"])
@@ -491,6 +494,13 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			v["pray"] = move_toward(v["pray"], 0.0, get_process_delta_time() * 0.4)
 			_put(um, "prayer", v["pray"])
 		_put(um, "fear", fr)
+		_put(um, "dread", _dread(v, b, live))
+		if b.role == "pike":
+			_put(v["mats"][2], "dread", v["dread"])
+		var g: Vector2 = v.get("gaze", Vector2.ZERO)
+		g.y = move_toward(g.y, 0.85 if live and bool(v.get("foe_near", false)) and not b.contact else 0.0, get_process_delta_time() * 0.6)
+		v["gaze"] = g
+		_put(um, "gaze", g)
 		if b.role == "pike":
 			_put(v["mats"][2], "fear", fr)
 		# ряди міняються плавно: один підіймає аркебузу, другий опускає
@@ -518,6 +528,30 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		if b.role == "cav" and not b.pistol:
 			v["couch"] = move_toward(float(v.get("couch", 0.0)), 1.0 if live and b.f.run and b.f.order == "attack" and b.f.moved > 1.0 or b.contact else 0.0, 0.03)
 			_put(um, "couch", v["couch"])
+
+
+## Удар прокотився крізь цю частину: перші відхитуються, за ними другі й треті.
+func jolt(b, power: float) -> void:
+	for v in vis:
+		if v["b"] == b and v.has("mats"):
+			for m in [v["mats"][1]] + ([v["mats"][2]] if b.role == "pike" else []):
+				if m != null:
+					m.set_shader_parameter("jolt", Vector2(clock, power))
+
+
+## На нас летить кіннота: за мить до удару люди впираються. Лише картинка — на сутичку не впливає.
+func _dread(v: Dictionary, b, live: bool) -> float:
+	var to := 0.0
+	if live and b.role != "cav" and not b.contact:
+		for o in sim.forms:
+			if o.side == b.f.side or not o.gallop or not o.active():
+				continue
+			var d: Vector2 = b.c - o.c
+			var l := d.length()
+			if l < 60.0 and o.face.dot(d / maxf(l, 0.1)) > 0.7 and l - b.hd - o.blocks[0].hd < 24.0:
+				to = 1.0
+	v["dread"] = move_toward(float(v.get("dread", 0.0)), to, get_process_delta_time() * (1.6 if to > 0.0 else 1.1))
+	return v["dread"]
 
 
 ## Числа частини симуляція міняє 10 разів на секунду; картинка веде їх плавно.
@@ -609,7 +643,7 @@ func frame_units(alpha: float) -> void:
 		if b.n == 0:
 			continue
 		var mats: Array = v["mats"]
-		_put(mats[0], "sel", hand.hand.mark_color(b))
+		_put(mats[0], "sel", hand.mark_color(b))
 		var um: ShaderMaterial = mats[1]
 		if b.role in ["shot", "musket"]:
 			# у рукопашній — мечі замість аркебуз
@@ -710,7 +744,7 @@ func recoil(b, i: int) -> void:
 
 # ---------- Дим, спалахи, полеглі ----------
 
-## kind: 0 дим, 1 спалах, 2 пил, 3 чорний дим.
+## kind: 0 дим, 1 спалах, 2 пил, 3 чорний дим, 4 грудка землі.
 func puff(p: Vector3, size: float, life: float, kind := 0, delay := 0.0) -> void:
 	puffs.set_instance_transform(_puff_i, Transform3D(Basis(Vector3(clock + delay, 0, 0), Vector3.UP, Vector3.BACK), p))
 	puffs.set_instance_custom_data(_puff_i, Color(size, life, kind, randf()))

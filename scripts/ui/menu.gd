@@ -4,6 +4,7 @@ extends Control
 signal play(key: String, side: int)
 
 const Gfx := preload("res://scripts/view/gfx.gd")
+const Cursors := preload("res://scripts/ui/cursors.gd")
 const Quality := preload("res://scripts/view/quality.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 
@@ -55,6 +56,14 @@ func _ready() -> void:
 		Gfx.save()
 		Snd.play("click")
 		_look())
+	%Cursor.pressed.connect(func():
+		var ks: Array = Cursors.SIZES.keys()
+		Gfx.cursor = ks[(ks.find(Gfx.cursor) + 1) % ks.size()]
+		Gfx.save()
+		Cursors.refresh()
+		Snd.play("click")
+		_look())
+	Cursors.refresh()
 	%Weather.pressed.connect(func():
 		var ks: Array = [""] + Battle.WEATHERS.keys()
 		Battle.weather_pick = ks[(ks.find(Battle.weather_pick) + 1) % ks.size()]
@@ -82,6 +91,7 @@ func open_tab(id: String) -> void:
 
 
 func _look() -> void:
+	%Cursor.text = "Курсор: %s" % Cursors.SIZES.get(Gfx.cursor, "звичайний")
 	%Quality.text = "Якість: %s" % Quality.NAMES.get(Gfx.quality, "сама")
 	%Morale.text = "Бойовий дух: %s" % ("однією смужкою" if Gfx.simple else "дух і згуртованість")
 	%Look.text = "Картинка: %s" % ("проста, спрайти" if not Gfx.full else ("гравюра" if Gfx.ink else "повна, об'ємна"))

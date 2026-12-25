@@ -21,6 +21,11 @@ void vertex() {
 	Pose q = body(0, cd, now, 0.0, fear, mo); b = q.r * b + q.o; d = q.r * d;
 	if (fade > 0.0) { vec2 was = mo_was(raw); vec4 c0 = cd; c0.y = was.x; vec3 b0, d0; pike_line(c0, now, was.y, b0, d0, hr, hl); q = body(0, c0, now, 0.0, fear, was.y); b = mix(b, q.r * b0 + q.o, fade); d = normalize(mix(d, q.r * d0, fade)); }
 	if (floor(cd.y + 0.004) == 15.0) { float df = cd.y - 15.0; b.y -= 0.19 * smoothstep(0.0, 0.14, df) * (1.0 - smoothstep(0.55, 0.96, df)); }
+	// уся людина хилиться з пікою, а вістря ще й відстає: рушили — назад, стали — вперед; на ходу погойдується
+	float lean = m_lean(MODEL_MATRIX, alpha), sp = length(m_vel(MODEL_MATRIX, alpha)) * 20.0, st = min(sp, 5.0) * 0.007;
+	float turn = -clamp((INSTANCE_CUSTOM.x - MODEL_MATRIX[0].y) * 20.0 * sp / 9.8 * 0.4, -0.2, 0.2), g = m_gait(MODEL_MATRIX, alpha) + cd.w * 6.0;
+	Pose hv = heft(0, 0, cd, lean, turn, now); b = hv.r * b + hv.o; d = hv.r * d;
+	d = normalize(d + vec3(st * sin(g), st * 0.6 * abs(cos(g)), 0.0) - vec3(0.0, 0.0, 0.10 * lean) * max(0.0, d.y));
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
 	float size = tall(cd.w, 0);
 	vec3 wb = vec3(p.x, h, p.y) + (r * b.x + vec3(0.0, b.y, 0.0) + f * b.z) * size, wd = r * d.x + vec3(0.0, d.y, 0.0) + f * d.z;
