@@ -1093,7 +1093,7 @@ func _key(v, k: Key, ctrl := false) -> void:
 	e.ctrl_pressed = ctrl
 	e.physical_keycode = k
 	e.pressed = true
-	v._unhandled_input(e)
+	v.hand._unhandled_input(e)
 
 
 func _btn(v, b: MouseButton, p: Vector2, down: bool, dbl := false) -> void:
@@ -1102,7 +1102,7 @@ func _btn(v, b: MouseButton, p: Vector2, down: bool, dbl := false) -> void:
 	e.position = p
 	e.pressed = down
 	e.double_click = dbl
-	v._unhandled_input(e)
+	v.hand._unhandled_input(e)
 
 
 func _view() -> void:
@@ -1114,11 +1114,11 @@ func _view() -> void:
 	var me = v.sim.forms[0]
 	# розстановка
 	ok(v.sim.phase.deploying and m.get_node("%Hud").get_node("%Deploy") != null, "бій починається з розстановки")
-	v.selected = [me]
-	v.order_at(Vector2(-300, -200), false)
+	v.hand.selected = [me]
+	v.hand.order_at(Vector2(-300, -200), false)
 	var zn: Rect2 = v.sim.phase.deploy_zone(0)
 	ok(me.c.distance_to(me.blocks[0].c) < 1.0 and me.blocks.all(func(b): return zn.grow(1.0).has_point(b.c + Vector2(b.hw, b.hd)) and zn.grow(1.0).has_point(b.c - Vector2(b.hw, b.hd))), "загін стає миттєво й не виходить за зону")
-	v.order_at(Vector2(0, 90), false)
+	v.hand.order_at(Vector2(0, 90), false)
 	_key(v, KEY_X)
 	ok(me.mode == "front" and me.blocks[1].dev < 0.1, "шикування на розстановці — одразу на місцях")
 	_key(v, KEY_Z)
@@ -1131,15 +1131,15 @@ func _view() -> void:
 	_key(v, KEY_X)
 	ok(me.mode == "front", "клавіша X перешиковує")
 	_key(v, KEY_1)
-	ok(v.selected == [me], "клавіша 1 вибирає формацію")
-	var p: Vector2 = v.on_screen(me.c)
+	ok(v.hand.selected == [me], "клавіша 1 вибирає формацію")
+	var p: Vector2 = v.lens.on_screen(me.c)
 	_btn(v, MOUSE_BUTTON_LEFT, p, true)
 	_btn(v, MOUSE_BUTTON_LEFT, p, false)
-	ok(v.selected == [me], "клік вибирає свою формацію")
+	ok(v.hand.selected == [me], "клік вибирає свою формацію")
 	# клавіші, як у Total War
 	_key(v, KEY_R)
 	ok(me.hurry, "R вмикає біг")
-	v.order_at(Vector2(0, 80), false)
+	v.hand.order_at(Vector2(0, 80), false)
 	ok(me.run, "з увімкненим бігом наказ виконують бігом")
 	_key(v, KEY_R)
 	ok(not me.hurry and not me.run, "R ще раз — хода")
@@ -1149,33 +1149,33 @@ func _view() -> void:
 	ok(me.order == "idle" and me.target == null, "Backspace — стій")
 	_key(v, KEY_3, true)
 	_key(v, KEY_ENTER)
-	ok(v.selected.is_empty(), "Enter знімає вибір")
+	ok(v.hand.selected.is_empty(), "Enter знімає вибір")
 	_key(v, KEY_3)
-	ok(v.selected == [me] and v.group_of(me) == 3, "Ctrl+3 дає групу, 3 — вибирає")
+	ok(v.hand.selected == [me] and v.hand.group_of(me) == 3, "Ctrl+3 дає групу, 3 — вибирає")
 	_key(v, KEY_P)
 	var was: bool = v.paused
 	_key(v, KEY_P)
 	ok(was and not v.paused, "P — пауза")
 	_key(v, KEY_C, true)
-	ok(not me in v.selected, "Ctrl+C вибирає лише кінноту")
-	v.groups = {}
-	v.selected = [me]
-	var g: Vector2 = v.on_screen(Vector2(40, 60))
+	ok(not me in v.hand.selected, "Ctrl+C вибирає лише кінноту")
+	v.hand.groups = {}
+	v.hand.selected = [me]
+	var g: Vector2 = v.lens.on_screen(Vector2(40, 60))
 	_btn(v, MOUSE_BUTTON_RIGHT, g, true)
 	_btn(v, MOUSE_BUTTON_RIGHT, g, false)
 	ok(me.order == "move" and me.dest.distance_to(Vector2(40, 60)) < 6.0, "права кнопка веде туди, куди клікнули")
-	var q: Vector2 = v.on_screen(foe.blocks[0].c)
+	var q: Vector2 = v.lens.on_screen(foe.blocks[0].c)
 	_btn(v, MOUSE_BUTTON_RIGHT, q, true, true)
 	_btn(v, MOUSE_BUTTON_RIGHT, q, false)
 	ok(me.order == "attack" and me.close_in, "подвійна права по ворогу — у рукопашну")
-	var a: Vector2 = v.on_screen(Vector2(-30, 70))
-	var z: Vector2 = v.on_screen(Vector2(30, 60))
+	var a: Vector2 = v.lens.on_screen(Vector2(-30, 70))
+	var z: Vector2 = v.lens.on_screen(Vector2(30, 60))
 	_btn(v, MOUSE_BUTTON_RIGHT, a, true)
 	_btn(v, MOUSE_BUTTON_RIGHT, z, false)
 	ok(me.order == "move" and me.dest_face.y < -0.9, "протягнута лінія ставить обличчям до ворога")
 	var wide0: float = me.blocks[0].hw
-	_btn(v, MOUSE_BUTTON_RIGHT, v.on_screen(Vector2(-60, 70)), true)
-	_btn(v, MOUSE_BUTTON_RIGHT, v.on_screen(Vector2(60, 70)), false)
+	_btn(v, MOUSE_BUTTON_RIGHT, v.lens.on_screen(Vector2(-60, 70)), true)
+	_btn(v, MOUSE_BUTTON_RIGHT, v.lens.on_screen(Vector2(60, 70)), false)
 	ok(me.blocks[0].hw > wide0 * 1.15, "довша лінія — ширший стрій (%.0f → %.0f м)" % [wide0 * 2.0, me.blocks[0].hw * 2.0])
 	var rk: int = me.ranks()
 	_key(v, KEY_BRACKETLEFT)
@@ -1188,24 +1188,24 @@ func _view() -> void:
 	v = m.view
 	v.begin()
 	v.set_process(false)
-	var br = v.my_forms()[0]
+	var br = v.hand.my_forms()[0]
 	var men0: int = br.men()
-	v.select_part(br.orig[3])
-	ok(v.parts.size() == 1 and br.blocks.size() == 8, "вибір частини ще нічого не ділить")
-	_btn(v, MOUSE_BUTTON_RIGHT, v.on_screen(Vector2(-140, 90)), true)
-	_btn(v, MOUSE_BUTTON_RIGHT, v.on_screen(Vector2(-140, 90)), false)
-	var sq = v.selected[0]
+	v.hand.select_part(br.orig[3])
+	ok(v.hand.parts.size() == 1 and br.blocks.size() == 8, "вибір частини ще нічого не ділить")
+	_btn(v, MOUSE_BUTTON_RIGHT, v.lens.on_screen(Vector2(-140, 90)), true)
+	_btn(v, MOUSE_BUTTON_RIGHT, v.lens.on_screen(Vector2(-140, 90)), false)
+	var sq = v.hand.selected[0]
 	ok(sq.parent == br and br.blocks.size() == 7 and sq.order == "move" and sq.men() + br.men() == men0, "наказ відокремлює частину, люди не губляться")
 	for i in 300: v.sim.tick()
-	v._consume()
+	v.fx.consume()
 	ok(sq.c.distance_to(Vector2(-140, 90)) < 8.0, "загін іде сам, куди послали")
 	ok(m.get_node("%Hud").panel.visible, "панель показує загін")
 	_key(v, KEY_B)
-	ok(br.blocks.size() == 8 and br.men() <= men0 and v.selected == [br] and br.blocks == br.orig, "B вертає загін у стрій на своє місце")
+	ok(br.blocks.size() == 8 and br.men() <= men0 and v.hand.selected == [br] and br.blocks == br.orig, "B вертає загін у стрій на своє місце")
 	_key(v, KEY_B)
-	ok(v.selected.size() == 8 and v.sim.parts.children(br).size() == 7, "B ділить цілу формацію на загони")
+	ok(v.hand.selected.size() == 8 and v.sim.parts.children(br).size() == 7, "B ділить цілу формацію на загони")
 	for i in 40: v._process(0.1)
-	v.select([br])
+	v.hand.select([br])
 	_key(v, KEY_B)
 	ok(br.blocks.size() + v.sim.parts.children(br).size() == 8, "зібрати всіх")
 	_loners()
@@ -1501,7 +1501,7 @@ func _muster() -> void:
 	ok(not mu.visible and "shelter" in f.perks and not "muskets" in f.perks and f.orig[1].role == "shot", "бій почався з обраними перками")
 	ok(m.view.sim.forms[4].perks.size() == 2 or m.view.sim.forms[3].perks.size() == 2, "у ворога свої")
 	m.view.begin()
-	m.view.selected = [f]
+	m.view.hand.selected = [f]
 	m.view.changed.emit()
 	var ab: Array = m.get_node("%Hud").get_node("%Abils").get_children()
 	ok(ab.size() == 2 and ab[0].on, "дві кнопки активних перків, контрмарш увімкнено")
@@ -1847,11 +1847,11 @@ func _click(v, p: Vector2, btn: int, mods := {}, to = null) -> void:
 		e.pressed = down
 		e.position = p if down or to == null else to
 		for k in mods: e.set(k, mods[k])
-		v._unhandled_input(e)
+		v.hand._unhandled_input(e)
 		if down and to != null:
 			var mv := InputEventMouseMotion.new()
 			mv.position = to
-			v._unhandled_input(mv)
+			v.hand._unhandled_input(mv)
 
 
 ## Миша, як у Total War: Ctrl і Shift додають (на Mac Ctrl+клік — це права кнопка), Alt несе вибраних строєм, рукав із картки б'є вказаного ворога, лишаючись у строю.
@@ -1866,38 +1866,38 @@ func _mouse() -> void:
 	await get_tree().process_frame
 	var a = v.sim.forms[0]
 	var b = v.sim.forms[1]
-	var pa: Vector2 = v.on_screen(a.c)
-	var pb: Vector2 = v.on_screen(b.c)
+	var pa: Vector2 = v.lens.on_screen(a.c)
+	var pb: Vector2 = v.lens.on_screen(b.c)
 	var got: Array = []
 	for q in [[1, {"shift_pressed": true}], [1, {"ctrl_pressed": true}], [2, {"ctrl_pressed": true}], [1, {"meta_pressed": true}]]:
 		_click(v, pa, 1)
 		_click(v, pb, q[0], q[1])
-		got.append(v.selected.size())
+		got.append(v.hand.selected.size())
 	ok(got == [2, 2, 2, 2] and a.order != "move", "клік із Shift, Ctrl, Ctrl на Mac і Cmd додає загін: %s" % [got])
 	var hud = m.get_node("%Hud")
-	v.select([a])
+	v.hand.select([a])
 	hud.card_click(hud._cards[1], true, false)
-	ok(v.selected.size() == 2, "Ctrl по картці додає загін")
+	ok(v.hand.selected.size() == 2, "Ctrl по картці додає загін")
 	# картка: велика — лише піки, подвійний клік — уся формація, вкладка — разом із відокремленими
 	var e1 := InputEventMouseButton.new()
 	e1.button_index = 1
 	e1.pressed = true
-	v.select([])
+	v.hand.select([])
 	hud._cards[0].get_node("%Main").gui_input.emit(e1)
-	ok(v.parts == [a.orig[0]] and v.selected.is_empty(), "велика картка вибирає лише піки")
+	ok(v.hand.parts == [a.orig[0]] and v.hand.selected.is_empty(), "велика картка вибирає лише піки")
 	e1.double_click = true
 	hud._cards[0].get_node("%Main").gui_input.emit(e1)
-	ok(v.selected == [a] and v.parts.is_empty(), "подвійний клік вибирає всю формацію")
+	ok(v.hand.selected == [a] and v.hand.parts.is_empty(), "подвійний клік вибирає всю формацію")
 	var part = v.sim.parts.split_part(a.orig[2])
-	v.select([])
+	v.hand.select([])
 	e1.double_click = false
 	hud._cards[0].get_node("%Tab").gui_input.emit(e1)
-	ok(v.selected.size() == 2 and part in v.selected and a in v.selected, "вкладка вибирає формацію разом із відокремленим рукавом")
+	ok(v.hand.selected.size() == 2 and part in v.hand.selected and a in v.hand.selected, "вкладка вибирає формацію разом із відокремленим рукавом")
 	v.sim.parts.rejoin(part)
-	v.select([])
+	v.hand.select([])
 	hud.card_click(hud._cards[0], false, false)
 	hud.card_click(hud._cards[1], false, true)
-	ok(v.selected.size() == 2, "Shift по картках вибирає від і до")
+	ok(v.hand.selected.size() == 2, "Shift по картках вибирає від і до")
 	var gap: Vector2 = b.c - a.c
 	_click(v, pa, 1, {"alt_pressed": true}, pa + Vector2(60, -40))
 	ok(a.order == "move" and b.order == "move" and (b.dest - a.dest).distance_to(gap) < 0.5 and a.dest.distance_to(a.c) > 3.0, "Alt: стрій перенесли, відстані ті самі")
@@ -1914,23 +1914,23 @@ func _mouse() -> void:
 		x.c = foe.c
 		x.snap()
 	var sl = a.blocks.filter(func(x): return x.role == "shot")[1]
-	v.select_part(sl)
-	v.order_at(foe.c, false)
+	v.hand.select_part(sl)
+	v.hand.order_at(foe.c, false)
 	ok(sl.f == a and a.blocks.size() == 5 and sl.mark == foe.blocks[0] and a.order == "hold", "рукаву вказали ціль: він у строю, формація тримає місце")
 	for i in 600:
 		v.sim.tick()
 		v.sim.events.clear()
 	ok(sl.last_fire > 0.0 and sl.target != null and sl.target.f == foe, "рукав стріляє саме у вказаного ворога")
 	# далека ціль: піки пішли, рукави теж ідуть, а не стоять (скарга гравця)
-	v.select([])
+	v.hand.select([])
 	var far = v.sim.forms[2]
 	far.c = Vector2(150, -190)
 	for x in far.blocks:
 		x.c = far.c
 		x.snap()
 	var s2 = a.blocks.filter(func(x): return x.role == "shot")[0]
-	v.select_part(s2)
-	v.order_at(far.c, false)
+	v.hand.select_part(s2)
+	v.hand.order_at(far.c, false)
 	var was: float = s2.c.distance_to(far.c)
 	for i in 300:
 		v.sim.tick()
@@ -1970,9 +1970,9 @@ func _tape() -> void:
 	m.start("breitenfeld", 0)
 	var v = m.view
 	v.set_process(false)
-	var mine: Array = v.my_forms()
-	v.select([mine[0]])
-	v.order_at(mine[0].c + Vector2(12, 6), false)          # ще на розстановці
+	var mine: Array = v.hand.my_forms()
+	v.hand.select([mine[0]])
+	v.hand.order_at(mine[0].c + Vector2(12, 6), false)          # ще на розстановці
 	v.begin()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -1981,18 +1981,18 @@ func _tape() -> void:
 		v.sim.events.clear()
 		for q in rng.randi() % 5: randf()                      # картинка теж кидає кості — боєві байдуже
 		if v.sim.ticks % 90 == 0:
-			var l: Array = v.my_forms().filter(func(f): return f.active())
+			var l: Array = v.hand.my_forms().filter(func(f): return f.active())
 			if l.is_empty(): break
 			var f = l[rng.randi() % l.size()]
-			v.select([f])
+			v.hand.select([f])
 			match rng.randi() % 7:
-				0: v.order_at(f.c + f.face * 40.0, false)
-				1: v.order_charge()
-				2: v.halt()
-				3: v.toggle_run()
-				4: v.reshape(1)
-				5: v.do_split()
-				6: v.order_line(f.c + f.face * 20.0 - f.right() * 15.0, f.c + f.face * 20.0 + f.right() * 15.0)
+				0: v.hand.order_at(f.c + f.face * 40.0, false)
+				1: v.hand.order_charge()
+				2: v.hand.halt()
+				3: v.hand.toggle_run()
+				4: v.hand.reshape(1)
+				5: v.hand.do_split()
+				6: v.hand.order_line(f.c + f.face * 20.0 - f.right() * 15.0, f.c + f.face * 20.0 + f.right() * 15.0)
 	var path := "user://boi_test.json"
 	ok(v.sim.tape.save(path), "запис бою збережено")
 	var tp = Battle.Tape.read(path)
@@ -2086,11 +2086,11 @@ func _picture() -> void:
 	var v = m.view
 	v.set_process(false)
 	var steps: Array = []
-	var p: Vector2 = v.target
+	var p: Vector2 = v.lens.target
 	for i in 80:
-		v.glide(Vector2(1, 0) if i < 40 else Vector2.ZERO, 0.0, 0.040 if i == 20 else 0.0167)
-		steps.append(v.target.distance_to(p))
-		p = v.target
+		v.lens.glide(Vector2(1, 0) if i < 40 else Vector2.ZERO, 0.0, 0.040 if i == 20 else 0.0167)
+		steps.append(v.lens.target.distance_to(p))
+		p = v.lens.target
 	ok(steps[0] < steps[10] * 0.35 and absf(steps[20] - steps[19]) < steps[19] * 0.25 and steps[41] > steps[79] and steps[79] < 0.01, "камера: розгін %.2f → %.2f м, довгий кадр %.2f, зупинка %.3f" % [steps[0], steps[19], steps[20], steps[79]])
 	m.queue_free()
 	await get_tree().process_frame

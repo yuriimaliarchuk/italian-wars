@@ -47,26 +47,26 @@ static func _smaller(name: String):
 
 ## Що станеться, якщо клацнути тут.
 static func pick(view, hud: Control) -> String:
-	if view == null or view.sim == null or not hud.is_visible_in_tree() or view.replaying or hud.get_viewport().gui_get_hovered_control() != null:
+	if view == null or view.sim == null or not hud.is_visible_in_tree() or view.film.replaying or hud.get_viewport().gui_get_hovered_control() != null:
 		return "arrow"
-	if view.carry_from != Vector2.INF:
-		return "turn" if view.carry_turn else "carry"
-	if view.box_from != Vector2.INF and view.box_from.distance_to(view.box_to) > view.DRAG:
+	if view.hand.carry_from != Vector2.INF:
+		return "turn" if view.hand.carry_turn else "carry"
+	if view.hand.box_from != Vector2.INF and view.hand.box_from.distance_to(view.hand.box_to) > view.hand.DRAG:
 		return "box"
 	var at := hud.get_viewport().get_mouse_position()
-	return over(view, view.pick(at), at)
+	return over(view, view.lens.pick(at), at)
 
 
 static func over(view, w: Vector2, at: Vector2) -> String:
 	var s = view.sim
-	var any: bool = not (view.selected.is_empty() and view.parts.is_empty())
+	var any: bool = not (view.hand.selected.is_empty() and view.hand.parts.is_empty())
 	var more: bool = Input.is_key_pressed(KEY_SHIFT) or Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META)
-	if any and Input.is_key_pressed(KEY_ALT) and view.form_at(w, 1 - view.player_side) == null:
+	if any and Input.is_key_pressed(KEY_ALT) and view.hand.form_at(w, 1 - view.player_side) == null:
 		return "turn" if Input.is_key_pressed(KEY_CTRL) or Input.is_key_pressed(KEY_META) else "carry"
-	var q = view.banner_at.call(at) if view.banner_at.is_valid() else null
-	var mine = q if q != null and q.side == view.player_side else view.form_at(w, view.player_side)
+	var q = view.hand.banner_at.call(at) if view.hand.banner_at.is_valid() else null
+	var mine = q if q != null and q.side == view.player_side else view.hand.form_at(w, view.player_side)
 	if not s.phase.deploying and any:
-		var foe = q if q != null and q.side != view.player_side else view.form_at(w, 1 - view.player_side)
+		var foe = q if q != null and q.side != view.player_side else view.hand.form_at(w, 1 - view.player_side)
 		if foe != null:
 			return _strike(view, foe)
 	if mine != null:
@@ -75,7 +75,7 @@ static func over(view, w: Vector2, at: Vector2) -> String:
 		return "arrow"
 	if absf(w.x) > 285.0 or absf(w.y) > 285.0 or s.phase.deploying and not s.phase.deploy_zone(view.player_side).has_point(w):
 		return "no"
-	if view.parts.is_empty() and view.selected.all(func(f): return not f.active()):
+	if view.hand.parts.is_empty() and view.hand.selected.all(func(f): return not f.active()):
 		return "no"
 	return "move"
 
@@ -84,10 +84,10 @@ static func over(view, w: Vector2, at: Vector2) -> String:
 static func _strike(view, foe) -> String:
 	var s = view.sim
 	var alt := Input.is_key_pressed(KEY_ALT)
-	var guns: Array = view.parts.filter(func(b): return b.role in ["shot", "musket"])
-	if guns.is_empty() or not view.selected.is_empty():
+	var guns: Array = view.hand.parts.filter(func(b): return b.role in ["shot", "musket"])
+	if guns.is_empty() or not view.hand.selected.is_empty():
 		guns = []
-		for f in view.selected:
+		for f in view.hand.selected:
 			var only: bool = f.is_guns() or f.core_role() == "" and not alt or f.core_role() == "pike" and alt and f.has_shot() or f.caracoles()
 			if not only:
 				return "attack"

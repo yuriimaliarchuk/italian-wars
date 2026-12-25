@@ -1,4 +1,5 @@
-extends "res://scripts/view/battle_world.gd"
+class_name ViewNature
+extends ViewPart
 ## Природа для повної картинки: небо, сонце з тінями, земля, жива трава, дерева й далекі гори.
 
 const Gfx := preload("res://scripts/view/gfx.gd")
@@ -7,7 +8,6 @@ const GROUND := preload("res://assets/battle/ground.png")
 const GROUND_N := preload("res://assets/battle/ground_n.png")
 const LEAVES := preload("res://assets/battle/leaves.png")
 const MAC := 600
-
 var sun: DirectionalLight3D
 var macro: ImageTexture
 var _grass: Array = []
@@ -17,16 +17,16 @@ var wear_new := false
 var wear_tex: ImageTexture
 
 
-func _build_world() -> void:      # override
+func build_world() -> void:
 	Gfx.load_settings()
 	if not Gfx.full:
-		super()
+		relief.build_world()
 		return
-	_hi = Image.create(HM, HM, false, Image.FORMAT_RF)
-	for j in HM:
-		for i in HM:
-			_hi.set_pixel(i, j, Color(ground(Vector2((i + 0.5) / HM, (j + 0.5) / HM) * EXT * 2.0 - Vector2(EXT, EXT)), 0, 0))
-	hmap = ImageTexture.create_from_image(_hi)
+	relief.hi_map = Image.create(relief.HM, relief.HM, false, Image.FORMAT_RF)
+	for j in relief.HM:
+		for i in relief.HM:
+			relief.hi_map.set_pixel(i, j, Color(ground(Vector2((i + 0.5) / relief.HM, (j + 0.5) / relief.HM) * EXT * 2.0 - Vector2(EXT, EXT)), 0, 0))
+	relief.hmap = ImageTexture.create_from_image(relief.hi_map)
 	_paint_macro()
 	_light()
 	_land()
@@ -173,12 +173,12 @@ func _ground_mat(strip := false) -> ShaderMaterial:
 
 
 func _land() -> void:
-	var t := _terrain()
+	var t := relief.terrain()
 	t.material_override = _ground_mat()
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(t)
 	if not sim.ditch.is_empty():
-		var d := _ditch_strip()
+		var d := relief.ditch_strip()
 		var dm := _ground_mat(true)
 		d.material_override = dm
 		d.sorting_offset = 0
@@ -228,6 +228,7 @@ func _land() -> void:
 ## Кільце порізане на вісім скибок: ті, що за спиною камери, не малюються.
 const SLICES := 8
 
+
 func _grass_ring(cell: float, radius: float, inner: float, tall: float, blades := 13, wide := 1.0) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
@@ -246,8 +247,8 @@ func _grass_ring(cell: float, radius: float, inner: float, tall: float, blades :
 	var mesh := st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/grass.gdshader")
-	for k in {"hmap": hmap, "macro": macro, "cell": cell, "radius": radius, "inner": inner, "tall": tall}:
-		m.set_shader_parameter(k, {"hmap": hmap, "macro": macro, "cell": cell, "radius": radius, "inner": inner, "tall": tall}[k])
+	for k in {"hmap": relief.hmap, "macro": macro, "cell": cell, "radius": radius, "inner": inner, "tall": tall}:
+		m.set_shader_parameter(k, {"hmap": relief.hmap, "macro": macro, "cell": cell, "radius": radius, "inner": inner, "tall": tall}[k])
 	m.set_shader_parameter("wear", _wear())
 	mesh.surface_set_material(0, m)
 	var n := int(ceil(radius / cell))
@@ -344,7 +345,7 @@ func _woods() -> void:
 		var d := Vector2.RIGHT.rotated(rng.randf() * TAU)
 		for i in rng.randi_range(4, 11):
 			var p: Vector2 = c + (d * i * 7.0 if row else Vector2(rng.randfn(), rng.randfn()) * 13.0)
-			if maxf(absf(p.x), absf(p.y)) > 440.0 or maxf(absf(p.x), absf(p.y)) < 304.0 or _shore(p):
+			if maxf(absf(p.x), absf(p.y)) > 440.0 or maxf(absf(p.x), absf(p.y)) < 304.0 or relief.shore(p):
 				continue
 			kinds[1 if row else 0].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.4)), to3(p, -0.1)))
 	for k in 2:
@@ -353,7 +354,7 @@ func _woods() -> void:
 	var bush: Array = []
 	for i in 46:
 		var p := Vector2(rng.randf_range(-300, 300), rng.randf_range(-300, 300))
-		if not sim.over_ditch(p, 6.0) and absf(p.x) > 60.0 and not _shore(p):
+		if not sim.over_ditch(p, 6.0) and absf(p.x) > 60.0 and not relief.shore(p):
 			bush.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(0.28, 0.17, 0.28) * rng.randf_range(0.8, 1.6)), to3(p, -0.55)))
 	_scatter_mm(_tree_mesh(0), bush)
 	_farms(rng)
@@ -373,7 +374,7 @@ func _farms(rng: RandomNumberGenerator) -> void:
 		var c := Vector2(cos(a), sin(a)) * rng.randf_range(325, 390)
 		for i in rng.randi_range(2, 4):
 			var p := c + Vector2(rng.randf_range(-18, 18), rng.randf_range(-18, 18))
-			if _shore(p):
+			if relief.shore(p):
 				continue
 			var b := Basis(Vector3.UP, rng.randf() * TAU)
 			ws.append(Transform3D(b, to3(p, 2.2)))
@@ -385,7 +386,8 @@ func _farms(rng: RandomNumberGenerator) -> void:
 const Quality := preload("res://scripts/view/quality.gd")
 var quality                      # під скільки кадрів тягне комп'ютер (quality.gd)
 
-func _adapt(delta: float) -> void:
+
+func adapt(delta: float) -> void:
 	if quality == null:
 		return
 	# згорнуте чи неактивне вікно система сама пригальмовує — це не привід псувати картинку
@@ -395,7 +397,8 @@ func _adapt(delta: float) -> void:
 
 var _look_dist := 100.0
 
-func _frame_nature(cam: Camera3D, look: Vector2, dist: float, _now: float) -> void:
+
+func frame_nature(cam: Camera3D, look: Vector2, dist: float, _now: float) -> void:
 	_look_dist = dist
 	if _grass.is_empty():
 		return

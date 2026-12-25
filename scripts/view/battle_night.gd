@@ -1,15 +1,16 @@
-extends "res://scripts/view/battle_scene.gd"
+class_name ViewNight
+extends ViewPart
 ## Ніч: місяць замість сонця, смолоскипи в рядах, спалахи залпів. І стиль гравюри поверх усієї картинки.
 
+const Gfx := preload("res://scripts/view/gfx.gd")
 const LIGHTS := 64
 const TORCH := 420
-
 var _flames: MultiMesh
 var _sticks: MultiMesh
 var _flame_mat: ShaderMaterial
 var _lamps: Array = []
 var _flash: Array = []
-var _at := {}                    # частина → згладжені місця смолоскипів
+var torch_at := {}                    # частина → згладжені місця смолоскипів
 var _sky_n := -1.0
 var _ink: MeshInstance3D
 var _ink_mat: ShaderMaterial
@@ -17,8 +18,8 @@ var _sheet: CanvasLayer
 var _sheet_mat: ShaderMaterial
 
 
-func build_scene() -> void:      # override
-	super()
+func build_scene() -> void:
+	scene.build_scene()
 	_build_style()
 	_flame_mat = _shader_mat("flame")
 	_flames = _mm(QuadMesh.new(), _flame_mat, TORCH, false, 25)
@@ -45,7 +46,7 @@ func _build_style() -> void:
 	_ink.material_override = _ink_mat
 	_ink.extra_cull_margin = 16384.0
 	_ink.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	cam.add_child(_ink)
+	lens.cam.add_child(_ink)
 	_ink.position.z = -1.0
 	_sheet = CanvasLayer.new()
 	_sheet.layer = -1
@@ -80,19 +81,19 @@ func apply_style() -> void:
 
 # ---------- Ніч ----------
 
-func _frame_weather() -> void:      # override
-	super()
+func frame_weather() -> void:
+	scene.frame_weather()
 	var nt: float = sim.night
-	var sn: DirectionalLight3D = _env0["sun"]
-	if not _env0.has("suncol"):
-		_env0["suncol"] = sn.light_color
-		_env0["glow"] = _envr.glow_enabled
-		_env0["adj"] = _envr.adjustment_enabled
+	var sn: DirectionalLight3D = scene.day["sun"]
+	if not scene.day.has("suncol"):
+		scene.day["suncol"] = sn.light_color
+		scene.day["glow"] = scene.env.glow_enabled
+		scene.day["adj"] = scene.env.adjustment_enabled
 	sn.light_energy *= lerpf(1.0, 0.24, nt)
-	sn.light_color = (_env0["suncol"] as Color).lerp(Color("#ff9a5c"), clampf(1.0 - absf(nt - 0.4) * 3.0, 0.0, 1.0) * 0.6).lerp(Color("#8fa6e6"), smoothstep(0.45, 0.9, nt))
-	_envr.ambient_light_energy *= lerpf(1.0, 0.85, nt)
-	_envr.fog_light_color = _envr.fog_light_color.lerp(Color("#10162a"), nt * 0.95)
-	_puff_mat.set_shader_parameter("lit", lerpf(1.0, 0.16, nt))
+	sn.light_color = (scene.day["suncol"] as Color).lerp(Color("#ff9a5c"), clampf(1.0 - absf(nt - 0.4) * 3.0, 0.0, 1.0) * 0.6).lerp(Color("#8fa6e6"), smoothstep(0.45, 0.9, nt))
+	scene.env.ambient_light_energy *= lerpf(1.0, 0.85, nt)
+	scene.env.fog_light_color = scene.env.fog_light_color.lerp(Color("#10162a"), nt * 0.95)
+	units.puff_mat.set_shader_parameter("lit", lerpf(1.0, 0.16, nt))
 	for m in [_ink_mat, _sheet_mat]:
 		if m != null:
 			m.set_shader_parameter("night", nt)
@@ -100,22 +101,22 @@ func _frame_weather() -> void:      # override
 	var step := roundf(nt * 20.0) / 20.0
 	if step != _sky_n:
 		_sky_n = step
-		var sk = _envr.sky.sky_material
+		var sk = scene.env.sky.sky_material
 		if sk is ShaderMaterial:
 			sk.set_shader_parameter("night", step)
 		else:
 			sk.sky_energy_multiplier = lerpf(1.0, 0.06, step)
 			sk.ground_energy_multiplier = lerpf(1.0, 0.06, step)
 		if Gfx.full:
-			_envr.glow_enabled = step > 0.2
-			_envr.glow_intensity = 0.55
-			_envr.glow_bloom = 0.03
-			_envr.glow_hdr_threshold = 1.1
+			scene.env.glow_enabled = step > 0.2
+			scene.env.glow_intensity = 0.55
+			scene.env.glow_bloom = 0.03
+			scene.env.glow_hdr_threshold = 1.1
 		else:
 			# пласкі бійці світла не ловлять: темніє вся картинка
-			_envr.adjustment_enabled = step > 0.0 or _env0["adj"]
-			_envr.adjustment_brightness = lerpf(1.0, 0.5, step)
-			_envr.adjustment_saturation = lerpf(1.0, 0.6, step)
+			scene.env.adjustment_enabled = step > 0.0 or scene.day["adj"]
+			scene.env.adjustment_brightness = lerpf(1.0, 0.5, step)
+			scene.env.adjustment_saturation = lerpf(1.0, 0.6, step)
 
 
 ## Хто несе вогонь: приблизно кожен чотирнадцятий, рівно по всьому загону.
@@ -126,7 +127,7 @@ func _torches(b) -> int:
 	return k if b.f.active() else mini(k, 2)
 
 
-func _frame_night(alpha: float) -> void:
+func frame_night(alpha: float) -> void:
 	var nt: float = smoothstep(0.12, 0.45, sim.night)
 	if nt <= 0.0:
 		if _flames.visible_instance_count > 0:
@@ -140,12 +141,12 @@ func _frame_night(alpha: float) -> void:
 	var soft := 1.0 - exp(-dt * 9.0)
 	var k := 0
 	var spots: Array = []
-	for v in vis:
+	for v in units.vis:
 		if v["b"].staff != "":
 			continue
 		var b = v["b"]
 		var m := _torches(b)
-		var was: Array = _at.get(b, [])
+		var was: Array = torch_at.get(b, [])
 		var h := (3.35 if b.role == "cav" else 2.35) + (0.0 if Gfx.full else 0.55)
 		var rt := Vector2(-b.face.y, b.face.x)
 		for j in m:
@@ -165,8 +166,8 @@ func _frame_night(alpha: float) -> void:
 			_sticks.set_instance_transform(k, Transform3D(Basis(Vector3(1, 0, 0), 0.12), at - Vector3(0, 0.36, 0)))
 			k += 1
 			if j % 4 == (1 if m > 1 else 0) or m < 3:
-				spots.append([cam.position.distance_squared_to(at), at, k])
-		_at[b] = was
+				spots.append([lens.cam.position.distance_squared_to(at), at, k])
+		torch_at[b] = was
 	_flames.visible_instance_count = k
 	_sticks.visible_instance_count = k
 	if not Gfx.full:

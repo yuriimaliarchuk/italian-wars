@@ -2,7 +2,7 @@ extends Control
 ## Смуга переваги сил: ліворуч свої, праворуч ворог. Рахує людей разом із духом.
 
 const Style := preload("res://scripts/ui/style.gd")
-var view
+var view: BattleView
 var _v := 0.5
 
 

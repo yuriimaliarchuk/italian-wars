@@ -12,7 +12,7 @@ const Gfx := preload("res://scripts/view/gfx.gd")
 const Perk := preload("res://scripts/ui/perk_button.gd")
 const SPEEDS := [0.5, 1.0, 2.0, 4.0]
 
-var view
+var view: BattleView
 var _cards: Array = []
 var _seen_log := 0
 var _abil_key := ""
@@ -41,25 +41,25 @@ func _ready() -> void:
 		var b: Button = %Speeds.get_child(i)
 		b.pressed.connect(func(): view.speed = SPEEDS[i]; view.paused = false)
 	%Hold.pressed.connect(func(): _each(func(f): view.sim.cmd("order_hold", [f])))
-	%Charge.pressed.connect(func(): view.order_charge())
-	%Give.pressed.connect(func(): view.give_ground())
-	%Work.pressed.connect(func(): view.put_work())
-	%Run.pressed.connect(func(): view.toggle_run())
-	%Auto.pressed.connect(func(): view.toggle_auto())
-	%Free.pressed.connect(func(): view.toggle_free())
-	%Skirm.pressed.connect(func(): view.toggle_skirmish())
-	%Deeper.pressed.connect(func(): view.reshape(-1))
-	%Wider.pressed.connect(func(): view.reshape(1))
-	%Split.pressed.connect(func(): view.do_split())
-	%Fire.pressed.connect(func(): view.toggle_fire())
-	%Merge.pressed.connect(func(): view.do_merge())
+	%Charge.pressed.connect(func(): view.hand.order_charge())
+	%Give.pressed.connect(func(): view.hand.give_ground())
+	%Work.pressed.connect(func(): view.hand.put_work())
+	%Run.pressed.connect(func(): view.hand.toggle_run())
+	%Auto.pressed.connect(func(): view.hand.toggle_auto())
+	%Free.pressed.connect(func(): view.hand.toggle_free())
+	%Skirm.pressed.connect(func(): view.hand.toggle_skirmish())
+	%Deeper.pressed.connect(func(): view.hand.reshape(-1))
+	%Wider.pressed.connect(func(): view.hand.reshape(1))
+	%Split.pressed.connect(func(): view.hand.do_split())
+	%Fire.pressed.connect(func(): view.hand.toggle_fire())
+	%Merge.pressed.connect(func(): view.hand.do_merge())
 	%ResReplay.pressed.connect(func():
 		result.hide()
-		view.start_replay())
-	%RExit.pressed.connect(func(): view.stop_replay())
+		view.film.start_replay())
+	%RExit.pressed.connect(func(): view.film.stop_replay())
 	%RBar.value_changed.connect(func(v: float):
 		if not _bar_self:
-			view.seek(int(v)))
+			view.film.seek(int(v)))
 	%HelpBtn.pressed.connect(func(): %Help.visible = not %Help.visible)
 	%Help.hide()
 	%Morale.pressed.connect(func():
@@ -74,13 +74,13 @@ func _ready() -> void:
 func bind(v) -> void:
 	view = v
 	%Overlay.view = v
-	v.banner_at = %Overlay.banner_at
+	v.hand.banner_at = %Overlay.banner_at
 	%Mini.view = v
 	%Power.view = v
 	%Mini.pings = []
 	view.alert.connect(func(p, side, kind): %Mini.ping(p, Color("#ffd24a") if kind == "clash" else (Color("#7fe07a") if (kind == "rally") == (side == view.player_side) else Color("#ff4a38"))))
 	view.changed.connect(refresh)
-	view.toggle_ui.connect(func(): visible = not visible)
+	view.hand.toggle_ui.connect(func(): visible = not visible)
 	view.ended.connect(_show_result)
 	result.hide()
 	_lines = []
@@ -89,13 +89,13 @@ func bind(v) -> void:
 	for c in cards.get_children():
 		c.queue_free()
 	_cards = []
-	var mine: Array = view.my_forms()
+	var mine: Array = view.hand.my_forms()
 	for i in mine.size():
 		var c := Card.instantiate()
 		cards.add_child(c)
 		c.setup(mine[i], i + 1, view)
 		c.pick_form.connect(card_click)
-		c.pick_part.connect(view.select_part)
+		c.pick_part.connect(view.hand.select_part)
 		c.wheel.connect(func(d): %Scroll.scroll_horizontal += d * 60)
 		_cards.append(c)
 	_say(view.sim.spec["desc"], "#ffffff")
@@ -109,28 +109,28 @@ var _from = null                 # від якої картки Shift вибир
 func card_click(c, ctrl: bool, shift: bool, dbl := false) -> void:
 	var f = c.form
 	if ctrl and dbl:
-		view.select(view.sim.side_forms(view.player_side).filter(func(g): return g.type == f.type))
+		view.hand.select(view.sim.side_forms(view.player_side).filter(func(g): return g.type == f.type))
 	elif shift and _from != null and _from != c and _cards.has(_from):
 		var a: int = _cards.find(_from)
 		var z: int = _cards.find(c)
-		view.select(_cards.slice(mini(a, z), maxi(a, z) + 1).filter(func(q): return q.visible).reduce(func(a2, q): return a2 + view.whole(q.form), []), ctrl)
+		view.hand.select(_cards.slice(mini(a, z), maxi(a, z) + 1).filter(func(q): return q.visible).reduce(func(a2, q): return a2 + view.hand.whole(q.form), []), ctrl)
 		return
 	else:
-		var all: Array = view.whole(f)
-		if not (ctrl or shift) and not all.is_empty() and view.selected == all:
-			view.target = all[0].c
-		if (ctrl or shift) and not all.is_empty() and all.all(func(g): return g in view.selected):
-			view.select(view.selected.filter(func(g): return not g in all))
+		var all: Array = view.hand.whole(f)
+		if not (ctrl or shift) and not all.is_empty() and view.hand.selected == all:
+			view.lens.target = all[0].c
+		if (ctrl or shift) and not all.is_empty() and all.all(func(g): return g in view.hand.selected):
+			view.hand.select(view.hand.selected.filter(func(g): return not g in all))
 		elif all.size() > 1 or ctrl or shift:
-			view.select(all, ctrl or shift)
+			view.hand.select(all, ctrl or shift)
 		else:
-			view.pick_form(all[0] if not all.is_empty() else f)
+			view.hand.pick_form(all[0] if not all.is_empty() else f)
 	_from = c
 
 
 func _each(fn: Callable) -> void:
-	view.commit()
-	for f in view.selected:
+	view.hand.commit()
+	for f in view.hand.selected:
 		fn.call(f)
 	refresh()
 
@@ -149,25 +149,25 @@ func refresh() -> void:
 		c.refresh()
 	%Morale.text = "Дух: просто" if Gfx.simple else "Дух: докладно"
 	%Morale.tooltip_text = "Показувати бойовий дух однією смужкою, як у Total War, чи дух і згуртованість окремо. Правила бою ті самі."
-	var piece: bool = not view.parts.is_empty()
-	panel.visible = piece or not view.selected.is_empty()
+	var piece: bool = not view.hand.parts.is_empty()
+	panel.visible = piece or not view.hand.selected.is_empty()
 	if not panel.visible:
 		return
-	var f = view.parts[0].f if piece else view.selected[0]
-	var act: String = view.split_action()
+	var f = view.hand.parts[0].f if piece else view.hand.selected[0]
+	var act: String = view.hand.split_action()
 	%Split.disabled = act == ""
 	%Split.kind = "join" if act in ["join", "gather"] else "split"
 	%Split.tooltip_text = {"split": "Відокремити вибрані частини", "join": "Повернути загін у стрій", "gather": "Зібрати всі загони назад", "all": "Роз'єднати формацію на загони", "": "Роз'єднати нічого"}[act] + "  [B]\nОдну частину вибирай малою карткою ліворуч чи Alt+клік на полі."
 	diagram.form = f
 	var root = f.parent if f.parent != null else f
-	var one: bool = view.selected.size() == 1 or view.selected.all(func(g): return g == root or g.parent == root)      # розділена, але та сама формація
-	fname.text = (f.name if view.selected.size() == 1 else root.name + ", усі загони") if one else "Вибрано формацій: %d" % view.selected.size()
+	var one: bool = view.hand.selected.size() == 1 or view.hand.selected.all(func(g): return g == root or g.parent == root)      # розділена, але та сама формація
+	fname.text = (f.name if view.hand.selected.size() == 1 else root.name + ", усі загони") if one else "Вибрано формацій: %d" % view.hand.selected.size()
 	for c in modes.get_children():
 		modes.remove_child(c)
 		c.queue_free()
 	if piece:
 		var names: Array = []
-		for b in view.parts:
+		for b in view.hand.parts:
 			names.append(str(view.sim.FORMS["_parts"][b.role]["name"]).to_lower())
 		fname.text = "%s: %s" % [f.name, ", ".join(names) if names.size() < 3 else "%d частини" % names.size()]
 	var i := 0
@@ -182,7 +182,7 @@ func refresh() -> void:
 		b.button_pressed = f.mode == m
 		b.focus_mode = Control.FOCUS_NONE
 		b.pressed.connect(func():
-			for g in view.selected:
+			for g in view.hand.selected:
 				if g.has_mode(m):
 					view.sim.cmd("order_mode", [g, m])
 			refresh())
@@ -209,7 +209,7 @@ func refresh() -> void:
 	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
 	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
 	%Charge.disabled = f.is_guns()
-	%Merge.disabled = view.merge_list().size() < 2
+	%Merge.disabled = view.hand.merge_list().size() < 2
 	var set_up: bool = view.sim.phase.deploying
 	%Work.visible = set_up and view.sim.spec.has("works%d" % view.player_side)
 	%Give.visible = not set_up
@@ -236,7 +236,7 @@ func _abilities(f) -> void:
 		b.on = a["on"]
 		b.disabled = not a["can"]
 		b.tooltip_text = "%s  [%s]\n+ %s\n− %s%s" % [a["name"], "-="[i], a["gain"], a["cost"], "" if a["can"] else "\nЗараз не можна: %s" % a["why"]]
-		b.pressed.connect(func(): view.use_ability(i))
+		b.pressed.connect(func(): view.hand.use_ability(i))
 		%Abils.add_child(b)
 
 
@@ -280,19 +280,19 @@ func _process(_d: float) -> void:
 	info.text = "FPS %d   ·   бійців %d   ·   %d:%02d%s" % [Engine.get_frames_per_second(), s.forms.reduce(func(a, f): return a + f.men(), 0),
 		int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""] + _field_note(s)
 	%Deploy.visible = s.phase.deploying
-	%Replay.visible = view.replaying
-	$Bottom.visible = not view.replaying
-	%Paper.visible = not view.replaying
-	if view.replaying:
-		var last: int = view.rec.frames.size() * 2
+	%Replay.visible = view.film.replaying
+	$Bottom.visible = not view.film.replaying
+	%Paper.visible = not view.film.replaying
+	if view.film.replaying:
+		var last: int = view.film.rec.frames.size() * 2
 		_bar_self = true
 		%RBar.max_value = last
-		%RBar.value = view.r_tick
+		%RBar.value = view.film.r_tick
 		_bar_self = false
-		var a := int(_sec(view.r_tick * s.TICK))
+		var a := int(_sec(view.film.r_tick * s.TICK))
 		var z := int(_sec(last * s.TICK))
 		%RTime.text = "%d:%02d / %d:%02d" % [a / 60, a % 60, z / 60, z % 60]
-		var n: int = view.rec.log_size(view.r_tick)
+		var n: int = view.film.rec.log_size(view.film.r_tick)
 		if n != _replay_log:
 			_replay_log = n
 			_lines = []
@@ -302,7 +302,7 @@ func _process(_d: float) -> void:
 	%Pause.text = "Далі" if view.paused else "Пауза"
 	for i in SPEEDS.size():
 		%Speeds.get_child(i).button_pressed = view.speed == SPEEDS[i]
-	while not view.replaying and _seen_log < s.log.size():
+	while not view.film.replaying and _seen_log < s.log.size():
 		var l: Dictionary = s.log[_seen_log]
 		if l["text"] == "До бою!":
 			# опис і порада потрібні лише на розстановці
@@ -313,12 +313,12 @@ func _process(_d: float) -> void:
 			continue
 		_log_line(l)
 		_seen_log += 1
-	if panel.visible and (not view.selected.is_empty() or not view.parts.is_empty()):
-		var f = view.selected[0] if view.parts.is_empty() else view.parts[0].f
-		if view.parts.is_empty() and _abil_state(f) != _abil_key:
+	if panel.visible and (not view.hand.selected.is_empty() or not view.hand.parts.is_empty()):
+		var f = view.hand.selected[0] if view.hand.parts.is_empty() else view.hand.parts[0].f
+		if view.hand.parts.is_empty() and _abil_state(f) != _abil_key:
 			_abilities(f)
-		var am: int = f.ammo_left() if view.parts.is_empty() else (view.parts[0].ammo if view.parts[0].is_shooter() else -1)
-		var pb = null if view.parts.is_empty() else view.parts[0]
+		var am: int = f.ammo_left() if view.hand.parts.is_empty() else (view.hand.parts[0].ammo if view.hand.parts[0].is_shooter() else -1)
+		var pb = null if view.hand.parts.is_empty() else view.hand.parts[0]
 		var bond: float = f.bond_share() if pb == null else clampf(pb.coh / maxf(0.01, pb.coh0), 0.0, 1.0)
 		%Stats.text = "Бойовий дух %d%%  ·  втома %d%%%s" % [roundi(minf(f.spirit_share(), bond) * 100.0), f.fatigue, "" if am < 0 else "  ·  набоїв %d" % am] if Gfx.simple else "Дух %d%%  ·  Згуртованість %d%%  ·  втома %d%%%s" % [roundi(f.spirit_share() * 100.0), roundi(bond * 100.0), f.fatigue, "" if am < 0 else "  ·  набоїв %d" % am]
 		%Stats.tooltip_text = _explain(f)
@@ -379,5 +379,5 @@ func _show_result() -> void:
 	if s["winner"] != me:
 		bb += "\n[b]Чому так вийшло.[/b] " + view.sim.lesson(me)
 	%ResText.text = bb
-	%ResReplay.visible = view.can_replay()
+	%ResReplay.visible = view.film.can_replay()
 	result.show()

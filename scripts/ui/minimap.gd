@@ -2,7 +2,7 @@ extends Control
 ## Мінікарта: загони обох сторін, рів, гаї, погляд камери й тривоги. Клік переносить камеру.
 
 const Style := preload("res://scripts/ui/style.gd")
-var view
+var view: BattleView
 var pings: Array = []       # {p, t, col}
 
 
@@ -45,7 +45,7 @@ func _gui_input(ev: InputEvent) -> void:
 	if view == null:
 		return
 	if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT):
-		view.target = (ev.position / size - Vector2(0.5, 0.5)) * view.sim.HALF * 2.0 * (1.0 if view.player_side == 0 else -1.0)
+		view.lens.target = (ev.position / size - Vector2(0.5, 0.5)) * view.sim.HALF * 2.0 * (1.0 if view.player_side == 0 else -1.0)
 		accept_event()
 
 
@@ -101,11 +101,11 @@ func _draw() -> void:
 			draw_rect(Rect2(-h2, h2 * 2.0), col)
 			if f.is_gen:
 				draw_circle(Vector2.ZERO, 3.6, Color("#ffd24a"))
-			if f in view.selected:
+			if f in view.hand.selected:
 				draw_rect(Rect2(-h2, h2 * 2.0).grow(1.0), Color(1.0, 0.92, 0.45), false, 1.2)
 		draw_set_transform(Vector2.ZERO)
-	var eye := _at(Vector2(view.cam.position.x, view.cam.position.z)).clamp(Vector2(2, 2), size - Vector2(2, 2))
-	var at := _at(view.target)
+	var eye := _at(Vector2(view.lens.cam.position.x, view.lens.cam.position.z)).clamp(Vector2(2, 2), size - Vector2(2, 2))
+	var at := _at(view.lens.target)
 	var side := (at - eye).orthogonal() * 0.55
 	draw_polyline(PackedVector2Array([at + side, eye, at - side]), Color(1, 1, 1, 0.75), 1.2, true)
 	for p in pings:

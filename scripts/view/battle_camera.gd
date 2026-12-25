@@ -1,4 +1,5 @@
-extends "res://scripts/view/battle_units.gd"
+class_name ViewLens
+extends ViewPart
 ## Камера: WASD/стрілки — рух, колесо або щипок — наближення (аж до рівня солдата),
 ## середня кнопка або Q/E — обертати, два пальці на трекпаді — рух, із Shift — обертати.
 
@@ -8,10 +9,9 @@ var yaw := 0.0
 var pitch := 0.62
 var dist := 170.0
 var shake := 0.0
-var player_side := 0
 
 
-func _build_camera() -> void:
+func build_camera() -> void:
 	cam = Camera3D.new()
 	cam.fov = 48.0
 	cam.far = 1500.0
@@ -23,10 +23,10 @@ func _build_camera() -> void:
 	for f in fs:
 		c += f.c / fs.size()
 	target = c * 0.55
-	_place_cam()
+	place_cam()
 
 
-func _place_cam() -> void:
+func place_cam() -> void:
 	target = target.clamp(Vector2(-310, -310), Vector2(310, 310))
 	dist = clampf(dist, 7.0, 380.0)
 	pitch = clampf(pitch, 0.08, 1.5)
@@ -48,7 +48,7 @@ func _place_cam() -> void:
 	cam.v_offset = (sin(w * 37.0 + 0.7) + 0.6 * sin(w * 53.0)) * k * 0.6
 
 
-func _frame_camera(dt: float) -> void:
+func frame_lens(dt: float) -> void:
 	var m := Vector2.ZERO
 	if not Input.is_key_pressed(KEY_META) and not Input.is_key_pressed(KEY_CTRL):
 		if Input.is_physical_key_pressed(KEY_W) or Input.is_key_pressed(KEY_UP): m.y -= 1
@@ -60,7 +60,7 @@ func _frame_camera(dt: float) -> void:
 	if Input.is_physical_key_pressed(KEY_E): turn += 1.4
 	glide(m.limit_length(1.0), turn, dt)
 	shake = maxf(0.0, shake - dt * 1.2)
-	_place_cam()
+	place_cam()
 
 
 var _cam_v := Vector2.ZERO         # швидкість камери: розганяється й гальмує, а не вмикається
@@ -68,6 +68,7 @@ var _turn_v := 0.0
 var _zoom := 0.0                # скільки наближення ще не відіграно (логарифм)
 var _zoom_at := Vector2.ZERO
 var _dt := 0.016                # згладжений час кадру: один довгий кадр не смикає камеру
+
 
 func glide(m: Vector2, turn: float, dt: float) -> void:
 	_dt = lerpf(_dt, clampf(dt, 0.004, 0.05), 0.15)

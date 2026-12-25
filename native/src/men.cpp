@@ -511,8 +511,9 @@ Array BattleNative::bands(const PackedFloat32Array &buf, int n, const Vector3 &e
 		int c = 0; while (c < k - 1 && d > lim[c]) c++; who[c].push_back(i);
 	}
 	Array out; PackedInt32Array cnt; cnt.resize(k); for (int c = 0; c < k; c++) cnt.set(c, int(who[c].size())); out.push_back(cnt);
-	auto pour = [&](int a, int z) { PackedFloat32Array o; o.resize(buf.size()); float *w = o.ptrw(); size_t at = 0; for (int c = a; c < z; c++) for (int i : who[c]) { std::memcpy(w + at, s + i * STRIDE, sizeof(float) * STRIDE); at += STRIDE; } std::memset(w + at, 0, (size_t(buf.size()) - at) * sizeof(float)); return o; };
-	for (int c = 0; c < k; c++) { if (who[c].empty()) out.push_back(PackedFloat32Array()); else out.push_back(pour(c, c + 1)); }
+	auto pour = [&](int a, int z) { int q = 0; for (int c = a; c < z; c++) q += int(who[c].size()); if (q == 0) return PackedFloat32Array(); if (q == n) return buf; PackedFloat32Array o;      // усі в одній смузі — копіювати нема чого
+		 o.resize(buf.size()); float *w = o.ptrw(); size_t at = 0; for (int c = a; c < z; c++) for (int i : who[c]) { std::memcpy(w + at, s + i * STRIDE, sizeof(float) * STRIDE); at += STRIDE; } std::memset(w + at, 0, (size_t(buf.size()) - at) * sizeof(float)); return o; };
+	for (int c = 0; c < k; c++) out.push_back(pour(c, c + 1));
 	out.push_back(pour(0, k - 1)); return out;
 }
 // Хто з бійців частини найближче до точки й на ногах: номер або −1.

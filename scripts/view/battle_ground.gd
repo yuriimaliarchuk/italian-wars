@@ -1,32 +1,11 @@
-extends "res://scripts/view/battle_camera.gd"
+class_name ViewField
+extends ViewPart
 ## Позначки на землі: межа розстановки й сектори вогню вибраних стрільців.
 
 var _zone: MeshInstance3D
 var _arcs: MeshInstance3D
 var _arc_mesh := ImmediateMesh.new()
 var _arc_t := 0.0
-
-
-func _flat_mat() -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
-	m.vertex_color_use_as_albedo = true
-	m.cull_mode = BaseMaterial3D.CULL_DISABLED
-	m.render_priority = -1
-	return m
-
-
-## Смуга на землі вздовж відрізка.
-func _strip(im: ImmediateMesh, a: Vector2, b: Vector2, w: float, col: Color, col2: Color) -> void:
-	var nrm := (b - a).normalized().orthogonal() * w
-	var n := maxi(1, int(a.distance_to(b) / 5.0))
-	for i in n:
-		var p := a.lerp(b, float(i) / n)
-		var q := a.lerp(b, float(i + 1) / n)
-		for v in [[p, col], [q, col], [q + nrm, col2], [p, col], [q + nrm, col2], [p + nrm, col2]]:
-			im.surface_set_color(v[1])
-			im.surface_add_vertex(to3(v[0], 0.16))
 
 
 func show_zone(z: Rect2) -> void:
@@ -101,7 +80,7 @@ func show_arcs(list: Array) -> void:
 		_arc_mesh.surface_end()
 
 
-func _frame_ground(delta: float, list: Array) -> void:
+func frame_ground(delta: float, list: Array) -> void:
 	_arc_t -= delta
 	if _arc_t <= 0.0:
 		_arc_t = 0.1

@@ -3,7 +3,7 @@ extends Node
 
 const DataCheck := preload("res://scripts/sim/data_check.gd")
 const View := preload("res://scripts/view/battle_view.gd")
-var view
+var view: BattleView
 var _key := ""
 var _side := 0
 

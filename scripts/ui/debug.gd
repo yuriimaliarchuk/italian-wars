@@ -14,7 +14,7 @@ func _ready() -> void:
 	%Thread.pressed.connect(func(): Pump.threaded = not Pump.threaded)
 	%Probe.pressed.connect(_probe)
 	%Step.pressed.connect(func():
-		if hud.view != null and not hud.view.replaying: hud.view.one_tick())
+		if hud.view != null and not hud.view.film.replaying: hud.view.one_tick())
 
 
 func _unhandled_key_input(ev: InputEvent) -> void:
@@ -32,19 +32,19 @@ func _save() -> void:
 var _busy := false
 
 func _probe() -> void:
-	var v = hud.view
-	if _busy or v == null or v.sim == null or v.quality == null or v.replaying:
+	var v: BattleView = hud.view
+	if _busy or v == null or v.sim == null or v.nature.quality == null or v.film.replaying:
 		return
 	_busy = true
-	var q = v.quality
+	var q = v.nature.quality
 	var vp := get_viewport()
 	var was := [v.paused, q.env.ssao_enabled, q.sun.shadow_enabled, vp.msaa_3d, vp.scaling_3d_scale, vp.scaling_3d_mode, DisplayServer.window_get_vsync_mode()]
 	v.paused = true
 	q.frozen = true
 	DisplayServer.window_set_vsync_mode(DisplayServer.VSYNC_DISABLED)
 	var nodes := {"бійці": [], "полеглі": [], "трава й дерева": [], "земля та решта": []}
-	for n in v.get_children():
-		if not n is GeometryInstance3D or not n.visible:
+	for n in v.find_children("*", "GeometryInstance3D", true, false):
+		if not n.visible:
 			continue
 		var sh := ""
 		if n is MultiMeshInstance3D and n.material_override is ShaderMaterial:
@@ -123,17 +123,17 @@ func _process(d: float) -> void:
 		men += f.men()
 	var l: Array = []
 	l.append("кадри %d/с · кадр %.1f мс · вікно %d×%d, екран %d Гц" % [Engine.get_frames_per_second(), 1000.0 / maxf(1.0, Engine.get_frames_per_second()), get_window().size.x, get_window().size.y, roundi(DisplayServer.screen_get_refresh_rate())])
-	if v.quality != null:
-		l.append(v.quality.note())
+	if v.nature.quality != null:
+		l.append(v.nature.quality.note())
 	l.append("трикутників %.1f млн · викликів %d · відеопам'ять %d МБ" % [Performance.get_monitor(Performance.RENDER_TOTAL_PRIMITIVES_IN_FRAME) / 1e6, Performance.get_monitor(Performance.RENDER_TOTAL_DRAW_CALLS_IN_FRAME), Performance.get_monitor(Performance.RENDER_VIDEO_MEM_USED) / 1048576.0])
 	var p = v.pump
 	l.append("тик %.1f мс, найгірший %.1f, важких %d · чекали %.1f мс" % [p.avg_ms, p.worst_ms, p.heavy, p.wait_ms])
 	l.append("тиків поза кадром %d, у кадрі %d · %s" % [p.ahead, p.inline, "потік" if Pump.threaded else "без потоку"])
 	l.append("бійців %d · тик %d (%.1f с) · зерно %d" % [men, s.ticks, s.t, s.dice_seed])
-	if not v.selected.is_empty():
-		l.append_array(_form(s, v.selected[0]))
-	if v.hover != null:
-		l.append_array(_form(s, v.hover.f))
+	if not v.hand.selected.is_empty():
+		l.append_array(_form(s, v.hand.selected[0]))
+	if v.hand.hover != null:
+		l.append_array(_form(s, v.hand.hover.f))
 	%Text.text = "\n".join(l)
 
 

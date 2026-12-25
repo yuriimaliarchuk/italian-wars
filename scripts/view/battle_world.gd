@@ -1,46 +1,28 @@
-extends Node3D
+class_name ViewRelief
+extends ViewPart
 ## Сцена бою: світло, рельєф, рів, гаї, кипариси й хутори на обрії.
 ## Ланцюжок показу: battle_world → battle_units → battle_camera → battle_view (його й створюють).
 
 const TREES := preload("res://assets/battle/trees.png")
 const TUFT := preload("res://assets/battle/tuft.png")
-const EXT := 450.0          # рельєф малюємо ширше, ніж поле бою
 const HN := 286            # вершин рельєфу вздовж сторони
 const HM := 480            # точніша карта висот для бійців
-
-var sim
 var hmap: ImageTexture
-var _hi: Image
-
-
-func to3(p: Vector2, up := 0.0) -> Vector3:
-	return Vector3(p.x, ground(p) + up, p.y)
+var hi_map: Image
 
 
 ## Пляж і вода: тут нічого не росте.
-func _shore(p: Vector2) -> bool:
+func shore(p: Vector2) -> bool:
 	return not sim.sea.is_empty() and p.x < float(sim.sea[1]) + 55.0
 
 
-func ground(p: Vector2) -> float:
-	return sim.height_exact(p) + _roll(p)
-
-
-## Пологі хвилі за межами поля, щоб обрій не був пласким.
-func _roll(p: Vector2) -> float:
-	var out := maxf(0.0, maxf(absf(p.x), absf(p.y)) - 290.0) / 160.0
-	if not sim.sea.is_empty() and p.x < float(sim.sea[1]) + 60.0:
-		out *= clampf((p.x - float(sim.sea[1])) / 60.0, 0.0, 1.0)
-	return out * out * (9.0 + 6.0 * sin(p.x * 0.017) + 5.0 * cos(p.y * 0.021 + p.x * 0.006))
-
-
-func _build_world() -> void:
-	_hi = Image.create(HM, HM, false, Image.FORMAT_RH)
+func build_world() -> void:
+	hi_map = Image.create(HM, HM, false, Image.FORMAT_RH)
 	for j in HM:
 		for i in HM:
 			var p := Vector2((i + 0.5) / HM, (j + 0.5) / HM) * EXT * 2.0 - Vector2(EXT, EXT)
-			_hi.set_pixel(i, j, Color(ground(p), 0, 0))
-	hmap = ImageTexture.create_from_image(_hi)
+			hi_map.set_pixel(i, j, Color(ground(p), 0, 0))
+	hmap = ImageTexture.create_from_image(hi_map)
 	var env := Environment.new()
 	var sm := ProceduralSkyMaterial.new()
 	sm.sky_top_color = Color("#6d94bd")
@@ -67,13 +49,13 @@ func _build_world() -> void:
 	sun.light_energy = 1.15
 	sun.light_color = Color("#ffe9c4")
 	add_child(sun)
-	add_child(_terrain())
+	add_child(terrain())
 	if not sim.ditch.is_empty():
-		add_child(_ditch_strip())
+		add_child(ditch_strip())
 	_scatter()
 
 
-func _terrain() -> MeshInstance3D:
+func terrain() -> MeshInstance3D:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var n := HN - 1
@@ -138,7 +120,7 @@ func _terrain() -> MeshInstance3D:
 
 
 ## Рів із валом: густа сітка впоперек, темне дно, світла викинута земля.
-func _ditch_strip() -> MeshInstance3D:
+func ditch_strip() -> MeshInstance3D:
 	var a: Vector2 = sim.ditch[0]
 	var b: Vector2 = sim.ditch[1]
 	var w: float = sim.ditch[2]
@@ -182,25 +164,6 @@ func _ditch_strip() -> MeshInstance3D:
 	return mi
 
 
-func _mat(c: String) -> StandardMaterial3D:
-	var m := StandardMaterial3D.new()
-	m.albedo_color = Color(c)
-	m.roughness = 1.0
-	return m
-
-
-func _scatter_mm(mesh: Mesh, items: Array) -> void:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	mm.instance_count = items.size()
-	for i in items.size():
-		mm.set_instance_transform(i, items[i])
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	add_child(n)
-
-
 ## Картинка, що стоїть і дивиться на камеру (дерева, трава).
 func _card(tex: Texture2D, size: Vector2, region := Rect2(0, 0, 1, 1)) -> Mesh:
 	var q := QuadMesh.new()
@@ -229,7 +192,7 @@ func _scatter() -> void:
 	for i in 170:
 		var a := rng.randf() * TAU
 		var p := Vector2(cos(a), sin(a)) * rng.randf_range(330, 440)
-		if not _shore(p):
+		if not shore(p):
 			kinds[rng.randi() % 2].append(Transform3D(Basis.IDENTITY.scaled(Vector3.ONE * rng.randf_range(0.9, 1.5)), to3(p, -0.1)))
 	for k in 2:
 		_scatter_mm(_card(TREES, Vector2(4.5, 9.0), Rect2(0.5 * k, 0, 0.5, 1)), kinds[k])

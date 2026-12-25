@@ -1,10 +1,11 @@
-extends "res://scripts/view/battle_night.gd"
+class_name ViewScars
+extends ViewPart
 ## Поле пам'ятає бій: де ходили — витоптано, де вбивали — кров, а хто тікав, той кинув піку.
 ## wear — карта 600×600 м по метру: червоний канал — витоптане, зелений — кров. Її читають ground.gdshader і grass.gdshader.
 
+const Gfx := preload("res://scripts/view/gfx.gd")
 const PIKES := 1800
 const TOSS := 0.30              # яку частку пік кидають за секунду втечі
-
 var _litter: MultiMesh
 var _litter_n := 0
 var _toss := {}                 # частина → яку частку пік уже кинули
@@ -13,7 +14,7 @@ var _tread_t := 0.0
 var _wear_t := 0.0
 
 
-func _build_scars() -> void:
+func build_scars() -> void:
 	if not Gfx.full:
 		return
 	var st := SurfaceTool.new()
@@ -69,23 +70,23 @@ func bleed(p: Vector2, role: String, much := 1.0) -> void:
 func _stain(p: Vector2, ch: int, add: int) -> void:
 	var i := int(p.x + 300.0)
 	var j := int(p.y + 300.0)
-	if i < 0 or j < 0 or i >= WEAR or j >= WEAR:
+	if i < 0 or j < 0 or i >= nature.WEAR or j >= nature.WEAR:
 		return
-	var at := (j * WEAR + i) * 2 + ch
-	wear[at] = mini(255, wear[at] + add)
-	wear_new = true
+	var at := (j * nature.WEAR + i) * 2 + ch
+	nature.wear[at] = mini(255, nature.wear[at] + add)
+	nature.wear_new = true
 
 
 func clear_scars() -> void:
-	wear.fill(0)
-	wear_new = true
+	nature.wear.fill(0)
+	nature.wear_new = true
 	_litter_n = 0
 	_toss.clear()
 	if _litter != null:
 		_litter.visible_instance_count = 0
 
 
-func _frame_scars(delta: float, running: bool) -> void:
+func frame_scars(delta: float, running: bool) -> void:
 	if not Gfx.full or sim.forms.is_empty():
 		return
 	_tread_t += delta if running else 0.0
@@ -104,15 +105,15 @@ func _frame_scars(delta: float, running: bool) -> void:
 					if b.pos[i].distance_squared_to(b.prev[i]) > 0.0002 or b.near:
 						_stain(b.pos[i], 0, add)
 	_wear_t += delta
-	if wear_new and _wear_t > 0.4:
+	if nature.wear_new and _wear_t > 0.4:
 		_wear_t = 0.0
-		wear_new = false
-		wear_tex.update(Image.create_from_data(WEAR, WEAR, false, Image.FORMAT_RG8, wear))
+		nature.wear_new = false
+		nature.wear_tex.update(Image.create_from_data(nature.WEAR, nature.WEAR, false, Image.FORMAT_RG8, nature.wear))
 
 
 ## З пікою не втечеш: хто побіг, той її кидає. Зібрались — підібрали, що трапилось.
 func _drop_pikes(delta: float) -> void:
-	for v in vis:
+	for v in units.vis:
 		var b = v["b"]
 		if b.role != "pike" or b.n == 0:
 			continue

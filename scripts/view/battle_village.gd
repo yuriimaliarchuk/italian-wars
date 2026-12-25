@@ -1,6 +1,6 @@
-extends "res://scripts/view/battle_ground.gd"
+class_name ViewVillage
+extends ViewPart
 ## Село на полі бою: хати під черепицею чи соломою, церква, тини, копиці, криниця. Де стоять хати — вирішує симуляція (houses).
-
 
 func _tex(cols: Array, w: int, h: int, pick: Callable) -> ImageTexture:
 	var im := Image.create(w, h, false, Image.FORMAT_RGB8)

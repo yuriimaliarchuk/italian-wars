@@ -1,6 +1,9 @@
-extends "res://scripts/view/battle_nature.gd"
+class_name ViewUnits
+extends ViewPart
 ## Бійці, піки, тіні, корогви, гармати, полеглі, дим. Кожна частина формації — свій MultiMesh.
 
+const Gfx := preload("res://scripts/view/gfx.gd")
+const Sculpt := preload("res://scripts/view/soldier_mesh.gd")
 const UNITS := preload("res://assets/battle/units.png")
 const RIDERS := preload("res://assets/battle/riders.png")
 const CORPSES := preload("res://assets/battle/corpses.png")
@@ -10,14 +13,12 @@ const HORSE := preload("res://assets/anim/horse.res")     # рухи коня, �
 const MEN := preload("res://assets/anim/men.res")     # записані рухи, запікає tools/bake_anims.gd
 const PUFFS := 1800
 const DEAD := 6000
-
 var vis: Array = []             # {b, mms, mats} на кожну частину
 var standards := {}             # прапороносець → вузол його прапора
 var flags := {}                 # id формації → вузол
 var guns := {}                  # id частини → [вузли]
-var clock := 0.0                # час картинки: стоїть на паузі
-var _puffs: MultiMesh
-var _puff_mat: ShaderMaterial
+var puffs: MultiMesh
+var puff_mat: ShaderMaterial
 var _puff_i := 0
 var _dead: MultiMesh
 var _dead_i := 0
@@ -30,33 +31,6 @@ const GHOSTS := 6000
 ## За турами чи возами на коліно не стають: стріляють понад ними.
 func _behind_works(b) -> bool:
 	return sim.works.any(func(w): return w.get("of", -1) == b.f.id and w["kind"] != "stakes")
-
-
-func _shader_mat(path: String) -> ShaderMaterial:
-	var m := ShaderMaterial.new()
-	m.shader = load("res://shaders/%s.gdshader" % path)
-	return m
-
-
-var _last_mm: MultiMeshInstance3D
-
-func _mm(mesh: Mesh, mat: Material, count: int, colors := false, order := 0) -> MultiMesh:
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.use_custom_data = true
-	mm.use_colors = colors
-	mm.mesh = mesh
-	if mesh is PrimitiveMesh:
-		mesh.material = mat
-	mm.instance_count = count
-	mm.custom_aabb = AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
-	var n := MultiMeshInstance3D.new()
-	n.multimesh = mm
-	n.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	n.sorting_offset = order
-	add_child(n)
-	_last_mm = n
-	return mm
 
 
 func form_color(f) -> Color:
@@ -110,11 +84,11 @@ func _build_block3d(b, col: Color) -> void:
 	_last_mm.material_override = um
 	_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	for m in mats:
-		m.set_shader_parameter("hmap", hmap)
+		m.set_shader_parameter("hmap", relief.hmap)
 	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "kind": k[1], "lod": 2, "sh": sh, "far": null, "col": col, "band": [null, null, null, null], "cnt": PackedInt32Array([0, 0, 0, 0])})
 
 
-func _build_units() -> void:
+func build_units() -> void:
 	# усі моделі наперед: інакше перше наближення камери смикає
 	if Gfx.full:
 		for f in sim.forms:
@@ -155,7 +129,7 @@ func _build_units() -> void:
 				mms.append(_mm(QuadMesh.new(), gm, b.n0))
 				mats.append(gm)
 			for m in mats:
-				m.set_shader_parameter("hmap", hmap)
+				m.set_shader_parameter("hmap", relief.hmap)
 			vis.append({"b": b, "mms": mms, "mats": mats})
 			_add_guns(b)
 		flags[f.id] = _flag_model(f.def["flag"], f.is_cav() and not f.is_gen)
@@ -167,13 +141,13 @@ func _build_units() -> void:
 			if s != f.colors[0]:
 				standards[s].scale = Vector3.ONE * 0.86
 				add_child(standards[s])
-	_puff_mat = _shader_mat("puff")
-	_puff_mat.set_shader_parameter("tex", SMOKE)
-	_puffs = _mm(QuadMesh.new(), _puff_mat, PUFFS, false, 30)
+	puff_mat = _shader_mat("puff")
+	puff_mat.set_shader_parameter("tex", SMOKE)
+	puffs = _mm(QuadMesh.new(), puff_mat, PUFFS, false, 30)
 	for i in PUFFS:
-		_puffs.set_instance_transform(i, Transform3D(Basis(Vector3(-999, 0, 0), Vector3.UP, Vector3.BACK), Vector3.ZERO))
+		puffs.set_instance_transform(i, Transform3D(Basis(Vector3(-999, 0, 0), Vector3.UP, Vector3.BACK), Vector3.ZERO))
 	_ghost_mat = _shader_mat("shadow")
-	_ghost_mat.set_shader_parameter("hmap", hmap)
+	_ghost_mat.set_shader_parameter("hmap", relief.hmap)
 	_ghost_mat.set_shader_parameter("sel", Color(0.75, 1.0, 0.55, 0.9))
 	_ghost_mat.set_shader_parameter("dot_size", 0.7)
 	_ghost = _mm(QuadMesh.new(), _ghost_mat, GHOSTS, false, -10)
@@ -182,7 +156,7 @@ func _build_units() -> void:
 	pl.size = Vector2.ONE
 	if Gfx.full:
 		_build_fallen()
-		call("_build_scars")
+		scars.build_scars()
 		return
 	_dead_mat = _shader_mat("corpse")
 	_dead_mat.set_shader_parameter("atlas", CORPSES)
@@ -280,17 +254,19 @@ func _cannon_model(k: float) -> Node3D:
 
 const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter"]
 var _fallen: Array = []         # матеріали за родом
+
 ## Полеглі лежать клітинками поля: далекі клітинки прості й без тіней, а ті, що поза кадром, відеокарта пропускає.
 const CELL := 30.0
 const CELL_MAX := 700
 var _graves := {}               # Vector3i(рід, x, y) → {mm, node, n, at, lod}
 var _graves_t := 0.0
 
+
 func _build_fallen() -> void:
 	for k in FALLEN.size():
 		var m := _shader_mat("fallen")
 		m.set_shader_parameter("kind", k if k < 7 else 2)
-		m.set_shader_parameter("hmap", hmap)
+		m.set_shader_parameter("hmap", relief.hmap)
 		m.set_shader_parameter("anim", MEN)
 		m.set_shader_parameter("horse_anim", HORSE)
 		m.set_shader_parameter("mocap", true)
@@ -372,6 +348,7 @@ const FAR_PICS := {
 	"reiter": preload("res://assets/battle/far_reiter.png")}
 var _quad: QuadMesh
 
+
 func _far_quad() -> QuadMesh:
 	if _quad == null:
 		_quad = QuadMesh.new()
@@ -381,6 +358,7 @@ func _far_quad() -> QuadMesh:
 ## Докладність вибирає кожен боєць, а не загін: 0…2 — моделі, від найдокладнішої, 3 — картинка (хто без картинки, той найпростіша модель).
 ## Смуги розкладає модуль (BattleNative.bands), кожна — свій MultiMesh, що з'являється, коли в ньому хтось є.
 const BANDS := [12.0, 34.0, FAR]
+
 
 func _band(v: Dictionary, k: int) -> MultiMesh:
 	var e = v["band"][k]
@@ -396,7 +374,7 @@ func _band(v: Dictionary, k: int) -> MultiMesh:
 func _far_mat(v: Dictionary) -> ShaderMaterial:
 	if v["far"] == null:
 		var m := _shader_mat("far")
-		m.set_shader_parameter("hmap", hmap)
+		m.set_shader_parameter("hmap", relief.hmap)
 		m.set_shader_parameter("tint", v["col"])
 		v["far"] = m
 	var kind: String = v["kind"]
@@ -427,9 +405,9 @@ func _pour(v: Dictionary, eye: Vector3) -> void:
 		v["quad"] = true
 		v["mats"][0].set_shader_parameter("quad", Vector2(3.4, 1.7) if kind in ["gendarme", "reiter"] else Vector2(1.5, 1.0))
 		v["mats"][0].set_shader_parameter("blob", FAR if FAR_PICS.has(v["mesh"]) else 9999.0)
-	var on: bool = call("shown", b.f) and b.n > 0
+	var on: bool = shown(b.f) and b.n > 0
 	var d := eye.distance_to(to3(b.c))
-	var r: float = 1000.0 if b.gone_n > 0 or not b.f.active() else Vector2(b.hw, b.hd).length() + (30.0 if b.near else 12.0)
+	var r: float = 1000.0 if not b.f.active() else (85.0 if b.gone_n > 0 else Vector2(b.hw, b.hd).length() + (30.0 if b.near else 12.0))
 	var all := -1
 	if d - r > FAR * 1.07:
 		all = 3
@@ -447,7 +425,8 @@ func _pour(v: Dictionary, eye: Vector3) -> void:
 		for k in 4:
 			if cnt[k] > 0:
 				_band(v, k).buffer = cut[k + 1]
-		v["sh"].buffer = cut[5]
+		if cnt[3] < b.n:
+			v["sh"].buffer = cut[5]
 	for k in 4:
 		if v["band"][k] != null:
 			v["band"][k]["mm"].visible_instance_count = cnt[k]
@@ -461,6 +440,7 @@ func _pour(v: Dictionary, eye: Vector3) -> void:
 var _tact := 0
 var _eye := Vector3.INF
 var _was := {}                  # матеріал → {параметр: останнє значення}
+
 
 ## Параметр шейдера — на відеокарту, лише коли він змінився: загонів сотні, а міняється за кадр кілька чисел.
 func _put(m: ShaderMaterial, k: String, x) -> void:
@@ -491,8 +471,8 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		if jump or turn % 4 == 0 and eye.distance_to(v.get("eye", Vector3.INF)) > 1.5:
 			_pour(v, eye)
 		var live: bool = b.f.active()
-		_put(v["mats"][0], "sel", mark_color(b))
-		v["mms"][0].visible_instance_count = b.n if (mark_color(b).a > 0.0 or v["lod"] == 4) and call("shown", b.f) else 0
+		_put(v["mats"][0], "sel", hand.hand.mark_color(b))
+		v["mms"][0].visible_instance_count = b.n if (hand.hand.mark_color(b).a > 0.0 or v["lod"] == 4) and shown(b.f) else 0
 		var um: ShaderMaterial = v["mats"][1]
 		var fr := _ease(v, "fear", b.fear if live else 0.0)
 		# довго стоять без ворога — дехто сідає; рушили чи загроза — підводяться
@@ -550,6 +530,7 @@ func _ease(v: Dictionary, k: String, to: float) -> float:
 
 var _pikes_eased := {}
 
+
 ## Хват піки: школа війська, похід на плечі, упертий тильник проти кінноти.
 func _pike_look(m: ShaderMaterial, b, live: bool) -> void:
 	var e: Dictionary = _pikes_eased.get_or_add(m, {})
@@ -565,11 +546,11 @@ func _pike_look(m: ShaderMaterial, b, live: bool) -> void:
 
 
 ## Після кожного тику: нові позиції — на відеокарту.
-func _upload() -> void:
+func upload() -> void:
 	for v in vis:
 		var b = v["b"]
 		for mm in v["mms"]:
-			mm.visible_instance_count = b.n if call("shown", b.f) else 0
+			mm.visible_instance_count = b.n if shown(b.f) else 0
 			if b.n > 0:
 				mm.buffer = b.buf
 		if not Gfx.full:
@@ -617,13 +598,8 @@ func show_ghosts(plan: Array) -> void:
 		_ghost.buffer = buf
 
 
-## Колір позначок під частиною: свої вибрані, ворог під курсором чи під ударом.
-func mark_color(_b) -> Color:
-	return Color(0, 0, 0, 0)
-
-
 ## Щокадру: частка тику, опущені піки, пози.
-func _frame_units(alpha: float) -> void:
+func frame_units(alpha: float) -> void:
 	RenderingServer.global_shader_parameter_set("war_alpha", alpha)
 	RenderingServer.global_shader_parameter_set("war_now", clock)
 	if Gfx.full:
@@ -633,7 +609,7 @@ func _frame_units(alpha: float) -> void:
 		if b.n == 0:
 			continue
 		var mats: Array = v["mats"]
-		_put(mats[0], "sel", mark_color(b))
+		_put(mats[0], "sel", hand.hand.mark_color(b))
 		var um: ShaderMaterial = mats[1]
 		if b.role in ["shot", "musket"]:
 			# у рукопашній — мечі замість аркебуз
@@ -655,7 +631,7 @@ func _frame_units(alpha: float) -> void:
 		if true:
 			for i in mini(guns[b].size(), b.guns.size()):
 				var g: Node3D = guns[b][i]
-				g.visible = call("shown", b.f)
+				g.visible = shown(b.f)
 				var gd: Dictionary = b.guns[i]
 				# кут і місце згладжуємо: симуляція рахує лише 20 разів на секунду
 				var yaw := lerp_angle(float(g.get_meta("yaw", gd["yaw"])), float(gd["yaw"]), 0.25)
@@ -691,11 +667,11 @@ func _frame_units(alpha: float) -> void:
 				fl.position = h if fl.position == Vector3.ZERO or fl.position.distance_to(h) > 8.0 else fl.position.lerp(h, 0.5)
 			else:
 				fl.rotation.x = move_toward(fl.rotation.x, 1.45, 0.09)      # прапороносець упав, і прапор із ним
-			fl.visible = f.men() > 0 and call("shown", f)
+			fl.visible = f.men() > 0 and shown(f)
 			continue
 		var tp := to3(pb.c - f.face * pb.hd * 0.3)
 		fl.position = fl.position.lerp(tp, 0.15) if fl.position != Vector3.ZERO else tp
-		fl.visible = f.men() > 0 and call("shown", f)
+		fl.visible = f.men() > 0 and shown(f)
 
 
 ## Прапор у руках прапороносця, на землі чи вже у ворога.
@@ -704,7 +680,7 @@ func _standard(s, fl: Node3D, alpha: float) -> void:
 	if s.flag_s == 2 or f.merged or f.gone:
 		fl.visible = false
 		return
-	fl.visible = call("shown", f)
+	fl.visible = shown(f)
 	if s.flag_s == 1 or s.n == 0:
 		if s.flag_s == 1:
 			fl.position = fl.position.lerp(to3(s.flag_p), 0.3)
@@ -736,8 +712,8 @@ func recoil(b, i: int) -> void:
 
 ## kind: 0 дим, 1 спалах, 2 пил, 3 чорний дим.
 func puff(p: Vector3, size: float, life: float, kind := 0, delay := 0.0) -> void:
-	_puffs.set_instance_transform(_puff_i, Transform3D(Basis(Vector3(clock + delay, 0, 0), Vector3.UP, Vector3.BACK), p))
-	_puffs.set_instance_custom_data(_puff_i, Color(size, life, kind, randf()))
+	puffs.set_instance_transform(_puff_i, Transform3D(Basis(Vector3(clock + delay, 0, 0), Vector3.UP, Vector3.BACK), p))
+	puffs.set_instance_custom_data(_puff_i, Color(size, life, kind, randf()))
 	_puff_i = (_puff_i + 1) % PUFFS
 
 

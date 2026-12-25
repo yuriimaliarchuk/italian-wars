@@ -1,0 +1,288 @@
+class_name ViewFx
+extends ViewPart
+
+# ---------- Події ----------
+
+func _gain(p: Vector2) -> float:
+	return -clampf((lens.cam.position.distance_to(to3(p)) - 40.0) * 0.045, 0.0, 16.0)
+
+
+func consume() -> void:
+	for e in sim.events:
+		match e["k"]:
+			"dead":
+				units.corpse(e["p"], e["role"], e["f"], e["v"], e["who"])
+				scars.bleed(e["p"], e["role"])
+				if e["role"] == "pike" and randf() < 0.75:
+					scars.drop_pike(e["p"], float(e["who"][0]) + randf_range(-0.8, 0.8))
+			"volley":
+				_fx_volley(e)
+			"cannon":
+				_fx_cannon(e)
+			"clash":
+				view.alert.emit(e["p"], player_side, "clash")
+				Snd.play("clash", _gain(e["p"]))
+				_yell(e["p"], 2.0)
+				for i in 6:
+					units.puff(to3(e["p"] + Vector2(randf_range(-9, 9), randf_range(-5, 5)), 0.5), 4.0, 3.0, 2)
+			"impact":
+				# удар лави: земля летить уздовж усього фронту, камера здригається
+				for i in 34:
+					var q: Vector2 = e["p"] + e["side"] * randf_range(-e["w"], e["w"]) + e["dir"] * randf_range(-2.0, 5.0)
+					units.puff(to3(q, randf_range(0.2, 1.2)), randf_range(2.0, 4.6), randf_range(1.2, 2.6), 2, randf() * 0.5)
+				lens.shake = maxf(lens.shake, 1.35 * float(e.get("k2", 1.0)) * clampf(1.0 - lens.cam.position.distance_to(to3(e["p"])) / 160.0, 0.0, 1.0))
+				Snd.play("clash", _gain(e["p"]) + 7.0, 0.8)
+			"scatter":
+				Snd.play("panic", _gain(e["p"]) - 4.0)
+				view.alert.emit(e["p"], e["side"], "waver")
+			"breach":
+				_yell(e["p"], 4.0)
+				Snd.play("clash", _gain(e["p"]) + 4.0, 0.85)
+				for i in 10:
+					units.puff(to3(e["p"] + Vector2(randf_range(-4, 4), randf_range(-4, 4)), 0.4), 3.0, 2.0, 2)
+				lens.shake = maxf(lens.shake, 0.6 * clampf(1.0 - lens.cam.position.distance_to(to3(e["p"])) / 90.0, 0.0, 1.0))
+				view.alert.emit(e["p"], e["side"], "clash")
+			"charge":
+				Snd.play("neigh", _gain(e["p"]) + 2.0)
+				_yell(e["p"], 3.0)
+				view.alert.emit(e["p"], e["side"], "clash")
+			"horn":
+				Snd.play("horn", _gain(e["p"]) + 3.0)
+			"surge":
+				_yell(e["p"], -2.0 + minf(3.0, float(e["n"]) / 80.0))
+				Snd.play("clash", _gain(e["p"]) - 2.0)
+			"groan":
+				Snd.play("groan", _gain(e["p"]) + minf(4.0, float(e["n"]) * 0.3))
+			"rout":
+				Snd.play("panic", _gain(e["p"]))
+				if e["side"] != player_side:
+					Snd.play("cheer", _gain(e["p"]) - 3.0)
+				view.alert.emit(e["p"], e["side"], "rout")
+			"rally":
+				Snd.play("cheer", _gain(e["p"]))
+				view.alert.emit(e["p"], e["side"], "rally")
+			"works":
+				scene.draw_works()
+			"prisoner":
+				units.kneel(e["p"], e["role"], e["f"], e["who"])
+			"general":
+				Snd.play("panic", _gain(e["p"]) + 3.0)
+				view.alert.emit(e["p"], e["side"], "rout")
+			"goal":
+				Snd.play("cheer", _gain(e["p"]) + 2.0)
+				view.alert.emit(e["p"], player_side, "clash")
+			"recoil":
+				units.recoil(e["b"], e["i"])
+			"rear":
+				Snd.play("neigh", _gain(e["p"]))
+			"ping":
+				view.alert.emit(e["p"], e["side"], e["why"])
+			"canister":
+				_fx_canister(e)
+			"blast":
+				_fx_blast(e["p"])
+			"ground", "tree":
+				_fx_hit(e)
+	sim.events.clear()
+	# гул рукопашної й пил з-під копит
+	if randf() < 0.02 * sim.contacts.size():
+		var ct: Array = sim.contacts.pick_random()
+		Snd.play("clash", _gain(ct[0].c) - 4.0)
+	for f in sim.forms:
+		if f.is_cav() and f.active() and f.moved > 0.5 and (f.gallop or randf() < 0.35):
+			var b = f.blocks[0]
+			if f.gallop:         # земля двигтить, коли лава скаче повз камеру
+				lens.shake = maxf(lens.shake, 0.55 * clampf(b.n / 60.0, 0.3, 1.0) * clampf(1.0 - lens.cam.position.distance_to(to3(f.c)) / 70.0, 0.0, 1.0))
+			for i in (4 if f.gallop else 1):
+				units.puff(to3(b.pos[randi() % int(b.n)], 0.3), 3.2, 2.6, 2)
+
+
+var _yelled := -9.0
+
+
+## Клич натовпу; два загони поруч не кричать в ту саму мить.
+func _yell(p: Vector2, loud: float) -> void:
+	if clock - _yelled < 0.7:
+		return
+	_yelled = clock
+	Snd.play("shout", _gain(p) + loud)
+
+
+## Кулі й ядра, що зараз у повітрі: короткі риски за рухом.
+var _shot_mesh := ImmediateMesh.new()
+var _shot_node: MeshInstance3D
+var _balls: Array = []
+
+
+func frame_shots() -> void:
+	if _shot_node == null:
+		_shot_node = MeshInstance3D.new()
+		_shot_node.mesh = _shot_mesh
+		_shot_node.material_override = _flat_mat()
+		_shot_node.custom_aabb = AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
+		add_child(_shot_node)
+	_shot_mesh.clear_surfaces()
+	var s: PackedFloat32Array = sim.nat.shots_buffer() if not film.replaying else film.rec.shots(film.r_tick)
+	var used := 0
+	var lead: float = view._acc - sim.TICK
+	if not s.is_empty():
+		_shot_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in range(0, s.size(), 7):
+		var v := Vector3(s[i + 3], s[i + 4], s[i + 5])
+		var p := Vector3(s[i], s[i + 1], s[i + 2]) + Vector3(0, _roll(Vector2(s[i], s[i + 2])), 0) + v * lead
+		if s[i + 6] == 1.0:
+			if used >= _balls.size():
+				var ball := MeshInstance3D.new()
+				var sp := SphereMesh.new()
+				sp.radius = 0.17
+				sp.height = 0.34
+				sp.material = _mat("#1c1a18")
+				ball.mesh = sp
+				add_child(ball)
+				_balls.append(ball)
+			_balls[used].position = p
+			_balls[used].show()
+			used += 1
+		var tail := p - v.normalized() * (3.2 if s[i + 6] == 1.0 else 2.2)
+		var w := (lens.cam.position - p).cross(v).normalized() * maxf(0.02, lens.cam.position.distance_to(p) * 0.0007)
+		var c := Color(1.0, 0.93, 0.75, 0.55)
+		for q in [[p - w, c], [p + w, c], [tail, Color(c, 0.0)]]:
+			_shot_mesh.surface_set_color(q[1])
+			_shot_mesh.surface_add_vertex(q[0])
+	if not s.is_empty():
+		_shot_mesh.surface_end()
+	for i in range(used, _balls.size()):
+		_balls[i].hide()
+
+
+## Куди влучило повз людей: фонтанчик землі або тріски.
+func _fx_hit(e: Dictionary) -> void:
+	var p: Vector3 = e["p"]
+	if e["kind"] == 1:
+		for i in 3:
+			units.puff(p + Vector3(randf_range(-0.6, 0.6), 0.3 + i * 0.7, randf_range(-0.6, 0.6)), 2.4, 2.4, 2, i * 0.04)
+	elif randf() < 0.35:
+		units.puff(p + Vector3(0, 0.15, 0), 0.8, 1.1, 2)
+
+
+func _fx_volley(e: Dictionary) -> void:
+	var b = e["b"]
+	var dir: Vector2 = e["dir"]
+	var salvo: bool = e["salvo"]
+	for v in units.vis:
+		if v["b"] == b:
+			v["mats"][1].set_shader_parameter("shot_t", clock)
+			break
+	Snd.play("salvo" if salvo else "shot", _gain(b.c))
+	night.night_flash(b.c + dir * (b.hd + 1.0), 1.6 if salvo else 0.8)
+	var fw: Vector2 = b.face
+	var rt := Vector2(-fw.y, fw.x)
+	var cnt := mini(int(e["count"]), 40)
+	var who: Array = e["who"]
+	for i in cnt:
+		# спалах — у того, хто справді стріляв
+		var m: int = who[randi() % who.size()] if cnt < who.size() else who[i]
+		var p: Vector2 = b.pos[m] + dir * 1.3 if m < b.n else b.c + rt * randf_range(-b.hw, b.hw) + fw * b.hd
+		var dl := randf() * (0.12 if salvo else 0.22)
+		var up := 2.5 if b.pistol else 1.75
+		units.puff(to3(p, up), 0.9, 0.09, 1, dl)
+		if i % 2 == 0:
+			units.puff(to3(p + dir * randf_range(0.5, 2.5), up - 0.15), randf_range(3.4, 5.6), randf_range(11.0, 20.0) * (1.2 if salvo else 1.0), 0, dl)
+
+
+func _fx_cannon(e: Dictionary) -> void:
+	var p: Vector2 = e["p"]
+	var to: Vector2 = e["to"]
+	var dir := (to - p).normalized()
+	var k := 0.55 if e["light"] else 1.0
+	night.night_flash(p + dir * 3.0, 2.0 * k)
+	Snd.play("cannon", _gain(p) + (0.0 if k == 1.0 else -5.0), 1.0 if k == 1.0 else 1.4)
+	units.puff(to3(p + dir * 1.5, 1.6), 4.5 * k, 0.12, 1)
+	for i in int(9 * k) + 2:
+		units.puff(to3(p + dir * (1.0 + i * 1.1) + Vector2(randf() - 0.5, randf() - 0.5) * 2.0, 1.5 + randf()), randf_range(4.5, 7.5) * k, randf_range(10, 20), 0, i * 0.02)
+	lens.shake = maxf(lens.shake, 0.25 * k * clampf(1.0 - lens.cam.position.distance_to(to3(p)) / 120.0, 0.0, 1.0))
+	if e.has("real"):
+		return              # ядро летить саме, його малює frame_shots
+	# ядро: летить і підстрибує, здіймаючи землю
+	var ball := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.22 * k + 0.06
+	sp.height = sp.radius * 2.0
+	sp.material = _mat("#1c1a18")
+	ball.mesh = sp
+	add_child(ball)
+	var L := p.distance_to(to)
+	var tw := create_tween()
+	tw.tween_method(func(u: float): ball.position = to3(p.lerp(to, u), 0.5 + 2.6 * absf(cos(u * PI * 1.5)) * (1.0 - u)), 0.0, 1.0, L / 260.0)
+	tw.tween_callback(ball.queue_free)
+	for i in 3:
+		units.puff(to3(p.lerp(to, 0.7 + i * 0.13), 0.4), 2.6 * k, 2.2, 2, L / 260.0 * (0.7 + i * 0.13))
+
+
+func _fx_canister(e: Dictionary) -> void:
+	var p: Vector2 = e["p"]
+	var dir: Vector2 = e["dir"]
+	var k := 0.55 if e["light"] else 1.0
+	Snd.play("cannon", _gain(p) - (5.0 if e["light"] else 0.0), 1.2)
+	units.puff(to3(p + dir * 1.5, 1.6), 5.5 * k, 0.12, 1)
+	for i in int(12 * k) + 3:
+		units.puff(to3(p + dir.rotated(randf_range(-0.35, 0.35)) * randf_range(1.0, 13.0), 1.2 + randf()), randf_range(4.0, 7.0) * k, randf_range(9, 17), 0, i * 0.015)
+
+
+## Фон: барабани на марші, гул натовпу поблизу рукопашної.
+func ambience(delta: float) -> void:
+	var quiet: bool = view.paused or sim.done
+	var drums := -60.0
+	var roar := -60.0
+	var hum := -60.0
+	var ride := -60.0
+	var trot := -60.0
+	var feet := -60.0
+	if not quiet:
+		for f in sim.forms:
+			if not f.active():
+				continue
+			var g := _gain(f.c)
+			if f.moved > 0.4 and not f.is_cav() and not f.engaged and f.blocks.size() > 1:
+				drums = maxf(drums, -13.0 + g * 0.8)
+			if f.moved > 0.4 and not f.is_cav() and not f.engaged:
+				feet = maxf(feet, -12.0 + g * 1.2)
+			if not f.is_cav() and not f.is_guns():
+				hum = maxf(hum, -17.0 + g * 1.3 + (3.0 if f.engaged else 0.0))
+			elif f.is_cav() and f.moved > 0.4:
+				if f.run:
+					ride = maxf(ride, -6.0 + g * 0.9)
+				else:
+					trot = maxf(trot, -11.0 + g * 0.9)
+			if f.engaged:
+				roar = maxf(roar, -11.0 + g)
+		if sim.phase.deploying:
+			drums = maxf(drums, -21.0)
+	Snd.loop("drums", drums, delta)
+	Snd.loop("melee", roar, delta)
+	Snd.loop("crowd", hum, delta)
+	Snd.loop("hooves", ride, delta)
+	Snd.loop("trot", trot, delta)
+	Snd.loop("march", feet, delta)
+	Snd.loop("rain", -60.0 if quiet or sim.rain < 0.05 else -26.0 + 14.0 * sim.rain, delta)
+	Snd.loop("field", -60.0 if view.paused else -20.0, delta)
+
+
+func _fx_blast(p: Vector2) -> void:
+	Snd.play("cannon", 4.0, 0.55)
+	Snd.play("cannon", 2.0, 0.8)
+	lens.shake = 1.5
+	for i in 6:
+		units.puff(to3(p + Vector2(randf_range(-4, 4), randf_range(-4, 4)), 2.0 + i), 14.0, 0.25 + i * 0.04, 1, i * 0.03)
+	for i in 60:
+		var a := randf() * TAU
+		units.puff(to3(p + Vector2(cos(a), sin(a)) * randf() * 11.0, randf() * 18.0), randf_range(9, 18), randf_range(12, 26), 3 if i % 3 else 0, randf() * 0.5)
+	var l := OmniLight3D.new()
+	l.light_color = Color("#ffb45a")
+	l.light_energy = 14.0
+	l.omni_range = 110.0
+	l.position = to3(p, 9.0)
+	add_child(l)
+	var tw := create_tween()
+	tw.tween_property(l, "light_energy", 0.0, 1.3)
+	tw.tween_callback(l.queue_free)

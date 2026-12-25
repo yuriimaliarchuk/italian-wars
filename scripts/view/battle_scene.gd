@@ -1,34 +1,31 @@
-extends "res://scripts/view/battle_village.gd"
+class_name ViewScene
+extends ViewPart
 ## Довкілля бою на картинці: туман і дощ, укриття, мета битви, коло полководця, хто захований від очей.
 
+const Gfx := preload("res://scripts/view/gfx.gd")
 var _works: Node3D
 var _rain: MultiMeshInstance3D
 var _rain_mat: ShaderMaterial
-var _envr: Environment
-var _env0 := {}
+var env: Environment
+var day := {}
 var _goal: MeshInstance3D
 var _goal_mesh := ImmediateMesh.new()
 var _goal_t := 0.0
 
 
-## Чи бачить гравець цей загін.
-func shown(f) -> bool:
-	return f.side == player_side or f.routed or not f.active() or sim.known(f) or sim.done or bool(get("replaying"))
-
-
 func build_scene() -> void:
-	build_village()
-	for n in get_children():
+	village.build_village()
+	for n in relief.get_children() + nature.get_children():
 		if n is WorldEnvironment:
-			_envr = n.environment
-		if n is DirectionalLight3D and not _env0.has("sun"):
-			_env0["sun"] = n
-			_env0["power"] = n.light_energy
-	_env0["fog"] = _envr.fog_density
-	_env0["col"] = _envr.fog_light_color
-	_env0["sky"] = _envr.fog_sky_affect
-	_env0["amb"] = _envr.ambient_light_energy
-	_env0["sat"] = _envr.adjustment_saturation if _envr.adjustment_enabled else 1.0
+			env = n.environment
+		if n is DirectionalLight3D and not day.has("sun"):
+			day["sun"] = n
+			day["power"] = n.light_energy
+	day["fog"] = env.fog_density
+	day["col"] = env.fog_light_color
+	day["sky"] = env.fog_sky_affect
+	day["amb"] = env.ambient_light_energy
+	day["sat"] = env.adjustment_saturation if env.adjustment_enabled else 1.0
 	_goal = MeshInstance3D.new()
 	_goal.mesh = _goal_mesh
 	_goal.material_override = _flat_mat()
@@ -36,11 +33,12 @@ func build_scene() -> void:
 	draw_works()
 	if not sim.sea.is_empty():
 		_build_sea()
-	_frame_weather()
+	frame_weather()
 
 
 var _sea: MeshInstance3D
 var _sea_mat: ShaderMaterial
+
 
 ## Вода лежить на висоті берега там, де зараз край припливу.
 func _build_sea() -> void:
@@ -66,22 +64,22 @@ func _frame_sea() -> void:
 	_sea_mat.set_shader_parameter("tm", Time.get_ticks_msec() * 0.001)
 
 
-func _frame_weather() -> void:
+func frame_weather() -> void:
 	_frame_sea()
 	var fg: float = sim.fog
 	var rn: float = sim.rain
 	var gray := Color("#b9bfc4").lerp(Color("#8f979f"), rn)
 	# здалеку туман рідший, інакше полководець не бачив би й своїх
-	var far := clampf(dist / 60.0, 1.0, 4.5)
-	_envr.fog_density = lerpf(_env0["fog"], 0.0105 / far, pow(fg, 1.6)) + rn * 0.0022 / far
+	var far := clampf(lens.dist / 60.0, 1.0, 4.5)
+	env.fog_density = lerpf(day["fog"], 0.0105 / far, pow(fg, 1.6)) + rn * 0.0022 / far
 	if Gfx.ink and Gfx.full:
-		_envr.fog_density *= 0.45        # гравер не розмиває далечінь
-	_envr.fog_light_color = (_env0["col"] as Color).lerp(gray, clampf(fg * 1.4 + rn, 0.0, 1.0))
-	_envr.fog_sky_affect = lerpf(_env0["sky"], 1.0, clampf(fg * 1.2 + rn * 0.9, 0.0, 1.0))
-	_envr.ambient_light_energy = _env0["amb"] * (1.0 - 0.25 * rn)
-	if _envr.adjustment_enabled:
-		_envr.adjustment_saturation = _env0["sat"] * (1.0 - 0.3 * rn - 0.2 * fg)
-	(_env0["sun"] as DirectionalLight3D).light_energy = _env0["power"] * (1.0 - 0.72 * maxf(rn, fg * 0.85))
+		env.fog_density *= 0.45        # гравер не розмиває далечінь
+	env.fog_light_color = (day["col"] as Color).lerp(gray, clampf(fg * 1.4 + rn, 0.0, 1.0))
+	env.fog_sky_affect = lerpf(day["sky"], 1.0, clampf(fg * 1.2 + rn * 0.9, 0.0, 1.0))
+	env.ambient_light_energy = day["amb"] * (1.0 - 0.25 * rn)
+	if env.adjustment_enabled:
+		env.adjustment_saturation = day["sat"] * (1.0 - 0.3 * rn - 0.2 * fg)
+	(day["sun"] as DirectionalLight3D).light_energy = day["power"] * (1.0 - 0.72 * maxf(rn, fg * 0.85))
 	if rn > 0.02 and _rain == null:
 		var q := QuadMesh.new()
 		_rain_mat = _shader_mat("rain")
@@ -217,14 +215,14 @@ func _ring(im: ImmediateMesh, c: Vector2, r: float, w: float, col: Color, part :
 
 
 ## Коло мети (колір — чия зараз, дуга — скільки вже захопили) й коло, де чути полководця.
-func _frame_goal(delta: float) -> void:
+func frame_goal(delta: float) -> void:
 	_goal_t -= delta
 	if _goal_t > 0.0:
 		return
 	_goal_t = 0.15
 	_goal_mesh.clear_surfaces()
 	var gens: Array = []
-	for f in selected_list():
+	for f in hand.selected:
 		if f.is_gen and f.active():
 			gens.append(f)
 	if sim.goal.is_empty() and gens.is_empty():
@@ -240,7 +238,3 @@ func _frame_goal(delta: float) -> void:
 	for f in gens:
 		_ring(_goal_mesh, f.c, float(sim.B["GENERAL_R"]), 0.5, Color(1.0, 0.86, 0.4, 0.55))
 	_goal_mesh.surface_end()
-
-
-func selected_list() -> Array:
-	return []

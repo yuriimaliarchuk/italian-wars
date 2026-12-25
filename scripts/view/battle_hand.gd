@@ -1,0 +1,745 @@
+class_name ViewHand
+extends ViewPart
+
+const Gfx := preload("res://scripts/view/gfx.gd")
+const DRAG := 12.0
+var selected: Array = []
+var hover                        # ворожа частина під курсором, коли є кому атакувати
+var _ghost_t := 0.0
+var parts: Array = []            # вибрані частини формацій; наказ відокремить їх
+var carry_from := Vector2.INF    # Alt і ліва: перенести вибраних строєм
+var carry_turn := false          # разом із Ctrl — повернути
+var _ctrl_left := false          # на Mac Ctrl+клік приходить як права кнопка
+var _add := false
+var drag_from := Vector2.INF     # права кнопка: наказ
+var drag_to := Vector2.INF
+var box_from := Vector2.INF      # ліва: рамка
+var box_to := Vector2.INF
+var marks: Array = []            # {p, t, foe}
+var _dbl := false
+var _rot := false
+var banner_at := Callable()      # чий прапорець під курсором: ставить накладка (overlay.gd)
+
+
+## Формації, з якими вийшли на поле (без відокремлених загонів): картки й клавіші 1–9.
+func my_forms() -> Array:
+	return sim.forms.filter(func(f): return f.side == player_side and f.parent == null)
+
+
+## Вибрати частину. Якщо вона вже окремий загін — вибирається загін.
+func select_part(b, add := false) -> void:
+	if b.n == 0 or not b.f.active():
+		return
+	if not add:
+		selected = []
+		parts = []
+	if b.f.blocks.size() == 1:
+		if add and b.f in selected:
+			selected.erase(b.f)
+		elif not b.f in selected:
+			selected.append(b.f)
+	elif b in parts:
+		parts.erase(b)
+	else:
+		selected.erase(b.f)
+		parts.append(b)
+	view.changed.emit()
+
+
+## Наказ вибраним частинам: вони стають окремими загонами. Вибрано всі частини — іде вся формація.
+func commit() -> void:
+	if parts.is_empty():
+		return
+	var by := {}
+	for b in parts:
+		if b.n > 0 and b.f.active():
+			by.get_or_add(b.f, []).append(b)
+	parts = []
+	for f in by:
+		if by[f].size() >= f.blocks.size():
+			if not f in selected:
+				selected.append(f)
+			continue
+		for b in by[f]:
+			if b.contact:
+				sim.refuse(f, "ця частина зв'язана боєм")
+				continue
+			if not sim.parts.may_split(b):
+				sim.refuse(f, "стрільців не вчили діяти без пік")
+				continue
+			selected.append(sim.cmd("split_part", [b]))
+	view.changed.emit()
+
+
+## Кнопка B: частини — відокремити, загін — вернути в стрій, розділену формацію — зібрати, цілу — розділити.
+func split_action() -> String:
+	if not parts.is_empty():
+		return "split"
+	if selected.is_empty():
+		return ""
+	if selected.any(func(f): return f.parent != null):
+		return "join" if selected.any(func(f): return sim.parts.can_rejoin(f)) else ""
+	if selected.any(func(f): return not sim.parts.children(f).is_empty()):
+		return "gather"
+	return "all" if selected.any(func(f): return f.blocks.size() > 1) else ""
+
+
+func do_split() -> void:
+	match split_action():
+		"split":
+			commit()
+		"join":
+			var out: Array = []
+			for f in selected:
+				var g = sim.cmd("rejoin", [f])
+				if not g in out:
+					out.append(g)
+			selected = out
+		"gather":
+			for f in selected:
+				for g in sim.parts.children(f):
+					sim.cmd("rejoin", [g])
+		"all":
+			var out2: Array = []
+			for f in selected.duplicate():
+				# ядро з корогвою лишається формацією, решта розходиться
+				out2.append(f)
+				for b in f.blocks.slice(1):
+					if b.contact:
+						sim.refuse(f, "зв'язані боєм частини лишаються")
+						continue
+					if not sim.parts.may_split(b):
+						continue
+					out2.append(sim.cmd("split_part", [b]))
+			selected = []
+			for g in out2:
+				if not g in selected:
+					selected.append(g)
+	view.changed.emit()
+
+
+# ---------- Керування ----------
+
+func form_at(w: Vector2, side := -1):
+	var best = null
+	var bd := 7.0
+	for f in sim.forms:
+		if not f.active() or not shown(f) or (side >= 0 and f.side != side):
+			continue
+		for b in f.blocks:
+			if b.n == 0:
+				continue
+			var d: Vector2 = w - b.c
+			var o: float = maxf(absf(d.dot(b.face)) - b.hd, absf(d.cross(b.face)) - b.hw)
+			if o < bd:
+				bd = o
+				best = f
+	return best
+
+
+## Позначки: ворог під курсором і крапки на місцях, куди йдуть вибрані.
+## Поки тримаєш пробіл, видно, куди йдуть і куди дістають усі твої загони.
+func show_all() -> bool:
+	return Input.is_physical_key_pressed(KEY_SPACE)
+
+
+func frame_marks(delta: float) -> void:
+	hover = null
+	if not (selected.is_empty() and parts.is_empty()) and drag_from == Vector2.INF and box_from == Vector2.INF and get_viewport().gui_get_hovered_control() == null:
+		var w := lens.pick(get_viewport().get_mouse_position())
+		var foe = form_at(w, 1 - player_side)
+		if foe != null:
+			hover = part_at(w, foe)
+	_ghost_t -= delta
+	if drag_from != Vector2.INF and drag_from.distance_to(drag_to) > DRAG:
+		if _ghost_t <= 0.0:
+			_ghost_t = 0.04
+			units.show_ghosts(line_plan(lens.pick(drag_from), lens.pick(drag_to)))
+	elif carry_from != Vector2.INF and carry_from.distance_to(drag_to) > DRAG:
+		if _ghost_t <= 0.0:
+			_ghost_t = 0.04
+			units.show_ghosts(carry_plan(lens.pick(carry_from), lens.pick(drag_to), carry_turn))
+	elif _ghost_t <= 0.0:
+		_ghost_t = 0.3
+		var plan: Array = []
+		for f in (sim.side_forms(player_side) if show_all() else selected):
+			if f.order == "move" and f.c.distance_to(f.dest) > 3.0:
+				plan.append([f, f.dest, f.dest_face if f.dest_face != Vector2.ZERO else (f.dest - f.c).normalized(), f.shape()])
+				var from: Vector2 = f.dest
+				for w in f.path:
+					plan.append([f, w[0], w[1] if w[1] != Vector2.ZERO else (w[0] - from).normalized(), f.shape()])
+					from = w[0]
+		units.show_ghosts(plan)
+
+
+func mark_color(b) -> Color:
+	var c := _mark(b)
+	# на папері яскраві кільця ріжуть око: там вони наче обведені сангіною
+	return Color(c.lerp(Color(0.30, 0.17, 0.11), 0.82), c.a * 0.5) if Gfx.ink and Gfx.full and c.a > 0.0 else c
+
+
+func _mark(b) -> Color:
+	if b in parts:
+		return Color(0.45, 1.0, 0.55, 1.0)
+	if b.f in selected:
+		return Color(1.0, 0.92, 0.45, 0.95)
+	if b == hover:
+		return Color(1.0, 0.35, 0.22, 1.0)
+	for f in selected:
+		if f.order == "attack" and (f.tpart == b or (f.tpart == null and f.target == b.f)):
+			return Color(0.9, 0.25, 0.18, 0.75)
+	return Color(0, 0, 0, 0)
+
+
+## Найближча до точки частина формації.
+func part_at(w: Vector2, f):
+	var best = f.blocks[0]
+	for b in f.blocks:
+		if b.n > 0 and (best.n == 0 or sim.ai._gap(b, w) < sim.ai._gap(best, w)):
+			best = b
+	return best
+
+
+func select(list: Array, add := false) -> void:
+	if not add:
+		selected = []
+		parts = []
+	for f in list:
+		if f.active() and f.side == player_side:
+			if not f in selected:
+				selected.append(f)
+			elif add and list.size() == 1:
+				selected.erase(f)
+	view.changed.emit()
+
+
+func _unhandled_input(ev: InputEvent) -> void:
+	if sim == null:
+		return
+	if ev is InputEventMouseButton:
+		var btn: int = ev.button_index
+		if btn == MOUSE_BUTTON_RIGHT and (ev.pressed and ev.ctrl_pressed or not ev.pressed and _ctrl_left):
+			_ctrl_left = ev.pressed
+			btn = MOUSE_BUTTON_LEFT
+		match btn:
+			MOUSE_BUTTON_WHEEL_UP:
+				if ev.pressed: lens.zoom_soft(ev.position, 1.12)
+			MOUSE_BUTTON_WHEEL_DOWN:
+				if ev.pressed: lens.zoom_soft(ev.position, 1.0 / 1.12)
+			MOUSE_BUTTON_MIDDLE:
+				_rot = ev.pressed
+			MOUSE_BUTTON_LEFT:
+				if film.replaying:
+					pass
+				elif ev.pressed:
+					_add = ev.shift_pressed or ev.meta_pressed or ev.ctrl_pressed
+					if ev.alt_pressed and not (selected.is_empty() and parts.is_empty()):
+						carry_from = ev.position
+						carry_turn = ev.ctrl_pressed or ev.meta_pressed
+						drag_to = ev.position
+					else:
+						box_from = ev.position
+						box_to = ev.position
+				elif carry_from != Vector2.INF:
+					if carry_from.distance_to(ev.position) > DRAG:
+						carry(lens.pick(carry_from), lens.pick(ev.position), carry_turn, ev.shift_pressed)
+					else:
+						var w1 := lens.pick(ev.position)
+						var f1 = form_at(w1, player_side)
+						if f1 != null:
+							select_part(part_at(w1, f1), _add)
+					carry_from = Vector2.INF
+				elif box_from != Vector2.INF:
+					var add := _add
+					if box_from.distance_to(ev.position) > DRAG:
+						var r := Rect2(box_from, Vector2.ZERO).expand(ev.position)
+						select(sim.side_forms(player_side).filter(func(f): return f.active() and f.blocks.any(func(b): return b.n > 0 and r.has_point(lens.on_screen(b.c)))), add)
+					else:
+						var w0 := lens.pick(ev.position)
+						var f = banner_at.call(ev.position) if banner_at.is_valid() else null
+						if f == null or f.side != player_side:
+							f = form_at(w0, player_side)
+						if ev.alt_pressed and f != null:
+							select_part(part_at(w0, f), add)
+						elif f != null and ev.double_click:
+							select(sim.side_forms(player_side).filter(func(g): return g.type == f.type))
+						elif f != null or not add:
+							pick_form(f, add)
+					box_from = Vector2.INF
+			MOUSE_BUTTON_RIGHT:
+				if film.replaying:
+					pass
+				elif ev.pressed:
+					drag_from = ev.position
+					drag_to = ev.position
+					_dbl = ev.double_click
+				elif drag_from != Vector2.INF:
+					if drag_from.distance_to(ev.position) > DRAG:
+						order_line(lens.pick(drag_from), lens.pick(ev.position), ev.shift_pressed)
+					else:
+						order_at(lens.pick(ev.position), _dbl, ev.shift_pressed)
+					drag_from = Vector2.INF
+	elif ev is InputEventMouseMotion:
+		if _rot:
+			lens.yaw -= ev.relative.x * 0.006
+			lens.pitch += ev.relative.y * 0.005
+		if box_from != Vector2.INF:
+			box_to = ev.position
+		var from: Vector2 = drag_from if drag_from != Vector2.INF else carry_from
+		if from != Vector2.INF:
+			drag_to = ev.position
+			if from.distance_to(drag_to) > DRAG:
+				commit()             # тягнуть — отже, це наказ іти: вибрані частини відокремлюються
+	elif ev is InputEventMagnifyGesture:
+		lens.zoom_at(ev.position, ev.factor)
+	elif ev is InputEventPanGesture:
+		if ev.shift_pressed:
+			lens.yaw += ev.delta.x * 0.03
+			lens.pitch -= ev.delta.y * 0.02
+		else:
+			lens.pan(ev.delta * lens.dist * 0.02)
+	elif ev is InputEventKey and ev.pressed and not ev.echo:
+		_key(ev)
+
+
+# ---------- Групи й клавіші, як у Total War ----------
+
+var groups := {}                # номер → [формації]
+signal toggle_ui
+
+
+func group_of(f) -> int:
+	for k in groups:
+		if f in groups[k]:
+			return k
+	return 0
+
+
+## Формація разом із відокремленими від неї загонами.
+func whole(f) -> Array:
+	return ([f] + sim.parts.children(f)).filter(func(g): return g.active() and not g.blocks.is_empty())
+
+
+## Клік по загону з групи вибирає всю групу; ще раз по ньому ж — лише його.
+func pick_form(f, add := false) -> void:
+	if f == null:
+		select([], add)
+		return
+	var g := group_of(f)
+	if g > 0 and not add and not (f in selected and selected.size() > 1):
+		select(groups[g].filter(func(x): return x.active()))
+	else:
+		select([f], add)
+
+
+func set_group(k: int, list: Array) -> void:
+	for q in groups.keys():
+		groups[q] = groups[q].filter(func(f): return not f in list)
+		if groups[q].is_empty():
+			groups.erase(q)
+	if not list.is_empty():
+		groups[k] = list.duplicate()
+
+
+## G: зібрати вибраних у групу або розпустити її.
+func toggle_group() -> void:
+	if selected.is_empty():
+		return
+	var g := group_of(selected[0])
+	if g > 0 and selected.all(func(f): return f in groups[g]) and selected.size() == groups[g].filter(func(f): return f.active()).size():
+		groups.erase(g)
+	elif selected.size() > 1:
+		var k := 1
+		while groups.has(k) and k < 9:
+			k += 1
+		set_group(k, selected)
+
+
+func _select_where(fn: Callable) -> void:
+	select(sim.side_forms(player_side).filter(fn))
+
+
+## R: ходою чи бігом, і для теперішнього наказу, і для наступних.
+func toggle_run() -> void:
+	commit()
+	var on: bool = not selected.all(func(f): return f.hurry)
+	for f in selected:
+		sim.cmd("put", [f, "hurry", on])
+		if f.order in ["move", "attack"]:
+			sim.cmd("put", [f, "run", on])
+	view.changed.emit()
+
+
+func halt() -> void:
+	commit()
+	for f in selected:
+		sim.cmd("order_halt", [f])
+	view.changed.emit()
+
+
+## Крок уперед чи назад, не повертаючись.
+func step(d: float) -> void:
+	commit()
+	for f in selected:
+		if _stays(f):
+			continue
+		sim.cmd("drop_path", [f])
+		sim.cmd("order_move", [f, (f.dest if f.order == "move" else f.c) + f.face * d, f.face])
+	view.changed.emit()
+
+
+func rotate_sel(a: float) -> void:
+	commit()
+	for f in selected:
+		var base: Vector2 = f.dest_face if f.dest_face != Vector2.ZERO else f.face
+		sim.cmd("drop_path", [f])
+		sim.cmd("order_move", [f, f.c, base.rotated(a)])
+	view.changed.emit()
+
+
+func _ctrl_key(kc: int) -> bool:
+	match kc:
+		KEY_A: select(sim.side_forms(player_side))
+		KEY_I: _select_where(func(f): return not f.is_cav() and not f.is_guns())
+		KEY_M: _select_where(func(f): return f.has_shot() and not f.is_guns())
+		KEY_C: _select_where(func(f): return f.is_cav())
+		KEY_B: _select_where(func(f): return f.is_guns())
+		KEY_T: view.speed = {0.5: 1.0, 1.0: 2.0, 2.0: 4.0}.get(view.speed, 0.5)
+		_:
+			if kc < KEY_1 or kc > KEY_9:
+				return false
+			set_group(kc - KEY_0, selected)
+	return true
+
+
+func _key(ev: InputEventKey) -> void:
+	var kc := ev.physical_keycode if ev.physical_keycode != 0 else ev.keycode
+	if film.replaying and not (kc in [KEY_P, KEY_K, KEY_N, KEY_COMMA] or kc == KEY_T and (ev.ctrl_pressed or ev.meta_pressed)):
+		return
+	if ev.ctrl_pressed or ev.meta_pressed:
+		if not _ctrl_key(kc):
+			return
+	elif sim.phase.deploying and kc in [KEY_ENTER, KEY_KP_ENTER]:
+		view.begin()
+	elif kc in [KEY_ENTER, KEY_KP_ENTER]:
+		select([])
+	elif kc == KEY_P:
+		if not sim.phase.deploying:
+			view.paused = not view.paused
+	elif kc == KEY_BACKSPACE:
+		halt()
+	elif kc == KEY_K:
+		toggle_ui.emit()
+	elif kc in [KEY_HOME, KEY_END]:
+		if not selected.is_empty():
+			lens.target = selected[0].c
+	elif kc == KEY_APOSTROPHE:
+		step(4.0)
+	elif kc == KEY_SLASH:
+		step(-4.0)
+	elif kc == KEY_L:
+		rotate_sel(-0.2)
+	elif kc == KEY_SEMICOLON:
+		rotate_sel(0.2)
+	elif kc >= KEY_1 and kc <= KEY_9 and groups.has(kc - KEY_0):
+		var g: Array = groups[kc - KEY_0].filter(func(f): return f.active())
+		if not g.is_empty() and g.all(func(f): return f in selected) and selected.size() == g.size():
+			lens.target = g[0].c
+		select(g, ev.shift_pressed)
+	elif kc >= KEY_1 and kc <= KEY_9:
+		var mine := my_forms()
+		var i := kc - KEY_1
+		if i < mine.size():
+			var all := whole(mine[i])
+			if not all.is_empty() and not ev.shift_pressed and selected == all:
+				lens.target = all[0].c
+			select(all, ev.shift_pressed)
+	elif kc in [KEY_Z, KEY_X, KEY_C, KEY_V]:
+		commit()
+		for f in selected:
+			var ms: Array = f.menu_modes()
+			var i: int = [KEY_Z, KEY_X, KEY_C, KEY_V].find(kc)
+			if i < ms.size():
+				sim.cmd("order_mode", [f, ms[i]])
+	elif kc in [KEY_MINUS, KEY_EQUAL]:
+		use_ability(0 if kc == KEY_MINUS else 1)
+	elif kc == KEY_N:
+		Gfx.ink = not Gfx.ink
+		Gfx.save()
+		night.apply_style()
+	elif kc == KEY_COMMA:
+		Gfx.lines = (Gfx.lines + 1) % 3
+		Gfx.save()
+	elif kc == KEY_M:
+		do_merge()
+	elif kc == KEY_J:
+		give_ground()
+	elif kc == KEY_O:
+		put_work()
+	elif kc == KEY_H:
+		commit()
+		for f in selected: sim.cmd("order_hold", [f])
+	elif kc == KEY_R:
+		toggle_run()
+	elif kc == KEY_F:
+		order_charge()
+	elif kc == KEY_BRACKETLEFT:
+		reshape(-1)
+	elif kc == KEY_BRACKETRIGHT:
+		reshape(1)
+	elif kc == KEY_B:
+		do_split()
+	elif kc == KEY_G:
+		toggle_group()
+	elif kc == KEY_I:
+		toggle_free()
+	elif kc == KEY_U:
+		toggle_auto()
+	elif kc == KEY_T:
+		toggle_skirmish()
+	elif kc == KEY_Y:
+		toggle_fire()
+	else:
+		return
+	view.changed.emit()
+	get_viewport().set_input_as_handled()
+
+
+## −1 — вужче й глибше, 1 — ширше й тонше.
+func reshape(dir: int) -> void:
+	commit()
+	for f in selected:
+		sim.cmd("order_wide", [f, f.wide * (1.25 if dir > 0 else 0.8)])
+	view.changed.emit()
+
+
+## Ініціатива: чи йдуть рукави й резерв у бій самі.
+func toggle_free() -> void:
+	commit()
+	var on: bool = not selected.all(func(f): return f.free)
+	for f in selected:
+		sim.cmd("put", [f, "free", on])
+	view.changed.emit()
+
+
+## Перестрілка: чи відходять стрільці, коли ворог близько.
+func toggle_skirmish() -> void:
+	commit()
+	var on: bool = not selected.all(func(f): return f.skirmish)
+	for f in selected:
+		sim.cmd("put", [f, "skirmish", on])
+	view.changed.emit()
+
+
+## Самостійність: загін сам відповідає на загрозу.
+func toggle_auto() -> void:
+	commit()
+	var on: bool = not selected.all(func(f): return f.auto)
+	for f in selected:
+		sim.cmd("put", [f, "auto", on])
+	view.changed.emit()
+
+
+## Активний перк номер i першого вибраного загону — усім вибраним, хто його має.
+func use_ability(i: int) -> void:
+	commit()
+	if selected.is_empty():
+		return
+	var a: Array = sim.doctrine.abilities(selected[0])
+	if i < a.size():
+		var on: bool = a[i]["on"]
+		for f in selected.duplicate():
+			if f.knows(a[i]["id"]) and f.perks != null and sim.doctrine.ability_on(f, a[i]["id"]) == on:
+				sim.cmd("use_ability", [f, a[i]["id"]])
+	view.changed.emit()
+
+
+func toggle_fire() -> void:
+	commit()
+	var on: bool = not selected.all(func(f): return f.fire)
+	for f in selected:
+		sim.cmd("put", [f, "fire", on])
+	view.changed.emit()
+
+
+## «В рукопашну»: найближчий ворог або вже обрана ціль, бігом.
+## J: поволі відступати, не припиняючи битись.
+func give_ground() -> void:
+	if sim.phase.deploying:
+		return
+	commit()
+	for f in selected:
+		sim.cmd("order_give", [f])
+	view.changed.emit()
+
+
+## M: злити поріділі загони того самого роду, що серед вибраних. Вибрано один — шукаємо йому пару поруч.
+func merge_list() -> Array:
+	if sim.phase.deploying or selected.is_empty():
+		return []
+	if selected.size() > 1:
+		return selected
+	var f = selected[0]
+	return [f] + sim.side_forms(player_side).filter(func(g): return g != f and g.c.distance_to(f.c) < 120.0 and (sim.merge.can_merge(f, g) or sim.merge.can_merge(g, f)))
+
+
+func do_merge() -> void:
+	var l := merge_list()
+	if l.size() > 1 and selected.size() == 1:
+		l.sort_custom(func(a, b): return a == selected[0] or b != selected[0] and a.c.distance_to(selected[0].c) < b.c.distance_to(selected[0].c))
+		l = l.slice(0, 2)
+	if l.size() < 2 or sim.cmd("order_merge", [l]) == 0:
+		if not selected.is_empty():
+			sim.refuse(selected[0], "нема з ким злитись: треба поріділий загін того самого роду, вільний від бою")
+	view.changed.emit()
+
+
+## O, лише на розстановці: кілки чи тури перед строєм.
+func put_work() -> void:
+	if not sim.phase.deploying:
+		return
+	for f in selected:
+		sim.cmd("cycle_work", [f])
+	view.changed.emit()
+
+
+func order_charge() -> void:
+	if sim.phase.deploying:
+		return
+	commit()
+	for f in selected:
+		if f.is_guns():
+			continue
+		# самі стрільці, що вже йдуть у рукопашну, вертаються до стрільби
+		var back: bool = f.core_role() == "" and f.order == "attack" and f.close_in and f.has_shot() and not f.engaged
+		sim.cmd("order_attack", [f, f.target if f.target != null else sim.ai.nearest_foe(f), not back])
+	view.changed.emit()
+
+
+func order_at(w: Vector2, dbl: bool, queue := false) -> void:
+	var foe = form_at(w, 1 - player_side) if not sim.phase.deploying else null
+	if foe != null and not dbl and mark_parts(part_at(w, foe)):
+		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
+		view.changed.emit()
+		return
+	commit()
+	if selected.is_empty():
+		return
+	if foe == null and not sim.phase.deploying and banner_at.is_valid():
+		var q = banner_at.call(get_viewport().get_mouse_position())
+		if q != null and q.side != player_side:
+			foe = q
+			w = q.c
+	if foe != null:
+		for f in selected:
+			# Alt — навпаки: стрільці йдуть у рукопашну, а формація з піками лише стріляє
+			var alt := Input.is_key_pressed(KEY_ALT)
+			var gunmen: bool = f.core_role() == ""
+			sim.cmd("order_attack", [f, foe, dbl or alt and gunmen, part_at(w, foe), alt and not gunmen])
+			sim.cmd("put", [f, "run", dbl or f.hurry])
+		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
+	else:
+		var mid := Vector2.ZERO
+		var go: Array = selected.filter(func(f): return not _stays(f))
+		for f in go:
+			mid += f.c / go.size()
+		for f in go:
+			# близько або назад — лишаються лицем туди, куди стояли: відійшли, а не показали ворогові спину
+			var keep: bool = w.distance_to(mid) < 32.0 or sim.phase.deploying or (w - mid).normalized().dot(f.face) < -0.3
+			_go(f, w + f.c - mid, f.face if keep else Vector2.ZERO, dbl or f.hurry, queue)
+		marks.append({"p": w, "t": 0.0, "foe": false})
+	view.changed.emit()
+
+
+## Де стане кожна вибрана формація, якщо протягнути лінію a→b: [формація, центр, обличчя].
+func line_plan(a: Vector2, b: Vector2) -> Array:
+	var ax := (b - a).normalized()
+	var look := ax.orthogonal()
+	var foe := Vector2.ZERO
+	var n := 0
+	for f in sim.side_forms(1 - player_side):
+		foe += f.c
+		n += 1
+	if n > 0 and look.dot(foe / n - (a + b) / 2.0) < 0.0:
+		look = -look
+	var list := selected.duplicate()
+	list.sort_custom(func(p, q): return p.c.dot(ax) < q.c.dot(ax))
+	var out: Array = []
+	# як у Total War: довжина лінії — це ширина строю; кілька загонів ділять її за своєю звичайною шириною
+	var gap := 6.0
+	var total := 0.0
+	for f in list:
+		total += f.width(1.0)
+	var room := maxf(6.0, a.distance_to(b) - gap * (list.size() - 1))
+	var x := 0.0
+	for f in list:
+		var share: float = room * f.width(1.0) / total
+		var lim: Vector2 = f.wide_limits()
+		var w := clampf(share / f.width(1.0), lim.x, lim.y)
+		out.append([f, a + ax * (x + share / 2.0), look, w])
+		x += share + gap
+	return out
+
+
+## Гармати не їдуть за військом: у бою їх везуть, лише коли вибрано самі гармати.
+func _stays(f) -> bool:
+	return f.is_guns() and not sim.phase.deploying and selected.any(func(x): return not x.is_guns())
+
+
+## Іти зараз або, із Shift, додати точку до шляху.
+func _go(f, to: Vector2, look: Vector2, run: bool, queue: bool) -> void:
+	if queue and f.order == "move" and not sim.phase.deploying:
+		sim.cmd("queue_to", [f, to, look, run])
+	else:
+		sim.cmd("drop_path", [f])
+		sim.cmd("order_move", [f, to, look, run])
+
+
+## Перенести вибраних так, як вони стоять одне до одного: a → b. turn — не нести, а повернути довкола середини.
+func carry_plan(a: Vector2, b: Vector2, turn: bool) -> Array:
+	var go: Array = selected.filter(func(f): return f.active() and not _stays(f))
+	var mid := Vector2.ZERO
+	for f in go:
+		mid += f.c / go.size()
+	var ang := (a - mid).angle_to(b - mid) if turn else 0.0
+	return go.map(func(f): return [f, mid + (f.c - mid).rotated(ang) + (Vector2.ZERO if turn else b - a), f.face.rotated(ang), f.wide])
+
+
+func carry(a: Vector2, b: Vector2, turn := false, queue := false) -> void:
+	commit()
+	for p in carry_plan(a, b, turn):
+		_go(p[0], p[1], p[2], p[0].hurry, queue)
+	view.changed.emit()
+
+
+## Вибрано лише стрільців із формацій і показано на ворога: стріляють саме вони, а формація робить своє.
+func mark_parts(e) -> bool:
+	if parts.is_empty() or not selected.is_empty() or not parts.all(func(b): return b.role in ["shot", "musket"] and b.f.blocks.size() > 1):
+		return false
+	var any := false
+	var gone: Array = []
+	for b in parts:
+		if b.contact or b.ammo <= 0 or sim.fire.mark_gap(b, e) <= sim.fire.STEP_OUT or not sim.parts.may_split(b):
+			any = sim.cmd("mark_foe", [b, e]) or any
+			continue
+		# далеко: рукав іде на постріл окремим загоном; B — вернути в стрій
+		var g = sim.cmd("split_part", [b])
+		sim.cmd("order_attack", [g, e.f, false, e])
+		sim.cmd("mark_foe", [b, e])
+		sim.cmd("put", [g, "run", g.hurry])
+		gone.append(g)
+	if not gone.is_empty():
+		parts = parts.filter(func(b): return not b.f in gone)
+		for g in gone:
+			if not g in selected: selected.append(g)
+	return any or not gone.is_empty()
+
+
+func order_line(a: Vector2, b: Vector2, queue := false) -> void:
+	commit()
+	for p in line_plan(a, b):
+		if _stays(p[0]):
+			continue
+		sim.cmd("order_wide", [p[0], p[3]])
+		_go(p[0], p[1], p[2], p[0].hurry, queue)
+	view.changed.emit()

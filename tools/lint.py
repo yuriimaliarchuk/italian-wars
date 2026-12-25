@@ -24,6 +24,13 @@ for k in ext:
                 bad += 1
                 print("%s:%d: %s %s мовчки перекриває %s:%d" % (k, n, kind, name, up, decl[up][name][0]))
         up = ext.get(up)
+# частини показу: чуже з підкресленням — внутрішня справа тієї частини
+PARTS = "relief|nature|units|lens|field|village|scene|night|scars|fx|film|hand"
+for p in glob.glob(R + "/scripts/**/*.gd", recursive=True):
+    for n, l in enumerate(open(p, encoding="utf8"), 1):
+        for k in re.findall(r'(?<![\w".])((?:view\.)?(?:%s)\._\w+)' % PARTS, l.split("#")[0]):
+            bad += 1
+            print("%s:%d: %s — внутрішнє чужої частини" % (os.path.relpath(p, R), n, k))
 # числа балансу: усе, що читає код, мусить бути в data/balance.json
 import json
 B = set()

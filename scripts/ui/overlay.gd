@@ -7,7 +7,7 @@ const Look := preload("res://scripts/ui/skin.gd")
 const Gfx := preload("res://scripts/view/gfx.gd")
 const MINE := Color("#2f6b2c")
 const FOE := Color("#8f1f16")
-var view
+var view: BattleView
 var _spots: Array = []          # [Rect2, загін] — щоб вибирати кліком по прапорцю
 
 
@@ -33,30 +33,30 @@ func _draw() -> void:
 	if view == null or view.sim == null:
 		return
 	_lines()
-	for m in view.marks:
-		var s: Vector2 = view.on_screen(m["p"], 0.3)
+	for m in view.hand.marks:
+		var s: Vector2 = view.lens.on_screen(m["p"], 0.3)
 		draw_arc(s, 8.0 + m["t"] * 26.0, 0, TAU, 28, Color(Style.RED if m["foe"] else Style.PAPER, 1.0 - m["t"] / 0.9), 3.0, true)
-	for f in view.selected + view.parts.map(func(b): return b.f):
+	for f in view.hand.selected + view.hand.parts.map(func(b): return b.f):
 		for b in f.blocks:
 			if b.mark != null and b.n > 0 and b.mark.n > 0 and b.mark.f.active() and view.shown(b.mark.f):
 				_arc_line(b.c, b.mark.c, Color(1.0, 0.45, 0.2, 0.75), 2.0, 0.05, true)
-	if view.box_from != Vector2.INF and view.box_from.distance_to(view.box_to) > view.DRAG:
-		var r := Rect2(view.box_from, Vector2.ZERO).expand(view.box_to)
+	if view.hand.box_from != Vector2.INF and view.hand.box_from.distance_to(view.hand.box_to) > view.hand.DRAG:
+		var r := Rect2(view.hand.box_from, Vector2.ZERO).expand(view.hand.box_to)
 		draw_rect(r, Color(1, 0.95, 0.7, 0.12))
 		draw_rect(r, Color(1, 0.95, 0.7, 0.8), false, 1.5)
 	var font := get_theme_font("font", "Label")
 	_banners(font)
 	if not view.sim.goal.is_empty():
 		var g: Dictionary = view.sim.goal
-		var gs: Vector2 = view.on_screen(Vector2(g["x"], g["y"]) + Vector2(0, float(g["r"])).rotated(-view.yaw), 0.3)
+		var gs: Vector2 = view.lens.on_screen(Vector2(g["x"], g["y"]) + Vector2(0, float(g["r"])).rotated(-view.lens.yaw), 0.3)
 		if gs.x > -5000 and gs.y > 60 and gs.y < size.y - 150:
 			var gt := str(g["name"]) + ("  %d%%" % int(float(g["p"]) * 100.0) if float(g["p"]) > 0.01 else "")
 			var gw := font.get_string_size(gt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 			draw_rect(Rect2(gs - Vector2(gw / 2 + 7, 13), Vector2(gw + 14, 20)), Color(0.08, 0.055, 0.035, 0.7))
 			draw_string(font, gs + Vector2(-gw / 2, 2), gt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE if int(g["now"]) < 0 else (Color("#a5ef9a") if int(g["now"]) == view.player_side else Color("#ff9c8a")))
-	if view.hover != null and view.hover.n > 0:
+	if view.hand.hover != null and view.hand.hover.n > 0:
 		# у кого саме влучить наказ
-		var h = view.hover
+		var h = view.hand.hover
 		_note(font, get_local_mouse_position() + Vector2(18, 26), "%s · %s, %d" % [h.f.name, str(view.sim.FORMS["_parts"][h.role]["name"]).to_lower(), h.n] if view.sim.FORMS["_parts"].has(h.role) and h.f.blocks.size() > 1 else "%s, %d" % [h.f.name, h.n], Color(0.29, 0.13, 0.1, 0.92))
 	else:
 		var f = banner_at(get_local_mouse_position())
@@ -75,15 +75,15 @@ func _note(font: Font, at: Vector2, txt: String, bg: Color) -> void:
 
 ## Кома перемикає: свої вибрані й ті, що б'ються; усі, кого видно; нічого. Пробіл — показати всіх, доки тримаєш.
 func _lines() -> void:
-	var all: bool = Gfx.lines == 1 or view.show_all()
-	if Gfx.lines == 2 and not view.show_all():
+	var all: bool = Gfx.lines == 1 or view.hand.show_all()
+	if Gfx.lines == 2 and not view.hand.show_all():
 		return
 	var n := {}
 	for f in view.sim.forms:
-		if not f.active() or f.is_gen and not f in view.selected or not view.shown(f):
+		if not f.active() or f.is_gen and not f in view.hand.selected or not view.shown(f):
 			continue
 		var mine: bool = f.side == view.player_side
-		var sel: bool = f in view.selected
+		var sel: bool = f in view.hand.selected
 		if not mine and not all:
 			continue
 		var foe = f.target if f.order == "attack" else null
@@ -115,7 +115,7 @@ func _arc_line(a: Vector2, z: Vector2, col: Color, w: float, bend: float, dash: 
 	var m := 18
 	for i in m + 1:
 		var u := float(i) / m
-		var s: Vector2 = view.on_screen(a.lerp(z, u), 0.6 + l * bend * 4.0 * u * (1.0 - u))
+		var s: Vector2 = view.lens.on_screen(a.lerp(z, u), 0.6 + l * bend * 4.0 * u * (1.0 - u))
 		if s.x < -5000:
 			return
 		pts.append(s)
@@ -134,16 +134,16 @@ func _banners(font: Font) -> void:
 	for f in view.sim.forms:
 		if not f.active() or f.men() == 0 or not view.shown(f):
 			continue
-		var s: Vector2 = view.on_screen(f.blocks[0].c, 9.5)
+		var s: Vector2 = view.lens.on_screen(f.blocks[0].c, 9.5)
 		if s.x < -5000 or s.x < -30 or s.x > size.x + 30 or s.y < 40 or s.y > size.y - 130:
 			continue
-		list.append([s, f, view.cam.position.distance_to(view.to3(f.c))])
+		list.append([s, f, view.lens.cam.position.distance_to(view.relief.to3(f.c))])
 	# ближчі стоять на місці, дальші підіймаються, щоб не ховатись одне за одним
 	list.sort_custom(func(a, b): return a[2] < b[2])
 	var used: Array = []
 	for q in list:
 		var f = q[1]
-		var k := clampf(1.18 - float(q[2]) * 0.0014, 0.72, 1.0) * (1.0 if f.parent == null else 0.78) * (1.15 if f in view.selected else 1.0)
+		var k := clampf(1.18 - float(q[2]) * 0.0014, 0.72, 1.0) * (1.0 if f.parent == null else 0.78) * (1.15 if f in view.hand.selected else 1.0)
 		var sz := Vector2(26, 34) * k
 		var r := Rect2(q[0] - Vector2(sz.x / 2.0, sz.y), sz)
 		for i in 6:
@@ -166,7 +166,7 @@ func _banners(font: Font) -> void:
 
 func _banner(font: Font, r: Rect2, f, k: float, foot: Vector2) -> void:
 	var mine: bool = f.side == view.player_side
-	var on: bool = f in view.selected
+	var on: bool = f in view.hand.selected
 	var team := MINE if mine else FOE
 	var blink: bool = f.shaky and int(Time.get_ticks_msec() / 260) % 2 == 0
 	var look: Array = f.def["flag"]
@@ -270,8 +270,8 @@ func _order(o: Vector2, f, k: float, team: Color) -> void:
 	elif f.order == "attack" and f.target != null and f.moved > 0.2:
 		dir = f.target.c - f.c
 	if dir != Vector2.ZERO:
-		var a: Vector2 = view.on_screen(f.c, 0.0)
-		var z: Vector2 = view.on_screen(f.c + dir.normalized() * 6.0, 0.0)
+		var a: Vector2 = view.lens.on_screen(f.c, 0.0)
+		var z: Vector2 = view.lens.on_screen(f.c + dir.normalized() * 6.0, 0.0)
 		var d := (z - a).normalized() if a.x > -5000 and z.x > -5000 else Vector2.UP
 		var n := d.orthogonal()
 		var n2 := 2 if f.run else 1

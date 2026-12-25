@@ -20,7 +20,7 @@ static var _icons := {}
 
 var form
 var num := 0
-var view
+var view: BattleView
 var main                        # основа: велика картка
 var own := false                # картинка своя, а не намальована
 var _t := 0.0
@@ -113,8 +113,8 @@ func _part_input(ev: InputEvent, node: Control, b) -> void:
 
 ## Вибрано всю формацію: і стрій, і все, що від нього відокремили.
 func whole() -> bool:
-	var l: Array = view.whole(form)
-	return not l.is_empty() and l.all(func(f): return f in view.selected)
+	var l: Array = view.hand.whole(form)
+	return not l.is_empty() and l.all(func(f): return f in view.hand.selected)
 
 
 ## Чи картка ще потрібна: загін живий, може зібратись, або живе бодай один відокремлений від нього.
@@ -135,7 +135,7 @@ func refresh() -> void:
 	var men := 0
 	var spirit := 0.0
 	var bond := 0.0
-	for f in view.whole(form):
+	for f in view.hand.whole(form):
 		var k: int = f.men()
 		men += k
 		spirit += k * (f.resolve_share() if Gfx.simple else f.spirit_share())
@@ -168,7 +168,7 @@ func refresh() -> void:
 	%Bond.visible = not Gfx.simple
 	var bs: float = 0.0 if dead else clampf(main.coh / maxf(0.01, main.coh0), 0.0, 1.0)
 	_bar(%Bond, bs, Color("#4a6f9c") if bs > 0.35 else Style.RED)
-	%Chosen.visible = main in view.parts or g in view.selected and (not on or form.orig.size() == 1)
+	%Chosen.visible = main in view.hand.parts or g in view.hand.selected and (not on or form.orig.size() == 1)
 	%Marks.queue_redraw()
 	%Main.tooltip_text = _tip() if form.orig.size() == 1 else _part_tip(main)
 	queue_redraw()
@@ -213,7 +213,7 @@ func _part(p: Control, b) -> void:
 	p.get_node("%Men").modulate = Style.RED if g.engaged else Style.INK
 	var v: float = g.resolve_share() if Gfx.simple else g.spirit_share()
 	_bar(p.get_node("%Spirit"), v, Style.bar_color(v))
-	p.get_node("%Chosen").visible = b in view.parts or g in view.selected and not whole()
+	p.get_node("%Chosen").visible = b in view.hand.parts or g in view.hand.selected and not whole()
 	p.get_node("%Marks").queue_redraw()
 	p.tooltip_text = _part_tip(b)
 
@@ -276,7 +276,7 @@ func _marks() -> void:
 		m.draw_string(f, Vector2(w - 44, 80), "рекрути", HORIZONTAL_ALIGNMENT_RIGHT, 40, 9, Style.RED)
 	if form.led:
 		m.draw_string(f, Vector2(6, 80), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#a8741a"))
-	var g: int = view.group_of(form)
+	var g: int = view.hand.group_of(form)
 	if g > 0:
 		m.draw_circle(Vector2(w - 13, 36), 9.0, Style.INK)
 		m.draw_string(f, Vector2(w - 22, 40), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
