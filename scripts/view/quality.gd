@@ -1,7 +1,7 @@
 extends RefCounted
 ## Якість картинки під комп'ютер. Мета — рівні 60 кадрів: 45 на екрані 60 Гц виглядають рваніше за чесні 30.
-## auto: на Retina одразу малюємо 3D не дрібніше, ніж бачить око; кадрів замало — сходинка вниз. Угору посеред бою не вертаємось:
-## кожне перемикання — це мить затинання. high — усе ввімкнено й нічого не міняється, fast — найлегше.
+## auto: на Retina одразу малюємо 3D не дрібніше, ніж бачить око; кадрів замало — сходинка вниз. Угору — обережно: лише коли запас
+## тримається кілька секунд і його вистачить на дорожчу сходинку. Не вистачило — наступна спроба вдвічі пізніше, тож туди-сюди не гойдає. high — усе ввімкнено й нічого не міняється, fast — найлегше.
 
 const Gfx := preload("res://scripts/view/gfx.gd")
 const NAMES := {"auto": "сама", "high": "найкраща", "fast": "швидка"}
@@ -9,6 +9,7 @@ const PIXELS := 3.2e6           # стільки точок сцени доси�
 # сходинки: [частка роздільності, затінення в складках, шарів тіні]
 const STEPS := [[1.0, true, 2], [1.0, false, 2], [0.86, false, 2], [0.86, false, 1], [0.72, false, 1], [0.6, false, 1]]
 const SCALE_MIN := 0.5
+const STEP_COST := 1.55         # у стільки разів дорожчим вважаємо кадр сходинкою вище, із запасом
 const AO_NEAR := 45.0           # затінення видно лише зблизька: далі його просто не рахуємо
 const AO_FAR := 60.0
 
@@ -23,12 +24,16 @@ var _n := 0
 var _sum := 0.0
 var _rest := 2.0                # після старту й кожної сходинки даємо кадрам устоятись
 var _ao := true
+var _spare := 0.0               # скільки секунд поспіль є запас
+var _wait := 6.0                # скільки його чекати перед сходинкою вгору
+var _since_up := 1e9
 
 
 func _init(v: Viewport, s: DirectionalLight3D, e: Environment) -> void:
 	vp = v
 	sun = s
 	env = e
+	RenderingServer.viewport_set_measure_render_time(vp.get_viewport_rid(), true)
 	apply()
 
 
@@ -82,13 +87,39 @@ func frame(delta: float, dist: float, busy: bool) -> void:
 	var fps := _n / _sum
 	_sum = 0.0
 	_n = 0
-	# екран може бути й на 50 Гц: тоді 50 — це вже рівно
-	var hz := DisplayServer.screen_get_refresh_rate()
-	var goal := (minf(60.0, hz) if hz > 20.0 else 60.0) * 0.93
-	if fps < goal and step < STEPS.size() - 1:
-		step += 1
+	var to := judge(fps, gpu_ms(), DisplayServer.screen_get_refresh_rate(), 1.5)
+	if to != step:
+		step = to
 		_rest = 1.0
 		apply()
+
+
+## Скільки кадр справді коштує відеокарті; 0 — драйвер не каже.
+func gpu_ms() -> float:
+	return RenderingServer.viewport_get_measured_render_time_gpu(vp.get_viewport_rid())
+
+
+## Якою має бути сходинка: fps за останні dt секунд, ms — час відеокарти на кадр, hz — частота екрана.
+func judge(fps: float, ms: float, hz: float, dt: float) -> int:
+	# екран може бути й на 50 Гц: тоді 50 — це вже рівно
+	var goal := (minf(60.0, hz) if hz > 20.0 else 60.0) * 0.93
+	_since_up += dt
+	if fps < goal:
+		_spare = 0.0
+		if _since_up < 20.0:
+			_wait = minf(_wait * 2.0, 120.0)      # поспішили: наступного разу чекаємо довше
+		_since_up = 1e9
+		return mini(step + 1, STEPS.size() - 1)
+	# на екрані 60 Гц кадрів більше за 60 не буде, скільки б запасу не було: тоді питаємо відеокарту
+	var can := fps
+	if ms > 0.1 and fps > hz * 0.93:
+		can = maxf(fps, 1000.0 / ms)
+	_spare = _spare + dt if can > goal * STEP_COST else 0.0
+	if step > 0 and _spare >= _wait:
+		_spare = 0.0
+		_since_up = 0.0
+		return step - 1
+	return step
 
 
 func note() -> String:

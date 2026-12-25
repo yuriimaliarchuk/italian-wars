@@ -31,7 +31,8 @@ func _build_world() -> void:      # override
 	_light()
 	_land()
 	_grass_ring(0.5, 24.0, 0.0, 0.30)
-	_grass_ring(1.35, 80.0, 20.0, 0.36)
+	_grass_ring(1.35, 44.0, 20.0, 0.36)
+	_grass_ring(1.35, 80.0, 44.0, 0.36, 5, 2.3)      # далі травинок менше, зате ширші: ока не обдурить, а трикутників утричі менше
 	_woods()
 
 
@@ -224,15 +225,18 @@ func _land() -> void:
 
 
 ## Кільце трави довкола точки, куди дивимось.
-func _grass_ring(cell: float, radius: float, inner: float, tall: float) -> void:
+## Кільце порізане на вісім скибок: ті, що за спиною камери, не малюються.
+const SLICES := 8
+
+func _grass_ring(cell: float, radius: float, inner: float, tall: float, blades := 13, wide := 1.0) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 8
-	for i in 13:
-		var a := TAU * i / 13.0 + rng.randf() * 0.6
+	for i in blades:
+		var a := TAU * i / float(blades) + rng.randf() * 0.6
 		var o := Vector2(cos(a), sin(a)) * rng.randf_range(0.03, 0.42)
-		var side := Vector2(cos(a * 3.1 + 1.0), sin(a * 3.1 + 1.0)) * rng.randf_range(0.013, 0.024)
+		var side := Vector2(cos(a * 3.1 + 1.0), sin(a * 3.1 + 1.0)) * rng.randf_range(0.013, 0.024) * wide
 		var lean := Vector2(cos(a), sin(a)) * rng.randf_range(0.10, 0.28)
 		var h := rng.randf_range(0.55, 1.0)
 		var pts := [[o - side, 0.0], [o + side, 0.0], [o - side * 0.7 + lean * 0.35, h * 0.55], [o + side * 0.7 + lean * 0.35, h * 0.55], [o + lean, h]]
@@ -247,24 +251,32 @@ func _grass_ring(cell: float, radius: float, inner: float, tall: float) -> void:
 	m.set_shader_parameter("wear", _wear())
 	mesh.surface_set_material(0, m)
 	var n := int(ceil(radius / cell))
-	var mm := MultiMesh.new()
-	mm.transform_format = MultiMesh.TRANSFORM_3D
-	mm.mesh = mesh
-	var spots: Array = []
+	var cut: Array = []
+	for i in SLICES:
+		cut.append([])
 	for j in range(-n, n + 1):
 		for i in range(-n, n + 1):
 			var l := Vector2(i, j).length() * cell
 			if l < radius + cell and l > inner * 0.68 - cell * 2.0:
-				spots.append(Vector2(i, j))
-	mm.instance_count = spots.size()
-	for i in spots.size():
-		mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(spots[i].x, 0, spots[i].y)))
-	mm.custom_aabb = AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
-	var node := MultiMeshInstance3D.new()
-	node.multimesh = mm
-	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(node)
-	_grass.append([node, m])
+				cut[posmod(floori(Vector2(i, j).angle() / TAU * SLICES), SLICES)].append(Vector2(i, j))
+	var ring := Node3D.new()
+	add_child(ring)
+	var boxes: Array = []
+	for spots: Array in cut:
+		var mm := MultiMesh.new()
+		mm.transform_format = MultiMesh.TRANSFORM_3D
+		mm.mesh = mesh
+		mm.instance_count = spots.size()
+		var box := Rect2(spots[0] * cell, Vector2.ZERO)
+		for i in spots.size():
+			box = box.expand(spots[i] * cell)
+			mm.set_instance_transform(i, Transform3D(Basis.IDENTITY, Vector3(spots[i].x, 0, spots[i].y)))
+		var node := MultiMeshInstance3D.new()
+		node.multimesh = mm
+		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		ring.add_child(node)
+		boxes.append([mm, box.grow(cell * 2.0 + 1.0)])
+	_grass.append([ring, m, boxes, Vector2.INF])
 
 
 ## Дерево: стовбур із гілками й крона з карток листя, нормалі дивляться від середини крони — світло лягає м'яко.
@@ -394,6 +406,11 @@ func _frame_nature(cam: Camera3D, look: Vector2, dist: float, _now: float) -> vo
 		var g: Array = _grass[i]
 		var far := 62.0 if i == 0 else 105.0
 		g[0].visible = dist < far
+		if dist < far and g[3].distance_to(c) > 0.7:
+			g[3] = c
+			for x in g[2]:
+				var r: Rect2 = x[1]
+				x[0].custom_aabb = AABB(Vector3(c.x + r.position.x, -30, c.y + r.position.y), Vector3(r.size.x, 110, r.size.y))
 		g[1].set_shader_parameter("tall", (0.30 if i == 0 else 0.36) * (1.0 - smoothstep(far * 0.75, far, dist)))
 		g[1].set_shader_parameter("centre", c)
 	sun.directional_shadow_max_distance = clampf(dist * 1.9 + 45.0, 70.0, 420.0)

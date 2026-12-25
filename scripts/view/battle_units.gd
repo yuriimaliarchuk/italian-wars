@@ -100,10 +100,6 @@ func _build_block3d(b, col: Color) -> void:
 	um.set_shader_parameter("mocap", true)
 	um.set_shader_parameter("duty", {"music": 1, "flag": 2}.get(b.staff, 0))      # барабанщик не вимахує мечем
 	var mms: Array = [_mm(QuadMesh.new(), sm, b.n0, false, -20)]
-	var mm := _mm(Sculpt.make(k[1], 2), null, b.n0)
-	_last_mm.material_override = um
-	var body := _last_mm
-	mms.append(mm)
 	var mats: Array = [sm, um]
 	if b.role == "pike":
 		var pm := _shader_mat("pike3d")
@@ -113,10 +109,9 @@ func _build_block3d(b, col: Color) -> void:
 	var sh := _mm(Sculpt.make(k[1], 3), null, b.n0)
 	_last_mm.material_override = um
 	_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
-	mms.append(sh)
 	for m in mats:
 		m.set_shader_parameter("hmap", hmap)
-	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "lod": 2, "alt": "", "sh": sh, "node": body, "shade": _last_mm, "far": null, "col": col})
+	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "kind": k[1], "lod": 2, "sh": sh, "far": null, "col": col, "band": [null, null, null, null], "cnt": PackedInt32Array([0, 0, 0, 0])})
 
 
 func _build_units() -> void:
@@ -286,7 +281,7 @@ func _cannon_model(k: float) -> Node3D:
 const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter"]
 var _fallen: Array = []         # матеріали за родом
 ## Полеглі лежать клітинками поля: далекі клітинки прості й без тіней, а ті, що поза кадром, відеокарта пропускає.
-const CELL := 60.0
+const CELL := 30.0
 const CELL_MAX := 700
 var _graves := {}               # Vector3i(рід, x, y) → {mm, node, n, at, lod}
 var _graves_t := 0.0
@@ -330,11 +325,11 @@ func _frame_graves(eye: Vector3) -> void:
 		var c: Vector2 = g["at"]
 		var d := Vector2(maxf(0.0, absf(eye.x - c.x) - CELL / 2.0), maxf(0.0, absf(eye.z - c.y) - CELL / 2.0)).length()
 		d = Vector2(d, eye.y).length()
-		var l := 1 if d < 24.0 else (2 if d < 70.0 else 3)
+		var l := 1 if d < 12.0 else (2 if d < 42.0 else 3)
 		if l != g["lod"]:
 			g["lod"] = l
 			g["mm"].mesh = Sculpt.make(FALLEN[g["k"]], l)
-		g["node"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < 45.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g["node"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < 20.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := false) -> void:
@@ -383,41 +378,84 @@ func _far_quad() -> QuadMesh:
 	return _quad
 
 
-func _far(v: Dictionary, kind: String, on: bool) -> void:
-	var horse: bool = kind in ["gendarme", "reiter"]
-	if on and v["far"] == null:
+## Докладність вибирає кожен боєць, а не загін: 0…2 — моделі, від найдокладнішої, 3 — картинка (хто без картинки, той найпростіша модель).
+## Смуги розкладає модуль (BattleNative.bands), кожна — свій MultiMesh, що з'являється, коли в ньому хтось є.
+const BANDS := [12.0, 34.0, FAR]
+
+func _band(v: Dictionary, k: int) -> MultiMesh:
+	var e = v["band"][k]
+	if e == null:
+		var pic: bool = k == 3 and FAR_PICS.has(v["mesh"])
+		var mm := _mm(_far_quad() if pic else Sculpt.make(v["kind"], k), null, v["b"].n0)
+		_last_mm.material_override = _far_mat(v) if pic else v["mats"][1]
+		e = {"mm": mm, "node": _last_mm}
+		v["band"][k] = e
+	return e["mm"]
+
+
+func _far_mat(v: Dictionary) -> ShaderMaterial:
+	if v["far"] == null:
 		var m := _shader_mat("far")
 		m.set_shader_parameter("hmap", hmap)
 		m.set_shader_parameter("tint", v["col"])
-		m.set_shader_parameter("size", Vector2(80, 72) * 0.0475 if horse else Vector2(48, 56) * 0.05)
 		v["far"] = m
-	if on:
+	var kind: String = v["kind"]
+	if FAR_PICS.has(kind):
+		var horse: bool = kind in ["gendarme", "reiter"]
+		v["far"].set_shader_parameter("size", Vector2(80, 72) * 0.0475 if horse else Vector2(48, 56) * 0.05)
 		v["far"].set_shader_parameter("atlas", FAR_PICS[kind])
 		v["far"].set_shader_parameter("kind", {"pike": 0, "shot": 1, "sword": 2, "halberd": 3, "gun": 4, "gendarme": 5, "reiter": 6}[kind])
-	v["node"].material_override = v["far"] if on else v["mats"][1]
-	v["shade"].visible = not on
-	v["mats"][0].set_shader_parameter("blob", 1.0 if on else 0.0)
-	v["mats"][0].set_shader_parameter("quad", Vector2(3.4, 1.7) if horse else Vector2(1.5, 1.0))
+	return v["far"]
 
 
-## Ближчим загонам — докладніша сітка.
-func _lod(v: Dictionary, eye: Vector3) -> void:
+## Розкласти частину по смугах для теперішньої камери.
+func _pour(v: Dictionary, eye: Vector3) -> void:
 	var b = v["b"]
-	var d := eye.distance_to(to3(b.c)) - Vector2(b.hw, b.hd).length() * 0.6
-	var l := 0 if d < 18.0 else (1 if d < 48.0 else (2 if d < FAR else 3))
-	if FAR_PICS.has(v["mesh"]) and d > (FAR if v["lod"] == 4 else FAR + 12.0):
-		l = 4
 	# аркебузири в рукопашній — з мечами
 	var kind: String = v["mesh"]
 	if kind == "shot" and b.f.active() and b.blade:
 		kind = "sword"
-	if l != v["lod"] or kind != v["alt"]:
-		v["lod"] = l
-		v["alt"] = kind
-		v["mms"][1].mesh = Sculpt.make(kind, l) if l < 4 else _far_quad()
-		v["sh"].mesh = Sculpt.make(kind, 2 if l == 0 else 3)
+	if kind != v["kind"]:
+		v["kind"] = kind
 		v["mats"][1].set_shader_parameter("kind", 2 if kind == "sword" else _kind(b)[0])
-		_far(v, kind, l == 4)
+		v["sh"].mesh = Sculpt.make(kind, 3)
+		for k in 4:
+			if v["band"][k] != null and not (k == 3 and FAR_PICS.has(v["mesh"])):
+				v["band"][k]["mm"].mesh = Sculpt.make(kind, k)
+		_far_mat(v)
+	if not v.has("quad"):
+		v["quad"] = true
+		v["mats"][0].set_shader_parameter("quad", Vector2(3.4, 1.7) if kind in ["gendarme", "reiter"] else Vector2(1.5, 1.0))
+		v["mats"][0].set_shader_parameter("blob", FAR if FAR_PICS.has(v["mesh"]) else 9999.0)
+	var on: bool = call("shown", b.f) and b.n > 0
+	var d := eye.distance_to(to3(b.c))
+	var r: float = 1000.0 if b.gone_n > 0 or not b.f.active() else Vector2(b.hw, b.hd).length() + (30.0 if b.near else 12.0)
+	var all := -1
+	if d - r > FAR * 1.07:
+		all = 3
+	elif d + r < BANDS[0] * 0.93:
+		all = 0
+	var cnt := PackedInt32Array([0, 0, 0, 0])
+	if on and all >= 0:
+		cnt[all] = b.n
+		_band(v, all).buffer = b.buf
+		if all < 3:
+			v["sh"].buffer = b.buf
+	elif on:
+		var cut: Array = sim.nat.bands(b.buf, b.n, eye, PackedFloat32Array(BANDS))
+		cnt = cut[0]
+		for k in 4:
+			if cnt[k] > 0:
+				_band(v, k).buffer = cut[k + 1]
+		v["sh"].buffer = cut[5]
+	for k in 4:
+		if v["band"][k] != null:
+			v["band"][k]["mm"].visible_instance_count = cnt[k]
+			v["band"][k]["node"].visible = cnt[k] > 0
+	v["sh"].visible_instance_count = cnt[0] + cnt[1] + cnt[2]
+	v["cnt"] = cnt
+	v["lod"] = 4 if all == 3 and FAR_PICS.has(v["mesh"]) else 0
+	v["eye"] = eye
 
 
 var _tact := 0
@@ -440,7 +478,7 @@ func _put(m: ShaderMaterial, k: String, x) -> void:
 func _frame_units3d(alpha: float, eye: Vector3) -> void:
 	_frame_graves(eye)
 	_tact = (_tact + 1) % 4
-	var jump: bool = eye.distance_to(_eye) > 12.0      # камера перескочила — оновити всіх одразу
+	var jump: bool = eye.distance_to(_eye) > 6.0      # камера перескочила — оновити всіх одразу
 	_eye = eye
 	var turn := _tact
 	for v in vis:
@@ -449,7 +487,9 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		# далекі — картинки: дрібниці в них можна освіжати через три кадри на четвертий
 		if b.n == 0 or not jump and v["lod"] == 4 and turn % 4 != 0:
 			continue
-		_lod(v, eye)
+		# камера рушила, а бій іще не порахував нового тику (чи стоїть пауза)
+		if jump or turn % 4 == 0 and eye.distance_to(v.get("eye", Vector3.INF)) > 1.5:
+			_pour(v, eye)
 		var live: bool = b.f.active()
 		_put(v["mats"][0], "sel", mark_color(b))
 		v["mms"][0].visible_instance_count = b.n if (mark_color(b).a > 0.0 or v["lod"] == 4) and call("shown", b.f) else 0
@@ -486,7 +526,7 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			var ready: bool = b.fire_t < 1.3 or sim.t - b.last_fire < 0.5
 			v["low"] = move_toward(float(v.get("low", 0.0)), 1.0 if ready else 0.0, get_process_delta_time() * 1.3)
 			_put(um, "drill", Vector4(b.drill_m, float(b.turn), float(b.drill_n) if b.drill_m == 1 else (0.0 if _behind_works(b) else 1.0), v["low"]))
-		if v["lod"] == 4:
+		if v["cnt"][3] > 0 and v["far"] != null:
 			for k in ["aim", "couch", "aim_rank"]:
 				var x = um.get_shader_parameter(k)
 				if x != null:
@@ -532,12 +572,23 @@ func _upload() -> void:
 			mm.visible_instance_count = b.n if call("shown", b.f) else 0
 			if b.n > 0:
 				mm.buffer = b.buf
-		if Gfx.full and b.n > 0:
+		if not Gfx.full:
+			continue
+		_pour(v, cam_at())
+		if b.n > 0:
 			# малюємо лише те, що в кадрі
 			var r: float = 85.0 if b.gone_n > 0 else Vector2(b.hw, b.hd).length() + (32.0 if b.near else 14.0)
 			var bx := AABB(Vector3(b.c.x - r, -8, b.c.y - r), Vector3(r * 2.0, 40, r * 2.0)) if b.f.active() else AABB(Vector3(-460, -20, -460), Vector3(920, 80, 920))
 			for mm in v["mms"]:
 				mm.custom_aabb = bx
+			v["sh"].custom_aabb = bx
+			for e in v["band"]:
+				if e != null:
+					e["mm"].custom_aabb = bx
+
+
+func cam_at() -> Vector3:
+	return _eye
 
 
 ## Крапки на землі там, де стануть бійці. plan: [[формація, центр, обличчя, ширина], …]

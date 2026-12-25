@@ -2061,6 +2061,24 @@ func _picture() -> void:
 		was = pos
 		ready = acc + d >= 0.05
 	ok(worst < 0.0005, "нерівні кадри: картинка не завмирає й не стрибає (найбільша похибка %.2f мс)" % (worst * 1000.0))
+	# автоякість: без запасу спускається, із запасом вертається, на межі не гойдається
+	var Q := load("res://scripts/view/quality.gd")
+	for x in [["зблизька важко, здалеку легко", func(st, tm): return (35.0 if tm < 60.0 else 110.0) * (1.0 + 0.25 * st), 144.0, 0],
+			["запасу впритул", func(st, _tm): return 50.0 * (1.0 + 0.25 * st), 144.0, 1],
+			["екран 60 Гц, відеокарта вільна", func(_st, _tm): return 60.0, 60.0, 0]]:
+		var q = Q.new(get_viewport(), DirectionalLight3D.new(), Environment.new())
+		var was_step: int = Q.step
+		Q.step = 3 if x[2] < 100.0 else 0
+		var turns := 0
+		var tm := 0.0
+		while tm < 240.0:
+			var to: int = q.judge(x[1].call(Q.step, tm), 5.0 if x[2] < 100.0 else 0.0, x[2], 1.5)
+			if to != Q.step: turns += 1
+			Q.step = to
+			tm += 1.5
+		ok(Q.step == x[3] and turns <= 12, "автоякість: %s — сходинка %d, змін за 4 хв %d" % [x[0], Q.step, turns])
+		Q.step = was_step
+		q.sun.free()
 	var m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
 	await get_tree().process_frame

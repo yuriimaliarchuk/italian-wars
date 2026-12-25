@@ -13,7 +13,7 @@ func _ready() -> void:
 	for id in ids.split(","):
 		var r := run(id, till)
 		print("== %s, бійцесекунд %d" % [id, r["ms"]])
-		for k in ["стрибок", "тремтить", "дзиґа", "задкує бігом", "обрив руху", "старт-стоп", "ноги навпаки"]:
+		for k in ["стрибок", "тремтить", "дзиґа", "задкує бігом", "обрив руху", "старт-стоп", "ноги навпаки", "метушня"]:
 			var a: Array = r[k].keys()
 			a.sort_custom(func(x, y): return r[k][x] > r[k][y])
 			var sum: int = r[k].values().reduce(func(x, y): return x + y, 0)
@@ -31,7 +31,7 @@ static func run(id: String, till: float) -> Dictionary:
 	var s = Battle.new()
 	s.ai_sides = [true, true]
 	s.setup(id)
-	var out := {"ms": 0, "стрибок": {}, "тремтить": {}, "дзиґа": {}, "задкує бігом": {}, "обрив руху": {}, "старт-стоп": {}, "ноги навпаки": {}}
+	var out := {"ms": 0, "стрибок": {}, "тремтить": {}, "дзиґа": {}, "задкує бігом": {}, "обрив руху": {}, "старт-стоп": {}, "ноги навпаки": {}, "метушня": {}}
 	var was := {}
 	var ticks := 0
 	while s.t < till and not s.done:
@@ -49,7 +49,7 @@ static func run(id: String, till: float) -> Dictionary:
 					var id_n: float = b.seeds[i]          # зернятко йде за бійцем, хоч би де він став у строю
 					var p: Vector2 = b.pos[i]
 					var o = w.get(id_n)
-					var rec := [p, Vector2.ZERO, 0, b.st[i].x, 0.0, ticks, b.buf[i * 16 + 13], 0, 0, 0.0]
+					var rec := [p, Vector2.ZERO, 0, b.st[i].x, 0.0, ticks, b.buf[i * 16 + 13], 0, 0, 0.0, 0, -99]
 					if o != null and o[5] == ticks - 1:
 						var d: Vector2 = p - o[0]
 						rec[1] = d
@@ -84,10 +84,17 @@ static func run(id: String, till: float) -> Dictionary:
 						var go: bool = sp > 0.6 if o[7] == 0 else sp > 0.2
 						rec[7] = 1 if go else 0
 						rec[8] = o[8]
+						rec[10] = o[10]
+						rec[11] = o[11]
 						if rec[7] != o[7]:
 							if ticks - o[8] < 12:
 								if cause == "": cause = why(b)
 								out["старт-стоп"][cause] = int(out["старт-стоп"].get(cause, 0)) + 1
+							# один крок — це теж «пішов і став»; метушня — коли вдруге й утретє за секунду
+							rec[10] = o[10] + 1 if ticks - o[8] < 14 else 0
+							if rec[10] >= 2:
+								if cause == "": cause = why(b)
+								out["метушня"][cause] = int(out["метушня"].get(cause, 0)) + 1
 							rec[8] = ticks
 						# ходить туди-сюди: ноги щоразу перевертають цикл
 						var fwd := d.normalized().dot(Vector2.from_angle(b.st[i].x)) if sp > 0.5 else 0.0
@@ -95,6 +102,8 @@ static func run(id: String, till: float) -> Dictionary:
 						if rec[9] * o[9] < 0.0:
 							if cause == "": cause = why(b)
 							out["ноги навпаки"][cause] = int(out["ноги навпаки"].get(cause, 0)) + 1
+							if ticks - o[11] < 20: out["метушня"][cause] = int(out["метушня"].get(cause, 0)) + 1
+							rec[11] = ticks
 						if d.length() * 20.0 > 2.6 and d.normalized().dot(Vector2.from_angle(b.st[i].x)) < -0.4 and b.pk[i] == 0:
 							if cause == "": cause = why(b)
 							out["задкує бігом"][cause] = int(out["задкує бігом"].get(cause, 0)) + 1
