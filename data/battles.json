@@ -7,7 +7,7 @@
 		["test", "Випробування", "Один на один і скільки витримає твій комп'ютер."]
 	],
 	"doctrines": {
-		"spirit": [13, 0],
+		"spirit": [30, 0],
 		"tab": "doctrines",
 		"name": "Терції й ландскнехти",
 		"desc": "Дві терції проти двох загонів ландскнехтів. Перед боєм обираєш, чого навчені твої люди, і бачиш, як від цього міняється бій.",
@@ -17,8 +17,8 @@
 		"forests": [{"x": 215, "y": -20, "r": 30}, {"x": -215, "y": 40, "r": 32}],
 		"army0": [
 			{"type": "tercio", "doctrine": "tercio", "perks": ["muskets", "countermarch", "sleeves"], "x": -48, "y": 95, "name": "Неаполітанці", "morale": 124, "stance": "advance", "xp": 2},
-			{"type": "tercio", "doctrine": "tercio", "perks": ["shelter", "countermarch", "hedgehog"], "x": 48, "y": 95, "name": "Сицилійці", "morale": 124, "stance": "advance", "xp": 1},
-			{"type": "gendarmes", "x": 140, "y": 120, "name": "Іспанська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1}
+			{"type": "tercio", "doctrine": "tercio", "perks": ["shelter", "countermarch", "hedgehog"], "x": 48, "y": 95, "name": "Сицилійці", "morale": 124, "stance": "advance", "xp": 2},
+			{"type": "gendarmes", "x": 140, "y": 120, "name": "Іспанська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2}
 		],
 		"army1": [
 			{"type": "landsknecht", "doctrine": "landsknecht", "perks": ["forlorn", "guns"], "x": -48, "y": 100, "name": "Фрундсберг", "stance": "advance", "xp": 2},
@@ -27,7 +27,7 @@
 		]
 	},
 	"doc_colunela": {
-		"spirit": [5, 0],
+		"spirit": [16, 0],
 		"tab": "doctrines",
 		"year": 1503,
 		"name": "Колунели й швейцарці, 1503",
@@ -49,7 +49,7 @@
 		]
 	},
 	"doc_swiss": {
-		"spirit": [1, 0],
+		"spirit": [14, 0],
 		"tab": "doctrines",
 		"year": 1513,
 		"name": "Швейцарці й ландскнехти, 1513",
@@ -60,17 +60,17 @@
 		"forests": [{"x": 215, "y": -20, "r": 30}, {"x": -215, "y": 40, "r": 32}],
 		"army0": [
 			{"type": "battaglia", "doctrine": "battaglia", "perks": ["ram", "march"], "x": -48, "y": 95, "name": "Урі", "stance": "advance", "xp": 2},
-			{"type": "battaglia", "doctrine": "battaglia", "perks": ["ram", "hedgehog"], "x": 0, "y": 160, "name": "Гларус", "stance": "advance", "xp": 1},
-			{"type": "battaglia", "doctrine": "battaglia", "perks": ["halberds", "hedgehog"], "x": 48, "y": 95, "name": "Берн", "stance": "advance", "xp": 1}
+			{"type": "battaglia", "doctrine": "battaglia", "perks": ["ram", "hedgehog"], "x": 0, "y": 160, "name": "Гларус", "stance": "advance", "xp": 2},
+			{"type": "battaglia", "doctrine": "battaglia", "perks": ["halberds", "hedgehog"], "x": 48, "y": 95, "name": "Берн", "stance": "advance", "xp": 2}
 		],
 		"army1": [
 			{"type": "landsknecht", "doctrine": "landsknecht", "perks": ["doppel", "forlorn"], "x": -48, "y": 100, "name": "Чорна смуга", "stance": "advance", "xp": 2},
 			{"type": "landsknecht", "doctrine": "landsknecht", "perks": ["guns", "hedgehog"], "x": 48, "y": 100, "name": "Шваби", "stance": "advance", "xp": 1},
-			{"type": "gendarmes", "x": -140, "y": 120, "name": "Французькі жандарми", "stance": "advance", "xp": 1}
+			{"type": "gendarmes", "x": -140, "y": 120, "name": "Французькі жандарми", "stance": "advance", "xp": 0}
 		]
 	},
 	"doc_dutch": {
-		"spirit": [22, 0],
+		"spirit": [28, 0],
 		"tab": "doctrines",
 		"year": 1600,
 		"name": "Муштра проти терції, 1600",
@@ -93,7 +93,7 @@
 		]
 	},
 	"doc_swedish": {
-		"spirit": [3, 0],
+		"spirit": [12, 0],
 		"tab": "doctrines",
 		"year": 1632,
 		"name": "Бригади й терції, 1632",
@@ -105,7 +105,7 @@
 		"army0": [
 			{"type": "brigade", "doctrine": "brigade", "perks": ["salvo", "gun", "shelter"], "x": -62, "y": 100, "name": "Жовта бригада", "stance": "advance", "xp": 2},
 			{"type": "brigade", "doctrine": "brigade", "perks": ["salvo", "wall", "gun"], "x": 62, "y": 100, "name": "Синя бригада", "stance": "advance", "xp": 1},
-			{"type": "reiters", "x": 170, "y": 120, "name": "Смоландці", "mode": "battle", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "advance", "xp": 1}
+			{"type": "reiters", "x": 170, "y": 120, "name": "Смоландці", "mode": "battle", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "advance", "xp": 2}
 		],
 		"army1": [
 			{"type": "tercio", "doctrine": "tercio", "perks": ["muskets", "countermarch", "shelter"], "x": -48, "y": 105, "name": "Полк Тіллі", "morale": 104, "stance": "advance", "xp": 2},
@@ -116,7 +116,7 @@
 	"cerignola": {
 		"year": 1503,
 		"tab": "italy",
-		"spirit": [44, 0],
+		"spirit": [50, 0],
 		"name": "Чериньйола, 1503",
 		"desc": "Іспанці Гонсало де Кордови стали за ровом. Швейцарська баталія й жандарми йдуть у лоб. Уперше в історії аркебуза вирішує битву.",
 		"sides": ["Іспанія", "Франція і швейцарці"],
@@ -137,21 +137,21 @@
 		"powder_blast": {"side": 0, "t": 24},
 		"army0": [
 			{"type": "colunela", "x": -62, "y": 72, "mode": "front", "stance": "hold", "xp": 2},
-			{"type": "colunela", "x": 0, "y": 72, "mode": "front", "stance": "hold", "xp": 1},
+			{"type": "colunela", "x": 0, "y": 72, "mode": "front", "stance": "hold", "xp": 2},
 			{"type": "colunela", "x": 62, "y": 72, "mode": "front", "stance": "hold", "xp": 2},
 			{"type": "battery", "x": 0, "y": 118, "stance": "hold", "xp": 1},
-			{"type": "gendarmes", "x": 120, "y": 110, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 1},
+			{"type": "gendarmes", "x": 70, "y": 128, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2},
 			{"type": "general", "name": "Гонсало де Кордова", "x": 0, "y": 150, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 		],
 		"army1": [
 			{"type": "battaglia", "x": -40, "y": 150, "stance": "advance", "xp": 2},
-			{"type": "battaglia", "x": 30, "y": 175, "stance": "advance", "xp": 2},
+			{"type": "battaglia", "x": 30, "y": 175, "stance": "advance", "xp": 1},
 			{"type": "battaglia", "x": -95, "y": 175, "name": "Гасконська піхота", "pikes": "landsknecht", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "morale": 99, "stance": "advance", "xp": 0},
 			{"type": "gendarmes", "x": -150, "y": 140, "stance": "advance", "xp": 1},
-			{"type": "gendarmes", "x": 120, "y": 160, "stance": "advance", "xp": 1},
+			{"type": "gendarmes", "x": 120, "y": 160, "stance": "advance", "xp": 0},
 			{"type": "general", "name": "Герцог Немурський", "x": 0, "y": 215, "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 1}
 		],
-		"goal": {"x": 0, "y": 112, "r": 26, "name": "Табір іспанців", "owner": 0, "limit": 480},
+		"goal": {"x": 0, "y": 112, "r": 22, "name": "Табір іспанців", "owner": 0, "limit": 480},
 		"works0": 2,
 		"works1": 0
 	},
@@ -192,7 +192,7 @@
 	"marignano": {
 		"year": 1515,
 		"tab": "italy",
-		"spirit": [12, 10],
+		"spirit": [20, 8],
 		"name": "Мариньяно, 1515",
 		"desc": "Битва велетнів: швейцарські баталії проти ландскнехтів, гармат і жандармів Франциска I. Почали надвечір, а рубались і при місяці.",
 		"sides": ["Франція і ландскнехти", "Швейцарці"],
@@ -263,7 +263,7 @@
 	"pavia": {
 		"year": 1525,
 		"tab": "italy",
-		"spirit": [14, 0],
+		"spirit": [23, 0],
 		"name": "Павія, 1525",
 		"desc": "Світанок у мисливському парку. Імперці пройшли крізь проломи в мурі, туман ховає всіх. Король Франциск веде жандармів сам, а в гаях чекають аркебузири.",
 		"sides": ["Імперія", "Франція"],
@@ -302,7 +302,7 @@
 			{"type": "arquebus", "x": 70, "y": 34, "stance": "hold", "xp": 2, "name": "Баскські аркебузири"},
 			{"type": "landsknecht", "x": -35, "y": 105, "xp": 2, "stance": "advance", "color": "#6b6b6b"},
 			{"type": "colunela", "x": 40, "y": 110, "xp": 2, "stance": "advance"},
-			{"type": "gendarmes", "x": 130, "y": 125, "stance": "advance", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"]},
+			{"type": "gendarmes", "x": 130, "y": 125, "xp": 2, "stance": "advance", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"]},
 			{"type": "general", "name": "Маркіз Пескара", "x": 0, "y": 160, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 		],
 		"army1": [
@@ -316,7 +316,7 @@
 	},
 	"ceresole": {
 		"year": 1544,
-		"spirit": [0, 25],
+		"spirit": [0, 13],
 		"tab": "italy",
 		"name": "Черезоле, 1544",
 		"desc": "Два війська ховаються за гребенями. Посередині сходяться швейцарці й ландскнехти: різанина, якої боялись самі капітани.",
@@ -348,7 +348,7 @@
 	"nieuwpoort": {
 		"year": 1600,
 		"tab": "thirty",
-		"spirit": [0, 48],
+		"spirit": [0, 57],
 		"name": "Ньївпорт, 1600",
 		"desc": "Берег Північного моря. Молоде військо Моріца Оранського проти досвідчених терцій. Приплив забирає пляж, і бій сунеться в дюни.",
 		"sides": ["Нідерланди", "Іспанія"],
@@ -367,11 +367,11 @@
 		"forests": [],
 		"army0": [
 			{"type": "dutch", "x": -45, "y": 88, "stance": "advance", "xp": 1},
-			{"type": "dutch", "x": 45, "y": 92, "stance": "advance", "xp": 2, "name": "Англійці Віра", "color": "#b8402e", "flag": ["#f2ead6", "#b8402e", "cross"]},
+			{"type": "dutch", "x": 45, "y": 92, "stance": "advance", "xp": 1, "name": "Англійці Віра", "color": "#b8402e", "flag": ["#f2ead6", "#b8402e", "cross"]},
 			{"type": "dutch", "x": 0, "y": 140, "stance": "advance", "xp": 1},
 			{"type": "dutch", "x": 125, "y": 105, "stance": "advance", "xp": 1},
 			{"type": "battery", "x": -92, "y": 100, "stance": "hold", "xp": 2},
-			{"type": "reiters", "x": 200, "y": 130, "mode": "battle", "stance": "advance", "xp": 2, "name": "Кірасири Республіки", "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"]},
+			{"type": "reiters", "x": 200, "y": 130, "mode": "battle", "stance": "advance", "xp": 1, "name": "Кірасири Республіки", "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"]},
 			{"type": "general", "name": "Моріц Оранський", "x": 40, "y": 185, "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"], "stance": "hold", "xp": 2}
 		],
 		"army1": [
@@ -385,7 +385,7 @@
 	},
 	"whitemountain": {
 		"year": 1620,
-		"spirit": [0, 8],
+		"spirit": [0, 18],
 		"tab": "thirty",
 		"name": "Біла Гора, 1620",
 		"desc": "Під Прагою чехи стали на гребені, стомлені й без платні. Католики підходять у ранковому тумані. Дві години, що вирішили долю Чехії на три століття.",
@@ -456,7 +456,7 @@
 	},
 	"lutzen": {
 		"year": 1632,
-		"spirit": [8, 0],
+		"spirit": [4, 0],
 		"tab": "thirty",
 		"name": "Лютцен, 1632",
 		"desc": "Листопадовий туман, дорога з ровами й мушкетери в них. Густав Адольф веде кінноту сам і не вернеться. Шведи б'ються далі за тіло свого короля.",
@@ -491,7 +491,7 @@
 	},
 	"rocroi": {
 		"year": 1643,
-		"spirit": [10, 0],
+		"spirit": [5, 0],
 		"tab": "thirty",
 		"name": "Рокруа, 1643",
 		"desc": "Молодий герцог Енгієн зминає іспанське крило й обходить усе поле. Лишаються старі терції, самі серед рівнини. Останній їхній великий бій.",
@@ -527,7 +527,7 @@
 		"desc": "Терція проти швейцарської баталії, один на один, без гармат і кінноти. Найкраще місце, щоб відчути формації.",
 		"sides": ["Терція", "Баталія"],
 		"hints": ["У лоб баталія сильніша. Розстріляй її на підході, прийми удар піками й не давай обійти.", "Кожна секунда під аркебузами коштує людей. Таран — і вперед."],
-		"spirit": [9, 0],
+		"spirit": [17, 0],
 		"hills": [],
 		"forests": [
 			{"x": 180, "y": 0, "r": 30},

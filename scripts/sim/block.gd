@@ -181,6 +181,9 @@ var ammo := 0
 var ammo0 := 0
 var pistol := false        # вершники з пістолями: вміють караколь
 var last_fire := -99.0
+var over_t := -99.0        # коли востаннє був постріл понад своїми, що нижче на схилі
+var over_said := false
+var vol_n := 3             # скільки рядів б'є залпом: на схилі більше
 var target                 # частина, по якій стріляємо
 var target_t := 0.0
 var in_ditch := false

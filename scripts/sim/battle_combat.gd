@@ -416,7 +416,8 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way 
 	war.events.append({"k": "dead", "p": p, "v": push, "role": b.role, "f": b.f.id, "who": who})
 	if b.staff == "":          # капітани й музика в силі загону не рахуються
 		b.f.losses[cause] = int(b.f.losses.get(cause, 0)) + 1
-	b.f.morale -= float(war.B["LOSS"]) / b.f.n0 * fear
+	# товариш упав від удару ззаду чи збоку — це страшніше, ніж у чесному бою лицем до лиця
+	b.f.morale -= float(war.B["LOSS"]) / b.f.n0 * fear * (1.0 + float(war.B["BEHIND"]) * b.f.behind)
 	if by != null:
 		by.kills += 1
 
@@ -424,6 +425,7 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way 
 # ---------- Дух ----------
 
 func _morale(f, dt: float) -> void:
+	f.behind = maxf(f.flanked, f.behind - dt / 6.0)
 	for b in f.blocks:
 		b.shake = maxf(0.0, b.shake - float(war.B["SHAKE_DECAY"]) * (0.55 + 0.6 * b.coh) * b.f.drill(1.6) * dt)
 		var slop: float = float(war.B["SLOP"]) * (6.0 if b.role == "cav" else (3.0 if b.role != "pike" else 1.0))

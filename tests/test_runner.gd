@@ -69,6 +69,8 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	if "--gunners" in OS.get_cmdline_user_args():
+		await _group(_overhead)
+		await _group(_behind)
 		await _group(_swords)
 		await _group(_gunners)
 		print("ПОМИЛОК: %d" % bad)
@@ -106,6 +108,8 @@ func _ready() -> void:
 	await _group(_near_attack)
 	await _group(_obey)
 	await _group(_evolve)
+	await _group(_overhead)
+	await _group(_behind)
 	await _group(_swords)
 	await _group(_gunners)
 	await _group(_picture)
@@ -937,6 +941,64 @@ func _swords() -> void:
 		struck += int(hit)
 	dice -= 4
 	ok(went >= 3 and struck >= 2, "мечники колунели кидаються на загрузлу кінноту (%d із 4), дістались до неї %d" % [went, struck])
+
+
+## Удар кінноти в тил ламає квадрат раніше, ніж той втратить половину; спереду він стоїть.
+func _behind() -> void:
+	for from in [-120, 120]:
+		seed(dice)
+		var c = duel({"type": "battaglia", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": from}, 0.0)
+		var f = c.forms[0]
+		var h = c.forms[2]
+		f.auto = false
+		h.face = (f.c - h.c).normalized()
+		for b in h.blocks:
+			b.snap()
+		c.order_attack(h, f, true)
+		var at := -1.0
+		while c.t < 30.0:
+			c.tick()
+			c.events.clear()
+			if f.routed and at < 0.0:
+				at = 1.0 - float(f.men()) / f.n0
+		if from < 0:
+			ok(at > 0.15 and at < 0.45, "удар у тил: тікають на %d%% втрат" % roundi(at * 100.0))
+		else:
+			ok(at < 0.0, "удар у піки спереду: стоять")
+		c.close()
+
+
+## Рельєф і вогонь: з пагорба б'ють понад своїми, рядів більше, дальність — від різниці висот.
+func _overhead() -> void:
+	var hits := []
+	var said := false
+	for hills in [[], [{"x": 0, "y": 62, "r": 60, "h": 14}]]:
+		seed(dice)
+		Battle.BATTLES["_h"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": hills, "army0": [{"type": "arquebus", "x": 0, "y": 30}, {"type": "battaglia", "x": 0, "y": 0}], "army1": [{"type": "battaglia", "x": 0, "y": 45}]}
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("_h")
+		for f in s.forms:
+			f.auto = false; f.alert = false; f.skirmish = false
+			s.order_hold(f)
+		var b = s.forms[0].blocks[0]
+		b.ammo = 40
+		var n0: int = s.forms[2].n0
+		var own: int = s.forms[1].n0
+		for i in 700:
+			s.tick()
+			s.events.clear()
+		hits.append(n0 - s.forms[2].men())
+		if not hills.is_empty():
+			said = b.over_said
+			ok(own - s.forms[1].men() < hits[1] * 0.5, "понад своїми: своїх зачепили %d, ворога %d" % [own - s.forms[1].men(), hits[1]])
+			ok(s.fire.tiers(b, s.forms[2].blocks[0]) > 0, "на схилі стріляє більше рядів: +%d" % s.fire.tiers(b, s.forms[2].blocks[0]))
+			ok(s.fire._range(b) > s.fire._range_flat(b) * 1.08, "згори б'ють далі: %.0f м проти %.0f" % [s.fire._range(b), s.fire._range_flat(b)])
+			b.face = -b.face
+			ok(s.fire._range(b) < s.fire._range_flat(b) * 1.03, "а вгору чи рівно — ні: %.0f м" % s.fire._range(b))
+		else:
+			ok(s.fire.tiers(b, s.forms[2].blocks[0]) == 0, "на рівному рядів стільки ж")
+	ok(hits[1] > hits[0] * 2 and said, "за своїми піками: на рівному влучили %d, з пагорба %d" % hits)
 
 
 ## Перебудова: перша шеренга стоїть, решта йде рядами; коштує часу; поки йдуть, не стріляють; застали — кепсько.

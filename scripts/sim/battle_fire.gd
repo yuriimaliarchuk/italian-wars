@@ -4,7 +4,10 @@ extends WarSystem
 
 func _range(b) -> float:
 	var r := _range_flat(b)
-	return r if b.role == "cav" else r * clampf(1.0 + war.height(b.c) * 0.012, 1.0, 1.15)       # з висоти б'ють далі
+	if b.role == "cav":
+		return r
+	# важить не сама висота, а наскільки ми вищі за землю попереду, куди стріляємо: згори далі, угору ближче
+	return r * clampf(1.0 + (war.height(b.c) - war.height(b.c + b.face * r * 0.8)) * 0.014, 0.88, 1.18)
 
 
 ## Де ставати до стрільби. Поруч із мушкетами стоять аркебузи: спиняємось там, де дістануть і вони.
@@ -224,10 +227,41 @@ func _clear_line(b, a: Vector2, z: Vector2, e = null) -> bool:
 	var l := a.distance_to(z)
 	for x in _own_near(b):
 		if x.n > 0 and a.distance_to(x.c) < l + x.hw + x.hd and war.blocks_line(x, a, z, wide):
+			if _over(b, a, z, x):
+				b.over_t = war.t
+				continue
 			if bold(b, e) and a.distance_to(x.c) - Vector2(x.hw, x.hd).length() * 0.7 > MUZZLE:
 				continue
 			return false
 	return true
+
+
+## Чи пройде постріл понад головами своїх (x), що стоять нижче: рахуємо справжній шлях кулі над кожним краєм їхнього строю.
+## Запас росте з відстанню: куля летить не за лінійкою, а розкид руки однаковий у всіх.
+func _over(b, a: Vector2, z: Vector2, x) -> bool:
+	var ya: float = war.height(a) + (1.1 if b.role in ["gun", "lightgun"] else 1.45)
+	var yz: float = war.height(z) + 1.0
+	if ya - yz < 1.5:
+		return false
+	var l := a.distance_to(z)
+	var ax := (z - a) / maxf(l, 0.1)
+	var mid: float = (x.c - a).dot(ax)
+	var half: float = x.hw * absf(ax.cross(x.face)) + x.hd * absf(ax.dot(x.face)) + 0.5
+	for d: float in [maxf(0.0, mid - half), clampf(mid, 0.0, l), minf(l, mid + half)]:
+		var k := d / maxf(l, 0.1)
+		var y := lerpf(ya, yz, k) + 4.9 * d * (l - d) / 48000.0
+		if y < war.height(a + ax * d) + (2.6 if x.role == "cav" else 1.8) + 0.25 + d * 0.027:
+			return false
+	return true
+
+
+## Скільки ще рядів бачить ціль понад плечима передніх: схил під ногами має бути крутіший за лінію пострілу.
+func tiers(b, tg) -> int:
+	var dir: Vector2 = (tg.c - b.c).normalized()
+	var r: float = maxf(3.0, b.hd)
+	var slope: float = (war.height(b.c - dir * r) - war.height(b.c + dir * r)) / (2.0 * r)
+	var sight: float = (war.height(b.c) + 0.45 - war.height(tg.c)) / maxf(10.0, b.c.distance_to(tg.c))
+	return clampi(int((slope - sight) / 0.05), 0, 3)
 
 
 var _own := {}          # частина → [коли порахували, свої довкола]: лінію вогню питають сотні разів за тик
@@ -326,7 +360,7 @@ func _shoot(b, dt: float) -> void:
 		# вогонь рядами з місця: хто вистрілив, стає на коліно й заряджає, а наступний б'є понад ним. Далі п'ятого ряду зі строю не стріляють
 		# (задні передають заряджені аркебузи вперед, тож темп вогню лишається за всіма рядами)
 		var all := rk
-		rk = mini(rk, KNEEL_RANKS)
+		rk = mini(rk, KNEEL_RANKS + tiers(b, tg))
 		b.drill_m = 1
 		if war.t - b.last_fire > 14.0:
 			b.drill_n = 0
@@ -364,7 +398,8 @@ func _reload_foot(b) -> float:
 ## Вогонь загонів із доктриною. Контрмарш: перший ряд стріляє і йде назад між шеренгами. Без нього — залп трьох рядів і довга тиша.
 func _drilled(b, tg, rk: int) -> void:
 	var f = b.f
-	var rows := 1 if f.counter else mini(VOLLEY_RANKS, rk)
+	var rows := 1 if f.counter else mini(VOLLEY_RANKS + tiers(b, tg), rk)      # на схилі задні бачать понад передніми
+	b.vol_n = rows
 	b.drill_m = 0 if f.counter else 2
 	var men := _ready_men(b, tg, 0, rows * b.cols)
 	if men.is_empty():
@@ -425,6 +460,9 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 	war.mood._duck(tg, clampf(shooters / 60.0, 0.1, 0.45) * (1.6 if fear > 1.5 else 1.0))
 	war.land._ambush(tg.f, b.f)
 	b.last_fire = war.t
+	if war.t - b.over_t < 0.2 and not b.over_said:
+		b.over_said = true
+		war.say(b.f.side, "%s: б'ють згори, понад головами своїх" % b.f.name)
 	for i in 3:
 		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
 		war.add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
