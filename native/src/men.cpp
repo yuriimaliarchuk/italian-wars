@@ -491,6 +491,12 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 }
 
 // ---------- Кулі ----------
+// Хто з бійців частини найближче до точки й на ногах: номер або −1.
+int BattleNative::nearest(const PackedVector2Array &pos, const PackedByteArray &pk, int n, const Vector2 &p, float r) const {
+	const Vector2 *q = pos.ptr(); const uint8_t *k = pk.ptr(); n = std::min(n, int(std::min(pos.size(), pk.size()))); float best = r * r; int out = -1;
+	for (int i = 0; i < n; i++) { if (k[i] == 7) continue; const float x = q[i].x - p.x, y = q[i].y - p.y, d = x * x + y * y; if (d < best) { best = d; out = i; } }
+	return out;
+}
 void BattleNative::set_heights(const PackedFloat32Array &h, int n, float size) { hts.assign(h.ptr(), h.ptr() + h.size()); hn = n; hsize = size; float lo = 1e9f, hi = -1e9f; for (float v : hts) { lo = std::min(lo, v); hi = std::max(hi, v); } hrel = hts.empty() ? 0.f : hi - lo; }
 float BattleNative::ground(float x, float y) const {
 	if (hn < 2) return 0;
@@ -608,6 +614,7 @@ PackedFloat32Array BattleNative::shots_buffer() const {
 }
 void BattleNative::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("seed", "s"), &BattleNative::seed);
+	ClassDB::bind_method(D_METHOD("nearest", "pos", "pk", "n", "p", "r"), &BattleNative::nearest);
 	ClassDB::bind_method(D_METHOD("set_heights", "h", "n", "size"), &BattleNative::set_heights);
 	ClassDB::bind_method(D_METHOD("set_trees", "t"), &BattleNative::set_trees);
 	ClassDB::bind_method(D_METHOD("set_rocks", "t"), &BattleNative::set_rocks);

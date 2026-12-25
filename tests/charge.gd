@@ -15,7 +15,7 @@ func _ready() -> void:
 				var d: Vector2 = {"чоло": Vector2(0, -90), "бік": Vector2(90, 0), "тил": Vector2(0, 90)}[side]
 				c.c = d; c.face = -d.normalized()
 				for b in c.blocks: b.face = c.face; b.snap()
-				f.auto = false; c.auto = false
+				f.auto = false; f.alert = false; c.auto = false; c.alert = false
 				if q[1] == "hold": s.order_hold(f)
 				else: s.order_move(f, Vector2(0, -200))
 				s.order_attack(c, f, true)

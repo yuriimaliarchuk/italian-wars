@@ -8,7 +8,7 @@ func _ready() -> void:
 		Battle.BATTLES["_d"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": [], "army0": [{"type": q[0], "x": 0, "y": 0}], "army1": [{"type": q[1], "x": 0, "y": 60}]}
 		var s = Battle.new(); s.ai_sides = [false, false]; s.setup("_d")
 		var f = s.forms[0]; var g = s.forms[1]
-		f.auto = false; g.auto = false
+		f.auto = false; f.alert = false; g.auto = false; g.alert = false
 		s.order_attack(f, g, true); s.order_attack(g, f, true)
 		while s.t < 60.0 and not f.engaged and not s.done: s.tick()
 		var t0: float = s.t

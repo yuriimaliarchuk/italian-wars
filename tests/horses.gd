@@ -6,7 +6,7 @@ func _ready() -> void:
 	for q in ["уперед", "розворот", "убік", "відступ на 25 м", "зміна строю", "ширше", "вужче"]:
 		seed(3)
 		Battle.BATTLES["_h"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": [], "army0": [{"type": "gendarmes", "x": 0, "y": 0}], "army1": [{"type": "gendarmes", "x": 280, "y": 280}]}
-		var s = Battle.new(); s.ai_sides = [false, false]; s.setup("_h"); var f = s.forms[0]; f.auto = false
+		var s = Battle.new(); s.ai_sides = [false, false]; s.setup("_h"); var f = s.forms[0]; f.auto = false; f.alert = false
 		for i in 20: s.tick()
 		var fw: Vector2 = f.face; var md: Array = f.def["modes"].keys()
 		match q:

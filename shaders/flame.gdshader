@@ -1,7 +1,8 @@
 shader_type spatial;
 render_mode unshaded, blend_add, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled, fog_disabled;
 // Полум'я смолоскипа: завжди лицем до ока, здалеку не зникає.
-uniform float now = 0.0;
+global uniform float war_now;
+#define now war_now
 uniform float power = 1.0;
 varying float sd;
 void vertex() {

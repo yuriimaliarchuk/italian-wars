@@ -97,7 +97,6 @@ func _frame_weather() -> void:
 		add_child(_rain)
 	if _rain != null:
 		_rain.visible = rn > 0.02
-		_rain_mat.set_shader_parameter("now", fmod(clock, 1000.0))
 		_rain_mat.set_shader_parameter("power", rn)
 
 

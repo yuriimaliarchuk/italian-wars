@@ -2,7 +2,8 @@ shader_type spatial;
 render_mode unshaded, blend_mix, depth_draw_never, cull_disabled, skip_vertex_transform, shadows_disabled;
 // Клуб диму: народжується, росте, його зносить вітром, тане. Усе рахує відеокарта.
 uniform sampler2D tex : source_color, filter_linear_mipmap;
-uniform float now = 0.0;
+global uniform float war_now;
+#define now war_now
 uniform float lit = 1.0;       // уночі дим не світиться сам
 uniform vec2 wind = vec2(1.1, 0.35);
 varying float a;

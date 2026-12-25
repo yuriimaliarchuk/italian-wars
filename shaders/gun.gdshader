@@ -3,8 +3,10 @@ render_mode unshaded, cull_disabled, skip_vertex_transform, shadows_disabled;
 // Аркебуза — 3D, як і піка: перший ряд цілиться точно туди, куди стріляє, решта тримає на плечі.
 #include "motion.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
-uniform float alpha = 1.0;
-uniform float now = 0.0;
+global uniform float war_alpha;
+#define alpha war_alpha
+global uniform float war_now;
+#define now war_now
 uniform float aim = 0.0;
 uniform float show = 1.0;
 varying float along;

@@ -212,6 +212,8 @@ func _exit_tree() -> void:
 		sim = null
 	get_viewport().scaling_3d_scale = 1.0
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
+	if quality != null and get_viewport().size_changed.is_connected(quality.apply):
+		get_viewport().size_changed.disconnect(quality.apply)
 	Snd.loop("drums", -80.0, 100.0)
 	for s in ["melee", "crowd", "hooves", "trot", "march", "field", "rain"]:
 		Snd.loop(s, -80.0, 100.0)
@@ -278,11 +280,9 @@ func _process(delta: float) -> void:
 			_acc = 0.0
 		if k > 0:
 			_upload()
-	_puff_mat.set_shader_parameter("now", clock)
-	if _dead_mat != null:
-		_dead_mat.set_shader_parameter("now", clock)
 	_frame_camera(delta)       # спершу камера: від неї залежить, хто картинка, а хто модель
-	_frame_units(clampf(_acc / sim.TICK, 0.0, 1.0))
+	# готовий наперед тик могли взяти на мить раніше: тоді частка трохи від'ємна, і крива просто йде далі без зупинки
+	_frame_units(clampf(_acc / sim.TICK, -0.4, 1.0))
 	if Gfx.full:
 		_frame_nature(cam, target, dist, clock)
 		if not sim.phase.deploying or not paused:
@@ -774,9 +774,9 @@ func _unhandled_input(ev: InputEvent) -> void:
 			btn = MOUSE_BUTTON_LEFT
 		match btn:
 			MOUSE_BUTTON_WHEEL_UP:
-				if ev.pressed: zoom_at(ev.position, 1.12)
+				if ev.pressed: zoom_soft(ev.position, 1.12)
 			MOUSE_BUTTON_WHEEL_DOWN:
-				if ev.pressed: zoom_at(ev.position, 1.0 / 1.12)
+				if ev.pressed: zoom_soft(ev.position, 1.0 / 1.12)
 			MOUSE_BUTTON_MIDDLE:
 				_rot = ev.pressed
 			MOUSE_BUTTON_LEFT:

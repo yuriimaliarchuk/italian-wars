@@ -48,6 +48,9 @@ func tick() -> void:
 				f.target = null
 				if f.order == "attack":
 					f.order = "idle"
+					if not f.resume.is_empty() and not ai_sides[f.side]:
+						var to: Array = f.resume
+						order_move(f, to[0], to[1], to[2])
 			if f.tpart != null:
 				if f.tpart.n == 0 or not f.tpart.f.active() or f.order != "attack":
 					f.tpart = null
@@ -61,6 +64,7 @@ func tick() -> void:
 			_move(f, TICK)
 	_friends_apart()
 	combat._fight(TICK)
+	combat._ease_apart()
 	mood._mood(TICK)
 	steady._steady_step(TICK)
 	afoot._afoot_step(TICK)
@@ -408,9 +412,12 @@ func _sink(f, dir: Vector2) -> void:
 			f.c += dir * maxf(stop, -0.6)
 		if stop < 1.0 or (y.c - f.blocks[0].mean).dot(dir) < maxf(0.0, ext - float(B["SINK"])):
 			f.charge_t = 0.0      # удар видихся: далі рубанина
-		if f.order == "move" and not f.evading and d.dot(dir) > 0.0:
+		if f.order == "move" and not f.evading and d.normalized().dot(dir) > 0.35:
+			# дорогу справді перекрили тілами: пробиваються, а тоді їдуть далі, куди послано
 			var foe = y.f
+			var way := [f.dest, f.dest_face, f.run]
 			order_attack(f, foe, true)
+			f.resume = way
 			f.run = false
 			say(f.side, "%s: зчепились із ворогом на дорозі" % f.name)
 			return
@@ -638,6 +645,7 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 		return
 	fire.clear_marks(f)
 	f.order = "move"
+	f.resume = []
 	f.balk = false
 	f.merge_to = null
 	f.evading = false
@@ -657,6 +665,7 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 		return
 	fire.clear_marks(f)
 	f.order = "attack"
+	f.resume = []
 	f.merge_to = null
 	f.in_place = false
 	f.auto_home = []
@@ -736,6 +745,7 @@ func order_halt(f) -> void:
 	if f.active():
 		fire.clear_marks(f)
 		f.order = "idle"
+		f.resume = []
 		f.merge_to = null
 		f.path = []
 		f.auto_home = []
@@ -789,6 +799,7 @@ func order_hold(f) -> void:
 		fire.clear_marks(f)
 		f.merge_to = null
 		f.order = "hold"
+		f.resume = []
 		f.auto_home = []
 		f.again = []
 		f.path = []

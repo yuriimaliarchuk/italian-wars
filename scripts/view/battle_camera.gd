@@ -55,12 +55,41 @@ func _frame_camera(dt: float) -> void:
 		if Input.is_physical_key_pressed(KEY_S) or Input.is_key_pressed(KEY_DOWN): m.y += 1
 		if Input.is_physical_key_pressed(KEY_A) or Input.is_key_pressed(KEY_LEFT): m.x -= 1
 		if Input.is_physical_key_pressed(KEY_D) or Input.is_key_pressed(KEY_RIGHT): m.x += 1
-	if m != Vector2.ZERO:
-		pan(m * dt * (18.0 + dist * 0.8))
-	if Input.is_physical_key_pressed(KEY_Q): yaw -= dt * 1.4
-	if Input.is_physical_key_pressed(KEY_E): yaw += dt * 1.4
+	var turn := 0.0
+	if Input.is_physical_key_pressed(KEY_Q): turn -= 1.4
+	if Input.is_physical_key_pressed(KEY_E): turn += 1.4
+	glide(m.limit_length(1.0), turn, dt)
 	shake = maxf(0.0, shake - dt * 1.2)
 	_place_cam()
+
+
+var _cam_v := Vector2.ZERO         # швидкість камери: розганяється й гальмує, а не вмикається
+var _turn_v := 0.0
+var _zoom := 0.0                # скільки наближення ще не відіграно (логарифм)
+var _zoom_at := Vector2.ZERO
+var _dt := 0.016                # згладжений час кадру: один довгий кадр не смикає камеру
+
+func glide(m: Vector2, turn: float, dt: float) -> void:
+	_dt = lerpf(_dt, clampf(dt, 0.004, 0.05), 0.15)
+	var k := 1.0 - exp(-_dt * (11.0 if m != Vector2.ZERO else 15.0))
+	_cam_v = _cam_v.lerp(m * (18.0 + dist * 0.8), k)
+	_turn_v = lerpf(_turn_v, turn, 1.0 - exp(-_dt * 14.0))
+	if _cam_v.length_squared() > 0.0025:
+		pan(_cam_v * _dt)
+	elif m == Vector2.ZERO:
+		_cam_v = Vector2.ZERO
+	if absf(_turn_v) > 0.004:
+		yaw += _turn_v * _dt
+	if absf(_zoom) > 0.0005:
+		var part := _zoom * (1.0 - exp(-_dt * 16.0))
+		_zoom -= part
+		zoom_at(_zoom_at, exp(part))
+
+
+## Колесо дає сходинки — розтягуємо кожну на кілька кадрів.
+func zoom_soft(screen: Vector2, k: float) -> void:
+	_zoom = clampf(_zoom + log(k), -0.9, 0.9)
+	_zoom_at = screen
 
 
 func pan(v: Vector2) -> void:

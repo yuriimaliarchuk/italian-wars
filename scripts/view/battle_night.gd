@@ -135,7 +135,6 @@ func _frame_night(alpha: float) -> void:
 			for l in _lamps:
 				l.hide()
 		return
-	_flame_mat.set_shader_parameter("now", fmod(clock, 1000.0))
 	_flame_mat.set_shader_parameter("power", nt * (1.0 if Gfx.full else 1.9))
 	var dt := get_process_delta_time()
 	var soft := 1.0 - exp(-dt * 9.0)

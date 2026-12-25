@@ -5,7 +5,7 @@ var hm: ImageTexture
 var what_n := ""
 func mk(kind, name, buf: PackedFloat32Array, sh := "soldier", tint := Color("#a8262c"), nw := 0.0) -> ShaderMaterial:
 	var m := ShaderMaterial.new(); m.shader = load("res://shaders/%s.gdshader" % sh)
-	m.set_shader_parameter("kind", kind); m.set_shader_parameter("hmap", hm); m.set_shader_parameter("tint", tint); m.set_shader_parameter("now", nw)
+	m.set_shader_parameter("kind", kind); m.set_shader_parameter("hmap", hm); m.set_shader_parameter("tint", tint); RenderingServer.global_shader_parameter_set("war_now", nw)
 	m.set_shader_parameter("horse_anim", load("res://assets/anim/horse.res")); m.set_shader_parameter("anim", load("res://assets/anim/men.res")); m.set_shader_parameter("mocap", not "--old" in OS.get_cmdline_user_args())
 	var mm := MultiMesh.new(); mm.transform_format = MultiMesh.TRANSFORM_3D; mm.use_custom_data = true; mm.mesh = Sculpt.make(name, 0)
 	mm.instance_count = buf.size() / 16; mm.buffer = buf; mm.custom_aabb = AABB(Vector3(-200, -10, -200), Vector3(400, 40, 400))
@@ -96,7 +96,7 @@ func _ready():
 				elif i % 4 == 1: B.append_array(g2)
 				elif i % 4 == 2: C.append_array(g2)
 				elif r != 2: K.append_array(g2)
-		for m0 in [mk(2, "sword", A), mk(3, "halberd", B, "soldier", Color("#33489a")), mk(1, "shot", C, "soldier", Color("#c08a2e")), mk(0, "pike", K, "soldier", Color("#3a7a4a"))]: m0.set_shader_parameter("repose", 1.0); m0.set_shader_parameter("now", 3.3); m0.set_shader_parameter("lowered", 0.0)
+		for m0 in [mk(2, "sword", A), mk(3, "halberd", B, "soldier", Color("#33489a")), mk(1, "shot", C, "soldier", Color("#c08a2e")), mk(0, "pike", K, "soldier", Color("#3a7a4a"))]: m0.set_shader_parameter("repose", 1.0); RenderingServer.global_shader_parameter_set("war_now", 3.3); m0.set_shader_parameter("lowered", 0.0)
 		var fm := mk(2, "ensign", F); fm.set_shader_parameter("duty", 2)
 		cam.position = Vector3(0, 6.5, 13); cam.look_at(Vector3(0, 0.7, -0.6)); cam.fov = 46
 	elif what == "horse":

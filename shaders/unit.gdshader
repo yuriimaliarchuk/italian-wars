@@ -10,8 +10,10 @@ uniform float kinds = 5.0;      // скільки рядів у атласі н�
 uniform vec2 quad = vec2(2.1, 2.65);
 uniform float row = 0.0;
 uniform vec3 tint : source_color = vec3(0.7, 0.2, 0.2);
-uniform float alpha = 1.0;      // частка тику
-uniform float now = 0.0;
+global uniform float war_alpha;
+#define alpha war_alpha      // частка тику
+global uniform float war_now;
+#define now war_now
 uniform float aim = 0.0;        // стрільці цілять
 uniform float act_ranks = 0.0;  // скільки рядів б'ються
 uniform float gait = 5.0;

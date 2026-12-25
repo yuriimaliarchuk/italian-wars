@@ -24,7 +24,7 @@ func _ready() -> void:
 			var f = s.forms[0]
 			var g = s.forms[1]
 			for x in s.forms:
-				x.auto = false
+				x.auto = false; x.alert = false
 			if not soft:
 				s.nat.set_trees(PackedFloat32Array())
 			for i in 10:

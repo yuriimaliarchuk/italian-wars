@@ -4,6 +4,7 @@ extends Control
 signal play(key: String, side: int)
 
 const Gfx := preload("res://scripts/view/gfx.gd")
+const Quality := preload("res://scripts/view/quality.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 
 
@@ -48,6 +49,12 @@ func _ready() -> void:
 		Gfx.save()
 		Snd.play("click")
 		_look())
+	%Quality.pressed.connect(func():
+		Gfx.quality = {"auto": "high", "high": "fast"}.get(Gfx.quality, "auto")
+		Quality.step = 0
+		Gfx.save()
+		Snd.play("click")
+		_look())
 	%Weather.pressed.connect(func():
 		var ks: Array = [""] + Battle.WEATHERS.keys()
 		Battle.weather_pick = ks[(ks.find(Battle.weather_pick) + 1) % ks.size()]
@@ -75,6 +82,7 @@ func open_tab(id: String) -> void:
 
 
 func _look() -> void:
+	%Quality.text = "Якість: %s" % Quality.NAMES.get(Gfx.quality, "сама")
 	%Morale.text = "Бойовий дух: %s" % ("однією смужкою" if Gfx.simple else "дух і згуртованість")
 	%Look.text = "Картинка: %s" % ("проста, спрайти" if not Gfx.full else ("гравюра" if Gfx.ink else "повна, об'ємна"))
 	%Weather.text = "Погода: %s" % {"": "як у битві", "clear": "ясно", "rain": "дощ", "fog": "ранковий туман", "change": "мінлива", "dusk": "вечір і ніч", "night": "ніч"}[Battle.weather_pick]

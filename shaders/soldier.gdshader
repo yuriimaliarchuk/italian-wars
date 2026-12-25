@@ -7,8 +7,10 @@ render_mode skip_vertex_transform, cull_front;
 uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform vec3 tint : source_color = vec3(0.7, 0.2, 0.2);
 uniform int kind = 0;
-uniform float alpha = 1.0;
-uniform float now = 0.0;
+global uniform float war_alpha;
+#define alpha war_alpha
+global uniform float war_now;
+#define now war_now
 uniform float aim = 0.0;
 uniform float couch = 0.0;
 uniform float fear = 0.0;

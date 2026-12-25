@@ -117,6 +117,16 @@ custom_minimum_size = Vector2(300, 40)
 tooltip_text = "Повна картинка: об'ємні бійці, тіні, трава. Проста — пласкі спрайти, для слабших комп'ютерів."
 text = "Картинка: повна"
 
+[node name="Quality" type="Button" parent="V/Opts"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+custom_minimum_size = Vector2(300, 40)
+tooltip_text = "Сама — підбирає під комп'ютер, щоб рух був рівний.
+Найкраща — усе на повну, хоч би скільки кадрів лишилось.
+Швидка — найлегша, для слабких відеокарт."
+text = "Якість"
+
 [node name="Weather" type="Button" parent="V/Opts"]
 unique_name_in_owner = true
 layout_mode = 2
