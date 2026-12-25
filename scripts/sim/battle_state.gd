@@ -38,6 +38,7 @@ var route: WarRoute
 var mood: WarMood
 var steady: WarSteady
 var afoot: WarAfoot
+var evolve: WarEvolve
 
 var key := ""
 var dice_seed := 0               # з нього починаються всі кості бою

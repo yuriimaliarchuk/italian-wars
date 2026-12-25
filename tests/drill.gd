@@ -10,7 +10,7 @@ func _ready() -> void:
 	var tot := Vector4.ZERO
 	var cnt := 0
 	for ty in ["tercio", "brigade", "battaglia", "arquebus", "gendarmes"]:
-		for q in WHAT:
+		for q in (WHAT.filter(func(w): return w.begins_with("пов") or w == "кругом" or "150" in w) if "--turns" in OS.get_cmdline_user_args() else WHAT):
 			seed(3)
 			Battle.BATTLES["_d"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": [], "army0": [{"type": ty, "x": 0, "y": 0}], "army1": [{"type": "gendarmes", "x": 285, "y": 285}]}
 			var s = Battle.new()

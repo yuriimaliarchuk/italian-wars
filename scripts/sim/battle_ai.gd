@@ -107,6 +107,9 @@ func _ai_mode(f, m: String, wait := 7.0) -> void:
 		return
 	if f.engaged and f.def["modes"][m].get("closed", false):
 		return
+	# перебудова забирає час: якщо ворог надійде раніше, краще зустріти його як є
+	if m != "battle" and not f.engaged and war.evolve.eta(f) < war.evolve.NEED / f.drill(1.0):
+		return
 	f.set_mode(m, f.engaged)
 	f.ai_mode_t = wait
 
@@ -152,7 +155,7 @@ func _cav_threat(f):
 	for o in war.forms:
 		if o.side != f.side and o.active() and o.is_cav():
 			var d: Vector2 = f.c - o.c
-			if d.length() < 75.0 + f.body and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.body) and o.order != "idle" and o.order != "hold" and not o.engaged:
+			if d.length() < 115.0 + f.body and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.body) and o.order != "idle" and o.order != "hold" and not o.engaged:
 				return o
 	return null
 
@@ -206,7 +209,7 @@ func _ai_foot(f, foe) -> void:
 			elif f.stance == "hold" or d < (92.0 if not foe.has_shot() else 70.0):
 				_halt(f, look)
 				if not _cav_near(f):
-					_ai_mode(f, "front" if d > 42.0 else "battle", 4.0)
+					_ai_mode(f, "front" if d > 50.0 else "battle", 4.0)
 			else:
 				_ai_mode(f, "battle")
 				_hit(f, foe, false, false)

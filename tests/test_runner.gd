@@ -68,6 +68,11 @@ func _ready() -> void:
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
+	if "--evolve" in OS.get_cmdline_user_args():
+		await _group(_evolve)
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit()
+		return
 	if "--obey" in OS.get_cmdline_user_args():
 		for fn in [_autonomy, _near_attack, _obey, _cavalry, _mouse, _picture, _tape]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
@@ -94,6 +99,7 @@ func _ready() -> void:
 	await _group(_weight)
 	await _group(_near_attack)
 	await _group(_obey)
+	await _group(_evolve)
 	await _group(_picture)
 	await _group(_mark_part)
 	await _group(_mouse)
@@ -860,6 +866,82 @@ func _alive() -> void:
 	ok(br > 0.8 and a.brace < 0.1, "проти кінноти піки вперті в землю, проти піхоти — ні (%.1f, %.1f)" % [br, a.brace])
 
 
+## Перебудова: перша шеренга стоїть, решта йде рядами; коштує часу; поки йдуть, не стріляють; застали — кепсько.
+func _evolve() -> void:
+	for q in [["arquebus", 0.5], ["arquebus", 1.8], ["tercio", 1.5], ["tercio", 0.66]]:
+		var s = duel({"type": q[0], "x": 0, "y": 40}, {"type": "battery", "x": 250, "y": 280}, 1.0)
+		var f = s.forms[0]
+		f.auto = false; f.alert = false
+		var b = f.blocks[0]
+		var top := func() -> float:
+			var y := -INF
+			for i in b.n: y = maxf(y, b.pos[i].dot(f.face))
+			return y
+		var y0: float = top.call()
+		s.cmd("order_wide", [f, q[1]])
+		var going: int = b.ev_left
+		var t0: float = s.t
+		var up := 0.0
+		var close := 0
+		while b.ev_left > 0 and s.t - t0 < 30.0:
+			s.tick()
+			s.events.clear()
+			up = maxf(up, top.call() - y0)
+			if s.ticks % 10 == 0:
+				for i in b.n:
+					if b.vel[i].length() < 1.0: continue
+					for j in range(i + 1, b.n):
+						if b.pos[i].distance_squared_to(b.pos[j]) < 0.09: close += 1
+		var took: float = s.t - t0
+		for i in 60: s.tick()
+		ok(going > b.n * 0.2 and going < b.n * 0.75 and took > 2.5 and took < 16.0, "%s ×%.2f: рушило %d із %d, стали за %.1f с" % [q[0], q[1], going, b.n, took])
+		ok(up < 1.6 and absf(top.call() - y0) < 1.2 and b.dev < 0.35, "%s ×%.2f: перша шеренга на місці (%.1f м), стрій рівний (%.2f)" % [q[0], q[1], top.call() - y0, b.dev])
+		ok(close < b.n * 0.8, "%s ×%.2f: крізь своїх не йдуть (%d)" % [q[0], q[1], close])
+	# каре: кожному одне місце, і ніхто не загубився
+	var h = duel({"type": "battaglia", "x": 0, "y": 40, "mode": "ram"}, {"type": "battery", "x": 250, "y": 280}, 1.0)
+	h.forms[0].auto = false
+	var ids := {}
+	h.cmd("order_mode", [h.forms[0], "hedgehog"])
+	ok(h.forms[0].state_label().begins_with("стають"), "картка каже: %s" % h.forms[0].state_label())
+	while h.t < 16.0: h.tick()
+	for i in h.forms[0].blocks[0].n: ids[h.forms[0].blocks[0].uid[i]] = true
+	ok(ids.size() == h.forms[0].blocks[0].n and h.forms[0].cohesion() > 0.95 and h.forms[0].evolving() < 0.0, "каре стало: лад %.2f" % h.forms[0].cohesion())
+	# стрільці мовчать, доки шикуються
+	var g = duel({"type": "arquebus", "x": 0, "y": 40}, {"type": "battaglia", "x": 0, "y": 20}, 12.0, func(q): q.order_hold(q.forms[2]); q.forms[0].skirmish = false)
+	g.forms[0].auto = false
+	g.cmd("order_wide", [g.forms[0], 0.5])
+	var am: int = g.forms[0].blocks[0].ammo
+	var shots := 0
+	g.events.clear()
+	while g.forms[0].blocks[0].ev_left > 0:
+		g.tick()
+		for e in g.events: shots += 1 if e["k"] == "volley" and e["b"].f == g.forms[0] else 0
+		g.events.clear()
+	ok(shots == 0 and g.forms[0].blocks[0].ammo == am, "поки шикуються, залпів нема (%d)" % shots)
+	# застали зненацька: та сама атака по готовому каре і по тому, що щойно почало
+	var res := []
+	for late in [false, true]:
+		var lost := 0
+		var caught := 0
+		for d in 5:
+			dice += 1
+			var c = duel({"type": "tercio", "x": 0, "y": 0, "mode": "battle" if late else "hedgehog"}, {"type": "gendarmes", "x": 0, "y": 80}, 0.5, func(q): q.order_attack(q.forms[2], q.forms[0], true))
+			c.forms[0].auto = false
+			var done: bool = not late
+			while c.t < 22.0:
+				if not done and c.forms[0].c.distance_to(c.forms[2].c) < 34.0:
+					done = true
+					c.cmd("order_mode", [c.forms[0], "hedgehog"])
+				c.tick()
+				c.events.clear()
+			if c.log.any(func(l): return "застали" in l["text"]): caught += 1
+			lost += c.forms[0].n0 - c.forms[0].men()
+		dice -= 5
+		res.append(lost)
+		if late: ok(caught >= 3, "кіннота застає каре недобудованим (%d разів із 5)" % caught)
+	ok(res[1] > res[0] * 1.5 and res[1] < 1300, "запізніле каре коштує людей: %d проти %d" % [res[1], res[0]])
+
+
 ## Самостійність: їжак від кінноти, крила від піхоти, поворот до ворога, поміч сусідам. І нічого, коли вимкнено.
 func _autonomy() -> void:
 	for on in [true, false]:
@@ -1196,7 +1278,7 @@ func _view() -> void:
 	_btn(v, MOUSE_BUTTON_RIGHT, v.lens.on_screen(Vector2(-140, 90)), false)
 	var sq = v.hand.selected[0]
 	ok(sq.parent == br and br.blocks.size() == 7 and sq.order == "move" and sq.men() + br.men() == men0, "наказ відокремлює частину, люди не губляться")
-	for i in 300: v.sim.tick()
+	for i in 400: v.sim.tick()      # спершу шикується, тоді йде
 	v.fx.consume()
 	ok(sq.c.distance_to(Vector2(-140, 90)) < 8.0, "загін іде сам, куди послали")
 	ok(m.get_node("%Hud").panel.visible, "панель показує загін")

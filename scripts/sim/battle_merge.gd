@@ -113,7 +113,7 @@ func merge(f, g) -> void:
 	g.disc = lerpf(g.disc, f.disc, q)
 	g.rallied = g.rallied and f.rallied
 	g.rested = false
-	g.set_mode(g.mode)
+	g.set_mode(g.mode, false, true)
 	for b in g.blocks:
 		b.lead(vets)
 	f.merge_to = null
@@ -127,7 +127,7 @@ func merge(f, g) -> void:
 			if o.target == f:
 				o.target = g
 	else:
-		f.set_mode(f.mode)
+		f.set_mode(f.mode, false, true)
 
 
 ## Комп'ютер зливає те, що від загонів лишилось, коли поруч тихо.

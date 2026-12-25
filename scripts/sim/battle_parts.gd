@@ -31,7 +31,7 @@ func _shrink(f) -> void:
 		f.wide = 1.0
 		f.mode = "battle"
 		f.pivot = Vector2.ZERO
-		f.set_mode("battle")
+		f.set_mode("battle", false, true)
 	else:
 		f.recenter()
 
@@ -87,7 +87,7 @@ func split_part(b):
 	g.face = b.face
 	g.dest = b.c
 	b.f = g
-	g.set_mode("battle")
+	g.set_mode("battle", false, true)
 	_shrink(f)
 	war.forms.append(g)
 	war.by_id[g.id] = g

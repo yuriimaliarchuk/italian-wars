@@ -117,6 +117,15 @@ var j_flee: bool = false          # відбігають: обличчям ту�
 var j_back: bool = false          # задкують, не повертаючись спиною
 var loose: bool = false            # перебігають на нове місце врозсип, кожен сам
 var loose_t: float = 0.0
+var loose_dir := Vector2.ZERO      # і в який бік (у місцях строю): передні рушають першими
+var ev := PackedFloat32Array()     # перебудова: хто коли й куди (evolution.gd); веде модуль
+var ev_left := 0                   # скільки ще в дорозі
+var ev_n := 0                      # а скільки рушило
+var ev_t := 0.0
+var ev_v := 4.0
+var ev_hit := 0.0
+var spin := 0.0                    # як швидко стрій повертається, рад/с
+var dress_t := 0.0                 # «рівняйсь»: останній став, і всі підрівнюються разом
 var go := Vector2.ZERO             # де частина має стати
 var go_v := Vector2.ZERO           # і як швидко це місце рухається
 var j_walls := PackedFloat32Array()   # квадрати пік, які оббігають: x, y, лице x, y, пів ширини, пів глибини
@@ -224,13 +233,13 @@ func rank_count() -> int:
 	return maxi(1, ceili(float(n) / cols))
 
 
-func set_layout(d: Dictionary, w := 1.0) -> void:
+func set_layout(d: Dictionary, w := 1.0, seat := true) -> void:
 	layout = d
 	wide = w
 	off = Vector2(float(d["x"]) * w, float(d["y"]) / w)
 	allround = bool(d.get("allround", false))
 	rebuild()
-	if placed:
+	if placed and seat:
 		reslot()
 
 
@@ -331,6 +340,7 @@ func snap() -> void:
 	c = f.c + rt * off.x + fw * off.y
 	go = c
 	loose = false
+	ev_left = 0
 	for i in n:
 		pos[i] = c + rt * slots[i].x + fw * slots[i].y
 		prev[i] = pos[i]
@@ -401,6 +411,7 @@ func _move_man(a: int, b: int) -> void:
 
 ## Прийняти k людей із частини o.
 func take(o, k: int) -> void:
+	ev_left = 0
 	for q in k:
 		var a: int = o.n - 1
 		pos[n] = o.pos[a]
@@ -425,6 +436,7 @@ func take(o, k: int) -> void:
 
 ## Хто в списку — у перші ряди; решта за ними, не міняючи порядку.
 func lead(who: Dictionary) -> void:
+	ev_left = 0
 	var ord := PackedInt32Array()
 	for first: bool in [true, false]:
 		for i in n:
@@ -472,6 +484,8 @@ func _permute(ord: PackedInt32Array) -> void:
 ## Роздати місця заново так, щоб кожен ішов найближчою дорогою й ніхто нікого не перетинав:
 ## шеренги набираємо спереду назад, у шерензі — зліва направо. Порожнистий квадрат — кільцями й за кутом.
 func reslot() -> void:
+	ev_left = 0
+	ev_hit = 0.0
 	if n < 2:
 		return
 	var fw := face

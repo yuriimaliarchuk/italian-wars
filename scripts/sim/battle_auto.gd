@@ -106,7 +106,7 @@ func _auto_mode(f) -> void:
 	var busy: bool = f.order in ["move", "attack"]
 	var m := ""
 	var why := ""
-	if not f.engaged and _threat(f, true, (30.0 if busy else 62.0) * k) != null:
+	if not f.engaged and _threat(f, true, (30.0 if busy else 95.0) * k) != null:
 		for q in ["hedgehog", "wall"]:
 			if f.has_mode(q) and not f.md().get("closed", false):
 				m = q

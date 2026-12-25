@@ -3,7 +3,7 @@ extends WarState
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
-const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "doctrine", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot"]
+const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "doctrine", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot", "evolve"]
 
 func _init() -> void:
 	combat = WarCombat.new(self)
@@ -26,6 +26,7 @@ func _init() -> void:
 	mood = WarMood.new(self)
 	steady = WarSteady.new(self)
 	afoot = WarAfoot.new(self)
+	evolve = WarEvolve.new(self)
 
 
 func tick() -> void:
@@ -40,6 +41,7 @@ func tick() -> void:
 			f.charge_t = maxf(0.0, f.charge_t - TICK)
 			f.face_t = maxf(0.0, f.face_t - TICK)
 			f.breaking = false
+			evolve.step(f, TICK)
 			f.break_t = 2.5 if f.engaged else maxf(0.0, f.break_t - TICK)
 			if f.stale and not f.engaged:
 				f.stale = false
@@ -97,13 +99,29 @@ func _turn(f, want: Vector2, dt: float) -> float:
 		f.face = f.face.rotated(clampf(ang, -0.12 * dt, 0.12 * dt)).normalized()      # цілу батарею котять руками
 		return 0.0
 	# великий поворот — не дугою: усі повертаються на місці й змикаються. Впритул до ворога так не можна.
-	if absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
+	# широка тонка лінія на місці не перешиковується: заходить плечем, а назад — усі кругом
+	var thin := _thin(f)
+	if thin and absf(ang) >= 1.9 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
+		f.face_t = 1.5
+		f.reface(-f.face)
+		return 0.0
+	if not thin and absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
 		f.face_t = 3.0 / f.drill(1.2)
 		f.reface(want)
 		return 0.0
-	var rate: float = float(B["TURN"]) * (2.6 if f.is_cav() else 1.0) * (0.5 if f.engaged else 1.0) * (clampf(30.0 / f.body, 0.6, 1.2))
+	var rate := _turn_rate(f)
 	f.face = f.face.rotated(clampf(ang, -rate * dt, rate * dt)).normalized()
 	return absf(ang)
+
+
+func _thin(f) -> bool:
+	return f.blocks.size() == 1 and not f.is_cav() and not f.is_guns() and f.blocks[0].hw > f.blocks[0].hd * 2.5
+
+
+func _turn_rate(f) -> float:
+	var r: float = float(B["TURN"]) * (2.6 if f.is_cav() else 1.0) * (0.5 if f.engaged else 1.0) * (clampf(30.0 / f.body, 0.6, 1.2))
+	# крайній у шерензі має встигнути пішки: що ширший стрій, то повільніше заходить
+	return r if f.is_cav() else minf(r, crowd.base_speed(f) * f.drill(0.6) / f.half)
 
 
 ## Як іти до місця: тримати один фронт усю дорогу чи розвернути стрій за ходом. Вирішуємо раз на наказ,
@@ -191,6 +209,10 @@ func _move(f, dt: float) -> void:
 		# зчеплені боєм не розвертаються й не біжать: задкують, тримаючи ворога на вістрі
 		f.breaking = f.order == "move" and f.break_t > 0.0 and not charge and not f.evading
 		var ang := 0.0 if f.evading or f.breaking else _turn(f, front if front != Vector2.ZERO else dir, dt)
+		f.wheel = 0.0
+		f.swing = Vector2.ZERO
+		if front == Vector2.ZERO and ang > 0.1 and ang < (1.9 if _thin(f) else 0.85) and not f.is_cav() and not f.is_guns() and not f.engaged and not f.evading and not f.breaking and l > f.half * 3.0:
+			f.wheel = _turn_rate(f)
 		spd = crowd.base_speed(f) * float(f.md()["speed"]) * (lerpf(0.85, 1.0, clampf(f.face.dot(dir), 0.0, 1.0)) if front != Vector2.ZERO else clampf(cos(ang), 0.12, 1.0))
 		if f.breaking:
 			spd *= float(B["BREAK_SPEED"]) * (1.7 if f.is_cav() else 1.0)
@@ -215,6 +237,8 @@ func _move(f, dt: float) -> void:
 		if not f.is_cav() and not f.engaged:
 			spd *= 0.55 + 0.45 * f.cohesion()
 			spd *= clampf(1.6 - f.lag() * 0.12, 0.15, 1.0)     # чекаємо, поки частини стануть на місця
+			if evolve.busy(f) and not f.evading:
+				spd *= 0.35
 		if charge:
 			spd *= f.charge_t / float(B["CHARGE_TIME"]) * 0.75
 		if in_forest(f.c):
@@ -249,6 +273,11 @@ func _move(f, dt: float) -> void:
 			spd = f.pace
 		else:
 			f.pace = spd
+		if f.wheel > 0.0:
+			# захід плечем: край на місці, другий іде широко, середина — по дузі
+			dir = f.face
+			spd = minf(spd, f.wheel * f.half)
+			f.pace = minf(f.pace, spd + 0.4)
 		f.c += dir * minf(l, spd * dt)
 		f.way = dir
 		if f.is_cav() and f.engaged:
@@ -273,6 +302,10 @@ func _move(f, dt: float) -> void:
 			look = f.dest_face
 		if f.engaged and not f.is_cav():
 			look = _facing_foe(f)
+		if f.swing != Vector2.ZERO:
+			look = f.swing
+			if f.engaged or absf(f.face.angle_to(f.swing)) < 0.05:
+				f.swing = Vector2.ZERO
 		if look != Vector2.ZERO and not (f.engaged and f.order == "hold"):
 			_turn(f, look, dt)
 	if f.is_cav() and f.engaged and not charge and f.order != "move":
@@ -306,12 +339,16 @@ func _move(f, dt: float) -> void:
 						if f.face_t <= 0.0 and not f.engaged:
 							f.face_t = 3.0
 							f.dest_face = b.aim
-							f.reface(b.aim)
+							if _thin(f) and absf(b.face.angle_to(b.aim)) < 1.9:
+								f.swing = b.aim
+							else:
+								f.reface(b.aim)
 						look2 = f.face
 		if b.react != "" and b.react != "post":
 			b.aim = Vector2.ZERO
 		var ba: float = b.face.angle_to(look2)
 		b.face = b.face.rotated(clampf(ba, -2.2 * dt, 2.2 * dt)).normalized()
+		b.spin = lerpf(b.spin, minf(absf(ba) / dt, 1.0) if not f.engaged else 0.0, 0.2)
 		_scatter(b, g, dt)
 		var v: Vector2 = g - b.c
 		var vl := v.length()
@@ -337,10 +374,13 @@ func _move(f, dt: float) -> void:
 				want = 1.0 if _foe_close(f) or react._cav_close(f) != null else 0.75
 			elif f.order != "move" and _foe_close(f):
 				want = 1.0
+			if b.ev_left > 0 and not b.contact:
+				# перешиковуються з піками вгору, а тоді опускають усі разом; ворог упритул — наставляють, хто де є
+				want = 1.0 if evolve.eta(f) < evolve.SCARE else 0.0
 			b.lowered = move_toward(b.lowered, want, dt * 0.9)
 			# проти кінноти — тильник у землю; з місця не зійдеш
 			var still: bool = not walking and f.moved < 0.4
-			b.brace = move_toward(b.brace, 1.0 if still and not _foot_near(b) and react._cav_close(f) != null else 0.0, dt * 1.4)
+			b.brace = move_toward(b.brace, 1.0 if still and b.ev_left == 0 and not _foot_near(b) and react._cav_close(f) != null else 0.0, dt * 1.4)
 			b.carry = move_toward(b.carry, 1.0 if want == 0.0 and f.moved > 1.0 and not f.engaged else 0.0, dt * 0.8)
 
 
@@ -358,6 +398,9 @@ func _scatter(b, g: Vector2, dt: float) -> void:
 	elif can and far > 3.5:
 		b.loose = true
 		b.loose_t = 0.0
+		b.ev_left = 0
+		var w: Vector2 = (g - b.c).normalized()
+		b.loose_dir = Vector2(w.dot(Vector2(-b.face.y, b.face.x)), w.dot(b.face))
 	if b.loose:
 		b.j_walls.clear()
 		for x in b.f.blocks:

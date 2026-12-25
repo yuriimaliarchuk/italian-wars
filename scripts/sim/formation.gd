@@ -3,6 +3,7 @@ extends RefCounted
 
 const Dice := preload("res://scripts/sim/dice.gd")
 const Block := preload("res://scripts/sim/block.gd")
+const Evolution := preload("res://scripts/sim/evolution.gd")
 
 var id := 0
 var side := 0
@@ -80,6 +81,9 @@ var way := Vector2.ZERO     # куди йшли востаннє: спиняют
 var cav_t := -99.0         # коли востаннє стали проти кінноти й проти якої
 var cav_who = null
 var stir_t := -99.0        # коли розум востаннє змінив «стояти» на «йти» чи навпаки
+var swing := Vector2.ZERO   # куди заходить плечем, стоячи
+var wheel := 0.0           # заходить плечем: кут за секунду
+var half := 8.0            # пів ширини всього строю
 var pack := 0.0            # гармати: 0 — на позиції, 1 — причеплені й їдуть
 var pack_goal := 0.0
 var gun_note := ""
@@ -211,7 +215,7 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 
 
 ## lock — формація в сутичці: хто вже рубається, лишається на місці, переходять тільки вільні частини.
-func set_mode(m: String, lock := false) -> void:
+func set_mode(m: String, lock := false, turned := false) -> void:
 	if not def["modes"].has(m):
 		return
 	var same: bool = mode == m       # лише підрівнялись: що частини вирішили, те й роблять
@@ -221,10 +225,13 @@ func set_mode(m: String, lock := false) -> void:
 		stale = true
 	else:
 		_trade_places(at)
+	var front := _front()
+	var deep := {}
 	for b in blocks:
 		if lock and b.contact:
 			continue
-		b.set_layout(at[b.id], shape())
+		deep[b] = b.hd
+		b.set_layout(at[b.id], shape(), false)
 		if not same:
 			b.react = ""
 			b.foe = null
@@ -236,7 +243,33 @@ func set_mode(m: String, lock := false) -> void:
 			b.off = Vector2((b.c - c).dot(right()), (b.c - c).dot(face))
 		else:
 			b.off -= pivot
+	# перша шеренга лишається на місці: глибшає й тоншає стрій за її спиною
+	if not turned and not lock and order != "move" and not is_guns() and blocks.any(func(b): return b.placed):
+		var d := face * (front - _front())
+		if d.length() < 12.0:
+			c += d
+			dest += d
+	for b in blocks:
+		if not deep.has(b) or not b.placed:
+			continue
+		# кіннота перестроюється на ходу; у вулицях і обходах теж ніхто не муштрується
+		if is_guns() or is_cav() and (same or order in ["move", "attack"]) or not route.is_empty():
+			b.reslot()
+			continue
+		if not turned:
+			b.c += face * (float(deep[b]) - b.hd)
+		Evolution.plan(b)
 	refresh_radius()
+
+
+## Де перший ряд найпереднішої частини, м від центру.
+func _front() -> float:
+	var y := -INF
+	for b in blocks:
+		if b.n > 0:
+			y = maxf(y, b.off.y + b.hd)
+	return y if y > -INF else 0.0
+
 
 
 ## Однакові частини міняються місцями в шикуванні, якщо так ближче: лівий рукав не побіжить праворуч навколо пік.
@@ -280,7 +313,7 @@ func reface(dir: Vector2) -> void:
 	for b in blocks:
 		if b.react == "":
 			b.face = face
-	set_mode(mode)
+	set_mode(mode, false, true)
 	for b in blocks:
 		b.fire_t = minf(b.fire_t, 2.5)
 
@@ -297,7 +330,7 @@ func lag() -> float:
 ## Коли частини йдуть чи вертаються, центр переїжджає до середини решти, а люди лишаються, де стояли.
 func recenter() -> void:
 	var old := pivot
-	set_mode(mode)
+	set_mode(mode, false, true)
 	var d := right() * (pivot.x - old.x) + face * (pivot.y - old.y)
 	c += d
 	if order == "move":
@@ -319,7 +352,10 @@ func pivot_at(w: float) -> Vector2:
 func refresh_radius() -> void:
 	radius = 8.0
 	body = 8.0
+	half = 4.0
 	for b in blocks:
+		if b.react != "post":
+			half = maxf(half, absf(b.off.x) + b.hw)
 		var r: float = b.off.length() + Vector2(b.hw, b.hd).length()
 		radius = maxf(radius, r)
 		if b.react != "post":
@@ -413,6 +449,17 @@ func set_wide(w: float) -> void:
 ## Скільки рядів углиб у головної частини.
 func ranks() -> int:
 	return ceili(float(blocks[0].n) / maxf(1.0, blocks[0].cols))
+
+
+## Яка частка вже стала на нові місця; −1 — ніхто не перешиковується.
+func evolving() -> float:
+	var left := 0
+	var all := 0
+	for b in blocks:
+		if b.ev_left > 0:
+			left += b.ev_left
+			all += b.ev_n
+	return -1.0 if left <= all * 0.05 else clampf(1.0 - float(left) / all, 0.0, 0.99)
 
 
 func md() -> Dictionary:
@@ -578,6 +625,9 @@ func state_label() -> String:
 		return "тікають!"
 	if shaky:
 		return "хитаються!"
+	var ev := evolving()
+	if ev >= 0.0:
+		return "стають %d%%" % int(ev * 100.0)
 	if blocks.any(func(b): return b.scat > 0.0):
 		return "розсипались!"
 	if balk:
