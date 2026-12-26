@@ -101,7 +101,7 @@ func _run_over(x, y) -> void:
 
 ## Квадрат довертається чи його зносить убік: з наставленою пікою боком так швидко не ходять — людина повертається й іде.
 func _swings(b) -> bool:
-	if b.contact:
+	if b.contact and not b.f.breaking:
 		return false
 	return b.spin > 0.5 and Vector2(b.hw, b.hd).length() > 4.0 or b.drift.length() > 0.9 and b.drift.normalized().dot(b.face) > -0.5
 
@@ -110,6 +110,8 @@ func _swings(b) -> bool:
 func _prepare(b) -> void:
 	var f = b.f
 	var spd: float = base_speed(f) * (float(war.B["RUN"]) * float(f.md()["speed"]) * 1.35 if f.run and not f.routed else 1.45) + 0.8
+	if not f.is_cav() and not f.routed:      # частина швидко переходить на своє місце — люди підбігають, а не волочаться за нею
+		spd = maxf(spd, minf(b.drift.length() * 1.2 + 0.6, 6.2))
 	if f.gallop:
 		spd = maxf(spd, base_speed(f) * float(war.B["GALLOP_RUN"]) * 1.2)
 	b.sh = sh
@@ -136,7 +138,7 @@ func _prepare(b) -> void:
 	b.j_lane = 0
 	b.j_flee = f.evading or b.react == "shelter"
 	# задкують навмисне: відриваються, поступаються чи вже наставили піки
-	b.j_back = f.breaking or f.order == "give" or (b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move" and not _swings(b))
+	b.j_back = (f.breaking or f.order == "give" or b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move") and not _swings(b)
 	if b.aim != Vector2.ZERO and war.t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
 		b.j_lane = 2 if f.is_cav() else (1 if f.counter else 0)
 	if b.staff == "afoot":

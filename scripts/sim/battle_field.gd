@@ -164,6 +164,8 @@ func _ai_general(f) -> void:
 			if o.side == f.side and o != f and o.active() and not o.is_guns() and o.c.distance_to(to) < o.body + f.body:
 				to += back * (o.body + f.body - o.c.distance_to(to) + 3.0)
 	to = to.clamp(Vector2(-270, -270), Vector2(270, 270))
+	if f.order == "move" and f.dest.distance_to(to) < 9.0:
+		return              # місце майже те саме: їде, куди їхав, а не довертає щомиті
 	if f.c.distance_to(to) > (3.0 if f.order == "move" else 20.0):
 		war.ai._go(f, to, -back, foe != null and foe.c.distance_to(f.c) < 60.0)
 	elif f.order != "idle":

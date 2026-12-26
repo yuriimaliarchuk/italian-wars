@@ -26,6 +26,9 @@ func build_scene() -> void:
 	day["sky"] = env.fog_sky_affect
 	day["amb"] = env.ambient_light_energy
 	day["sat"] = env.adjustment_saturation if env.adjustment_enabled else 1.0
+	if Gfx.full and not Gfx.ink:
+		_birds()
+		_vignette()
 	_goal = MeshInstance3D.new()
 	_goal.mesh = _goal_mesh
 	_goal.material_override = _flat_mat()
@@ -62,6 +65,44 @@ func _frame_sea() -> void:
 	_sea.position = Vector3(x - 1590.0, sim.height_exact(Vector2(x, 0.0)) + 0.05, 0.0)
 	_sea_mat.set_shader_parameter("edge", x)
 	_sea_mat.set_shader_parameter("tm", Time.get_ticks_msec() * 0.001)
+
+
+## Дві зграї вороння: поле бою без них не буває.
+func _birds() -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for q in [[0.0, -0.35], [0.0, 0.30], [0.62, 0.02], [0.0, -0.35], [-0.62, 0.02], [0.0, 0.30], [0.62, 0.02], [0.0, 0.30], [1.15, -0.22], [-0.62, 0.02], [-1.15, -0.22], [0.0, 0.30]]:
+		st.add_vertex(Vector3(q[0], 0.0, q[1]))
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/bird.gdshader")
+	var mesh := st.commit()
+	mesh.surface_set_material(0, m)
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_custom_data = true
+	mm.mesh = mesh
+	mm.instance_count = 26
+	for i in 26:
+		mm.set_instance_transform(i, Transform3D.IDENTITY)
+		mm.set_instance_custom_data(i, Color(float(i % 2), randf_range(14.0, 46.0), randf_range(34.0, 62.0), randf()))
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.custom_aabb = AABB(Vector3(-300, 0, -300), Vector3(600, 120, 600))
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
+
+
+func _vignette() -> void:
+	var lay := CanvasLayer.new()
+	lay.layer = 0
+	var r := ColorRect.new()
+	r.set_anchors_preset(Control.PRESET_FULL_RECT)
+	r.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/vignette.gdshader")
+	r.material = m
+	lay.add_child(r)
+	add_child(lay)
 
 
 func frame_weather() -> void:
@@ -209,9 +250,11 @@ func _wicker() -> StandardMaterial3D:
 
 
 func _ring(im: ImmediateMesh, c: Vector2, r: float, w: float, col: Color, part := 1.0) -> void:
+	var pale := Color(col, 0.0)
 	var n := 72
 	for i in int(n * part):
-		_strip(im, c + Vector2.from_angle(i * TAU / n - PI / 2.0) * r, c + Vector2.from_angle((i + 1) * TAU / n - PI / 2.0) * r, w, col, col)
+		for s: float in [-1.0, 1.0]:
+			_strip(im, c + Vector2.from_angle(i * TAU / n - PI / 2.0) * r, c + Vector2.from_angle((i + 1) * TAU / n - PI / 2.0) * r, w * s * 0.8, col, pale)
 
 
 ## Коло мети (колір — чия зараз, дуга — скільки вже захопили) й коло, де чути полководця.
@@ -231,7 +274,7 @@ func frame_goal(delta: float) -> void:
 	if not sim.goal.is_empty():
 		var g: Dictionary = sim.goal
 		var c := Vector2(g["x"], g["y"])
-		var tint := func(s: int) -> Color: return Color(0.9, 0.88, 0.8, 0.75) if s < 0 else (Color(0.45, 0.85, 0.4, 0.8) if s == player_side else Color(0.95, 0.35, 0.25, 0.8))
+		var tint := func(s: int) -> Color: return Color(0.46, 0.45, 0.38, 0.5) if s < 0 else (Color(0.17, 0.42, 0.13, 0.6) if s == player_side else Color(0.50, 0.13, 0.08, 0.6))
 		_ring(_goal_mesh, c, float(g["r"]), 0.7, tint.call(int(g["now"])))
 		if float(g["p"]) > 0.01 and int(g["by"]) >= 0:
 			_ring(_goal_mesh, c, float(g["r"]) - 1.4, 1.3, tint.call(int(g["by"])), float(g["p"]))

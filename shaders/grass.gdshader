@@ -4,7 +4,7 @@ render_mode cull_disabled, skip_vertex_transform;
 uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform sampler2D macro : source_color, filter_linear, repeat_disable;
 uniform sampler2D wear : filter_linear, repeat_disable;
-global uniform float war_now;
+#include "air.gdshaderinc"
 #define now war_now
 uniform vec2 centre = vec2(0.0);
 uniform float cell = 0.8;
@@ -33,6 +33,7 @@ void vertex() {
 	if (k < 0.04) w.y -= 3.0;
 	col = m.rgb * mix(0.90, 1.50, up) * mix(vec3(0.95, 1.0, 0.85), vec3(1.30, 1.15, 0.72), s3 * s3) * (0.88 + s * 0.28);
 	col = mix(col, vec3(0.13, 0.018, 0.012), 0.65 * smoothstep(0.12 + s * 0.2, 0.7, wr.g));
+	col *= sunlit(p);
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(o.x * 0.25, 1.0, o.y * 0.25, 0.0)).xyz);
 }

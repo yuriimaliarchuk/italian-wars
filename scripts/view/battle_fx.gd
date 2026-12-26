@@ -237,6 +237,9 @@ func _fx_volley(e: Dictionary) -> void:
 		units.puff(to3(p, up), 0.9, 0.09, 1, dl)
 		if i % 3 < 2:
 			units.puff(to3(p + dir * randf_range(0.4, 3.2), up - 0.35), randf_range(2.6, 4.6), randf_range(12.0, 24.0) * (1.2 if salvo else 1.0), 0, dl)
+	# по хвилі над рядом лишається пелена: залп за залпом вона густішає й поволі сповзає за вітром
+	for i in cnt / 9 + 1:
+		units.puff(to3(b.c + rt * randf_range(-b.hw, b.hw) + fw * (b.hd + randf_range(0.5, 5.0)), 1.2), randf_range(7.0, 11.0), randf_range(34.0, 62.0), 5, 0.6 + randf())
 
 
 func _fx_cannon(e: Dictionary) -> void:

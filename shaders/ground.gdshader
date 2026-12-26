@@ -1,5 +1,6 @@
 shader_type spatial;
 // Земля: велика карта кольорів (поля, стежки, рів) + дрібна трава й ґрунт на двох масштабах, щоб не було видно плитки.
+#include "air.gdshaderinc"
 uniform sampler2D macro : source_color, filter_linear, repeat_disable;   // rgb — колір, a — скільки трави
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D detail_n : filter_linear_mipmap_anisotropic, repeat_enable;
@@ -18,14 +19,17 @@ void fragment() {
 	float far = smoothstep(20.0, 160.0, length(VERTEX));
 	float edge = smoothstep(0.10, 0.62, grass + (c.b - 0.5) * 0.9 + (b.g - 0.5) * 0.35);
 	float g = mix(a.r * 0.6 + b.r * 0.4, 0.38, far * 0.75), d = mix(a.g * 0.55 + b.g * 0.45, 0.5, far * 0.6);
-	vec3 gc = m.rgb * (0.50 + g * 1.25) * mix(vec3(1.0), vec3(1.08, 1.00, 0.84), c.b * 0.7);
+	vec3 gc = m.rgb * (0.50 + g * 1.25) * mix(vec3(1.0), vec3(1.05, 1.00, 0.88), c.b * 0.6);
 	vec3 dc = mix(m.rgb, vec3(0.20, 0.145, 0.075), 0.55) * (0.55 + d * 0.95);
 	// середній масштаб: горбики й куртини, видні й здалеку
 	vec3 e = texture(detail, wp.zx / 23.0 + 0.11).rgb, h = texture(detail, wp.xz / 143.0 + 0.53).rgb;
-	gc *= 0.52 + 0.62 * e.r + 0.36 * h.g;
+	gc *= 0.60 + 0.50 * e.r + 0.28 * h.g;
+	// дрібна трав'яна рябизна тримається й здалеку: інакше поле схоже на сукно
+	vec3 fz = texture(detail, wp.xz / 5.7 + 0.19, -0.6).rgb; gc *= 0.80 + 0.42 * fz.r; dc *= 0.82 + 0.36 * fz.g;
 	ALBEDO = mix(dc, gc, edge);
 	float bl = smoothstep(0.14, 0.80, wr.g * (0.35 + a.g * 1.0 + (b.r - 0.5) * 0.9));
 	ALBEDO = mix(ALBEDO, vec3(0.060, 0.010, 0.008) * (0.6 + d * 0.8), bl * 0.68);
+	ALBEDO *= sunlit(wp.xz);
 	vec4 n1 = texture(detail_n, wp.xz / 2.6);
 	vec2 nn = mix(n1.ba, n1.rg, edge) - 0.5;
 	vec3 wn = normalize(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

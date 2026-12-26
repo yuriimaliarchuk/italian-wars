@@ -36,7 +36,20 @@ func build_world() -> void:
 	_woods()
 
 
+## Погода й година дня: у кожної битви своя (ключ mood у battles.json). Без ключа — похмурий день.
+## sun: [висота, напрям, сила, колір]; fog: [колір, густина, над землею]; over — скільки неба затягнуто; clouds — тіні хмар на полі.
+const MOODS := {
+	"overcast": {"sun": [-34.0, -52.0, 1.15, "#f1ead9"], "sky": 0.86, "low": "#a2a8ab", "tint": "#c6ccd4", "fog": ["#50585f", 0.00095, 0.0], "amb": 0.80, "sat": 0.82, "con": 1.12, "exp": 1.20, "clouds": 0.85},
+	"morning": {"sun": [-15.0, -64.0, 1.35, "#ffdcb0"], "sky": 0.45, "low": "#d8c3a2", "tint": "#eee9e6", "fog": ["#7d796f", 0.0012, 0.03], "amb": 0.85, "sat": 0.84, "con": 1.10, "exp": 1.32, "clouds": 0.45},
+	"evening": {"sun": [-13.0, 58.0, 1.45, "#ffc68c"], "sky": 0.35, "low": "#dfb283", "tint": "#eee2d8", "fog": ["#6f655b", 0.0010, 0.015], "amb": 0.72, "sat": 0.88, "con": 1.12, "exp": 1.12, "clouds": 0.55},
+	"dusk": {"sun": [-16.0, 62.0, 1.55, "#ffc492"], "sky": 0.45, "low": "#dfb283", "tint": "#f0e4da", "fog": ["#6f665f", 0.0009, 0.0], "amb": 1.0, "sat": 0.80, "con": 1.06, "exp": 1.75, "clouds": 0.35},
+	"clear": {"sun": [-38.0, -52.0, 1.50, "#ffeed6"], "sky": 0.0, "low": "#bdb094", "tint": "#ffffff", "fog": ["#69737b", 0.0008, 0.0], "amb": 0.90, "sat": 0.84, "con": 1.12, "exp": 1.06, "clouds": 0.70},
+}
+
+
 func _light() -> void:
+	var mo: Dictionary = MOODS.get(str(sim.spec.get("mood", "overcast")), MOODS["overcast"])
+	RenderingServer.global_shader_parameter_set("war_clouds", float(mo["clouds"]))
 	var env := Environment.new()
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://shaders/sky.gdshader")
@@ -50,36 +63,43 @@ func _light() -> void:
 	nz.fractal_octaves = 5
 	nt.noise = nz
 	sm.set_shader_parameter("noise", nt)
+	sm.set_shader_parameter("over", mo["sky"])
+	for k: String in ["low", "tint"]:
+		var kc := Color(mo[k]).srgb_to_linear()
+		sm.set_shader_parameter(k, Vector3(kc.r, kc.g, kc.b))
 	var sky := Sky.new()
 	sky.sky_material = sm
 	sky.radiance_size = Sky.RADIANCE_SIZE_128
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 0.95
+	env.ambient_light_energy = mo["amb"]
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
-	env.tonemap_exposure = 1.0
+	env.tonemap_exposure = mo["exp"]
 	env.tonemap_white = 5.0
 	env.ssao_enabled = true
 	env.ssao_radius = 1.1
 	env.ssao_intensity = 2.0
 	env.fog_enabled = true
-	env.fog_light_color = Color("#8b949a")
+	env.fog_light_color = Color(mo["fog"][0])
 	env.fog_sun_scatter = 0.08
-	env.fog_density = 0.0007
+	env.fog_density = mo["fog"][1]
+	if float(mo["fog"][2]) > 0.0:      # туман лежить у низинах
+		env.fog_height = -1.0
+		env.fog_height_density = mo["fog"][2]
 	env.fog_aerial_perspective = 0.55
 	env.fog_sky_affect = 0.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.84
-	env.adjustment_contrast = 1.10
+	env.adjustment_saturation = mo["sat"]
+	env.adjustment_contrast = mo["con"]
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
-	sun.rotation = Vector3(deg_to_rad(-36), deg_to_rad(-52), 0)
-	sun.light_energy = 1.55
-	sun.light_color = Color("#ffeed6")
+	sun.rotation = Vector3(deg_to_rad(mo["sun"][0]), deg_to_rad(mo["sun"][1]), 0)
+	sun.light_energy = mo["sun"][2]
+	sun.light_color = Color(mo["sun"][3])
 	sun.light_angular_distance = 0.0
 	sun.shadow_enabled = true
 	sun.shadow_blur = 0.8
@@ -118,27 +138,27 @@ func _paint_macro() -> void:
 			var v := a.get_noise_2d(p.x, p.y)
 			var w := b.get_noise_2d(p.x, p.y)
 			var u := d.get_noise_2d(p.x, p.y)
-			var c := Color("#3b4626").lerp(Color("#6b6a3f"), clampf(0.40 + v * 1.2 + w * 0.7, 0.0, 1.0))
-			c = c.lerp(Color("#2c361d"), clampf(u * 1.6 - 0.12, 0.0, 0.38))            # темні куртини густої трави
-			c = c.lerp(Color("#847b52"), clampf(-w * 1.5 - u * 0.8 - 0.42, 0.0, 0.55))      # суха, вигоріла
-			var g := clampf(0.80 + v * 0.5 + w * 0.55, 0.0, 1.0)
+			var c := Color("#39432a").lerp(Color("#595b38"), clampf(0.42 + v * 0.9 + w * 0.5, 0.0, 1.0))
+			c = c.lerp(Color("#2c351f"), clampf(u * 1.5 - 0.10, 0.0, 0.34))            # темні куртини густої трави
+			c = c.lerp(Color("#6b6743"), clampf(-w * 1.3 - u * 1.1 - 0.46, 0.0, 0.45))      # суха, вигоріла
+			var g := clampf(0.90 + v * 0.35 + w * 0.40 + u * 0.25, 0.0, 1.0)
 			if maxf(absf(p.x), absf(p.y)) > 300.0:
 				var cell := Vector2(floorf(p.x / 70.0 + v), floorf(p.y / 55.0))
 				var hsh := fposmod(sin(cell.dot(Vector2(12.9, 78.2))) * 43758.5, 1.0)
-				c = c.lerp([Color("#8f8150"), Color("#465530"), Color("#66533a"), Color("#737547")][int(hsh * 4.0) % 4], 0.6)
+				c = c.lerp([Color("#77704a"), Color("#414c30"), Color("#54483a"), Color("#5f6340")][int(hsh * 4.0) % 4], 0.6)
 				g = [0.75, 0.9, 0.12, 0.8][int(hsh * 4.0) % 4]
 			for ln in lanes:
 				var q := p.rotated(float(ln[0]))
 				var off := absf(q.y - float(ln[1]) - sin(q.x * float(ln[3])) * float(ln[2]) - v * 14.0)
 				var trk := (1.0 - smoothstep(1.2, 3.4, off + w * 1.6)) * clampf(0.75 + u * 1.2, 0.0, 1.0)
-				c = c.lerp(Color("#6f5f43"), trk * 0.8)
+				c = c.lerp(Color("#574b36"), trk * 0.8)
 				g *= 1.0 - trk * 0.85
 			if not sim.sea.is_empty():
 				# мокрий пісок біля води, сухий на пляжі, у дюнах — жмути очерету
 				var sx: float = p.x - float(sim.sea[1])
-				c = Color("#75684c").lerp(Color("#a39168"), clampf(0.55 + v * 0.8 + sx * 0.012, 0.0, 1.0))
+				c = Color("#51493a").lerp(Color("#756a50"), clampf(0.55 + v * 0.8 + sx * 0.012, 0.0, 1.0))
 				var reed := clampf((sx - 45.0) / 50.0, 0.0, 1.0) * clampf(0.30 + w * 1.5 + v * 0.9, 0.0, 1.0)
-				c = c.lerp(Color("#7f8250"), reed * 0.75)
+				c = c.lerp(Color("#575b39"), reed * 0.8)
 				g = reed
 			if not sim.ditch.is_empty():
 				var dd: float = sim.seg_dist(p, sim.ditch[0], sim.ditch[1]) / float(sim.ditch[2])
@@ -147,7 +167,7 @@ func _paint_macro() -> void:
 				c = c.lerp(Color("#2f3820"), 0.75)
 			# схили світліші згори й темніші знизу: пагорб видно й здалеку
 			var z: float = sim.height_exact(p)
-			c = c.lerp(Color("#7f7a4e"), clampf(z / 16.0, 0.0, 0.5))
+			c = c.lerp(Color("#66663f"), clampf(z / 16.0, 0.0, 0.5))
 			if z < -0.3 and not sim.over_ditch(p, 8.0):
 				# яр: осока на дні, глинисті боки
 				c = c.lerp(Color("#3f4322"), clampf(-z / 3.0, 0.0, 0.75))
@@ -219,7 +239,7 @@ func _land() -> void:
 			var h := edge * (1.0 - far) - (3.0 if r == 0 else 0.0) + far * (40.0 + 330.0 * maxf(0.0, hz.get_noise_2d(p.x, p.y) + 0.35)) + absf(hz.get_noise_2d(p.y * 3.0, p.x * 3.0)) * 34.0 * minf(1.0, far * 5.0)
 			var c := Color("#5b6440").lerp(Color("#3c4830"), clampf(0.5 + hz.get_noise_2d(p.x * 5.0, p.y * 5.0) * 1.6, 0.0, 1.0)).lerp(Color("#6d7478"), smoothstep(110.0, 230.0, h))
 			if not sim.sea.is_empty():
-				c = c.lerp(Color("#a89c70"), 0.6 * (1.0 - far))
+				c = c.lerp(Color("#7a7052"), 0.6 * (1.0 - far))
 				if p.x < float(sim.sea[1]):
 					h = -30.0 * clampf((float(sim.sea[1]) - p.x) / 200.0, 0.0, 1.0)
 			st.set_color(c)
@@ -301,11 +321,16 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 31 + kind
 	var s = Sculpt.new()
-	s.brush(0, Color("#54402c"), 0.0, 0.0, 1.0)
-	var top := 9.0 if kind == 1 else 4.6
-	s.lathe(Vector3(0, -0.4, 0), Vector3(rng.randf_range(-0.2, 0.2), top, 0.1), [[0, 0.42], [0.12, 0.27], [0.6, 0.19], [1, 0.06]], 9 if kind != 2 else 4)
+	# 3 — береза: висока, з білим стовбуром і рідкою кроною вгорі
+	s.brush(0, Color("#c9c5b6") if kind == 3 else Color("#4a3b2c"), 0.0, 0.0, 1.0)
+	var top := 9.0 if kind == 1 else (11.5 if kind == 3 else 4.6)
+	s.lathe(Vector3(0, -0.4, 0), Vector3(rng.randf_range(-0.2, 0.2), top, 0.1), [[0, 0.42], [0.12, 0.27], [0.6, 0.19], [1, 0.06]] if kind != 3 else [[0, 0.24], [0.1, 0.17], [0.6, 0.12], [1, 0.03]], 9 if kind < 2 else 4)
 	var puffs: Array = []
-	if kind != 1:
+	if kind == 3:
+		for i in 8:
+			var a := i * 2.4
+			puffs.append([Vector3(cos(a) * (1.35 - i * 0.12), 5.2 + i * 0.92, sin(a) * (1.35 - i * 0.12)), 1.35 - absf(i - 2.5) * 0.09])
+	elif kind != 1:
 		for i in (9 if kind == 0 else 6):
 			var a := i * 2.4
 			var tip := Vector3(cos(a) * rng.randf_range(1.2, 2.5), rng.randf_range(4.0, 6.9), sin(a) * rng.randf_range(1.2, 2.5))
@@ -325,13 +350,13 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	me.surface_set_material(0, bark)
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mid := Vector3(0, 5.2, 0)
+	var mid := Vector3(0, 5.2 if kind != 3 else 8.4, 0)
 	for p in puffs:
-		for i in ([7, 6, 3][kind]):
+		for i in ([7, 6, 3, 3][kind]):
 			var dir := Vector3(rng.randfn(), rng.randfn() * 0.8, rng.randfn()).normalized()
 			var c: Vector3 = p[0] + dir * float(p[1]) * rng.randf_range(0.25, 0.75)
 			var b := Basis.looking_at(Vector3(rng.randfn(), rng.randfn() * 0.6, rng.randfn()).normalized(), Vector3(0.1, 1, 0).normalized())
-			var sz: float = p[1] * rng.randf_range(0.75, 1.05) * (1.35 if kind == 2 else 1.0)
+			var sz: float = p[1] * rng.randf_range(0.75, 1.05) * (1.35 if kind == 2 else (0.95 if kind == 3 else 1.0))
 			var qs := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 			for t in [0, 1, 2, 0, 2, 3]:
 				var q: Vector2 = qs[t]
@@ -345,7 +370,7 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	var lm := ShaderMaterial.new()
 	lm.shader = load("res://shaders/leaves.gdshader")
 	lm.set_shader_parameter("tex", LEAVES)
-	lm.set_shader_parameter("tone", [Color("#66724a"), Color("#465a3e"), Color("#4d5a38")][kind])
+	lm.set_shader_parameter("tone", [Color("#4f5b3a"), Color("#3e5038"), Color("#3f4b31"), Color("#5a6644")][kind])
 	me.surface_set_material(1, lm)
 	return me
 
@@ -353,9 +378,9 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 func _woods() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6
-	var kinds: Array = [[], []]
+	var kinds: Array = [[], [], [], []]
 	for q in sim.trees:
-		kinds[0].append(Transform3D(Basis(Vector3.UP, float(q["p"].x)).scaled(Vector3.ONE * float(q["s"])), to3(q["p"], -0.1)))
+		kinds[3 if fposmod(float(q["p"].x) * 7.31 + float(q["p"].y) * 3.17, 1.0) < 0.45 else 0].append(Transform3D(Basis(Vector3.UP, float(q["p"].x)).scaled(Vector3.ONE * float(q["s"])), to3(q["p"], -0.1)))
 	for g in 34:
 		var a := rng.randf() * TAU
 		var c := Vector2(cos(a), sin(a)) * rng.randf_range(320, 425)
@@ -366,8 +391,9 @@ func _woods() -> void:
 			if maxf(absf(p.x), absf(p.y)) > 440.0 or maxf(absf(p.x), absf(p.y)) < 304.0 or relief.shore(p):
 				continue
 			kinds[1 if row else 0].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.4)), to3(p, -0.1)))
-	for k in 2:
-		_scatter_mm(_tree_mesh(k), kinds[k])
+	for k in [0, 1, 3]:
+		if not kinds[k].is_empty():
+			_scatter_mm(_tree_mesh(k), kinds[k])
 	_belts(rng)
 	# кущі на полі: дрібні крони без стовбура
 	var bush: Array = []
@@ -384,19 +410,21 @@ func _woods() -> void:
 ## Узлісся за межею поля: густі пояси простих дерев, різних на зріст, щоб обрій закривав ліс, а не поодинокі кульки.
 func _belts(rng: RandomNumberGenerator) -> void:
 	var items: Array = []
+	var birch: Array = []
 	var nz := FastNoiseLite.new()
 	nz.seed = 77
 	nz.frequency = 0.006
-	for i in 2600:
+	for i in 4200:
 		var a := rng.randf() * TAU
 		var dir := Vector2(cos(a), sin(a))
 		var p := dir * (rng.randf_range(318.0, 436.0) / maxf(absf(dir.x), absf(dir.y)))
-		if nz.get_noise_2d(p.x, p.y) < 0.10 or relief.shore(p):
+		if nz.get_noise_2d(p.x, p.y) < 0.02 or relief.shore(p):
 			continue
 		var s := rng.randf_range(0.75, 1.55)
-		items.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.25), s * rng.randf_range(0.85, 1.35), s * rng.randf_range(0.8, 1.25))), to3(p, -0.4)))
-	_scatter_mm(_tree_mesh(2), items)
-	(get_child(get_child_count() - 1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # тіні з-за краю поля ніхто не бачить
+		(birch if rng.randf() < 0.42 else items).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.25), s * rng.randf_range(0.85, 1.35), s * rng.randf_range(0.8, 1.25))), to3(p, -0.4)))
+	for q in [[2, items], [3, birch]]:
+		_scatter_mm(_tree_mesh(q[0]), q[1])
+		(get_child(get_child_count() - 1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # тіні з-за краю поля ніхто не бачить
 
 
 func _farms(rng: RandomNumberGenerator) -> void:

@@ -96,8 +96,11 @@ func _mm(mesh: Mesh, mat: Material, count: int, colors := false, order := 0) -> 
 	return mm
 
 
+static var flat_mats: Array = []        # матеріали позначок на землі: погода й ніч гасять їх разом
+
 func _flat_mat() -> StandardMaterial3D:
 	var m := StandardMaterial3D.new()
+	flat_mats.append(weakref(m))
 	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
 	m.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	m.vertex_color_use_as_albedo = true

@@ -515,6 +515,8 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 			if (cav && b.pk[i] == 16) u *= 0.6f; else if (cav && b.pk[i] != 8) { float hdg = ang; V u2 = rein(b.st[i], u, w, l, going, hdg, e < 0 && !b.fury); if (e < 0 || turning) ang = hdg; u = charging ? u : u2; } float ul = u.len(); if (ul > (cav ? 24.f : 16.f)) u *= (cav ? 24.f : 16.f) / ul; else if (ul < 0.09f) { u = {0, 0}; ul = 0; }
 			if (b.rocks) u = around(p, u, going > 0.4f, s);
 			u = past(p, u, s);
+			// ворог іще не дістає, а ноги несуть убік: іде лицем туди, куди йде, а розвернеться, коли зійдуться
+			if (!cav && !charging && e >= 0 && (!pike || !b.back) && el > (paired ? reach + 1.4f : 3.0f) && u.l2() > 1.7f) ang = std::atan2(u.y, u.x);
 			if (!cav && e < 0 && !b.back) ang = stride(b.st[i], u, ang, l, b.spin * b.sl[i].len() > 1.1f ? std::max(1.f, going) : going);
 			V q = p + u * DT; sum += (pike ? std::min(l, 8.f) : std::min(l, 4.f) * 0.5f) * (lull ? 0.4f : 1.f); tot += q; b.v[i] = u; b.pv[i] = p; b.p[i] = q;
 			emit(bf, b.st[i], b.pp[i], p, q, ang, act >= 5 || ul <= (act > 0 ? 2.6f : 0.6f) ? act : 1.f, b.sz[i], s, cav, -9999.f, show);

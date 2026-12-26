@@ -73,6 +73,7 @@ func _ready() -> void:
 		await _group(_behind)
 		await _group(_ranks)
 		await _group(_facing)
+		await _group(_calm)
 		await _group(_serry)
 		await _group(_swords)
 		await _group(_gunners)
@@ -116,6 +117,7 @@ func _ready() -> void:
 	await _group(_behind)
 	await _group(_ranks)
 	await _group(_facing)
+	await _group(_calm)
 	await _group(_serry)
 	await _group(_swords)
 	await _group(_gunners)
@@ -1113,6 +1115,57 @@ func _facing() -> void:
 		ran = ran or s.t > 3.0 and s.forms[0].order == "attack" and s.forms[0].close_in
 	ok(not ran and int(s.forms[2].losses.get("shot", 0)) > 15, "терція проти баталії стоїть і стріляє (від куль полягло %d)" % int(s.forms[2].losses.get("shot", 0)))
 	s.close()
+
+
+## Мисливець за смиканням: у справжньому бою загони не міняють наказ і напрям туди-сюди, сутичка не їздить полем, рукави не літають.
+func _calm() -> void:
+	var flips := 0
+	var spins := 0
+	var fast := 0
+	var glide := 0
+	for q in [["pavia", 110.0], ["rocroi", 90.0]]:
+		seed(dice)
+		var s = Battle.new()
+		s.ai_sides = [true, true]
+		s.setup(q[0])
+		var M := {}
+		while s.t < float(q[1]) and not s.done:
+			s.tick()
+			s.events.clear()
+			for f in s.forms:
+				if not f.active():
+					M.erase(f)
+					continue
+				if not M.has(f):
+					M[f] = [f.order, f.face, 0.0, [], [], f.c, f.engaged]
+				var m: Array = M[f]
+				if f.order != m[0]:
+					m[3].append(s.t)
+				var da: float = (m[1] as Vector2).angle_to(f.face)
+				if absf(da) > 0.004:
+					if signf(da) != signf(m[2]) and m[2] != 0.0:
+						m[4].append(s.t)
+					m[2] = da
+				for k in [3, 4]:
+					m[k] = m[k].filter(func(x): return s.t - x < (10.0 if k == 3 else 6.0))
+					if m[k].size() > 6:
+						flips += 1 if k == 3 else 0
+						spins += 1 if k == 4 else 0
+						m[k] = []
+				if f.engaged and m[6] and not f.is_cav() and not f.is_guns() and f.charge_t <= 0.0 and f.order == "attack" and m[0] == "attack" and f.c.distance_to(m[5]) > 0.075:
+					fast += 1
+				for b in f.blocks:
+					if b.n > 0 and not f.is_cav() and b.drift.length() > maxf(8.0, f.pace * 1.35 + 1.5):
+						glide += 1
+				m[0] = f.order
+				m[1] = f.face
+				m[5] = f.c
+				m[6] = f.engaged
+		s.close()
+	ok(flips == 0, "накази не смикаються: %d" % flips)
+	ok(spins <= 3, "загони не крутяться туди-сюди: %d" % spins)
+	ok(fast < 40, "сутичка не їздить полем: %d тиків" % fast)
+	ok(glide < 20, "рукави не літають: %d тиків швидше за 8 м/с" % glide)
 
 
 func _serry() -> void:

@@ -40,3 +40,7 @@ war_now={
 "type": "float",
 "value": 0.0
 }
+war_clouds={
+"type": "float",
+"value": 0.0
+}

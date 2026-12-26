@@ -206,17 +206,17 @@ func _ai_foot(f, foe) -> void:
 			# на більший квадрат пік не лізуть: стоять, доки є набої, — рукави б'ють упритул, а піки приймають удар
 			var heavy: bool = foe.type in ["battaglia", "landsknecht"] and f.has_shot() and foe.morale > foe.morale0 * 0.45
 			if heavy and (f.engaged or d < 92.0) and f.mode != "hedgehog":
-				_ai_mode(f, "battle", 4.0)
+				_ai_mode(f, "battle", 9.0)      # перебудова триває довше, ніж думка: не передумує щокілька секунд
 				_halt(f, look)
 				f.order = "hold"
 				return
 			if f.engaged or d < 24.0:
-				_ai_mode(f, "battle", 4.0)
+				_ai_mode(f, "battle", 9.0)
 				_hit(f, foe)
 			elif f.stance == "hold" or d < (92.0 if not foe.has_shot() else 70.0):
 				_halt(f, look)
 				if not _cav_near(f):
-					_ai_mode(f, "front" if d > 50.0 else "battle", 4.0)
+					_ai_mode(f, "front" if d > 50.0 else "battle", 9.0)
 			else:
 				_ai_mode(f, "battle")
 				_hit(f, foe, false, false)
@@ -225,7 +225,7 @@ func _ai_foot(f, foe) -> void:
 			# перестрілку терція програє — за чверть хвилини йде тиснути масою
 			if f.stance != "hold" and d < 76.0 and not f.engaged and (f.ai_wait > 14.0 or foe.cohesion() < 0.45 or foe.morale < 35.0 or not f.has_shot() or f.ai_state == "press"):
 				f.ai_state = "press"
-				_ai_mode(f, "battle", 4.0)
+				_ai_mode(f, "battle", 9.0)
 				_hit(f, foe)
 		"colunela":
 			if f.engaged:

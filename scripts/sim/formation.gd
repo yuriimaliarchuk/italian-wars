@@ -85,6 +85,10 @@ var swing := Vector2.ZERO   # куди заходить плечем, стояч
 var wheel := 0.0           # заходить плечем: кут за секунду
 var lane_of = null           # кого зі своїх обходимо дорогою до ворога, і з котрого боку
 var lane_s := 1.0
+var omega := 0.0                # як швидко зараз повертає (рад/с): розганяється й гальмує, а не смикається
+var c_was := Vector2.INF       # де був центр тик тому й куди котиться сутичка
+var c_v := Vector2.ZERO
+var auto_rest := 0.0           # скільки ще не кидатись на сусідів самому
 var half := 8.0            # пів ширини всього строю
 var pack := 0.0            # гармати: 0 — на позиції, 1 — причеплені й їдуть
 var pack_goal := 0.0
@@ -250,11 +254,14 @@ func set_mode(m: String, lock := false, turned := false) -> void:
 		else:
 			b.off -= pivot
 	# перша шеренга лишається на місці: глибшає й тоншає стрій за її спиною
-	if not turned and not lock and order != "move" and not is_guns() and blocks.any(func(b): return b.placed):
+	# і на марші теж: інакше частини стрибають уперед, а центр тягне їх назад
+	if not turned and not lock and not is_guns() and blocks.any(func(b): return b.placed):
 		var d := face * (front - _front())
 		if d.length() < 12.0:
 			c += d
-			dest += d
+			c_was = c
+			if order != "move":
+				dest += d
 	for b in blocks:
 		if not deep.has(b) or not b.placed:
 			continue
@@ -337,7 +344,8 @@ func _quarter(b) -> void:
 
 ## Чи ще довертаються плечем після повороту.
 func wheeling() -> bool:
-	return not is_cav() and blocks.any(func(b): return b.n > 0 and b.react == "" and absf(b.face.angle_to(face)) > 0.12)
+	var b = core()          # рукави доганяють на ходу, чекати варто лише основу
+	return not is_cav() and b.n > 0 and b.react == "" and absf(b.face.angle_to(face)) > 0.12
 
 
 ## Наскільки найдальша частина відстала від свого місця, м.

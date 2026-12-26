@@ -17,8 +17,8 @@ void vertex() {
 	vec3 up = INV_VIEW_MATRIX[1].xyz;
 	vec3 c = MODEL_MATRIX[3].xyz;
 	float size = cd.x;
-	col = vec3(0.74, 0.735, 0.71); low = 0.0;
-	if (cd.z > 3.5) {
+	col = vec3(0.66, 0.655, 0.635); low = 0.0;
+	if (cd.z > 3.5 && cd.z < 4.5) {
 		// грудка дерну: вилітає й падає
 		float t = now - birth, an0 = cd.w * 97.0, v0 = 1.2 + 2.6 * fract(cd.w * 31.0), up0 = 3.0 + 3.4 * fract(cd.w * 57.0);
 		c.xz += vec2(cos(an0), sin(an0)) * v0 * t; c.y += up0 * t - 4.9 * t * t;
@@ -36,7 +36,8 @@ void vertex() {
 			// пороховий дим важкий: стелиться вздовж ряду, шириться вбік і поволі рветься
 			low = 1.0; c.y -= u * cd.x * 0.22; a *= 0.70 - 0.30 * smoothstep(0.1, 0.6, u); size *= 1.0 + 0.9 * u;
 		}
-		if (cd.z > 2.5) col = vec3(0.24, 0.21, 0.19);
+		if (cd.z > 4.5) { low = 1.0; c.y -= u * cd.x * 0.30 + cd.x * 0.12; a = u >= 0.0 && u < 1.0 ? 0.17 * smoothstep(0.0, 0.12, u) * pow(1.0 - u, 0.8) : 0.0; col = vec3(0.60, 0.60, 0.585); }
+		else if (cd.z > 2.5) col = vec3(0.24, 0.21, 0.19);
 		else if (cd.z > 1.5) { col = vec3(0.74, 0.64, 0.46); a *= 0.45; }
 		col *= (0.9 + cd.w * 0.1) * lit;
 	}
@@ -49,6 +50,6 @@ void vertex() {
 }
 void fragment() {
 	vec4 t = texture(tex, UV);
-	ALBEDO = col * t.rgb * mix(1.0, mix(1.10, 0.74, UV.y), low);
+	ALBEDO = col * t.rgb * mix(1.0, mix(1.16, 0.60, UV.y), low);
 	ALPHA = t.a * a;
 }

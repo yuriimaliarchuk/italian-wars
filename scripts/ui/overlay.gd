@@ -88,7 +88,9 @@ func _lines() -> void:
 		if not mine and not all:
 			continue
 		var foe = f.target if f.order == "attack" else null
-		if f.order == "move" and (sel or all and mine):
+		if Gfx.full and mine and (sel or all):
+			pass             # шлях своїх лежить стрічкою на траві (battle_ground.show_ways)
+		elif f.order == "move" and (sel or all and mine):
 			var pts: Array = [f.c] + f.route + [f.dest]
 			for w in f.path:
 				pts.append(w[0])

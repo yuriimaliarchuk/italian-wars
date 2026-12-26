@@ -94,6 +94,11 @@ func frame_weather() -> void:
 	scene.env.ambient_light_energy *= lerpf(1.0, 0.85, nt)
 	scene.env.fog_light_color = scene.env.fog_light_color.lerp(Color("#10162a"), nt * 0.95)
 	units.puff_mat.set_shader_parameter("lit", lerpf(1.0, 0.16, nt))
+	var dim: float = 1.2 / maxf(0.5, scene.env.tonemap_exposure) * lerpf(1.0, 0.32, nt) if Gfx.full else 1.0
+	for w in flat_mats:
+		var fm = w.get_ref()
+		if fm != null and absf(fm.albedo_color.r - dim) > 0.01:
+			fm.albedo_color = Color(dim, dim, dim, 1.0)
 	for m in [_ink_mat, _sheet_mat]:
 		if m != null:
 			m.set_shader_parameter("night", nt)

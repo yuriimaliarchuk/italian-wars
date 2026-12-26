@@ -41,6 +41,7 @@ func tick() -> void:
 		if f.active():
 			f.charge_t = maxf(0.0, f.charge_t - TICK)
 			f.face_t = maxf(0.0, f.face_t - TICK)
+			f.auto_rest = maxf(0.0, f.auto_rest - TICK)
 			f.breaking = false
 			evolve.step(f, TICK)
 			serry.step(f, TICK)
@@ -75,6 +76,7 @@ func tick() -> void:
 	_friends_apart()
 	combat._fight(TICK)
 	combat._ease_apart()
+	_steady_press()
 	mood._mood(TICK)
 	steady._steady_step(TICK)
 	afoot._afoot_step(TICK)
@@ -118,7 +120,10 @@ func _turn(f, want: Vector2, dt: float) -> float:
 		f.reface(want)
 		return 0.0
 	var rate := _turn_rate(f)
-	f.face = f.face.rotated(clampf(ang, -rate * dt, rate * dt)).normalized()
+	# дрібне розходження не варте руху: інакше загін ходить туди-сюди за кожним кроком ворога
+	var want_v := 0.0 if absf(ang) < 0.03 else clampf(ang * 3.0, -rate, rate)
+	f.omega = move_toward(f.omega, want_v, maxf(rate * 5.0, 0.4) * dt)
+	f.face = f.face.rotated(clampf(f.omega * dt, -absf(ang), absf(ang))).normalized()
 	return absf(ang)
 
 
@@ -279,7 +284,7 @@ func _move(f, dt: float) -> void:
 		# не тікати від власних бійців: розладнаний стрій іде повільніше
 		if not f.is_cav() and not f.engaged:
 			spd *= 0.55 + 0.45 * f.cohesion()
-			spd *= clampf(1.6 - f.lag() * 0.12, 0.15, 1.0)     # чекаємо, поки частини стануть на місця
+			spd *= clampf(1.6 - f.lag() * 0.12, 0.15 if _foe_close(f) else 0.5, 1.0)     # чекаємо, поки частини стануть на місця
 			if (evolve.busy(f) or f.wheeling()) and not f.evading:
 				spd *= 0.35
 		if charge:
@@ -357,6 +362,8 @@ func _move(f, dt: float) -> void:
 	# частини йдуть на свої місця у формації: перешикування займає справжній час
 	var rt: Vector2 = f.right()
 	var bs: float = (crowd.base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
+	if not f.is_cav():
+		bs = minf(bs, maxf(6.0 * f.drill(1.0), f.pace * 1.3 + 1.0))                 # і бігом людина не швидша за себе
 	for b in f.blocks:
 		var g: Vector2 = f.c + rt * (b.off.x + b.tuck) + f.face * (b.off.y + b.tuck_y)
 		var look2: Vector2 = f.face
@@ -397,7 +404,8 @@ func _move(f, dt: float) -> void:
 		b.spin = lerpf(b.spin, minf(absf(ba) / dt, 1.0) if not f.engaged else 0.0, 0.2)
 		_scatter(b, g, dt)
 		var c0: Vector2 = b.c
-		b.c = _toward(f, b, g, bs * dt)
+		# рукав уже рубається: посувається разом із сутичкою, а не бігає за нею
+		b.c = _toward(f, b, g, (minf(bs, 1.4) if b.contact and b.react == "melee" else bs) * dt)
 		b.drift = (b.c - c0) / dt
 		b.in_ditch = over_ditch(b.c, b.hd * 0.5) if not ditch.is_empty() else false
 		var rg2 := 0.25
@@ -534,7 +542,7 @@ func _sink(f, dir: Vector2) -> void:
 			f.c += dir * maxf(stop, -1.4)      # галоп — понад метр за тик: спиняти треба не слабше
 		if stop < 1.0 or (y.c - f.blocks[0].mean).dot(dir) < maxf(0.0, ext - float(B["SINK"])):
 			f.charge_t = 0.0      # удар видихся: далі рубанина
-		if f.order == "move" and not f.evading and d.normalized().dot(dir) > 0.35:
+		if f.order == "move" and not f.evading and f.auto_rest <= 0.0 and not f.is_gen and d.normalized().dot(dir) > 0.35:
 			# дорогу справді перекрили тілами: пробиваються, а тоді їдуть далі, куди послано
 			var foe = y.f
 			var way := [f.dest, f.dest_face, f.run]
@@ -641,6 +649,20 @@ func _foe_close(f) -> bool:
 
 
 ## Свої не ходять крізь своїх (кіннота просочується легше).
+## Зчеплену піхоту зносить одразу кілька сил: ворог, свої, власний крок. Поодинці кожна смикає, разом — тупцювання.
+## Тому центр сутички котиться плавно: набирає хід за чверть секунди й не швидше кроку.
+func _steady_press() -> void:
+	for f in forms:
+		if f.c_was != Vector2.INF and f.engaged and f.active() and not f.is_cav() and not f.is_guns() and f.charge_t <= 0.0 and not f.order in ["move", "give"] and not f.evading:
+			var d: Vector2 = f.c - f.c_was
+			if d.length() < 1.0:
+				f.c_v = f.c_v.lerp(d, 0.14).limit_length(0.06)
+				f.c = f.c_was + f.c_v
+		else:
+			f.c_v = Vector2.ZERO
+		f.c_was = f.c
+
+
 func _friends_apart() -> void:
 	for i in forms.size():
 		var a = forms[i]
@@ -673,7 +695,7 @@ func _friends_apart() -> void:
 							wa = 1.0
 						elif b.parent == a:
 							wa = 0.0
-						var s: float = minf(float(o[1]), 0.18 if a.engaged and b.engaged else 0.12)
+						var s: float = minf(float(o[1]), 0.10 if a.engaged and b.engaged else 0.12)
 						a.c -= Vector2(o[0]) * s * wa
 						b.c += Vector2(o[0]) * s * (1.0 - wa)
 
@@ -882,13 +904,13 @@ func order_halt(f) -> void:
 ## Кіннота не грузне в піках: удар видихся — вийти, розігнатися й ударити знову. У чоло на опущені піки вдруге не йде.
 func _auto_cav(f) -> bool:
 	if f.engaged:
-		if f.order != "attack" or f.charge_t > 0.0 or f.target == null or not f.target.active():
+		if f.order != "attack" or f.charge_t > 0.0 or f.target == null or not f.target.active() or f.auto_rest > 0.0:
 			return false
 		var stuck: bool = f.bounced
 		for ct in contacts:
 			if ct[0].f == f and ct[1].role == "pike" or ct[1].f == f and ct[0].role == "pike":
 				stuck = true
-		if not stuck:
+		if not stuck or f.engage_t < 5.0 and not f.bounced:      # спершу порубатись: врізались не для того, щоб одразу тікати
 			return false
 		var foe = f.target
 		var part = f.tpart
@@ -898,6 +920,7 @@ func _auto_cav(f) -> bool:
 		say(f.side, "%s: відходить на розгін" % f.name)
 		order_move(f, f.c + d * 70.0, -d, true)
 		f.again = [foe, part]
+		f.auto_rest = 5.0        # пробивається геть; не вийшло — б'ється далі, а не смикається туди-сюди
 		return true
 	if f.again.is_empty() or f.order != "idle":
 		return false
