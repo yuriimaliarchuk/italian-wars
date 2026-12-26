@@ -2,6 +2,7 @@ extends Node
 ## Перевірки: godot --headless --path . res://tests/test_runner.tscn
 const Battle := preload("res://scripts/sim/battle.gd")
 const F := preload("res://scripts/sim/formation.gd")
+const Gfx := preload("res://scripts/view/gfx.gd")
 const View := preload("res://scripts/view/battle_view.gd")
 var bad := 0
 
@@ -67,6 +68,11 @@ func _ready() -> void:
 		await _tape()
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
+		return
+	if "--maps" in OS.get_cmdline_user_args():
+		await _group(_map_editor)
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit(1 if bad else 0)
 		return
 	if "--gunners" in OS.get_cmdline_user_args():
 		await _group(_overhead)
@@ -136,6 +142,7 @@ func _ready() -> void:
 	await _group(_squads)
 	await _group(_depth)
 	await _group(_own_models)
+	await _group(_map_editor)
 	await _group(_walking)
 	await _group(_crowded)
 	await _group(_mood_men)
@@ -2808,3 +2815,116 @@ func _picture() -> void:
 	ok(steps[0] < steps[10] * 0.35 and absf(steps[20] - steps[19]) < steps[19] * 0.25 and steps[41] > steps[79] and steps[79] < 0.01, "камера: розгін %.2f → %.2f м, довгий кадр %.2f, зупинка %.3f" % [steps[0], steps[19], steps[20], steps[79]])
 	m.queue_free()
 	await get_tree().process_frame
+
+
+## Редактор карт: дані, «скасувати», файли, миша.
+func _map_editor() -> void:
+	const Doc := preload("res://scripts/editor/map_doc.gd")
+	const Maps := preload("res://scripts/sim/maps.gd")
+	Maps.home = "user://test_maps/"
+	for k in Maps.files():
+		Maps.remove(k)
+	var bad: Array = []
+	for k: String in Battle.BATTLES:
+		if k.begins_with("_"):
+			continue
+		var c = Doc.new()
+		c.copy_of(Battle.BATTLES[k], k)
+		var back = JSON.parse_string(Maps.text(c.spec))
+		if back == null or not c.errors(Battle.FORMS).is_empty() or JSON.stringify(back) != JSON.stringify(JSON.parse_string(JSON.stringify(c.spec))):
+			bad.append(k)
+	ok(bad.is_empty(), "карта: копія кожної битви пишеться у файл і читається такою самою %s" % [bad])
+	var d = Doc.new()
+	ok(d.errors(Battle.FORMS).size() == 2, "карта: порожня каже, що нема обох військ")
+	for q in [["hill", Vector2(50, 60)], ["ridge", Vector2(-80, 60)], ["ravine", Vector2(100, 0)], ["ditch", Vector2(0, 40)], ["forest", Vector2(150, -90)], ["village", Vector2(-120, -40)],
+			["church", Vector2(200, 200)], ["wall", Vector2(0, 20)], ["goal", Vector2(0, 0)], ["sea", Vector2(-250, 0)], ["unit0:tercio", Vector2(0, 110)], ["unit1:battaglia", Vector2(0, -110)]]:
+		var r: Array = d.add(q[0], q[1])
+		d.commit()
+		var a: Vector2 = d.at(r)
+		d.shift(r, Vector2(10, 0) if r[0] == "sea" else Vector2(10, -6))
+		var b: Vector2 = d.at(r) - a
+		ok(b.distance_to(Vector2(10, 0) if r[0] == "sea" else Vector2(10, -6)) < 1.1, "карта: %s рухається за мишею (%s)" % [q[0], b])
+		for h in d.handles(r):
+			d.pull(r, h[0], h[1] + Vector2(7, 5))
+		d.rewind()
+		ok(d.at(r).distance_to(a) < 0.01, "карта: %s — кинута дія не лишає сліду" % q[0])
+	ok(d.at(["unit", 1, 0]).y < -100.0 and float(d.spec["army1"][0]["y"]) > 100.0, "карта: загін верхньої сторони стоїть згори, а у файлі — від свого краю")
+	var full := JSON.stringify(d.spec)
+	var n := 0
+	while d.undo(): n += 1
+	ok(n == 12 and d.all().is_empty(), "карта: «скасувати» вертає до чистого поля (%d)" % n)
+	while d.redo(): pass
+	ok(JSON.stringify(d.spec) == full, "карта: «повернути» вертає все")
+	var close := 0
+	for i in 20:
+		d.settle(["village", 0], 8)
+		var hs: Array = d.of(["village", 0])["houses"]
+		for x in hs.size():
+			for y in x:
+				if d._v(hs[x]).distance_to(d._v(hs[y])) < 9.0: close += 1
+	ok(close == 0, "карта: хати в селі не налазять одна на одну")
+	ok(Maps.fresh_key("Битва під Берестечком!", ["bytva_pid_berestechkom"]) == "bytva_pid_berestechkom_2", "карта: назва файлу латиницею й без повтору")
+	# редактор як вузол: клацаємо й тягнемо
+	MapEditor.doc = d
+	d.saved("")
+	var e := MapEditor.new()
+	add_child(e)
+	await get_tree().process_frame
+	e.size = Vector2(1440, 900)
+	var put := func(at: Vector2, down: bool, btn := MOUSE_BUTTON_LEFT) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = btn
+		ev.pressed = down
+		ev.position = e.field.lens.on_screen(at)
+		e._gui_input(ev)
+	var go := func(at: Vector2) -> void:
+		var ev := InputEventMouseMotion.new()
+		ev.position = e.field.lens.on_screen(at)
+		e._gui_input(ev)
+	e.take_tool("unit:arquebus")
+	put.call(Vector2(60, 130), true)
+	put.call(Vector2(60, 130), false)
+	ok(d.spec["army0"].size() == 2 and e.field.sim.forms.size() == 3 and e.tool == "", "редактор: клацнув — загін стоїть")
+	put.call(Vector2(60, 130), true)
+	go.call(Vector2(90, 160))
+	go.call(Vector2(110, 180))
+	put.call(Vector2(110, 180), false)
+	ok(d.at(["unit", 0, 1]).distance_to(Vector2(110, 180)) < 4.0, "редактор: загін перетягнуто (%s)" % d.at(["unit", 0, 1]))
+	ok(e.field.sim.forms[1].c.distance_to(d.at(["unit", 0, 1])) < 1.0, "редактор: на полі він там само")
+	e.undo()
+	ok(d.at(["unit", 0, 1]).distance_to(Vector2(60, 130)) < 4.0, "редактор: ціле перетягування скасовується одним кроком")
+	e.choose(["hill", 0])
+	var z0: float = e.field.sim.height_exact(d.at(["hill", 0]))
+	d.of(["hill", 0])["h"] = 20.0
+	e.done(MapField.LAND)
+	ok(e.field.sim.height_exact(d.at(["hill", 0])) > z0 + 8.0, "редактор: пагорб виріс на полі")
+	for r in d.all():
+		e.choose(r)                  # панель кожної речі малюється без помилок
+		await get_tree().process_frame
+	e.choose([])
+	var t0 := Time.get_ticks_msec()
+	while Gfx.full and not e.field.sharp() and Time.get_ticks_msec() - t0 < 60000:
+		await get_tree().process_frame
+	ok(not Gfx.full or e.field.sharp(), "редактор: чистовик дорахувався у фоні")
+	d.spec["name"] = "Проба"
+	e.save()
+	ok(Maps.has("proba") and not d.dirty(), "редактор: карта у файлі")
+	var side := [-1]
+	e.play.connect(func(s): side[0] = s)
+	e.try_out(1)
+	ok(side[0] == 1, "редактор: пробний бій починається")
+	remove_child(e)
+	e.free()
+	Battle.load_data()
+	ok(Battle.BATTLES.has("proba") and Battle.BATTLES["proba"]["tab"] == "own", "меню: карта серед своїх битв")
+	var s = Battle.new()
+	s.launch("proba", 0, 5)
+	s.cmd("begin")
+	for i in 200: s.tick()
+	ok(s.forms.size() == 3 and s.forms[0].men() > 300, "своя карта: бій іде")
+	s.close()
+	Maps.remove("proba")
+	Battle.BATTLES.erase("proba")
+	ok(not Maps.has("proba"), "карту видалено")
+	Maps.home = Maps.HOME
+	MapEditor.doc = null

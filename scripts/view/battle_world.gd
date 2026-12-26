@@ -5,8 +5,8 @@ extends ViewPart
 
 const TREES := preload("res://assets/battle/trees.png")
 const TUFT := preload("res://assets/battle/tuft.png")
-const HN := 286            # вершин рельєфу вздовж сторони
-const HM := 480            # точніша карта висот для бійців
+var hn := 286              # вершин рельєфу вздовж сторони (редактор карт бере менше, доки тягнеш)
+var hm := 480              # точніша карта висот для бійців
 var hmap: ImageTexture
 var hi_map: Image
 
@@ -17,10 +17,10 @@ func shore(p: Vector2) -> bool:
 
 
 func build_world() -> void:
-	hi_map = Image.create(HM, HM, false, Image.FORMAT_RH)
-	for j in HM:
-		for i in HM:
-			var p := Vector2((i + 0.5) / HM, (j + 0.5) / HM) * EXT * 2.0 - Vector2(EXT, EXT)
+	hi_map = Image.create(hm, hm, false, Image.FORMAT_RH)
+	for j in hm:
+		for i in hm:
+			var p := Vector2((i + 0.5) / hm, (j + 0.5) / hm) * EXT * 2.0 - Vector2(EXT, EXT)
 			hi_map.set_pixel(i, j, Color(ground(p), 0, 0))
 	hmap = ImageTexture.create_from_image(hi_map)
 	var env := Environment.new()
@@ -56,18 +56,23 @@ func build_world() -> void:
 
 
 func terrain() -> MeshInstance3D:
+	return terrain_node(terrain_arrays())
+
+
+## Лише числа: ні вузлів, ні сіток — тож можна в окремому потоці.
+func terrain_arrays() -> Array:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var n := HN - 1
+	var n := hn - 1
 	var noise := FastNoiseLite.new()
 	noise.seed = 7
 	noise.frequency = 0.007
 	var fine := FastNoiseLite.new()
 	fine.seed = 9
 	fine.frequency = 0.05
-	for j in HN:
-		for i in HN:
-			var p := Vector2((i + 0.5) / HN, (j + 0.5) / HN) * EXT * 2.0 - Vector2(EXT, EXT)
+	for j in hn:
+		for i in hn:
+			var p := Vector2((i + 0.5) / hn, (j + 0.5) / hn) * EXT * 2.0 - Vector2(EXT, EXT)
 			var v := noise.get_noise_2d(p.x, p.y)
 			var col := Color("#a59a58").lerp(Color("#74803f"), clampf(0.5 + v * 1.6, 0.0, 1.0))
 			col = col.lerp(Color("#c3ae6c"), clampf(sim.height_exact(p) / 14.0, 0.0, 0.5))
@@ -91,12 +96,18 @@ func terrain() -> MeshInstance3D:
 			st.add_vertex(Vector3(p.x, ground(p) - (1.6 if sim.over_ditch(p, 4.5) else 0.0), p.y))
 	for j in n:
 		for i in n:
-			var a := j * HN + i
-			for k in [a, a + 1, a + HN + 1, a, a + HN + 1, a + HN]:
+			var a := j * hn + i
+			for k in [a, a + 1, a + hn + 1, a, a + hn + 1, a + hn]:
 				st.add_index(k)
 	st.generate_normals()
+	return st.commit_to_arrays()
+
+
+func terrain_node(arr: Array) -> MeshInstance3D:
 	var mi := MeshInstance3D.new()
-	mi.mesh = st.commit()
+	var mesh := ArrayMesh.new()
+	mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	mi.mesh = mesh
 	var mat := StandardMaterial3D.new()
 	mat.vertex_color_use_as_albedo = true
 	mat.vertex_color_is_srgb = true

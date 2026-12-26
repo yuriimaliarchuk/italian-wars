@@ -2,11 +2,14 @@ extends Control
 ## Головне меню: битви з data/battles.json за вкладками (_tabs) і вибір сторони.
 
 signal play(key: String, side: int)
+signal edit(key: String)        # редактор карт
 
 const Gfx := preload("res://scripts/view/gfx.gd")
 const Cursors := preload("res://scripts/ui/cursors.gd")
 const Quality := preload("res://scripts/view/quality.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
+const Maps := preload("res://scripts/sim/maps.gd")
+const DataCheck := preload("res://scripts/sim/data_check.gd")
 
 
 static var _tab := "italy"
@@ -14,21 +17,8 @@ static var _tab := "italy"
 
 func _ready() -> void:
 	Battle.load_data()
-	for k in Battle.BATTLES:
-		if k.begins_with("_"):
-			continue
-		var d: Dictionary = Battle.BATTLES[k]
-		var c: Control = %Template.duplicate()
-		c.show()
-		c.set_meta("tab", d.get("tab", "test"))
-		%List.add_child(c)
-		c.get_node("M/V/Name").text = d["name"]
-		c.get_node("M/V/Desc").text = d["desc"]
-		for s in 2:
-			var b: Button = c.get_node("M/V/Side%d" % s)
-			b.text = "Грати за: " + d["sides"][s]
-			b.pressed.connect(func(): Snd.play("click"); play.emit(k, s))
 	%Template.hide()
+	refill()
 	for q in Battle.BATTLES["_tabs"]:
 		var b := Button.new()
 		b.text = q[1]
@@ -38,6 +28,14 @@ func _ready() -> void:
 		b.set_meta("tab", q[0])
 		b.pressed.connect(func(): Snd.play("click"); open_tab(q[0]))
 		%Tabs.add_child(b)
+	var ed := Button.new()
+	ed.text = "+  Редактор карт"
+	ed.tooltip_text = "Зробити свою битву: пагорби, села, річища, загони — усе мишею."
+	ed.focus_mode = Control.FOCUS_NONE
+	ed.custom_minimum_size = Vector2(200, 44)
+	ed.set_meta("tab", "")
+	ed.pressed.connect(func(): Snd.play("click"); edit.emit(""))
+	%Tabs.add_child(ed)
 	open_tab(_tab)
 	Gfx.load_settings()
 	%Look.pressed.connect(func():
@@ -78,6 +76,41 @@ func _ready() -> void:
 		Snd.play("click")
 		_look())
 	_look()
+
+
+## Картки всіх битв наново: у редакторі могла з'явитись нова карта.
+func refill() -> void:
+	for c in %List.get_children():
+		if c != %Template:
+			%List.remove_child(c)
+			c.queue_free()
+	for k: String in Battle.BATTLES:
+		if k.begins_with("_"):
+			continue
+		var d: Dictionary = Battle.BATTLES[k]
+		var own: bool = d.get("tab", "test") == "own"
+		var c: Control = %Template.duplicate()
+		c.show()
+		c.set_meta("tab", d.get("tab", "test"))
+		%List.add_child(c)
+		c.get_node("M/V/Name").text = d["name"]
+		c.get_node("M/V/Desc").text = d.get("desc", "")
+		var ok := not own or DataCheck.map(d, Battle.FORMS).is_empty()
+		for s in 2:
+			var b: Button = c.get_node("M/V/Side%d" % s)
+			b.text = "Грати за: " + str(d["sides"][s])
+			b.disabled = not ok
+			b.tooltip_text = "" if ok else "Карта ще не готова: у кожної сторони має бути хоч один загін"
+			b.pressed.connect(func(): Snd.play("click"); play.emit(k, s))
+		if own:
+			var e: Button = c.get_node("M/V/Side1").duplicate(0)
+			e.text = "Правити"
+			e.disabled = false
+			e.pressed.connect(func(): Snd.play("click"); edit.emit(k))
+			c.get_node("M/V").add_child(e)
+	if %Tabs.get_child_count() > 0:
+		open_tab(_tab)
+		_look()
 
 
 ## Показати битви однієї вкладки. Вибір пам'ятається, доки гра відкрита.

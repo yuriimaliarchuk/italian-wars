@@ -763,6 +763,8 @@ func record(side: int) -> void:
 		if p.begins_with(key + ":"):
 			picks[p] = Doctrine.picks[p].duplicate()
 	tape.head = {"v": Tape.VERSION, "battle": key, "side": side, "seed": dice_seed, "weather": weather_pick, "picks": picks, "os": OS.get_name() + " " + Engine.get_architecture_name(), "at": Time.get_datetime_string_from_system()}
+	if spec.get("tab", "own") == "own":
+		tape.head["spec"] = spec.duplicate(true)
 
 
 ## Накази, які виконує не сам бій, а котрась із систем.

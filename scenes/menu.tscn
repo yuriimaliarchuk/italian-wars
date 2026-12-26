@@ -52,51 +52,56 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 8
 
-[node name="List" type="GridContainer" parent="V"]
+[node name="Scroll" type="ScrollContainer" parent="V"]
+layout_mode = 2
+size_flags_vertical = 3
+horizontal_scroll_mode = 0
+
+[node name="List" type="GridContainer" parent="V/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
-size_flags_horizontal = 4
+size_flags_horizontal = 6
 theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 columns = 4
 
-[node name="Template" type="PanelContainer" parent="V/List"]
+[node name="Template" type="PanelContainer" parent="V/Scroll/List"]
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(300, 0)
 
-[node name="M" type="MarginContainer" parent="V/List/Template"]
+[node name="M" type="MarginContainer" parent="V/Scroll/List/Template"]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 
-[node name="V" type="VBoxContainer" parent="V/List/Template/M"]
+[node name="V" type="VBoxContainer" parent="V/Scroll/List/Template/M"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Name" type="Label" parent="V/List/Template/M/V"]
+[node name="Name" type="Label" parent="V/Scroll/List/Template/M/V"]
 layout_mode = 2
 autowrap_mode = 3
 custom_minimum_size = Vector2(286, 0)
 theme_override_font_sizes/font_size = 21
 
-[node name="Desc" type="Label" parent="V/List/Template/M/V"]
+[node name="Desc" type="Label" parent="V/Scroll/List/Template/M/V"]
 layout_mode = 2
 size_flags_vertical = 3
 autowrap_mode = 3
 custom_minimum_size = Vector2(286, 0)
 theme_override_font_sizes/font_size = 15
 
-[node name="Side0" type="Button" parent="V/List/Template/M/V"]
+[node name="Side0" type="Button" parent="V/Scroll/List/Template/M/V"]
 layout_mode = 2
 focus_mode = 0
 custom_minimum_size = Vector2(0, 34)
 text = "Грати"
 autowrap_mode = 3
 
-[node name="Side1" type="Button" parent="V/List/Template/M/V"]
+[node name="Side1" type="Button" parent="V/Scroll/List/Template/M/V"]
 layout_mode = 2
 focus_mode = 0
 custom_minimum_size = Vector2(0, 34)

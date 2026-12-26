@@ -114,6 +114,17 @@ static func _forms(d: Dictionary) -> void:
 					num(wm + ", " + id, at[id], "cols", 1, 400, false)
 
 
+## Одна карта з редактора: що саме завадить почати бій.
+static func map(spec: Dictionary, forms: Dictionary) -> Array[String]:
+	bad = []
+	_battles({"_": {}, "карта": spec}, forms, preload("res://scripts/sim/doctrine.gd").ALL)
+	var out: Array[String] = []
+	for l in bad:
+		out.append(l.trim_prefix("battles.json, карта").trim_prefix(", ").trim_prefix(": "))
+	bad = []
+	return out
+
+
 static func _battles(d: Dictionary, forms: Dictionary, docs: Dictionary) -> void:
 	var types := forms.keys().filter(func(k): return not str(k).begins_with("_"))
 	for k in d:

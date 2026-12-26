@@ -122,8 +122,9 @@ func _enter_tree() -> void:
 
 
 func _exit_tree() -> void:
-	get_tree().process_frame.disconnect(_sim_wait)
-	RenderingServer.frame_pre_draw.disconnect(_sim_go)
+	if get_tree().process_frame.is_connected(_sim_wait):       # у редакторі карт бій не йде
+		get_tree().process_frame.disconnect(_sim_wait)
+		RenderingServer.frame_pre_draw.disconnect(_sim_go)
 	if pump != null:
 		pump.close()
 	save_tape()

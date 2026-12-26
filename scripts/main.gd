@@ -7,6 +7,8 @@ const Gfx := preload("res://scripts/view/gfx.gd")
 var view: BattleView
 var _key := ""
 var _side := 0
+var editor: MapEditor
+var _trial := false             # пробний бій із редактора: звідси вертаємось туди ж
 
 
 func _ready() -> void:
@@ -24,7 +26,8 @@ func _ready() -> void:
 	%Muster.go.connect(start)
 	%Muster.back.connect(to_menu)
 	%Muster.hide()
-	%Hud.menu.connect(to_menu)
+	%Menu.edit.connect(edit)
+	%Hud.menu.connect(func(): edit() if _trial else to_menu())
 	%Hud.again.connect(func(): start(_key, _side))
 	%Hud.hide()
 	var args := {}
@@ -68,8 +71,35 @@ func start(key: String, side: int) -> void:
 	%Hud.bind(view)
 
 
-func to_menu() -> void:
+## Редактор карт. key: своя карта — відкрити, готова битва — зробити копію, порожньо — що було відкрито.
+func edit(key := "") -> void:
 	_clear()
+	_trial = false
+	%Hud.hide()
+	%Menu.hide()
+	editor = MapEditor.new()
+	editor.play.connect(func(side: int):
+		_drop_editor()
+		_trial = true
+		start("_draft", side))
+	editor.leave.connect(to_menu)
+	$Ui.add_child(editor)
+	if key != "" and key != MapEditor.doc.key:
+		editor.ask_open(key)
+
+
+func _drop_editor() -> void:
+	if editor != null:
+		$Ui.remove_child(editor)
+		editor.queue_free()
+		editor = null
+
+
+func to_menu() -> void:
+	_trial = false
+	_drop_editor()
+	_clear()
+	%Menu.refill()
 	%Hud.hide()
 	%Muster.hide()
 	%Menu.show()

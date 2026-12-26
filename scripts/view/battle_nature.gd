@@ -7,7 +7,7 @@ const Sculpt := preload("res://scripts/view/soldier_mesh.gd")
 const GROUND := preload("res://assets/battle/ground.png")
 const GROUND_N := preload("res://assets/battle/ground_n.png")
 const LEAVES := preload("res://assets/battle/leaves.png")
-const MAC := 600
+var mac := 600
 var sun: DirectionalLight3D
 var macro: ImageTexture
 var _grass: Array = []
@@ -22,18 +22,96 @@ func build_world() -> void:
 	if not Gfx.full:
 		relief.build_world()
 		return
-	relief.hi_map = Image.create(relief.HM, relief.HM, false, Image.FORMAT_RF)
-	for j in relief.HM:
-		for i in relief.HM:
-			relief.hi_map.set_pixel(i, j, Color(ground(Vector2((i + 0.5) / relief.HM, (j + 0.5) / relief.HM) * EXT * 2.0 - Vector2(EXT, EXT)), 0, 0))
-	relief.hmap = ImageTexture.create_from_image(relief.hi_map)
-	_paint_macro()
 	_light()
+	var k := get_child_count()
+	_heights()
+	_paint_macro()
 	_land()
+	_lay = get_children().slice(k)
 	_grass_ring(0.5, 24.0, 0.0, 0.30)
 	_grass_ring(1.35, 44.0, 20.0, 0.36)
 	_grass_ring(1.35, 80.0, 44.0, 0.36, 5, 2.3)      # далі травинок менше, зате ширші: ока не обдурить, а трикутників утричі менше
+	k = get_child_count()
 	_woods()
+	_lay += get_children().slice(k)
+
+
+func _heights() -> void:
+	_draw_heights()
+	_show_heights()
+
+
+func _draw_heights() -> void:
+	var hm: int = relief.hm
+	relief.hi_map = Image.create(hm, hm, false, Image.FORMAT_RF)
+	for j in hm:
+		if stop:
+			return
+		for i in hm:
+			relief.hi_map.set_pixel(i, j, Color(ground(Vector2((i + 0.5) / hm, (j + 0.5) / hm) * EXT * 2.0 - Vector2(EXT, EXT)), 0, 0))
+
+
+func _show_heights() -> void:
+	if relief.hmap == null:
+		relief.hmap = ImageTexture.create_from_image(relief.hi_map)
+	else:
+		relief.hmap.set_image(relief.hi_map)        # текстура та сама: її вже тримають матеріали бійців і трави
+
+
+# ---------- Переробка на льоту (редактор карт) ----------
+
+var _lay: Array = []             # усе, що залежить від рельєфу: земля, рів, обрій, дерева
+var _macro_im: Image
+var _terrain: Array = []         # готові точки рельєфу з фонового потоку
+var stop := false                # фонова робота вже нікому не потрібна
+
+## k — докладність: 1 як у бою, 0,2 — начерк, доки тягнеш.
+func set_detail(k: float) -> void:
+	relief.hm = int(480 * k)
+	relief.hn = int(286 * minf(1.0, k * 1.25))
+	mac = int(600 * k)
+
+
+## Найдовше — порахувати числа й кольори. Іде в окремому потоці, тому жодних вузлів, сіток і текстур: рушій від цього падає.
+func bake() -> void:
+	_draw_heights()
+	if not stop:
+		_draw_macro()
+	if not stop:
+		_terrain = relief.terrain_arrays()
+
+
+func remake() -> void:
+	_heights()
+	_paint_macro()
+	_relay([])
+
+
+## Забрати пораховане у фоні. Ліс і обрій швидкі — їх ставимо тут.
+func adopt(from: ViewNature) -> void:
+	relief.hi_map = from.relief.hi_map
+	_show_heights()
+	_macro_im = from._macro_im
+	_show_macro()
+	_relay(from._terrain)
+
+
+func _relay(ready: Array) -> void:
+	for n in _lay:
+		n.free()
+	var k := get_child_count()
+	_land(ready)
+	_woods()
+	_lay = get_children().slice(k)
+
+
+func relight() -> void:
+	for n in get_children():
+		if n is WorldEnvironment or n is DirectionalLight3D:
+			n.free()
+	if quality != null and get_viewport() is Window and (get_viewport() as Window).size_changed.is_connected(quality.apply):
+		(get_viewport() as Window).size_changed.disconnect(quality.apply)
+	_light()
 
 
 ## Погода й година дня: у кожної битви своя (ключ mood у battles.json). Без ключа — похмурий день.
@@ -47,22 +125,25 @@ const MOODS := {
 }
 
 
+static var _sky_noise: NoiseTexture2D
+
 func _light() -> void:
 	var mo: Dictionary = MOODS.get(str(sim.spec.get("mood", "overcast")), MOODS["overcast"])
 	RenderingServer.global_shader_parameter_set("war_clouds", float(mo["clouds"]))
 	var env := Environment.new()
 	var sm := ShaderMaterial.new()
 	sm.shader = load("res://shaders/sky.gdshader")
-	var nt := NoiseTexture2D.new()
-	nt.seamless = true
-	nt.width = 512
-	nt.height = 512
-	var nz := FastNoiseLite.new()
-	nz.seed = 11
-	nz.frequency = 0.008
-	nz.fractal_octaves = 5
-	nt.noise = nz
-	sm.set_shader_parameter("noise", nt)
+	if _sky_noise == null:       # один на всі бої: інакше щоразу мить без хмар
+		_sky_noise = NoiseTexture2D.new()
+		_sky_noise.seamless = true
+		_sky_noise.width = 512
+		_sky_noise.height = 512
+		var nz := FastNoiseLite.new()
+		nz.seed = 11
+		nz.frequency = 0.008
+		nz.fractal_octaves = 5
+		_sky_noise.noise = nz
+	sm.set_shader_parameter("noise", _sky_noise)
 	sm.set_shader_parameter("over", mo["sky"])
 	for k: String in ["low", "tint"]:
 		var kc := Color(mo[k]).srgb_to_linear()
@@ -118,7 +199,19 @@ func _light() -> void:
 
 ## Карта кольорів поля: луки, витоптане, лани по краях, рів. a — скільки тут трави.
 func _paint_macro() -> void:
-	var im := Image.create(MAC, MAC, false, Image.FORMAT_RGBA8)
+	_draw_macro()
+	_show_macro()
+
+
+func _show_macro() -> void:
+	if macro == null:
+		macro = ImageTexture.create_from_image(_macro_im)
+	else:
+		macro.set_image(_macro_im)
+
+
+func _draw_macro() -> void:
+	var im := Image.create(mac, mac, false, Image.FORMAT_RGBA8)
 	var a := FastNoiseLite.new()
 	a.seed = 7
 	a.frequency = 0.010
@@ -130,11 +223,13 @@ func _paint_macro() -> void:
 	d.frequency = 0.085
 	d.fractal_octaves = 4
 	# дві польові дороги, кожна зі своїм вигином: колії видно, поле перестає бути килимом
-	var turn := float(hash(sim.key) % 628) / 100.0
+	var turn := float(int(sim.spec.get("lanes", hash(sim.key) % 628))) / 100.0      # карта пам'ятає свої дороги під ключем lanes
 	var lanes := [[turn, -70.0, 26.0, 0.017], [turn - 1.5, 95.0, 34.0, 0.012]] if sim.sea.is_empty() else []
-	for j in MAC:
-		for i in MAC:
-			var p := Vector2((i + 0.5) / MAC, (j + 0.5) / MAC) * EXT * 2.0 - Vector2(EXT, EXT)
+	for j in mac:
+		if stop:
+			return
+		for i in mac:
+			var p := Vector2((i + 0.5) / mac, (j + 0.5) / mac) * EXT * 2.0 - Vector2(EXT, EXT)
 			var v := a.get_noise_2d(p.x, p.y)
 			var w := b.get_noise_2d(p.x, p.y)
 			var u := d.get_noise_2d(p.x, p.y)
@@ -187,7 +282,7 @@ func _paint_macro() -> void:
 				c = c.lerp(Color("#8a6f47"), dirt)
 				g *= 1.0 - dirt
 			im.set_pixel(i, j, Color(c, g))
-	macro = ImageTexture.create_from_image(im)
+	_macro_im = im
 
 
 func _wear() -> ImageTexture:
@@ -208,8 +303,8 @@ func _ground_mat(strip := false) -> ShaderMaterial:
 	return m
 
 
-func _land() -> void:
-	var t := relief.terrain()
+func _land(ready: Array = []) -> void:
+	var t := relief.terrain() if ready.is_empty() else relief.terrain_node(ready)
 	t.material_override = _ground_mat()
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(t)
