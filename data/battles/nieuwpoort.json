@@ -1,0 +1,28 @@
+{
+	"year": 1600,
+	"tab": "thirty",
+	"mood": "clear",
+	"spirit": [0, 55],
+	"name": "Ньївпорт, 1600",
+	"map": "nieuwpoort",
+	"desc": "Берег Північного моря. Молоде військо Моріца Оранського проти досвідчених терцій. Приплив забирає пляж, і бій сунеться в дюни.",
+	"sides": ["Нідерланди", "Іспанія"],
+	"hints": ["Подвоєні ряди й вогонь без упину. Не лізь у рукопашну, доки терція не розхитається, тоді вдар кіннотою.", "Тисни масою: в рукопашній ти сильніший. Не барися під вогнем і бережи боки в дюнах."],
+	"army0": [
+		{"type": "dutch", "x": -45, "y": 88, "stance": "advance", "xp": 1},
+		{"type": "dutch", "x": 45, "y": 92, "stance": "advance", "xp": 1, "name": "Англійці Віра", "color": "#b8402e", "flag": ["#f2ead6", "#b8402e", "cross"]},
+		{"type": "dutch", "x": 0, "y": 140, "stance": "advance", "xp": 1},
+		{"type": "dutch", "x": 125, "y": 105, "stance": "advance", "xp": 1},
+		{"type": "battery", "x": -92, "y": 100, "stance": "hold", "xp": 2},
+		{"type": "reiters", "x": 200, "y": 130, "mode": "battle", "stance": "advance", "xp": 1, "name": "Кірасири Республіки", "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"]},
+		{"type": "general", "name": "Моріц Оранський", "x": 40, "y": 185, "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"], "stance": "hold", "xp": 2}
+	],
+	"army1": [
+		{"type": "tercio", "x": -50, "y": 105, "stance": "advance", "xp": 2, "morale": 116},
+		{"type": "tercio", "x": 45, "y": 105, "stance": "advance", "xp": 2, "morale": 116},
+		{"type": "tercio", "x": 130, "y": 125, "stance": "advance", "xp": 2, "morale": 116},
+		{"type": "gendarmes", "x": 215, "y": 130, "stance": "advance", "xp": 1, "name": "Іспанська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"]},
+		{"type": "general", "name": "Ерцгерцог Альбрехт", "x": 30, "y": 185, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
+	],
+	"goal": {"x": 62, "y": 0, "r": 28, "name": "Висока дюна", "owner": -1, "limit": 440}
+}

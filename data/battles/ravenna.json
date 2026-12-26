@@ -1,0 +1,32 @@
+{
+	"year": 1512,
+	"mood": "clear",
+	"spirit": [18, 0],
+	"tab": "italy",
+	"name": "Равенна, 1512",
+	"map": "ravenna",
+	"desc": "Великдень. Іспанці закопалися біля річки Ронко, а Гастон де Фуа не штурмує, а розстрілює табір гарматами. Хто не витримає першим?",
+	"sides": ["Іспанія і Папа", "Франція"],
+	"hints": ["Гармати ворога сильніші. Довго не простоїш: вибери мить і вдар кіннотою по батареї.", "Не поспішай у шанці. Нехай гармати виманять їх у поле, а тоді бий жандармами."],
+	"army0": [
+		{"type": "colunela", "x": -46, "y": 72, "name": "Піхота Наварро", "mode": "front", "stance": "hold", "xp": 2},
+		{"type": "colunela", "x": 18, "y": 72, "mode": "front", "stance": "hold", "xp": 1},
+		{"type": "arquebus", "x": 76, "y": 68, "stance": "hold", "xp": 1},
+		{"type": "battery", "x": -10, "y": 112, "stance": "hold", "xp": 1},
+		{"type": "gendarmes", "x": 130, "y": 100, "name": "Кіннота Колонни", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 1},
+		{"type": "gendarmes", "x": -110, "y": 105, "name": "Кіннота Пескари", "stance": "hold", "xp": 1},
+		{"type": "general", "x": 0, "y": 150, "name": "Рамон де Кардона", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
+	],
+	"army1": [
+		{"type": "landsknecht", "x": -40, "y": 120, "name": "Ландскнехти Емпзера", "stance": "advance", "xp": 2},
+		{"type": "battaglia", "x": 40, "y": 130, "name": "Гасконці", "pikes": "landsknecht", "morale": 99, "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 1},
+		{"type": "battery", "x": 0, "y": 95, "stance": "hold", "xp": 2},
+		{"type": "battery", "x": 120, "y": 60, "name": "Гармати д'Есте", "stance": "hold", "xp": 2},
+		{"type": "gendarmes", "x": -110, "y": 135, "stance": "advance", "xp": 2},
+		{"type": "gendarmes", "x": 150, "y": 140, "stance": "advance", "xp": 1},
+		{"type": "general", "x": 0, "y": 185, "name": "Гастон де Фуа", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
+	],
+	"goal": {"x": 10, "y": 108, "r": 26, "name": "Іспанський табір", "owner": 0, "limit": 480},
+	"works0": 2,
+	"works1": 0
+}

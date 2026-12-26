@@ -273,7 +273,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 						if ev.alt_pressed and f != null:
 							select_part(part_at(w0, f), add)
 						elif f != null and ev.double_click:
-							select(sim.side_forms(player_side).filter(func(g): return g.type == f.type))
+							select(sim.side_forms(player_side).filter(func(g): return g.unit == f.unit))
 						elif f != null or not add:
 							pick_form(f, add)
 					box_from = Vector2.INF

@@ -1,0 +1,20 @@
+{
+	"spirit": [12, 0],
+	"tab": "doctrines",
+	"year": 1632,
+	"name": "Бригади й терції, 1632",
+	"map": "doc_swedish",
+	"desc": "Густав Адольф зібрав усе докупи: вогонь, піки, гармату й атаку одразу після залпу.",
+	"sides": ["Шведи", "Імперці"],
+	"hints": ["Підійди на 60 м, дай сальву і бий, поки вони не отямились.", "Тонку бригаду ламає маса. Дотисни до пік, поки вона заряджає."],
+	"army0": [
+		{"type": "brigade", "doctrine": "brigade", "perks": ["salvo", "gun", "shelter"], "x": -62, "y": 100, "name": "Жовта бригада", "stance": "advance", "xp": 2},
+		{"type": "brigade", "doctrine": "brigade", "perks": ["salvo", "wall", "gun"], "x": 62, "y": 100, "name": "Синя бригада", "stance": "advance", "xp": 1},
+		{"type": "reiters", "x": 170, "y": 120, "name": "Смоландці", "mode": "battle", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "advance", "xp": 2}
+	],
+	"army1": [
+		{"type": "tercio", "doctrine": "tercio", "perks": ["muskets", "countermarch", "shelter"], "x": -48, "y": 105, "name": "Полк Тіллі", "morale": 104, "stance": "advance", "xp": 2},
+		{"type": "tercio", "doctrine": "tercio", "perks": ["muskets", "countermarch", "hedgehog"], "x": 48, "y": 105, "name": "Полк Фюрстенберга", "morale": 104, "stance": "advance", "xp": 1},
+		{"type": "reiters", "x": -155, "y": 120, "name": "Кірасири Паппенгайма", "mode": "battle", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1}
+	]
+}

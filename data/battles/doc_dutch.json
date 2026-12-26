@@ -1,0 +1,22 @@
+{
+	"spirit": [2, 0],
+	"tab": "doctrines",
+	"year": 1600,
+	"name": "Муштра проти терції, 1600",
+	"map": "doc_dutch",
+	"desc": "Моріц Оранський читав про римлян і навчив мушкетерів ходити рядами. Тонкий вогонь проти глибокої маси.",
+	"sides": ["Нідерландці", "Терції"],
+	"hints": ["Не підпускай їх упритул: коти вогонь, а піки бережи на крайній випадок.", "Ти важчий. Дійди до їхніх пік, і тонкий стрій лусне."],
+	"army0": [
+		{"type": "dutch", "doctrine": "dutch", "perks": ["countermarch", "line", "shelter"], "x": -62, "y": 95, "name": "Гвардія Моріца", "stance": "advance", "xp": 2},
+		{"type": "dutch", "doctrine": "dutch", "perks": ["countermarch", "line", "shelter"], "x": 0, "y": 95, "name": "Фризи", "stance": "advance", "xp": 2},
+		{"type": "dutch", "doctrine": "dutch", "perks": ["countermarch", "wall", "shelter"], "x": 62, "y": 95, "name": "Англійці Віра", "color": "#b8402e", "flag": ["#f2ead6", "#b8402e", "cross"], "stance": "advance", "xp": 2},
+		{"type": "reiters", "x": 150, "y": 120, "name": "Кірасири Республіки", "mode": "battle", "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"], "stance": "advance", "xp": 1}
+	],
+	"army1": [
+		{"type": "tercio", "doctrine": "tercio", "perks": ["muskets", "countermarch", "shelter"], "x": -45, "y": 100, "name": "Монрой", "morale": 116, "stance": "advance", "xp": 2},
+		{"type": "tercio", "doctrine": "tercio", "perks": ["muskets", "hedgehog", "sleeves"], "x": 45, "y": 100, "name": "Вільяр", "morale": 116, "stance": "advance", "xp": 1},
+		{"type": "tercio", "doctrine": "tercio", "perks": ["countermarch", "shelter", "hedgehog"], "x": 0, "y": 165, "name": "Сапена", "morale": 116, "stance": "advance", "xp": 1},
+		{"type": "gendarmes", "x": -145, "y": 120, "name": "Іспанська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1}
+	]
+}

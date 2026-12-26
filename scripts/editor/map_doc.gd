@@ -1,10 +1,11 @@
 extends RefCounted
-## Карта, яку правлять: самі дані (той самий словник, що в data/battles.json), дії над ними й «скасувати».
+## Те, що правлять у редакторі: битва або саме поле. Самі дані (словник, як у data/battles), дії над ними й «скасувати».
 ## Нічого не знає ні про картинку, ні про кнопки, тож перевіряється тестами без вікна.
 ##
 ## Річ на карті називаємо масивом: ["hill", i], ["ravine", i], ["village", i], ["house", село, хата], ["forest", i],
 ## ["work", i], ["prop", i], ["unit", сторона, i], ["ditch"], ["sea"], ["goal"].
 
+const Lib := preload("res://scripts/sim/library.gd")
 const EDGE := 295.0
 const LISTS := {"hill": "hills", "ravine": "ravines", "village": "villages", "forest": "forests", "work": "works", "prop": "props"}
 const ONE := ["ditch", "sea", "goal"]
@@ -19,7 +20,8 @@ const NATIONS := {
 const UNDO := 200
 
 var spec := {}
-var key := ""                   # файл у data/maps; порожньо — ще не збережено
+var kind := "battles"           # "battles" — битва, "maps" — лише поле
+var key := ""                   # файл у data/battles чи data/maps; порожньо — ще не збережено
 var nation := ["Іспанія", "Франція"]      # чиї прапори дістане новий загін
 var _kept := {}                 # як було після останньої завершеної дії
 var _undo: Array = []
@@ -36,7 +38,8 @@ func _init() -> void:
 	open(blank())
 
 
-func open(d: Dictionary, k := "") -> void:
+func open(d: Dictionary, k := "", what := "battles") -> void:
+	kind = what
 	spec = d.duplicate(true)
 	key = k
 	_kept = spec.duplicate(true)
@@ -53,6 +56,33 @@ func copy_of(d: Dictionary, k: String) -> void:
 	if not c.has("lanes"):
 		c["lanes"] = hash(k) % 628
 	open(c)
+
+
+## Поставити битву на інше поле; "" — відв'язати: земля лишається, але вже своя. Війська не чіпаємо.
+func stand_on(map: String) -> void:
+	if map == "":
+		spec.erase("map")
+		return
+	for k in Lib.FIELD:
+		spec.erase(k)
+	spec["map"] = map
+	spec.merge(Lib.field(map))
+
+
+## Що в цій битві не таке, як у її полі.
+func strays() -> Array:
+	if not spec.has("map"):
+		return []
+	var f := Lib.field(str(spec["map"]))
+	return Lib.FIELD.filter(func(k): return Lib._one(spec.get(k)) != Lib._one(f.get(k)))
+
+
+## Скільки людей у частинах із таким id: поправка лише цьому загонові.
+static func set_men(o: Dictionary, ids: Array, n: int) -> void:
+	var s: Dictionary = o.get("set", {})
+	var add: Array = ids.map(func(i): return {"id": i, "n": n})
+	s["blocks"] = Lib.patch(s["blocks"], add) if s.has("blocks") else add
+	o["set"] = s
 
 
 func dirty() -> bool:
@@ -410,7 +440,10 @@ func warnings(sim) -> Array[String]:
 		for i in spec["army%d" % s].size():
 			var p := at(["unit", s, i])
 			var who := title(["unit", s, i], sim.FORMS)
-			if not sim.sea.is_empty() and p.x < maxf(sim.sea[0], sim.sea[1]) + 12.0:
+			var dry: Array = spec.get("ravines", [])
+			if dry.any(func(q): return sim.line_dist(p, q["pts"]) < float(q["w"])):
+				out.append(who + ": стоїть у яру")
+			elif not sim.sea.is_empty() and p.x < maxf(sim.sea[0], sim.sea[1]) + 12.0:
 				out.append(who + ": стоїть у воді")
 			elif sim.over_ditch(p, 1.0):
 				out.append(who + ": стоїть у рову")

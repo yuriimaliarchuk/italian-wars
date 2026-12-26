@@ -1,0 +1,20 @@
+{
+	"spirit": [8, 0],
+	"tab": "doctrines",
+	"year": 1513,
+	"name": "Швейцарці й ландскнехти, 1513",
+	"map": "doc_swiss",
+	"desc": "Учителі проти учнів. Дві школи тієї самої піки: одні бігом таранять, другі стоять стіною й рубають збоку.",
+	"sides": ["Швейцарці", "Ландскнехти"],
+	"hints": ["Ти сильніший у зіткненні. Зближуйся швидко й не давай їм стріляти.", "Прийми таран стіною, а подвійних найманців пусти загрузлим у бік."],
+	"army0": [
+		{"type": "battaglia", "doctrine": "battaglia", "perks": ["ram", "march"], "x": -48, "y": 95, "name": "Урі", "stance": "advance", "xp": 2},
+		{"type": "battaglia", "doctrine": "battaglia", "perks": ["ram", "hedgehog"], "x": 0, "y": 160, "name": "Гларус", "stance": "advance", "xp": 2},
+		{"type": "battaglia", "doctrine": "battaglia", "perks": ["halberds", "hedgehog"], "x": 48, "y": 95, "name": "Берн", "stance": "advance", "xp": 2}
+	],
+	"army1": [
+		{"type": "landsknecht", "doctrine": "landsknecht", "perks": ["doppel", "forlorn"], "x": -48, "y": 100, "name": "Чорна смуга", "stance": "advance", "xp": 2},
+		{"type": "landsknecht", "doctrine": "landsknecht", "perks": ["guns", "hedgehog"], "x": 48, "y": 100, "name": "Шваби", "stance": "advance", "xp": 1},
+		{"type": "gendarmes", "x": -140, "y": 120, "name": "Французькі жандарми", "stance": "advance", "xp": 0}
+	]
+}

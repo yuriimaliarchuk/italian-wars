@@ -142,7 +142,7 @@ func _form(s, f) -> Array:
 	for k in ["engaged", "evading", "breaking", "routed", "shaky", "balk", "run", "gallop", "close_in", "in_place"]:
 		if f.get(k):
 			on.append(k)
-	var l: Array = ["", "%s #%d %s" % [f.name, f.id, f.type]]
+	var l: Array = ["", "%s #%d %s" % [f.name, f.id, f.unit]]
 	l.append("наказ %s · стрій %s · постава %s%s" % [f.order, f.mode, f.stance, "" if f.duty == "" else " · роль " + f.duty])
 	l.append("ціль %s%s" % ["нема" if f.target == null else f.target.name, "" if f.tpart == null else " / " + f.tpart.id])
 	l.append("хід %.1f м/с · до місця %.1f м · поворотів %d" % [f.pace, f.c.distance_to(f.dest), f.route.size()])

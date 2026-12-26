@@ -1,0 +1,32 @@
+{
+	"year": 1522,
+	"mood": "overcast",
+	"spirit": [13, 0],
+	"tab": "italy",
+	"name": "Бікокка, 1522",
+	"map": "bicocca",
+	"desc": "Швейцарці вимагають грошей або бою негайно. Вони йдуть у лоб на вгрузлу дорогу, вал і чотири ряди аркебуз. Після цього дня вони вже ніколи не були тими самими.",
+	"sides": ["Імперія", "Франція і швейцарці"],
+	"hints": ["Дорога й вал зроблять половину справи. Стріляй до останнього, а ландскнехтів тримай за валом.", "У лоб — смерть. Зв'яжи їх однією баталією, а кіннотою обійди дорогу збоку."],
+	"army0": [
+		{"type": "arquebus", "x": -60, "y": 60, "name": "Аркебузири Пескари", "stance": "hold", "xp": 2},
+		{"type": "arquebus", "x": 22, "y": 60, "stance": "hold", "xp": 2},
+		{"type": "arquebus", "x": -118, "y": 66, "stance": "hold", "xp": 1},
+		{"type": "landsknecht", "x": -32, "y": 100, "name": "Ландскнехти Фрундсберга", "stance": "hold", "xp": 2},
+		{"type": "gendarmes", "x": 140, "y": 105, "name": "Міланська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 1},
+		{"type": "landsknecht", "x": 45, "y": 100, "stance": "hold", "xp": 1},
+		{"type": "battery", "x": 0, "y": 128, "stance": "hold", "xp": 1},
+		{"type": "general", "x": 0, "y": 160, "name": "Просперо Колонна", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
+	],
+	"army1": [
+		{"type": "battaglia", "x": -50, "y": 125, "name": "Сільські кантони", "stance": "advance", "xp": 3},
+		{"type": "battaglia", "x": 30, "y": 130, "name": "Міські кантони", "stance": "advance", "xp": 2},
+		{"type": "battaglia", "x": -10, "y": 185, "name": "Другий ешелон", "stance": "advance", "xp": 0},
+		{"type": "battery", "x": 90, "y": 130, "stance": "hold", "xp": 1},
+		{"type": "gendarmes", "x": 155, "y": 140, "name": "Жандарми Лескена", "stance": "advance", "xp": 2},
+		{"type": "general", "x": 0, "y": 215, "name": "Маршал Лотрек", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
+	],
+	"goal": {"x": 0, "y": 100, "r": 26, "name": "Маєток Бікокка", "owner": 0, "limit": 480},
+	"works0": 3,
+	"works1": 0
+}

@@ -1,0 +1,30 @@
+{
+	"year": 1544,
+	"mood": "morning",
+	"spirit": [0, 11],
+	"tab": "italy",
+	"name": "Черезоле, 1544",
+	"map": "ceresole",
+	"desc": "Два війська ховаються за гребенями. Посередині сходяться швейцарці й ландскнехти: різанина, якої боялись самі капітани.",
+	"sides": ["Франція", "Імперія"],
+	"hints": ["Тримай гребінь, поки ландскнехти не полізуть угору. Тоді бий згори піками, а жандармами — в бік.", "Праве крило сильніше: зімни його швидко й заходь у тил, поки центр тримається."],
+	"army0": [
+		{"type": "battaglia", "x": 0, "y": 95, "name": "Старі швейцарці", "stance": "advance", "xp": 2},
+		{"type": "landsknecht", "x": -75, "y": 100, "name": "Гасконські ветерани", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 2},
+		{"type": "battaglia", "x": 80, "y": 110, "name": "Загін Грюєра", "morale": 88, "stance": "advance", "xp": 0},
+		{"type": "battery", "x": -35, "y": 80, "stance": "hold", "xp": 1},
+		{"type": "gendarmes", "x": -150, "y": 115, "name": "Жандарми Енгієна", "stance": "advance", "xp": 2},
+		{"type": "gendarmes", "x": 150, "y": 120, "stance": "advance", "xp": 1},
+		{"type": "general", "x": 0, "y": 150, "name": "Граф Енгієн", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
+	],
+	"army1": [
+		{"type": "landsknecht", "x": 0, "y": 95, "name": "Ландскнехти Мадруццо", "stance": "advance", "xp": 2},
+		{"type": "landsknecht", "x": 70, "y": 105, "stance": "advance", "xp": 1},
+		{"type": "tercio", "x": -75, "y": 100, "name": "Старі іспанці", "morale": 120, "stance": "advance", "xp": 2},
+		{"type": "battery", "x": 35, "y": 82, "stance": "hold", "xp": 1},
+		{"type": "gendarmes", "x": -150, "y": 120, "name": "Флорентійська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 0},
+		{"type": "gendarmes", "x": 150, "y": 120, "name": "Неаполітанська кіннота", "stance": "advance", "xp": 1},
+		{"type": "general", "x": 0, "y": 150, "name": "Маркіз дель Васто", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
+	],
+	"goal": {"x": 0, "y": 0, "r": 28, "name": "Улоговина", "owner": -1, "limit": 460}
+}

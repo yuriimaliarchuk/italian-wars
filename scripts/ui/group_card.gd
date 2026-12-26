@@ -44,7 +44,7 @@ func _build(list: Array) -> void:
 	form = list[0]
 	main = form.blocks[0] if not form.blocks.is_empty() else form.orig[0]
 	var role: String = "officer" if form.is_gen and main.role != "cav" else main.role
-	var pic := Look.first((["cards/" + str(form.pic)] if form.pic != "" else []) + ["cards/" + form.type, "cards/" + ("general" if form.is_gen else main.role)])
+	var pic := Look.first((["cards/" + str(form.pic)] if form.pic != "" else []) + ["cards/" + form.unit, "cards/" + form.type, "cards/" + ("general" if form.is_gen else main.role)])
 	own = pic != null
 	%Picture.texture = pic if own else icon(role, Color(form.def["color"]), main.pistol)
 	%Picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if own else TextureRect.STRETCH_KEEP_ASPECT_CENTERED

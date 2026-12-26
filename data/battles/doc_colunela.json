@@ -1,0 +1,21 @@
+{
+	"spirit": [23, 0],
+	"tab": "doctrines",
+	"year": 1503,
+	"name": "Колунели й швейцарці, 1503",
+	"map": "doc_colunela",
+	"desc": "Кордова придумав, як спинити непереможний квадрат: земля, свинець і мечники під пікою.",
+	"sides": ["Колунели", "Швейцарці"],
+	"hints": ["Стій за турами й стріляй. Коли піки загрузнуть, випускай мечників.", "Під вогнем не барися. Дійдеш цілим — зламаєш."],
+	"army0": [
+		{"type": "colunela", "doctrine": "colunela", "perks": ["trench", "swords"], "x": -66, "y": 95, "name": "Вільяльба", "stance": "hold", "xp": 2},
+		{"type": "colunela", "doctrine": "colunela", "perks": ["swords", "shelter"], "x": 0, "y": 95, "name": "Пісарро", "stance": "hold", "xp": 1},
+		{"type": "colunela", "doctrine": "colunela", "perks": ["trench", "sleeves"], "x": 66, "y": 95, "name": "Самудіо", "stance": "hold", "xp": 1},
+		{"type": "gendarmes", "x": 150, "y": 120, "name": "Іспанська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1}
+	],
+	"army1": [
+		{"type": "battaglia", "doctrine": "battaglia", "perks": ["ram", "march"], "x": -40, "y": 100, "name": "Цюрих", "stance": "advance", "xp": 2},
+		{"type": "battaglia", "doctrine": "battaglia", "perks": ["ram", "hedgehog"], "x": 40, "y": 100, "name": "Люцерн", "stance": "advance", "xp": 1},
+		{"type": "gendarmes", "x": -140, "y": 120, "name": "Французькі жандарми", "stance": "advance", "xp": 1}
+	]
+}

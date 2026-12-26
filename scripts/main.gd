@@ -2,6 +2,7 @@ extends Node
 ## Меню ↔ бій. Для перевірок: аргументи після «--»: --battle=push --side=0.
 
 const DataCheck := preload("res://scripts/sim/data_check.gd")
+const Lib := preload("res://scripts/sim/library.gd")
 const View := preload("res://scripts/view/battle_view.gd")
 const Gfx := preload("res://scripts/view/gfx.gd")
 var view: BattleView
@@ -14,12 +15,8 @@ var _trial := false             # пробний бій із редактора:
 func _ready() -> void:
 	if not View.Battle.ready():
 		OS.alert("Не завантажився модуль бою (тека bin, файл для %s %s).\n\nНа Mac найчастіше його тримає захист системи. У Терміналі, в теці гри:\nxattr -dr com.apple.quarantine bin\n\nПотім відкрий гру ще раз." % [OS.get_name(), Engine.get_architecture_name()], "Бій не почнеться")
-	var wrong := DataCheck.run()
-	if not wrong.is_empty():
-		for l in wrong:
-			push_warning(l)
-		if DisplayServer.get_name() != "headless":
-			OS.alert("\n".join(wrong.slice(0, 8)) + ("" if wrong.size() <= 8 else "\n…і ще %d" % (wrong.size() - 8)), "Помилка в data/*.json")
+	_stamp = Lib.stamp()
+	_complain(DataCheck.run())
 	Gfx.load_settings()
 	Gfx.apply_window()
 	%Menu.play.connect(choose)
@@ -42,6 +39,37 @@ func _ready() -> void:
 		start(args["battle"], int(args.get("side", "0")))
 
 
+var _stamp := 0                 # якими були файли data, коли їх читали востаннє
+
+func _complain(wrong: Array) -> void:
+	if wrong.is_empty():
+		return
+	for l in wrong:
+		push_warning(l)
+	if DisplayServer.get_name() != "headless":
+		OS.alert("\n".join(wrong.slice(0, 8)) + ("" if wrong.size() <= 8 else "\n…і ще %d" % (wrong.size() - 8)), "Помилка в data")
+
+
+## Поправив JSON в іншому вікні, вернувся в гру — вона вже все перечитала. Бій, що йде, не чіпаємо: йому — «Спочатку».
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_APPLICATION_FOCUS_IN and is_node_ready() and view == null:
+		reread()
+
+
+func reread() -> bool:
+	var now := Lib.stamp()
+	if now == _stamp:
+		return false
+	_stamp = now
+	_complain(DataCheck.run())
+	View.Battle.load_data()
+	if editor != null:
+		editor.reread()
+	else:
+		%Menu.refill()
+	return true
+
+
 func _input(ev: InputEvent) -> void:
 	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or ev.keycode in [KEY_ENTER, KEY_KP_ENTER] and ev.alt_pressed):
 		Gfx.toggle_window()
@@ -58,6 +86,11 @@ func choose(key: String, side: int) -> void:
 
 func start(key: String, side: int) -> void:
 	_clear()
+	reread()
+	var d: Dictionary = View.Battle.BATTLES.get(key, {})
+	if d.is_empty() or not DataCheck.map(d, View.Battle.FORMS).is_empty():
+		to_menu()                # що саме не так, reread() уже сказав
+		return
 	_key = key
 	_side = side
 	view = View.new()
@@ -71,7 +104,7 @@ func start(key: String, side: int) -> void:
 	%Hud.bind(view)
 
 
-## Редактор карт. key: своя карта — відкрити, готова битва — зробити копію, порожньо — що було відкрито.
+## Редактор карт. key: битва, яку відкрити; порожньо — що було відкрито.
 func edit(key := "") -> void:
 	_clear()
 	_trial = false
@@ -84,7 +117,7 @@ func edit(key := "") -> void:
 		start("_draft", side))
 	editor.leave.connect(to_menu)
 	$Ui.add_child(editor)
-	if key != "" and key != MapEditor.doc.key:
+	if key != "" and (key != MapEditor.doc.key or MapEditor.doc.kind != "battles"):
 		editor.ask_open(key)
 
 

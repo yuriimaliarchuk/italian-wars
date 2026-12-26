@@ -59,6 +59,7 @@ func split_part(b):
 	g.id = war.next_id
 	g.side = f.side
 	g.type = "part"
+	g.unit = "part"
 	g.def = d
 	g.name = d["name"]
 	g.parent = f

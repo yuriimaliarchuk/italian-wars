@@ -1,0 +1,24 @@
+{
+	"tab": "test",
+	"name": "Стрес-тест: 5600 бійців",
+	"map": "stress",
+	"desc": "Усе разом на одному полі. Перевіряємо, чи тягне твій комп'ютер. FPS — угорі ліворуч.",
+	"sides": ["Захід", "Схід"],
+	"hints": ["Дивись на FPS.", "Дивись на FPS."],
+	"army0": [
+		{"type": "tercio", "x": -160, "y": 110, "stance": "advance"},
+		{"type": "tercio", "x": -80, "y": 110, "stance": "advance"},
+		{"type": "brigade", "x": 20, "y": 110, "stance": "advance"},
+		{"type": "colunela", "x": 125, "y": 110, "stance": "advance"},
+		{"type": "tercio", "x": 0, "y": 170, "stance": "advance"},
+		{"type": "gendarmes", "x": 210, "y": 120, "stance": "advance"}
+	],
+	"army1": [
+		{"type": "battaglia", "x": -150, "y": 110, "stance": "advance"},
+		{"type": "battaglia", "x": -80, "y": 120, "stance": "advance"},
+		{"type": "battaglia", "x": 0, "y": 110, "stance": "advance"},
+		{"type": "brigade", "x": 100, "y": 110, "stance": "advance"},
+		{"type": "battaglia", "x": 40, "y": 175, "stance": "advance"},
+		{"type": "gendarmes", "x": -215, "y": 120, "stance": "advance"}
+	]
+}

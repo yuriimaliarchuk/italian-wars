@@ -1,0 +1,33 @@
+{
+	"year": 1525,
+	"tab": "italy",
+	"mood": "morning",
+	"spirit": [12, 0],
+	"name": "Павія, 1525",
+	"map": "pavia",
+	"desc": "Світанок у мисливському парку. Імперці пройшли крізь проломи в мурі, туман ховає всіх. Король Франциск веде жандармів сам, а в гаях чекають аркебузири.",
+	"sides": ["Імперія", "Франція"],
+	"hints": ["Туман — твій друг. Сховай аркебузирів у гаях, вимани жандармів на них і бережи піки. Візьми короля.", "Розвідай, перш ніж скакати: у гаях стрільці. Король сильний, але коли його візьмуть, війську кінець."],
+	"weather": [[0, 0, 1.0], [70, 0, 0.85], [130, 0, 0.15], [240, 0, 0.0]],
+	"goal": {"x": 0, "y": -68, "r": 26, "name": "Замок Мірабелло", "owner": 1, "limit": 440},
+	"works0": 1,
+	"works1": 1,
+	"deploy0": [10, 190],
+	"deploy1": [50, 240],
+	"army0": [
+		{"type": "arquebus", "x": -95, "y": 22, "stance": "hold", "xp": 2, "name": "Аркебузири Пескари"},
+		{"type": "arquebus", "x": 70, "y": 34, "stance": "hold", "xp": 2, "name": "Баскські аркебузири"},
+		{"type": "landsknecht", "x": -35, "y": 105, "xp": 2, "stance": "advance", "color": "#6b6b6b"},
+		{"type": "colunela", "x": 40, "y": 110, "xp": 2, "stance": "advance"},
+		{"type": "gendarmes", "x": 130, "y": 125, "xp": 2, "stance": "advance", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"]},
+		{"type": "general", "name": "Маркіз Пескара", "x": 0, "y": 160, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
+	],
+	"army1": [
+		{"type": "gendarmes", "x": -70, "y": 95, "xp": 3, "stance": "advance"},
+		{"type": "gendarmes", "x": 85, "y": 95, "xp": 2, "stance": "advance"},
+		{"type": "battaglia", "x": 70, "y": 150, "xp": 1, "stance": "advance"},
+		{"type": "landsknecht", "x": -60, "y": 150, "xp": 3, "name": "Чорна смуга", "color": "#2e2a28", "flag": ["#1e1a17", "#e8e0d0", "cross"], "stance": "advance"},
+		{"type": "battery", "x": 0, "y": 118, "stance": "hold"},
+		{"type": "general", "name": "Король Франциск I", "x": 0, "y": 190, "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
+	]
+}
