@@ -44,6 +44,7 @@ var leg := Vector2.INF           # для якого місця вирішено
 var leg_face := Vector2.ZERO    # фронт, який загін тримає всю дорогу; нуль — розвертається за ходом
 var turning := false           # довертається до цілі
 var in_place := false          # уже стали на постріл
+var calm := false                # ворог далеко: можна переходити з боку на бік, як на муштрі
 var face_t := 0.0              # коли знову можна повернути всю формацію одразу
 var alert := true               # без наказу б'є того, хто підійшов упритул, і стрільці повертаються до ворога
 var auto := false               # самостійність понад найпотрібніше (battle_auto.gd); вмикає гравець кнопкою U
@@ -262,6 +263,13 @@ func set_mode(m: String, lock := false, turned := false) -> void:
 		if not turned:
 			b.c += face * (float(deep[b]) - b.hd)
 		elif b.react == "" and not engaged and not is_cav():
+			var to: Vector2 = c + right() * b.off.x + face * b.off.y
+			if calm and b != core() and b.role in ["shot", "musket", "sword", "halberd"] and not b.loose and b.c.distance_to(to) > 6.0 and Evolution.straight(b, core(), to):
+				b.face = face
+				b.c = to
+				b.go = to
+				Evolution.cross(b, core())
+				continue
 			_quarter(b)
 		Evolution.plan(b)
 	refresh_radius()

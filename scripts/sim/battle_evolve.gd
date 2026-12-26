@@ -19,7 +19,7 @@ func step(f, dt: float) -> void:
 				b.dress_t = 1.8
 			continue
 		b.ev_t += dt
-		b.ev_v = war.crowd.base_speed(f) * (0.95 if not f.is_cav() else 0.7) * f.drill(0.6)
+		b.ev_v = war.crowd.base_speed(f) * (0.95 if not f.is_cav() else 0.7) * f.drill(0.6) * (1.35 if b.ev_far else 1.0)
 		b.fire_t = maxf(b.fire_t, 0.4)
 		b.ev_hit = b.ev_hit + dt if b.contact else maxf(0.0, b.ev_hit - dt)
 		# коні от-от налетять: хто ще не рушив, стоїть; хто в дорозі, стає в найближчу діру

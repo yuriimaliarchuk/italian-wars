@@ -110,6 +110,8 @@ func _turn(f, want: Vector2, dt: float) -> float:
 	# великий поворот — не дугою: усі повертаються на місці й змикаються. Впритул до ворога так не можна.
 	# широка тонка лінія на місці не перешиковується: заходить плечем, а назад — усі кругом
 	var thin := _thin(f)
+	if absf(ang) > 0.85 and f.face_t <= 0.0:
+		f.calm = not f.engaged and evolve.eta(f) >= CALM
 	if thin and absf(ang) >= 1.9 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
 		f.face_t = 1.5
 		f.reface(-f.face)

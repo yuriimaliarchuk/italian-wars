@@ -120,6 +120,7 @@ var loose_t: float = 0.0
 var loose_dir := Vector2.ZERO      # і в який бік (у місцях строю): передні рушають першими
 var ev := PackedFloat32Array()     # перебудова: хто коли й куди (evolution.gd); веде модуль
 var ev_left := 0                   # скільки ще в дорозі
+var ev_far := false                # переходять на інший бік строю: далеко, тож підтюпцем
 var ev_n := 0                      # а скільки рушило
 var ev_t := 0.0
 var ev_v := 4.0

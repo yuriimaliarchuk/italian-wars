@@ -71,6 +71,7 @@ func _ready() -> void:
 		return
 	if "--run" in OS.get_cmdline_user_args():
 		await _group(_run_apart)
+		await _group(_about)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit(1 if bad else 0)
 		return
@@ -148,6 +149,7 @@ func _ready() -> void:
 	await _group(_squads)
 	await _group(_depth)
 	await _group(_run_apart)
+	await _group(_about)
 	await _group(_own_models)
 	await _group(_library)
 	await _group(_map_editor)
@@ -1240,8 +1242,9 @@ func _calm() -> void:
 				var da: float = (m[1] as Vector2).angle_to(f.face)
 				if absf(da) > 0.004:
 					if signf(da) != signf(m[2]) and m[2] != 0.0:
-						m[4].append(s.t)
-					m[2] = da
+						if absf(m[2]) > 0.035: m[4].append(s.t)      # менше двох градусів оком не видно
+						m[2] = da
+					else: m[2] += da
 				for k in [3, 4]:
 					m[k] = m[k].filter(func(x): return s.t - x < (10.0 if k == 3 else 6.0))
 					if m[k].size() > 6:
@@ -2928,4 +2931,43 @@ func _run_apart() -> void:
 					if near < (0.85 if b.role == "cav" else 0.38): tight += 1
 		ok(tight < men * 0.05, "біг, %s: злиплих %.1f%%" % [ty, 100.0 * tight / men])
 		ok(f.run and wild / men > 0.2, "біг, %s: але це біг, а не парад: у середньому %.2f м від свого ряду" % [ty, wild / men])
+		s.close()
+
+
+## «Кругом» і чверть кола: задня частина переходить поміж рядами пік або повз ріг, а не збивається змійкою; хто стоїть на місці, той не рушає.
+func _about() -> void:
+	for q in [["colunela", PI, 9.0], ["landsknecht", PI, 11.0], ["tercio", PI, 6.0], ["colunela", PI / 2.0, 13.0], ["landsknecht", PI / 2.0, 14.0], ["tercio", PI / 2.0, 12.0]]:
+		var s = duel({"type": q[0], "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}, 0.5)
+		var f = s.forms[0]
+		var core = f.core()
+		var was := {}
+		for i in core.n: was[core.uid[i]] = core.pos[i]
+		s.order_move(f, f.c, f.face.rotated(q[1]))
+		var tight := 0
+		var men := 0
+		var t0: float = s.t
+		var done := 0.0
+		while s.t < t0 + 20.0:
+			s.tick()
+			var away := 0
+			for b in f.blocks:
+				for i in b.n:
+					away += int((b.c + Vector2(-b.face.y, b.face.x) * b.slots[i].x + b.face * b.slots[i].y).distance_to(b.pos[i]) > 1.0)
+			if away > f.men() * 0.03 or f.blocks.any(func(b): return b.c.distance_to(f.c + f.right() * b.off.x + f.face * b.off.y) > 2.0): done = s.t - t0
+			if s.ticks % 10 == 0:
+				for b in f.blocks:
+					if b == core: continue
+					men += b.n
+					for i in b.n:
+						for j in b.n:
+							if i != j and b.pos[i].distance_squared_to(b.pos[j]) < 0.144:
+								tight += 1
+								break
+		var name := "%s, %s" % [q[0], "кругом" if q[1] > 3.0 else "чверть кола"]
+		ok(done < q[2], "%s: усі на місцях за %.1f с" % [name, done])
+		ok(tight < men * 0.05, "%s: злиплих %.1f%%" % [name, 100.0 * tight / men])
+		if q[1] > 3.0:
+			var walk := 0.0
+			for i in core.n: walk += core.pos[i].distance_to(was.get(core.uid[i], core.pos[i])) / core.n
+			ok(walk < 1.2, "%s: піки лишились, де стояли (%.1f м)" % [name, walk])
 		s.close()

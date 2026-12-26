@@ -264,6 +264,10 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 	auto evolve = [&](B &b, int i, V p, V rt, V &at) {
 		if (!b.ev) return false; float *e = b.ev + i * 6; if (e[0] < 0.5f) return false;
 		b.ev_left++; V d = p - b.c, q{d.dot(rt), d.dot(b.fw)};
+		if (e[0] > 4.5f) { e[1] -= DT; if (e[1] > 0) { at = V{e[4], e[5]}; return true; } e[0] = 4; }
+		if (e[0] > 3.5f) {      // крізь чужий стрій: спершу стати навпроти проміжку, тоді вперед поміж рядами
+			const float off = std::fabs(e[2] - q.x), left = e[3] - q.y; if (std::fabs(left) < 0.6f || left * (e[3] - e[5]) < 0) e[0] = 3; else { const float k = off > 0.22f ? 0.35f : 4.f; at = V{e[2], q.y + clf(left, -k, k)}; return true; }
+		}
 		if (e[0] < 1.5f) { e[1] -= DT; if (e[1] > 0) { at = V{e[4], e[5]}; return true; } e[0] = 2; }
 		if (e[0] < 2.5f) { at = V{e[2], e[3]}; if ((at - q).l2() > 0.36f) return true; e[0] = 3; }
 		at = b.sl[i]; if ((at - q).l2() < (b.drift.l2() > 1.f ? 0.7f : 0.2f)) { e[0] = 0; return false; }
@@ -286,7 +290,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					float r = (s - 0.5f) * 1.6f; V dir = turn(b.away, r); V w = dir * (b.speed * (0.7f + s * 0.6f)); u += (w - u) * 0.18f; if (b.crowd) u += elbow(b.cbase + i, p, u, s) * 1.4f; u = past(p, u, s); q = p + u * DT; mv = 1; ang = std::atan2(dir.y, dir.x);
 					if (b.rocks) { u = around(p, u, true, s); q = p + u * DT; }
 				} else {
-					V sl = b.sl[i]; float ah = sl.y + b.ragged(sl.x, s) - (b.sz[i] > 0 ? b.fear * s * s * 1.8f : 0.f) + bend(b, sl, b.sz[i], maxd); V et; const bool evo = !b.loose && evolve(b, i, p, rt, et); const bool still = evo && b.ev[i * 6] < 1.5f; const float left = evo ? (b.c + rt * sl.x + fw * sl.y - p).len() : 0.f; if (evo) { sl = et; ah = et.y; }
+					V sl = b.sl[i]; float ah = sl.y + b.ragged(sl.x, s) - (b.sz[i] > 0 ? b.fear * s * s * 1.8f : 0.f) + bend(b, sl, b.sz[i], maxd); V et; const bool evo = !b.loose && evolve(b, i, p, rt, et); const bool still = evo && (b.ev[i * 6] < 1.5f || b.ev[i * 6] > 4.5f); const float left = evo ? (b.c + rt * sl.x + fw * sl.y - p).len() : 0.f; if (evo) { sl = et; ah = et.y; }
 					V at = (b.loose ? b.go : b.c) + rt * sl.x + fw * ah, tk; if (trunk(at, 0.45f, tk)) at += tk; V d = at - p; float l = d.len(); bool turned = false;
 					// наказ іде від прапора: перші рушають одразу, задні — слідом
 					float lag = std::min(1.6f, b.sz[i] * 0.07f + std::fabs(sl.x) * 0.025f + s * 0.3f); if (b.loose) lag = clf((b.hw + 1.f - sl.x * b.ldir.x - sl.y * b.ldir.y) * 0.11f, 0, 3) + s * 0.35f;      // рукав біжить низкою: ближчі до нового місця — першими
@@ -298,7 +302,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					if (b.ditch) { V r = p - b.da; float t = clf(r.dot(b.dab) / dl2, 0, 1); if ((r - b.dab * t).l2() < b.dw) lim *= 0.3f + s * 0.35f; }
 					bool over = on_body(p); if (over) lim *= 0.75f; lim *= climb(p, u);
 					V w = dr + d * 3.2f; if (b.loose && l > 1.5f) { lim = std::max(lim, 4.f) * (0.85f + 0.4f * s); w = b.gov + (detour(b.walls, p, p + d, s) - p) * 3.2f; } if (wait) w = {0, 0}; if (k == 6 || k == 13 || k == 15) w *= 0.3f; const bool hunt = k == 14; if (hunt) { if (l > 32.f) b.pk[i] = 0; else { V g = b.chase + V{std::cos(s * 40.f), std::sin(s * 40.f)} * (2.f + s * 5.f) - p; lim = std::max(lim, 4.6f) * (0.9f + 0.25f * s); w = g * 3.f; sum += 0.f; } } float wl = w.len(); if (wl > lim) w *= lim / wl;
-					if (creep && !wait && !hunt && (u.l2() < 0.12f ? l < (b.dress ? 0.1f : 0.32f + s * 0.4f) : l < (b.dress ? 0.06f : 0.1f))) w = {0, 0}; else if (creep && l < 0.5f && l > 0.01f && !wait && !hunt) w = d * (1.25f / l);      // став — стоїть, а не доповзає
+					if (creep && !wait && !hunt && !(evo && !still) && (u.l2() < 0.12f ? l < (b.dress ? 0.1f : 0.32f + s * 0.4f) : l < (b.dress ? 0.06f : 0.1f))) w = {0, 0}; else if (creep && l < 0.5f && l > 0.01f && !wait && !hunt) w = d * (1.25f / l);      // став — стоїть, а не доповзає
 					if (b.crowd && b.role < 6) { V e = elbow(b.cbase + i, p, u, s); w += e * 5.f; u += e * 0.5f; }
 					u += soft((w - u) * (0.16f + s * 0.16f), 0.85f);
 					if (l < 0.12f && u.l2() < 0.02f) u = {0, 0};
