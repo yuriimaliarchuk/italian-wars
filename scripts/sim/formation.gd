@@ -409,7 +409,7 @@ func wide_limits() -> Vector2:
 	var m := maxf(1.0, blocks[0].n)
 	if is_guns():
 		return Vector2(m / 8.0 / col, m / col)
-	return Vector2(minf(1.0, _deep(blocks[0]) / col), maxf(1.0, m / 2.0 / col))
+	return Vector2(minf(1.0, _deep(blocks[0]) / col), maxf(1.0, m / (1.0 if is_cav() else 2.0) / col))      # кіннота стає й в одну шеренгу: так билися жандарми
 
 
 ## Скільки людей в ряд у найглибшій колоні: удвічі глибша, ніж широка.
