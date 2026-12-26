@@ -5,7 +5,7 @@ const Battle := preload("res://scripts/sim/battle.gd")
 
 func _ready() -> void:
 	Battle.load_data()
-	var ids := "cerignola,ravenna,marignano,bicocca,pavia,ceresole,nieuwpoort,breitenfeld,rocroi,doc_dutch,doc_swiss"
+	var ids := "cerignola,ravenna,marignano,bicocca,pavia,ceresole,nieuwpoort,breitenfeld,rocroi"
 	var till := 200.0
 	for q in OS.get_cmdline_user_args():
 		if q.begins_with("--battle="): ids = q.trim_prefix("--battle=")

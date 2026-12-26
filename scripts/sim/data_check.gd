@@ -4,7 +4,7 @@ extends RefCounted
 
 const ROLES := ["pike", "shot", "musket", "sword", "halberd", "cav", "gun", "lightgun"]
 const FIRES := ["", "salvo", "ranks", "none", "caracole", "volley"]
-const FILES := ["balance", "formations", "battles", "doctrines"]
+const FILES := ["balance", "formations", "battles"]
 
 static var bad: Array[String] = []
 
@@ -29,7 +29,7 @@ static func run(path := "res://data") -> Array[String]:
 		return bad
 	_balance(d["balance"])
 	_forms(d["formations"])
-	_battles(d["battles"], d["formations"], d["doctrines"])
+	_battles(d["battles"], d["formations"])
 	return bad
 
 
@@ -114,7 +114,7 @@ static func _forms(d: Dictionary) -> void:
 					num(wm + ", " + id, at[id], "cols", 1, 400, false)
 
 
-static func _battles(d: Dictionary, forms: Dictionary, docs: Dictionary) -> void:
+static func _battles(d: Dictionary, forms: Dictionary) -> void:
 	var types := forms.keys().filter(func(k): return not str(k).begins_with("_"))
 	for k in d:
 		if str(k).begins_with("_") or not d[k] is Dictionary:
@@ -141,12 +141,5 @@ static func _battles(d: Dictionary, forms: Dictionary, docs: Dictionary) -> void
 				num(wa, a, "morale", 1, 200, false)
 				num(wa, a, "disc", 0, 1, false)
 				num(wa, a, "xp", 0, 3, false)
-				if a.has("mode") and not forms[t]["modes"].has(a["mode"]) and not a.has("doctrine"):
+				if a.has("mode") and not forms[t]["modes"].has(a["mode"]):
 					say(wa, "нема шикування «%s».%s" % [a["mode"], near(str(a["mode"]), forms[t]["modes"].keys())])
-				if a.has("doctrine"):
-					if not docs.has(a["doctrine"]):
-						say(wa, "нема доктрини «%s».%s" % [a["doctrine"], near(str(a["doctrine"]), docs.keys())])
-						continue
-					for p in a.get("perks", []):
-						if not docs[a["doctrine"]]["perks"].has(p):
-							say(wa, "нема перка «%s».%s" % [p, near(p, docs[a["doctrine"]]["perks"].keys())])

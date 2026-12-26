@@ -5,7 +5,6 @@ extends RefCounted
 
 const U := preload("res://scripts/data_util.gd")
 const Formation := preload("res://scripts/sim/formation.gd")
-const Doctrine := preload("res://scripts/sim/doctrine.gd")
 const Dice := preload("res://scripts/sim/dice.gd")
 
 var war: War

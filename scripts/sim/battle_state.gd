@@ -5,7 +5,6 @@ extends RefCounted
 
 const U := preload("res://scripts/data_util.gd")
 const Formation := preload("res://scripts/sim/formation.gd")
-const Doctrine := preload("res://scripts/sim/doctrine.gd")
 const Dice := preload("res://scripts/sim/dice.gd")
 const Tape := preload("res://scripts/sim/tape.gd")
 const HALF := 300.0             # поле 600×600 м, центр у нулі
@@ -29,7 +28,6 @@ var parts: WarParts
 var command: WarCommand
 var phase: WarPhase
 var auto: WarAuto
-var doctrine: WarDoctrine
 var crew: WarCrew
 var land: WarLand
 var plan: WarPlan
@@ -84,7 +82,6 @@ static func load_data() -> void:
 	B = U.flatten(U.load_json("res://data/balance.json"))
 	FORMS = U.load_json("res://data/formations.json")
 	BATTLES = U.load_json("res://data/battles.json")
-	Doctrine.load_data()
 
 
 ## Без модуля бою не буде. Чому його може не бути, каже main.gd.
@@ -111,23 +108,14 @@ func setup(k: String, dice := -1) -> void:
 		for i in spec["army%d" % s].size():
 			var a: Dictionary = spec["army%d" % s][i]
 			var f := Formation.new()
-			if a.has("doctrine"):
-				f.doctrine = a["doctrine"]
-				f.perks = Doctrine.chosen(k, s, i, a, int(spec.get("year", 9999)))
-				Doctrine.train_all(f)
-				f.counter = "countermarch" in f.perks
-			else:
-				f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and bool(era(a["type"], int(spec.get("year", 0))).get("counter", false))
-			f.setup(forms.size(), s, a, era(a["type"], int(spec.get("year", 0))) if f.perks == null else Doctrine.apply(FORMS[a["type"]], f.doctrine, f.perks))
+			f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and bool(era(a["type"], int(spec.get("year", 0))).get("counter", false))
+			f.setup(forms.size(), s, a, era(a["type"], int(spec.get("year", 0))))
 			f.pic = str(a.get("pic", ""))
-			f.disc = clampf(f.disc + f.disc_perk, 0.1, 1.0)
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
 			f.morale = f.morale0
 			for b in f.blocks:
 				b.ammo = int(B["PISTOL_SHOTS"]) if b.pistol else int(B["BALLS"] if b.role in ["gun", "lightgun"] else B["SHOTS"])
 				b.ammo0 = b.ammo
-				if f.perks != null:
-					Doctrine.train(b, f.doctrine, f.perks)
 				if b.role == "pike":
 					b.style = FORMS["_pikes"][str(a.get("pikes", FORMS[a["type"]].get("pikes", "spanish")))]
 					b.j_reach = float(b.style["reach"])

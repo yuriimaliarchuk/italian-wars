@@ -90,11 +90,6 @@ static func prune(keep := 12) -> void:
 func open(battle_script):
 	var s = battle_script.new()
 	battle_script.weather_pick = str(head.get("weather", ""))
-	var D = battle_script.Doctrine
-	if D.ALL.is_empty():
-		battle_script.load_data()
-	for k in head.get("picks", {}):
-		D.picks[k] = head["picks"][k]
 	s.launch(head["battle"], int(head["side"]), int(head["seed"]))
 	_i = 0
 	_m = 0

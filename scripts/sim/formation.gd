@@ -137,21 +137,13 @@ var merged := false
 var eng_last := -99.0           # коли востаннє торкались ворога: мить без дотику — ще не вихід із бою
 var duty_t := -99.0
 var rested := false             # уже відходили віддихатись
-var doctrine := ""              # ключ у data/doctrines.json
-var perks = null                # обрані перки; null — загін без доктрини, уміє все, як у старих битвах
 var counter := false            # контрмарш увімкнено
-var counter_hand := false       # гравець перемкнув його сам
-var forlorn := false            # пропащу ватагу вже вислано
 var culture := {}              # риси капітанів і музики (_staff у formations.json)
 var staff_disc := 0.0
 var staff_rec := 1.0
 var staff_load := 1.0
 var staff_gallop := 0.0
 var sang := false              # псалом уже співали
-var speed_k := 1.0              # крок і втома від перків
-var tire_k := 1.0
-var disc_perk := 0.0            # дисципліна від перків
-var own_work := false           # укриття від перка: не з запасу сторони
 var lost := false               # це вона: у стрій не вертається
 var flee := Vector2.ZERO        # куди тікають (battle_mood)
 var dread: Array = []           # страх, що ще не дійшов: [коли, скільки]
@@ -171,14 +163,9 @@ var losses := {}                # причина → скільки впало
 var kills := 0
 
 
-## Чи вчили цього загін. Без доктрини — вміють усе.
-func knows(p: String) -> bool:
-	return perks == null or p in perks
-
-
-## Шикування для кнопок і клавіш: ті, що їх вмикає перк, мають власну кнопку.
+## Шикування для кнопок і клавіш.
 func menu_modes() -> Array:
-	return def["modes"].keys().filter(func(m): return perks == null or not m in perks)
+	return def["modes"].keys()
 
 
 ## Множник від дисципліни: 1 для звичайного вишколу 0,6. k — наскільки вона тут важить.

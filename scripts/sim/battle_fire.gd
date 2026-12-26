@@ -12,12 +12,7 @@ func _range(b) -> float:
 
 ## Де ставати до стрільби. Поруч із мушкетами стоять аркебузи: спиняємось там, де дістануть і вони.
 func _stand_range(b) -> float:
-	var r := _range(b)
-	if b.f.perks != null:
-		for x in b.f.blocks:
-			if x.role in ["shot", "musket"] and x.n > 0 and x.ammo > 0:
-				r = minf(r, _range(x))
-	return r
+	return _range(b)
 
 
 func _range_flat(b) -> float:
@@ -301,9 +296,6 @@ func _shoot(b, dt: float) -> void:
 	if b.react != "" and not (b.react in ["shelter", "post"] and b.drift.length() < 0.5):
 		b.fire_t = maxf(b.fire_t, 0.6)    # меч у руці або ще біжить в укриття
 		return
-	if f.perks != null and b.react == "shelter" and b.foe != null and "blocks" in b.foe:
-		b.fire_t = maxf(b.fire_t, 0.6)    # сховались від кінноти: під піками не до стрільби
-		return
 	var how: String = f.md()["fire"]
 	# у шикуванні «без вогню» стрільці однаково б'ють, якщо видно ворога: чи не заступають свої, вирішує can_hit
 	if how == "hold" and b.role in ["shot", "musket"]:
@@ -353,7 +345,7 @@ func _shoot(b, dt: float) -> void:
 			war.say(f.side, "%s: сальва!" % f.name)
 		return
 	var rk: int = b.rank_count()
-	if not b.pistol and (f.perks != null or f.counter):
+	if not b.pistol and f.counter:
 		_drilled(b, tg, rk)
 		return
 	if not b.pistol:
@@ -396,12 +388,11 @@ func _shoot(b, dt: float) -> void:
 
 const KNEEL_RANKS := 5
 const VOLLEY_RANKS := 3        # без контрмаршу стріляють лише перші ряди, і всі разом
-const COUNTER_LOAD := 1.3      # на ходу заряджають довше
 
 
 func _reload_foot(b) -> float:
 	var f = b.f
-	return float(war.B["RELOAD_MUSKET"] if b.role == "musket" else war.B["RELOAD_SHOT"]) * b.load_k * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+	return float(war.B["RELOAD_MUSKET"] if b.role == "musket" else war.B["RELOAD_SHOT"]) * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 
 
 ## Рукави однієї формації стріляють разом: хто зарядив раніше, чекає на решту, але не довше за WAVE_WAIT.
@@ -448,7 +439,7 @@ func _drilled(b, tg, rk: int) -> void:
 		b.spent -= 1.0
 		war.skirmish._spend(b)
 	if f.counter:
-		b.fire_t = _reload_foot(b) * (COUNTER_LOAD if f.perks != null else 1.0) * rows / rk
+		b.fire_t = _reload_foot(b) * rows / rk
 		b.rot_t = war.t
 		b.turn_back = true          # номери бійців ще потрібні залпові: ряд рушить, коли він відгримить
 	else:

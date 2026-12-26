@@ -9,13 +9,11 @@ const Icon := preload("res://scripts/ui/icon_button.gd")
 const Card := preload("res://scenes/card.tscn")
 const Cursors := preload("res://scripts/ui/cursors.gd")
 const Gfx := preload("res://scripts/view/gfx.gd")
-const Perk := preload("res://scripts/ui/perk_button.gd")
 const SPEEDS := [0.5, 1.0, 2.0, 4.0]
 
 var view: BattleView
 var _cards: Array = []
 var _seen_log := 0
-var _abil_key := ""
 var _lines: Array = []
 var _bar_self := false           # повзунок рухаємо самі, а не гравець
 
@@ -192,7 +190,6 @@ func refresh() -> void:
 	if not piece:
 		fname.text += "  ·  " + str(f.md()["name"])
 	fname.tooltip_text = f.md()["desc"] if not piece else "Стрільцям покажи ворога правою: близького битимуть зі строю, до далекого підуть самі. Наказ іти відокремлює частину. Shift — додати ще."
-	_abilities(f if not piece else null)
 	%Fire.off = not f.fire
 	%Fire.tooltip_text = "Вогонь за готовністю: %s  [Y]" % ("так" if f.fire else "ні")
 	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter() or b.pistol)
@@ -225,30 +222,6 @@ func refresh() -> void:
 	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.land.works_left(view.player_side)]
 	for b in [%Split, %Serry, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
 		b.queue_redraw()
-
-
-## Кнопки активних перків доктрини.
-func _abilities(f) -> void:
-	var list: Array = view.sim.doctrine.abilities(f) if f != null else []
-	%Abils.visible = not list.is_empty()
-	_abil_key = _abil_state(f)
-	for c in %Abils.get_children():
-		%Abils.remove_child(c)
-		c.queue_free()
-	for i in list.size():
-		var a: Dictionary = list[i]
-		var b := Perk.new()
-		b.setup(a["id"], a["name"], "-="[i])
-		b.on = a["on"]
-		b.disabled = not a["can"]
-		b.tooltip_text = "%s  [%s]\n+ %s\n− %s%s" % [a["name"], "-="[i], a["gain"], a["cost"], "" if a["can"] else "\nЗараз не можна: %s" % a["why"]]
-		b.pressed.connect(func(): view.hand.use_ability(i))
-		%Abils.add_child(b)
-
-
-## Самостійність теж перемикає режими: помітили зміну — оновлюємо кнопки.
-func _abil_state(f) -> String:
-	return "" if f == null else str(view.sim.doctrine.abilities(f).map(func(a): return [a["id"], a["on"], a["can"]]))
 
 
 func _log_line(l: Dictionary) -> void:
@@ -322,8 +295,6 @@ func _process(_d: float) -> void:
 		_seen_log += 1
 	if panel.visible and (not view.hand.selected.is_empty() or not view.hand.parts.is_empty()):
 		var f = view.hand.selected[0] if view.hand.parts.is_empty() else view.hand.parts[0].f
-		if view.hand.parts.is_empty() and _abil_state(f) != _abil_key:
-			_abilities(f)
 		var close: float = view.sim.serry.share(f)
 		if absf(%Serry.fill - close) > 0.01:
 			%Serry.fill = close

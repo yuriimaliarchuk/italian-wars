@@ -29,7 +29,7 @@ func _ready():
 	v.hand.selected = []
 	if a.has("volley"):      # --volley: перші аркебузири гравця б'ють залпом трьох рядів, знімаємо за мить до нього
 		var sh = v.sim.forms.filter(func(f): return f.type == "arquebus" and f.side == 0)[0]
-		v.sim.ai_sides = [false, true]; sh.perks = []; sh.counter = false; sh.skirmish = false; sh.auto = false; sh.alert = false
+		v.sim.ai_sides = [false, true]; sh.counter = false; sh.skirmish = false; sh.auto = false; sh.alert = false
 		v.sim.order_hold(sh)
 		var g = sh.blocks[0]
 		while v.sim.t < 200.0 and not (g.last_fire > 0.0 and g.fire_t < 1.3 and v.sim.t - g.last_fire > 4.0): v.sim.tick(); v.clock += 0.1; v.fx.consume()

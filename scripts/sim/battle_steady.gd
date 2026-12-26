@@ -16,11 +16,7 @@ func muster_coh() -> void:
 
 
 func _coh_max(f, b) -> float:
-	var up := 0.0
-	if f.perks != null:
-		for p in f.perks:
-			up += float(Doctrine.ALL[f.doctrine]["perks"].get(p, {}).get("coh", {}).get(b.role, 0.0))
-	return clampf(float(COH[b.role]) + (f.disc - 0.6) * 0.5 + (f.xp - 1) * 0.06 + up, 0.2, 1.0)
+	return clampf(float(COH[b.role]) + (f.disc - 0.6) * 0.5 + (f.xp - 1) * 0.06, 0.2, 1.0)
 
 
 ## Середня по загону, відносно стелі: 1 — як на параді.

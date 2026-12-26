@@ -108,7 +108,6 @@ func _ready() -> void:
 	await _group(_battles)
 	await _group(_horses)
 	await _group(_routes)
-	await _group(_doctrines)
 	await _group(_cavalry)
 	await _group(_weight)
 	await _group(_near_attack)
@@ -132,7 +131,7 @@ func _ready() -> void:
 	await _group(_staff_men)
 	await _group(_colors)
 	await _group(_view)
-	await _group(_muster)
+	await _group(_menu_path)
 	await _group(_walking)
 	await _group(_crowded)
 	await _group(_mood_men)
@@ -1944,150 +1943,23 @@ func _routes() -> void:
 	ok(n.route.sea_x() > x0 + 60.0 and w.c.x > n.route.sea_x(), "приплив забирає пляж, загін відходить від води (вода %.0f, загін %.0f)" % [n.route.sea_x(), w.c.x])
 
 
-const D := preload("res://scripts/sim/doctrine.gd")
-
-func _doc(type: String, perks: Array, y := 60.0, xp := 1) -> Dictionary:
-	return {"type": type, "doctrine": type, "perks": perks, "x": 0, "y": y, "xp": xp}
-
-
-func _doctrines() -> void:
-	for doc in D.ALL:
-		if doc.begins_with("_"):
-			continue
-		var d: Dictionary = D.ALL[doc]
-		ok(d["perks"].values().all(func(q): return q["gain"] != "" and q["cost"] != ""), "%s: кожен перк має ціну" % doc)
-		# усі дозволені набори: місця є, ніхто ні на кому не стоїть
-		var ks: Array = d["perks"].keys()
-		var bad_set := ""
-		for bits in 1 << ks.size():
-			var list: Array = []
-			for i in ks.size():
-				if bits >> i & 1:
-					list.append(ks[i])
-			if D.fit(doc, list).size() < list.size():
-				continue
-			var f := F.new()
-			f.perks = list
-			f.setup(0, 0, {"type": d["form"], "x": 0, "y": 0}, D.apply(Battle.FORMS[d["form"]], doc, list))
-			for m in f.def["modes"]:
-				f.set_mode(m)
-				var at := {}
-				for b in f.blocks:
-					for s in b.slots:
-						var p: Vector2 = b.off + s
-						var q := Vector2i((p / 0.6).round())
-						if at.has(q) and at[q] != b.id:
-							bad_set = "%s %s: %s на %s" % [list, m, b.id, at[q]]
-						at[q] = b.id
-		ok(bad_set == "", "%s: у жодному наборі частини не стоять одна на одній %s" % [doc, bad_set])
-	ok(D.fit("tercio", ["countermarch", "hedgehog", "sleeves", "muskets"]) == ["countermarch", "hedgehog", "muskets"], "не більше двох активних і трьох усього")
-	ok(Battle.FORMS["tercio"]["modes"].has("hedgehog"), "спільний опис формації не зіпсовано")
-
-	# вогонь: з контрмаршем котиться без упину, без нього — залп і тиша
-	var shots := {}
-	for p in [[], ["countermarch"]]:
-		var s = duel(_doc("tercio", p, 35.0), {"type": "landsknecht", "x": 0, "y": 35}, 0.0)
-		s.forms[0].auto = false; s.forms[0].alert = false
-		s.forms[2].fire = false
-		var at: Array = []
-		var most := 0
-		while s.t < 60.0:
-			s.tick()
-			for e in s.events:
-				if e["k"] == "volley" and e["b"] == s.forms[0].orig[1]:
-					at.append(s.t)
-					most = maxi(most, e["count"])
-			s.events.clear()
-		shots[p.size()] = [at.size(), most, s.forms[2].n0 - s.forms[2].men(), s.forms[0].orig[1].order]
-	print("      залпів одного рукава, людей у залпі, убито всіма, лад: ", shots)
-	ok(shots[1][0] >= shots[0][0] * 3 and shots[0][1] >= shots[1][1] * 2, "контрмарш: залпи частіші, але менші")
-
-	# контрмарш справді міняє людей у першому ряду
-	var c = duel(_doc("tercio", ["countermarch"], 35.0), {"type": "landsknecht", "x": 0, "y": 35}, 0.0)
-	var first: int = c.forms[0].orig[1].uid[0]
-	var moved := false          # за повне коло перший вертається на своє місце, тож дивимось увесь час
-	while c.t < 30.0:
-		c.tick()
-		moved = moved or c.forms[0].orig[1].uid[0] != first
-	ok(moved, "перший ряд відстрілявся й пішов назад")
-
-	# їжак і рукави — тільки в тих, кого вчили
-	var no = duel(_doc("tercio", []), {"type": "gendarmes", "x": 0, "y": 60}, 0.5)
-	ok(not no.forms[0].has_mode("hedgehog"), "без перка їжака нема")
-	ok(no.parts.split_part(no.forms[0].orig[1]) == no.forms[0], "без перка рукава не відокремити")
-	ok(no.doctrine.abilities(no.forms[0]).is_empty(), "без перків кнопок нема")
-	var yes = duel(_doc("tercio", ["hedgehog", "sleeves"]), {"type": "gendarmes", "x": 0, "y": 60}, 0.5)
-	yes.doctrine.use_ability(yes.forms[0], "sleeves")
-	ok(yes.parts.children(yes.forms[0]).size() == 2 and yes.parts.children(yes.forms[0])[0].order == "move", "два рукави пішли вперед")
-	yes.doctrine.use_ability(yes.forms[0], "sleeves")
-	ok(yes.forms[0].blocks.size() == 5, "і вернулись у стрій")
-	yes.doctrine.use_ability(yes.forms[0], "hedgehog")
-	ok(yes.forms[0].mode == "hedgehog", "їжак за наказом")
-
-	# кіннота: сам стає їжаком, ветерани раніше за рекрутів
-	var when := {}
-	for xp in [0, 3]:
-		var h = duel(_doc("tercio", ["hedgehog"], 60.0, xp), {"type": "gendarmes", "x": 0, "y": 120}, 0.0)
-		h.forms[0].auto = true
-		h.order_attack(h.forms[2], h.forms[0], true)
-		while h.t < 40.0 and h.forms[0].mode != "hedgehog" and not h.forms[0].engaged:
-			h.tick()
-		when[xp] = h.t if h.forms[0].mode == "hedgehog" else 99.0
-	print("      їжак: рекрути на %.1f с, ветерани на %.1f с" % [when[0], when[3]])
-	ok(when[3] < when[0] - 1.0, "ветерани стають їжаком раніше за рекрутів")
-
-	# пропаща ватага
-	var w = duel(_doc("landsknecht", ["forlorn"]), {"type": "tercio", "x": 0, "y": 60}, 0.5)
-	w.doctrine.use_ability(w.forms[0], "forlorn")
-	var g = w.parts.children(w.forms[0])[0]
-	ok(g.order == "attack" and not w.parts.can_rejoin(g), "ватага атакує й назад не вертається")
-	w.doctrine.use_ability(w.forms[0], "forlorn")
-	ok(w.parts.children(w.forms[0]).size() == 1, "вислати її можна лише раз")
-	while w.t < 30.0:
-		w.tick()
-	ok(g.kills > 0, "ватага дійшла й рубається (убито %d, лишилось %d)" % [g.kills, g.men()])
-
-
-## Увесь шлях гравця: меню → вишкіл → бій → кнопка перка → меню.
-func _muster() -> void:
-	D.picks = {}
+## Увесь шлях гравця: меню → бій → «Спочатку» → меню.
+func _menu_path() -> void:
 	var m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
 	await get_tree().process_frame
-	m.get_node("%Menu").play.emit("doctrines", 0)
-	var mu = m.get_node("%Muster")
-	ok(mu.visible and m.view == null, "перед боєм відкрився вишкіл")
-	for q in [["doc_dutch", 0], ["doc_colunela", 0], ["doctrines", 0]]:
-		mu.open(q[0], q[1])
-		await get_tree().process_frame
-		await get_tree().process_frame
-		ok(mu.get_node("Center/V").get_combined_minimum_size().y <= 790.0, "%s: кнопка початку бою на екрані" % q[0])
-	var cards: Array = mu.get_node("%Rows").get_child(0).get_child(0).get_child(2).get_children()
-	cards[1].pressed.emit()          # місця нема: нічого не міняється
-	ok(D.chosen("doctrines", 0, 0, Battle.BATTLES["doctrines"]["army0"][0]).size() == 3 and cards[1].disabled, "четвертий перк не взяти")
-	cards[0].pressed.emit()          # зняти мушкетерів
-	cards[1].pressed.emit()          # узяти «Під піками»
-	mu.get_node("%Go").pressed.emit()
+	m.get_node("%Menu").play.emit("rocroi", 0)
 	await get_tree().process_frame
-	var f = m.view.sim.forms[0]
-	ok(not mu.visible and "shelter" in f.perks and not "muskets" in f.perks and f.orig[1].role == "shot", "бій почався з обраними перками")
-	ok(m.view.sim.forms[4].perks.size() == 2 or m.view.sim.forms[3].perks.size() == 2, "у ворога свої")
+	ok(m.view != null and m.get_node("%Hud").visible and not m.get_node("%Menu").visible, "з меню — одразу в бій")
 	m.view.begin()
-	m.view.hand.selected = [f]
-	m.view.changed.emit()
-	var ab: Array = m.get_node("%Hud").get_node("%Abils").get_children()
-	ok(ab.size() == 2 and ab[0].on, "дві кнопки активних перків, контрмарш увімкнено")
-	ab.filter(func(b): return b.id == "countermarch")[0].pressed.emit()
-	ok(not f.counter and not m.get_node("%Hud").get_node("%Abils").get_children().filter(func(b): return b.id == "countermarch")[0].on, "кнопка перемкнула вогонь на залп")
 	for i in 5:
 		await get_tree().process_frame
 	m.get_node("%Hud").again.emit()
 	await get_tree().process_frame
-	ok("shelter" in m.view.sim.forms[0].perks, "«Спочатку» лишає той самий вибір")
+	ok(m.view.sim.phase.deploying and m.view.sim.key == "rocroi", "«Спочатку» — та сама битва з розстановки")
 	m.to_menu()
-	ok(m.get_node("%Menu").visible and not mu.visible, "повернення з бою в меню")
+	ok(m.get_node("%Menu").visible, "повернення з бою в меню")
 	m.queue_free()
-	D.picks = {}
 
 
 const Cavalry := preload("res://tests/cavalry.gd")
@@ -2137,16 +2009,11 @@ func _staff_men() -> void:
 	for k in Battle.FORMS["_staff"]:
 		if not k.begins_with("_"):
 			ok(Battle.FORMS["_staff"][k]["note"] != "", "культура %s має свою рису" % k)
-	# роки
-	ok(not D.can_add("dutch", [], "countermarch", 1580) and D.can_add("dutch", [], "countermarch", 1600), "контрмарш відомий лише з 1594-го")
 	for k in Battle.BATTLES:
 		if k.begins_with("_"):
 			continue
 		var b: Dictionary = Battle.BATTLES[k]
 		ok(Battle.BATTLES["_tabs"].any(func(q): return q[0] == b.get("tab", "")), "%s: є у вкладці" % k)
-		for a in b["army0"] + b["army1"]:
-			if a.has("doctrine"):
-				ok(D.fit(a["doctrine"], a["perks"], int(b.get("year", 9999))).size() == a["perks"].size(), "%s, %s: усі типові перки дозволені" % [k, a["name"]])
 
 
 ## Ніхто не ходить задом; рукави перебігають за піки врозсип, а не їдуть квадратом; капітани не відстають на розстановці.
@@ -2338,11 +2205,6 @@ func _weight() -> void:
 	var a0: float = r.steady._away(b)
 	for i in 240: r.tick()
 	ok(a0 > 6.0 and r.steady._away(b) < 1.5, "розсипаний загін збирається за 12 с (%.1f → %.1f м)" % [a0, r.steady._away(b)])
-	# перки на згуртованість
-	var St := {"type": "battaglia", "doctrine": "battaglia", "x": 0, "y": 0}
-	var p1 = duel(St.merged({"perks": ["steady"]}), horse, 0.2).forms[0]
-	var p0 = duel(St.merged({"perks": ["ram"]}), horse, 0.2).forms[0]
-	ok(p1.bond() > p0.bond() + 0.1 and p1.disc < p0.disc, "швейцарська стійкість: згуртованість %.2f проти %.2f, дисципліна нижча" % [p1.bond(), p0.bond()])
 
 
 ## Дружній вогонь: без наказу своїх бережуть, за наказом б'ють і в гущу — і влучають у своїх.

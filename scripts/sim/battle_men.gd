@@ -392,4 +392,4 @@ func _own_hit(f, by) -> void:
 
 
 func base_speed(f) -> float:
-	return f.speed_k * (1.0 - 0.10 * war.rain - (0.22 if f.is_cav() or f.is_guns() else 0.12) * war.mud) * float(war.B["SPEED_HORSE"] if f.is_cav() else (war.B["SPEED_GUN"] if f.is_guns() else war.B["SPEED_FOOT"]))
+	return (1.0 - 0.10 * war.rain - (0.22 if f.is_cav() or f.is_guns() else 0.12) * war.mud) * float(war.B["SPEED_HORSE"] if f.is_cav() else (war.B["SPEED_GUN"] if f.is_guns() else war.B["SPEED_FOOT"]))

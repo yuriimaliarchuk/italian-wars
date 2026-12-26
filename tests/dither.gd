@@ -3,7 +3,7 @@ extends Node
 const Battle := preload("res://scripts/sim/battle.gd")
 func _ready() -> void:
 	Battle.load_data()
-	var ids := "ravenna,ceresole,cerignola,doc_dutch,rocroi"
+	var ids := "ravenna,ceresole,cerignola,rocroi"
 	for q in OS.get_cmdline_user_args(): if q.begins_with("--battle="): ids = q.trim_prefix("--battle=")
 	for id in ids.split(","): print(run(id, 200.0))
 	get_tree().quit()

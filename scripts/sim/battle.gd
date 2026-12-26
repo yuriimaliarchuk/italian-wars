@@ -3,7 +3,7 @@ extends WarState
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
-const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "doctrine", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot", "evolve", "serry"]
+const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot", "evolve", "serry"]
 
 func _init() -> void:
 	combat = WarCombat.new(self)
@@ -17,7 +17,6 @@ func _init() -> void:
 	command = WarCommand.new(self)
 	phase = WarPhase.new(self)
 	auto = WarAuto.new(self)
-	doctrine = WarDoctrine.new(self)
 	crew = WarCrew.new(self)
 	land = WarLand.new(self)
 	plan = WarPlan.new(self)
@@ -69,7 +68,7 @@ func tick() -> void:
 					f.target = f.tpart.f        # частину відокремили чи вернули — йдемо за нею
 			if ai_sides[f.side] and not f.evading:
 				_decide(f)
-	doctrine._react_all(TICK)
+	auto._react_all(TICK)
 	for f in forms:
 		if f.active():
 			_move(f, TICK)
@@ -284,13 +283,13 @@ func _move(f, dt: float) -> void:
 		spd *= serry.pace(f)
 		if (f.run or _riding_off(f) and _foe_close(f)) and f.fatigue < 85.0 and not f.breaking and serry.share(f) < 0.6:
 			spd *= float(B["GALLOP_RUN"] if f.gallop else B["RUN"])
-			f.fatigue = minf(100.0, f.fatigue + dt * 1.6 * f.tire_k)
+			f.fatigue = minf(100.0, f.fatigue + dt * 1.6)
 			# бігом щільного ряду не втримаєш
 			for b in f.blocks:
 				if b.role == "pike":
 					b.shake += float(B["RUN_SHAKE"]) / f.drill(1.2) * (1.0 - b.shake) * dt
 		else:
-			f.fatigue = minf(100.0, f.fatigue + dt * 0.25 * f.tire_k)
+			f.fatigue = minf(100.0, f.fatigue + dt * 0.25)
 		# не тікати від власних бійців: розладнаний стрій іде повільніше
 		if not f.is_cav() and not f.engaged:
 			spd *= 0.55 + 0.45 * f.cohesion()
@@ -758,15 +757,11 @@ func launch(k: String, side: int, dice := -1) -> void:
 
 func record(side: int) -> void:
 	tape = Tape.new()
-	var picks := {}
-	for p in Doctrine.picks:
-		if p.begins_with(key + ":"):
-			picks[p] = Doctrine.picks[p].duplicate()
-	tape.head = {"v": Tape.VERSION, "battle": key, "side": side, "seed": dice_seed, "weather": weather_pick, "picks": picks, "os": OS.get_name() + " " + Engine.get_architecture_name(), "at": Time.get_datetime_string_from_system()}
+	tape.head = {"v": Tape.VERSION, "battle": key, "side": side, "seed": dice_seed, "weather": weather_pick, "os": OS.get_name() + " " + Engine.get_architecture_name(), "at": Time.get_datetime_string_from_system()}
 
 
 ## Накази, які виконує не сам бій, а котрась із систем.
-const CMD := {"begin": "phase", "settle": "phase", "split_part": "parts", "rejoin": "parts", "mark_foe": "fire", "use_ability": "doctrine", "cycle_work": "land", "order_merge": "merge", "order_serry": "serry"}
+const CMD := {"begin": "phase", "settle": "phase", "split_part": "parts", "rejoin": "parts", "mark_foe": "fire", "cycle_work": "land", "order_merge": "merge", "order_serry": "serry"}
 
 ## Усе, що гравець міняє в бою, іде сюди: наказ виконується й лягає в запис.
 func cmd(what: String, args: Array = []):

@@ -31,7 +31,7 @@ func _ai_split(f, foe) -> void:
 	if want == 0 or f.engaged:
 		return
 	# у обхід ідуть задні рукави: передні лишаються прикривати піки
-	var back: Array = f.blocks.filter(func(b): return b.role in ["shot", "musket"] and war.parts.may_split(b) and b.ammo > 0 and b.n > b.n0 / 2)
+	var back: Array = f.blocks.filter(func(b): return b.role in ["shot", "musket"] and b.ammo > 0 and b.n > b.n0 / 2)
 	if back.size() < 2:
 		return
 	back.sort_custom(func(a, b): return a.off.y < b.off.y)

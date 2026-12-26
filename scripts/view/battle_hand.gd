@@ -64,9 +64,6 @@ func commit() -> void:
 			if b.contact:
 				sim.refuse(f, "ця частина зв'язана боєм")
 				continue
-			if not sim.parts.may_split(b):
-				sim.refuse(f, "стрільців не вчили діяти без пік")
-				continue
 			selected.append(sim.cmd("split_part", [b]))
 	view.changed.emit()
 
@@ -107,8 +104,6 @@ func do_split() -> void:
 				for b in f.blocks.slice(1):
 					if b.contact:
 						sim.refuse(f, "зв'язані боєм частини лишаються")
-						continue
-					if not sim.parts.may_split(b):
 						continue
 					out2.append(sim.cmd("split_part", [b]))
 			selected = []
@@ -472,8 +467,6 @@ func _key(ev: InputEventKey) -> void:
 			var i: int = [KEY_Z, KEY_X, KEY_C, KEY_V].find(kc)
 			if i < ms.size():
 				sim.cmd("order_mode", [f, ms[i]])
-	elif kc in [KEY_MINUS, KEY_EQUAL]:
-		use_ability(0 if kc == KEY_MINUS else 1)
 	elif kc == KEY_N:
 		Gfx.ink = not Gfx.ink
 		Gfx.save()
@@ -562,20 +555,6 @@ func toggle_auto() -> void:
 	var on: bool = not selected.all(func(f): return f.auto)
 	for f in selected:
 		sim.cmd("put", [f, "auto", on])
-	view.changed.emit()
-
-
-## Активний перк номер i першого вибраного загону — усім вибраним, хто його має.
-func use_ability(i: int) -> void:
-	commit()
-	if selected.is_empty():
-		return
-	var a: Array = sim.doctrine.abilities(selected[0])
-	if i < a.size():
-		var on: bool = a[i]["on"]
-		for f in selected.duplicate():
-			if f.knows(a[i]["id"]) and f.perks != null and sim.doctrine.ability_on(f, a[i]["id"]) == on:
-				sim.cmd("use_ability", [f, a[i]["id"]])
 	view.changed.emit()
 
 
@@ -743,7 +722,7 @@ func mark_parts(e, run := false) -> bool:
 	var any := false
 	var gone: Array = []
 	for b in parts:
-		if b.contact or b.ammo <= 0 or sim.fire.mark_gap(b, e) <= sim.fire.STEP_OUT or not sim.parts.may_split(b):
+		if b.contact or b.ammo <= 0 or sim.fire.mark_gap(b, e) <= sim.fire.STEP_OUT:
 			any = sim.cmd("mark_foe", [b, e]) or any
 			continue
 		# далеко: рукав іде на постріл окремим загоном; B — вернути в стрій

@@ -102,7 +102,7 @@ func _auto_mode(f) -> void:
 		f.auto_prev = ""          # гравець перешикував сам — так і лишаємо
 	if f.core_role() != "pike" or f.blocks.size() < 2:
 		return
-	var k: float = (1.35 if f.auto_prev != "" else 1.0) * war.doctrine._alert(f)
+	var k: float = (1.35 if f.auto_prev != "" else 1.0)
 	var busy: bool = f.order in ["move", "attack"]
 	var m := ""
 	var why := ""

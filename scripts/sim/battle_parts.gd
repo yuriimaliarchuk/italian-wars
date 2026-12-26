@@ -7,8 +7,6 @@ extends WarSystem
 ## Опис самостійного загону з однієї частини: шикування з "_parts", місце — рівно в центрі.
 func _solo_def(b) -> Dictionary:
 	var d: Dictionary = war.FORMS["_parts"][b.role].duplicate(true)
-	if not b.f.knows("hedgehog"):
-		d["modes"].erase("hedgehog")
 	for m in d["modes"]:
 		var at: Dictionary = d["modes"][m]["at"]
 		at["x"] = 0
@@ -36,15 +34,10 @@ func _shrink(f) -> void:
 		f.recenter()
 
 
-## Стрільців, яких не вчили діяти окремо, від пік не відірвеш.
-func may_split(b) -> bool:
-	return not b.role in ["shot", "musket"] or b.f.knows("sleeves")
-
-
 ## Відокремити частину. Повертає новий загін (або саму формацію, якщо ділити нічого).
 func split_part(b):
 	var f = b.f
-	if not f.active() or b.n == 0 or f.blocks.size() < 2 or not may_split(b):
+	if not f.active() or b.n == 0 or f.blocks.size() < 2:
 		return f
 	var d := _solo_def(b)
 	var keep := float(d["morale"])
@@ -73,11 +66,8 @@ func split_part(b):
 	g.serry = f.serry
 	g.alert = f.alert
 	g.culture = f.culture
-	g.doctrine = f.doctrine
-	g.perks = null if f.perks == null else f.perks.filter(func(p): return p in ["countermarch", "shelter"])
 	g.counter = f.counter
-	if f.perks != null:
-		g.xp = f.xp
+	g.xp = f.xp
 	g.morale0 = f.morale0 * keep
 	g.morale = f.morale * keep
 	f.blocks.erase(b)

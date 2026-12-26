@@ -14,8 +14,6 @@ func _field(dt: float) -> void:
 		for s in 2:
 			if war.ai_sides[s] and war.spec.has("works%d" % s):
 				_ai_works(s)
-		if war.forms.any(func(f): return f.own_work):
-			place_works()
 		war.events.append({"k": "works"})
 	_weather(dt)
 	_cross_works()
@@ -271,7 +269,7 @@ func work_kinds(f) -> Array:
 
 
 func works_left(side: int) -> int:
-	return int(war.spec.get("works%d" % side, 2)) - war.forms.filter(func(f): return f.side == side and f.work != "" and not f.own_work).size()
+	return int(war.spec.get("works%d" % side, 2)) - war.forms.filter(func(f): return f.side == side and f.work != "").size()
 
 
 ## Кнопка «укриття» на розстановці: нема → кілки → тури → нема.
