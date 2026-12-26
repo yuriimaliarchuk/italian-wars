@@ -66,7 +66,7 @@ static inline void emit(float *bf, S4 &m, V &pp, V p, V q, float want, float act
 // Дрібний крок убік чи назад лишається кроком: заради нього ніхто не крутиться.
 static inline float stride(const S4 &m, V u, float base, float l, float going) {
 	const float v = u.len(); const bool on = std::fabs(std::remainder(m.a - base, PI2)) > 0.5f;
-	if (v < (on ? 0.45f : 0.9f) || (l < (on ? 0.5f : 1.7f) && going < 0.6f)) return base;
+	if (v < (on ? 0.35f : (going >= 1.f ? 0.5f : 0.9f)) || (l < (on ? 0.5f : 1.7f) && going < 0.6f)) return base;
 	const float da = std::remainder(std::atan2(u.y, u.x) - base, PI2), k = clf((std::fabs(da) - 0.35f) / 0.5f, 0, 1);
 	return base + da * k;
 }
@@ -300,7 +300,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					if (b.rocks) u = around(p, u, going > 0.4f, s);
 					u = past(p, u, s);
 					q = p + u * DT; mv = k == 3 || k == 6 || k == 8 || (k == 13 && u.l2() < 4.f) || k == 15 || (k == 12 && u.l2() < 1.f) ? pose(k, b.pt[i]) : (u.l2() > 0.35f ? (hunt ? 14.f : (over ? 1.5f : 1.f)) : 0.f); ang = base + b.sa[i];
-					if (hdg > -90) ang = hdg; else if ((turned || b.flee) && u.l2() > 0.5f) ang = std::atan2(u.y, u.x); else if (!b.back) ang = stride(b.st[i], u, ang, l, b.spin * std::fabs(b.sl[i].x) > 1.1f ? 1.f : going);      // стрій заходить плечем: хто йде назад, той повертається й іде
+					if (hdg > -90) ang = hdg; else if ((turned || b.flee) && u.l2() > 0.5f) ang = std::atan2(u.y, u.x); else if (!b.back) ang = stride(b.st[i], u, ang, l, b.spin * b.sl[i].len() > 1.1f ? std::max(1.f, going) : going);      // стрій заходить плечем: хто йде назад, той повертається й іде
 				}
 				b.v[i] = u; b.pv[i] = p; b.p[i] = q;
 				emit(bf, b.st[i], b.pp[i], p, q, ang, mv, b.sz[i], s, b.role == 5, b.routed || b.role == 5 || b.flee ? -9999.f : b.gait, b.rx[i]);
@@ -515,7 +515,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 			if (cav && b.pk[i] == 16) u *= 0.6f; else if (cav && b.pk[i] != 8) { float hdg = ang; V u2 = rein(b.st[i], u, w, l, going, hdg, e < 0 && !b.fury); if (e < 0 || turning) ang = hdg; u = charging ? u : u2; } float ul = u.len(); if (ul > (cav ? 24.f : 16.f)) u *= (cav ? 24.f : 16.f) / ul; else if (ul < 0.09f) { u = {0, 0}; ul = 0; }
 			if (b.rocks) u = around(p, u, going > 0.4f, s);
 			u = past(p, u, s);
-			if (!cav && e < 0 && !b.back) ang = stride(b.st[i], u, ang, l, going);
+			if (!cav && e < 0 && !b.back) ang = stride(b.st[i], u, ang, l, b.spin * b.sl[i].len() > 1.1f ? std::max(1.f, going) : going);
 			V q = p + u * DT; sum += (pike ? std::min(l, 8.f) : std::min(l, 4.f) * 0.5f) * (lull ? 0.4f : 1.f); tot += q; b.v[i] = u; b.pv[i] = p; b.p[i] = q;
 			emit(bf, b.st[i], b.pp[i], p, q, ang, act >= 5 || ul <= (act > 0 ? 2.6f : 0.6f) ? act : 1.f, b.sz[i], s, cav, -9999.f, show);
 		}

@@ -1033,6 +1033,47 @@ func _facing() -> void:
 	ok(mixed == 0, "рукави обходять піки, а не йдуть крізь них: %d" % mixed)
 	ok(absf(b.face.angle_to(f.face)) < 0.15 and f.lag() < 2.0, "за вісім секунд стрій зібрано (кут %.2f, рукав за %.1f м)" % [absf(b.face.angle_to(f.face)), f.lag()])
 	c.close()
+	# довертаючись, люди ступають лицем за ходом, а не ковзають боком: і вільно, і з опущеними піками перед ворогом
+	for near in [false, true]:
+		var w = duel({"type": "battaglia", "x": 0, "y": 0, "mode": "ram"}, {"type": "battaglia", "x": 0, "y": 0}, 0.0)
+		var h = w.forms[0]
+		h.auto = false
+		w.forms[2].auto = false
+		w.forms[2].c = h.c + h.face * (h.blocks[0].off.y + h.blocks[0].hd + w.forms[2].blocks[0].hd + 6.0 if near else 200.0)
+		for x in w.forms[2].blocks:
+			x.snap()
+		w.order_hold(w.forms[2])
+		for i in 200:
+			w.tick()
+		if near:      # обидва вже зімкнулись: тепер підвести впритул
+			var e = w.forms[2]
+			e.c = h.c + h.face * (h.blocks[0].off.y + h.blocks[0].hd + e.blocks[0].hd + 6.0)
+			e.dest = e.c
+			for x in e.blocks:
+				x.snap()
+		if not near:
+			w.order_move(h, h.c, h.face.rotated(0.7))
+		w.tick()
+		ok(h.blocks[0].near == near, "ворог %s" % ("поруч" if near else "далеко"))
+		var side := 0
+		var moved := 0
+		for i in 80:
+			if near:      # квадрат зносить убік, а піки вже опущені — так було перед Мариньяно
+				h.c += h.right() * 0.08
+				h.dest = h.c
+				h.blocks[0].lowered = 1.0
+			w.tick()
+			w.events.clear()
+			for x in h.blocks:
+				for m in int(x.n):
+					if absf(x.slots[m].x) > 3.0:
+						continue      # середина шеренг: саме її при повороті зносило боком
+					var step: Vector2 = x.pos[m] - x.prev[m]
+					if step.length() * 20.0 > 0.5 and not x.contact:
+						moved += 1
+						side += 1 if absf(Vector2.from_angle(x.buf[m * 16 + 12]).cross(step.normalized())) > 0.7 else 0
+		ok(moved > 100 and side < moved * 0.3, "баталія довертається %s: ступають, а не ковзають боком (%d%%)" % ["з опущеними піками" if near else "вільно", 100 * side / maxi(1, moved)])
+		w.close()
 	# контрмарш порідлого рукава: ніхто не стріляє двічі поспіль
 	for left in [60, 40, 28]:
 		Battle.BATTLES["_t4"] = Battle.BATTLES["rocroi"].duplicate(true)

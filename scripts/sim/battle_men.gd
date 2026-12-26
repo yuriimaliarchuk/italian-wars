@@ -99,6 +99,13 @@ func _run_over(x, y) -> void:
 		y.shake = minf(0.6, y.shake + float(war.B["ROUT_SHAKE"]) * float(k) / maxf(30.0, y.n) / y.f.drill(1.2))
 
 
+## Квадрат довертається чи його зносить убік: з наставленою пікою боком так швидко не ходять — людина повертається й іде.
+func _swings(b) -> bool:
+	if b.contact:
+		return false
+	return b.spin > 0.5 and Vector2(b.hw, b.hd).length() > 4.0 or b.drift.length() > 0.9 and b.drift.normalized().dot(b.face) > -0.5
+
+
 ## Усе, що потоку треба знати про формацію, — у типізовані поля частини: до самої формації він не звертається.
 func _prepare(b) -> void:
 	var f = b.f
@@ -129,7 +136,7 @@ func _prepare(b) -> void:
 	b.j_lane = 0
 	b.j_flee = f.evading or b.react == "shelter"
 	# задкують навмисне: відриваються, поступаються чи вже наставили піки
-	b.j_back = f.breaking or f.order == "give" or (b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move")
+	b.j_back = f.breaking or f.order == "give" or (b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move" and not _swings(b))
 	if b.aim != Vector2.ZERO and war.t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
 		b.j_lane = 2 if f.is_cav() else (1 if f.counter else 0)
 	if b.staff == "afoot":
