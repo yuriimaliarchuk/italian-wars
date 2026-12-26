@@ -195,27 +195,33 @@ func _shape() -> void:
 	for k in Battle.FORMS:
 		if k.begins_with("_"):
 			continue
-		var f := F.new()
-		f.setup(0, 0, {"type": k, "x": 0, "y": 0}, Battle.FORMS[k])
-		for m in f.def["modes"]:
-			f.set_mode(m)
-			var good := true
-			for b in f.blocks:
-				var seen := {}
-				for i in b.n:
-					seen[(b.slots[i] * 10.0).round()] = true
-				good = good and seen.size() == b.n
-			ok(good, "%s/%s: кожен боєць має своє місце" % [k, m])
-			# різні частини не стоять одна на одній (крім стрільців усередині їжака)
-			var clash := false
-			for i in f.blocks.size():
-				for j in range(i + 1, f.blocks.size()):
-					var a = f.blocks[i]
-					var b = f.blocks[j]
-					var gap := Vector2(absf(a.off.x - b.off.x) - a.hw - b.hw, absf(a.off.y - b.off.y) - a.hd - b.hd)
-					if not a.layout.has("hollow") and not b.layout.has("hollow") and maxf(gap.x, gap.y) < -1.0:
-						clash = true
-			ok(not clash, "%s/%s: частини не перетинаються" % [k, m])
+		_shape_of(k, Battle.FORMS[k], k)
+		for e in Battle.FORMS[k].get("eras", []):
+			_shape_of(k, Battle.era(k, int(e["from"])), "%s %d" % [k, e["from"]])
+
+
+func _shape_of(k: String, d: Dictionary, title: String) -> void:
+	var f := F.new()
+	f.setup(0, 0, {"type": k, "x": 0, "y": 0}, d)
+	for m in f.def["modes"]:
+		f.set_mode(m)
+		var good := true
+		for b in f.blocks:
+			var seen := {}
+			for i in b.n:
+				seen[(b.slots[i] * 10.0).round()] = true
+			good = good and seen.size() == b.n
+		ok(good, "%s/%s: кожен боєць має своє місце" % [title, m])
+		# різні частини не стоять одна на одній (крім стрільців усередині їжака)
+		var clash := false
+		for i in f.blocks.size():
+			for j in range(i + 1, f.blocks.size()):
+				var a = f.blocks[i]
+				var b = f.blocks[j]
+				var gap := Vector2(absf(a.off.x - b.off.x) - a.hw - b.hw, absf(a.off.y - b.off.y) - a.hd - b.hd)
+				if not a.layout.has("hollow") and not b.layout.has("hollow") and maxf(gap.x, gap.y) < -1.0:
+					clash = true
+		ok(not clash, "%s/%s: частини не перетинаються" % [title, m])
 
 
 func _rules() -> void:
@@ -1323,8 +1329,33 @@ func _wave() -> void:
 	ok(hush["tercio"] > 8.0 and hush["dutch"] < 5.0, "терція гримить і мовчить %.1f с, голландці без пауз (%.1f с)" % [hush["tercio"], hush["dutch"]])
 	var ro := Battle.new()
 	ro.setup("rocroi")
-	ok(ro.forms.all(func(f): return f.counter == (f.type in ["dutch", "brigade"])), "Рокруа: контрмарш лише в голландської муштри, терції б'ють хвилею")
+	ok(ro.forms.all(func(f): return f.counter == (f.type in ["dutch", "brigade", "tercio"])), "Рокруа: контрмарш і в голландської муштри, і в терцій")
 	ro.close()
+	# терція росте з епохою: пік менше, стрільців більше, у Рокруа вже самі мушкети
+	var men := {}
+	for y in [1544, 1600, 1643]:
+		var d: Dictionary = Battle.era("tercio", y)
+		men[y] = [d["blocks"].reduce(func(a, x): return a + (x["n"] if x["role"] == "pike" else 0), 0), d["blocks"].reduce(func(a, x): return a + (x["n"] if x["role"] != "pike" else 0), 0)]
+	ok(men[1544][0] > men[1600][0] and men[1600][0] > men[1643][0] and men[1643][1] > men[1544][1], "терція міняється: %s" % men)
+	ok(Battle.era("tercio", 1643)["blocks"].filter(func(x): return x["role"] == "musket").size() == 4 and Battle.FORMS["tercio"]["blocks"][0]["n"] == 320, "пізня терція з мушкетами, а спільний опис не зіпсовано")
+	Battle.BATTLES["_t3"] = {"name": "", "year": 1643, "sides": ["", ""], "hints": ["", ""], "army0": [{"type": "tercio", "x": 0, "y": 45}], "army1": [{"type": "battaglia", "x": 0, "y": 45}]}
+	var la := Battle.new()
+	la.ai_sides = [false, false]
+	la.setup("_t3")
+	la.order_attack(la.forms[0], la.forms[1], false, null, true)
+	var big := 0
+	var few := 0
+	var swap := false
+	for i in 900:
+		la.tick()
+		for e in la.events:
+			if e["k"] == "volley" and e["b"].f == la.forms[0]:
+				big = maxi(big, int(e["count"])); few += 1
+				swap = swap or e["b"].rot_t > 0.0
+		la.events.clear()
+	ok(big > 18 and few > 6 and swap, "пізня терція б'є по три ряди й контрмаршем іде назад (залпів %d, найбільший %d)" % [few, big])
+	la.close()
+	Battle.BATTLES.erase("_t3")
 	var ce := Battle.new()
 	ce.setup("cerignola")
 	ok(not ce.forms.any(func(f): return f.counter), "Чериньйола: контрмаршу ще не знають")

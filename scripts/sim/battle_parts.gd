@@ -53,6 +53,7 @@ func split_part(b):
 	d["color"] = f.def["color"]
 	d["flag"] = f.def["flag"]
 	d["nation"] = f.name
+	d["file"] = f.def.get("file", 1)      # відокремлений рукав стріляє так, як його вчили
 	var g := Formation.new()
 	war.next_id += 1
 	g.id = war.next_id

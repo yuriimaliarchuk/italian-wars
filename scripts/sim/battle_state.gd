@@ -117,8 +117,8 @@ func setup(k: String, dice := -1) -> void:
 				Doctrine.train_all(f)
 				f.counter = "countermarch" in f.perks
 			else:
-				f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and bool(FORMS[a["type"]].get("counter", false))
-			f.setup(forms.size(), s, a, FORMS[a["type"]] if f.perks == null else Doctrine.apply(FORMS[a["type"]], f.doctrine, f.perks))
+				f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and bool(era(a["type"], int(spec.get("year", 0))).get("counter", false))
+			f.setup(forms.size(), s, a, era(a["type"], int(spec.get("year", 0))) if f.perks == null else Doctrine.apply(FORMS[a["type"]], f.doctrine, f.perks))
 			f.pic = str(a.get("pic", ""))
 			f.disc = clampf(f.disc + f.disc_perk, 0.1, 1.0)
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
@@ -158,6 +158,34 @@ func setup(k: String, dice := -1) -> void:
 	nat = ClassDB.instantiate("BattleNative")
 	nat.seed(Dice.r.randi())
 	_give_field()
+
+
+## Формація такою, якою була того року: ключ "eras" у formations.json — список змін, кожна від свого "from".
+## Пізніша доба лягає поверх ранішої; частини зливаються за id, шикування — за назвою, решта просто міняється.
+static func era(type: String, year: int) -> Dictionary:
+	var base: Dictionary = FORMS[type]
+	var steps: Array = base.get("eras", []).filter(func(e): return year >= int(e["from"]))
+	if steps.is_empty():
+		return base
+	var d := base.duplicate(true)
+	for e in steps:
+		for k in e:
+			if k == "blocks":
+				for q in e[k]:
+					for b in d["blocks"]:
+						if b["id"] == q["id"]:
+							b.merge(q, true)
+			elif k == "modes":
+				for m in e[k]:
+					for w in e[k][m]:
+						if w == "at":
+							for id in e[k][m]["at"]:
+								d["modes"][m]["at"][id].merge(e[k][m]["at"][id], true)
+						else:
+							d["modes"][m][w] = e[k][m][w]
+			else:
+				d[k] = e[k]
+	return d
 
 
 static func _nt(w: Array) -> float:

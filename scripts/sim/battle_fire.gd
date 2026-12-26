@@ -428,25 +428,26 @@ func _in_step(b) -> bool:
 ## Вогонь загонів із доктриною. Контрмарш: перший ряд стріляє і йде назад між шеренгами. Без нього — залп трьох рядів і довга тиша.
 func _drilled(b, tg, rk: int) -> void:
 	var f = b.f
-	var rows := 1 if f.counter else mini(VOLLEY_RANKS + tiers(b, tg), rk)      # на схилі задні бачать понад передніми
+	# у контрмарші голландці міняються по ряду, пізня терція — по три ("file"): рідше, зате важче
+	var rows := mini(int(f.def.get("file", 1)), rk) if f.counter else mini(VOLLEY_RANKS + tiers(b, tg), rk)      # на схилі задні бачать понад передніми
 	b.vol_n = rows
-	if not f.counter:
+	if rows > 1:
 		if not _in_step(b):
 			return
 		b.wave_t = war.t
-	b.drill_m = 0 if f.counter else 2
+	b.drill_m = 0 if rows == 1 else 2
 	var men := _ready_men(b, tg, 0, rows * b.cols)
 	if men.is_empty():
 		b.fire_t = 0.5
 		return
 	for e in men:
-		_volley(b, e, men[e], _edge(b, e), 1.0 if f.counter else 1.3)
+		_volley(b, e, men[e], _edge(b, e), 1.0 if rows == 1 else 1.3)
 	b.spent += float(rows) / rk
 	if b.spent >= 0.999:
 		b.spent -= 1.0
 		war.skirmish._spend(b)
 	if f.counter:
-		b.fire_t = _reload_foot(b) * (COUNTER_LOAD if f.perks != null else 1.0) / rk
+		b.fire_t = _reload_foot(b) * (COUNTER_LOAD if f.perks != null else 1.0) * rows / rk
 		b.rot_t = war.t
 		b.turn_back = true          # номери бійців ще потрібні залпові: ряд рушить, коли він відгримить
 	else:
@@ -520,7 +521,8 @@ func _fire_queue() -> void:
 		for b in f.blocks:
 			if b.turn_back and not _queue.any(func(q): return q[0] == b):
 				b.turn_back = false
-				b.countermarch()
+				for i in maxi(1, int(b.vol_n)):          # скільки рядів стріляло, стільки й іде назад
+					b.countermarch()
 
 
 ## Кожен стрілець пускає справжню кулю. Влучність — це розкид: віддаль, глибина строю, пагорб, ліс і свої на шляху
