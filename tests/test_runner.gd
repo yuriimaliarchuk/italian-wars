@@ -133,6 +133,9 @@ func _ready() -> void:
 	await _group(_colors)
 	await _group(_view)
 	await _group(_muster)
+	await _group(_squads)
+	await _group(_depth)
+	await _group(_own_models)
 	await _group(_walking)
 	await _group(_crowded)
 	await _group(_mood_men)
@@ -2088,6 +2091,132 @@ func _muster() -> void:
 	ok(m.get_node("%Menu").visible and not mu.visible, "повернення з бою в меню")
 	m.queue_free()
 	D.picks = {}
+
+
+## Групи гравця: спільна картка, головний — найчисельніший, за рівної сили — досвідченіший, або кого обрав гравець.
+func _squads() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	m.start("rocroi", 0)
+	m.view.begin()
+	await get_tree().process_frame
+	var v = m.view
+	v.set_process(false)
+	var hud = m.get_node("%Hud")
+	var mine: Array = v.hand.my_forms()
+	mine[2].xp = 3
+	v.hand.select([mine[1], mine[2], mine[5]])
+	_key(v, KEY_G)
+	ok(v.hand.squad_of(mine[1]) == 2 and v.hand.squad(2).size() == 3, "група бере номер картки першого з загонів")
+	ok(v.hand.squad(2)[0] == mine[2], "за майже рівної сили головний — досвідченіший")
+	hud.refresh()
+	var c = hud._squads.get(2)
+	ok(c != null and c.visible and c.form == mine[2] and c.get_node("%Parts").get_child_count() == 2, "картка групи: головний і дві малі")
+	ok(not hud._cards[1].visible and not hud._cards[2].visible and hud._cards[0].visible, "свої картки в згрупованих сховано")
+	v.hand.lead[2] = mine[5]
+	ok(v.hand.squad(2)[0] == mine[5], "головного можна обрати самому")
+	v.hand.select([])
+	_key(v, KEY_2)
+	ok(v.hand.selected.size() == 3, "цифра вибирає всю групу")
+	_key(v, KEY_G)
+	hud.refresh()
+	ok(v.hand.squad_of(mine[1]) == 0 and hud._cards[1].visible and hud._squads.is_empty(), "G ще раз — розпустити, картки вернулись")
+	# рукав іде в групу до кінноти, а терція лишається на своїй картці
+	v.hand.select([mine[5]])
+	v.hand.select_part(mine[0].orig[1], true)
+	_key(v, KEY_G)
+	hud.refresh()
+	var g = mine[0].orig[1].f
+	ok(g.parent == mine[0] and v.hand.squad_of(g) > 0 and hud._cards[0].visible and not g in v.hand.whole(mine[0]), "рукав у групі, а його полк — на своїй картці")
+	var k: int = v.hand.squad_of(g)
+	g.gone = true
+	hud.refresh()
+	ok(v.hand.squad_of(mine[5]) == 0 and hud._cards[5].visible and not hud._squads.has(k), "лишився один — групи нема")
+	m.queue_free()
+
+
+## Мишею глибину міняє кожен: цілий стрій, порожній квадрат, клин і відокремлені загони. Лише їжак — завжди квадрат.
+func _depth() -> void:
+	for key in ["rocroi", "marignano", "lutzen", "cerignola"]:
+		for split in [false, true]:
+			var s = Battle.new()
+			s.setup(key)
+			for f in s.forms.duplicate():
+				if f.is_gen or f.is_guns():
+					continue
+				if split:
+					for b in f.blocks.slice(1): s.cmd("split_part", [b])
+				var bad: Array = []
+				for md in f.def["modes"]:
+					f.set_mode(md)
+					var l: Vector2 = f.wide_limits()
+					s.cmd("order_wide", [f, 1.0])
+					var usual: Vector2i = f.grid(f.wide)
+					s.cmd("order_wide", [f, l.x])
+					var deep: Vector2i = f.grid(f.wide)
+					s.cmd("order_wide", [f, l.y])
+					var thin: Vector2i = f.grid(f.wide)
+					if f.spots(f.shape()).size() != f.men():
+						bad.append("%s: крапок не стільки, як людей" % md)
+					if md == "hedgehog":
+						if deep != thin: bad.append(md)
+					elif deep.y < usual.y or deep.x > usual.x or thin.x <= deep.x * 1.3 or thin.y >= deep.y:
+						bad.append("%s %s %s %s" % [md, deep, usual, thin])
+				ok(bad.is_empty(), "%s, %s%s: від глибокого до тонкого %s" % [key, f.name, " (сам)" if split else "", bad])
+			s.close()
+
+
+## Модель із Nomad: GLB у теці — і вона в грі. Пурпур стає кольором загону, решта лишає свій колір, здалеку простішає.
+func _own_models() -> void:
+	var Own = load("res://scripts/view/own_model.gd")
+	var Sculpt = load("res://scripts/view/soldier_mesh.gd")
+	ok(FileAccess.file_exists("res://models/mannequin.glb"), "манекен на місці")
+	DirAccess.make_dir_recursive_absolute("user://models_test")
+	beret("user://models_test/head_landsknecht.glb")
+	Own.dir = "user://models_test/"
+	Own.forget()
+	var m: Dictionary = Own.points("head_landsknecht")
+	ok(not m.is_empty() and m["c"].size() > 100, "GLB прочитано")
+	ok(Array(m["c"]).any(func(c): return c.a > 0.9) and Array(m["c"]).any(func(c): return c.a == 0.0 and c.g > 0.9), "пурпур — колір загону, біле перо — біле")
+	var plain: ArrayMesh = Sculpt.make("pike", 0)
+	var mine: ArrayMesh = Sculpt.make("pike", 0, "landsknecht")
+	ok(mine != plain and Sculpt.make("pike", 0, "tercio") == plain, "берет лише в ландскнехтів")
+	var top: float = mine.get_aabb().end.y
+	ok(top > 1.8 and top < 2.2, "сидить на голові (верх %.2f м)" % top)
+	var near: int = Own.fit(m, 900).size() / 3
+	var far: int = Own.fit(m, 40).size() / 3
+	ok(near <= 900 and far < near / 3, "здалеку простіший: %d → %d трикутників" % [near, far])
+	Own.dir = Own.DIR
+	Own.forget()
+	for k in Sculpt._cache.keys():
+		if k.ends_with("landsknecht"): Sculpt._cache.erase(k)
+
+
+## Пробний берет: пурпурова сплющена куля й біле перо — таким його віддав би Nomad.
+static func beret(path: String) -> void:
+	var s = load("res://scripts/view/soldier_mesh.gd").new()
+	s.brush(1, Color(1, 0, 1))
+	s.ball(Vector3(0, 1.80, 0.01), Vector3(0.21, 0.065, 0.20), 40, 24)
+	s.brush(1, Color(1, 1, 1))
+	s.ball(Vector3(0.12, 1.88, -0.10), Vector3(0.035, 0.05, 0.20), 16, 10)
+	var arr: Array = s.commit().surface_get_arrays(0)
+	for i in arr[Mesh.ARRAY_COLOR].size():
+		var c: Color = arr[Mesh.ARRAY_COLOR][i]
+		arr[Mesh.ARRAY_COLOR][i] = Color(c.r, c.g, c.b).srgb_to_linear()
+	var bare := []
+	bare.resize(Mesh.ARRAY_MAX)
+	for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_INDEX]: bare[k] = arr[k]
+	var me := ArrayMesh.new()
+	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bare)
+	var root := Node3D.new()
+	var q := MeshInstance3D.new()
+	q.mesh = me
+	root.add_child(q)
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	doc.append_from_scene(root, st)
+	doc.write_to_filesystem(st, path)
+	root.free()
 
 
 const Cavalry := preload("res://tests/cavalry.gd")

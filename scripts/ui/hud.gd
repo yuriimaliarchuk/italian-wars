@@ -7,6 +7,7 @@ signal again
 
 const Icon := preload("res://scripts/ui/icon_button.gd")
 const Card := preload("res://scenes/card.tscn")
+const GroupCard := preload("res://scripts/ui/group_card.gd")
 const Cursors := preload("res://scripts/ui/cursors.gd")
 const Gfx := preload("res://scripts/view/gfx.gd")
 const Perk := preload("res://scripts/ui/perk_button.gd")
@@ -49,8 +50,8 @@ func _ready() -> void:
 	%Free.pressed.connect(func(): view.hand.toggle_free())
 	%Serry.pressed.connect(func(): view.hand.toggle_serry())
 	%Skirm.pressed.connect(func(): view.hand.toggle_skirmish())
-	%Deeper.pressed.connect(func(): view.hand.reshape(-1))
-	%Wider.pressed.connect(func(): view.hand.reshape(1))
+	%Group.pressed.connect(func(): view.hand.toggle_group())
+	%Window.pressed.connect(func(): Gfx.toggle_window())
 	%Split.pressed.connect(func(): view.hand.do_split())
 	%Fire.pressed.connect(func(): view.hand.toggle_fire())
 	%Merge.pressed.connect(func(): view.hand.do_merge())
@@ -90,6 +91,7 @@ func bind(v) -> void:
 	for c in cards.get_children():
 		c.queue_free()
 	_cards = []
+	_squads = {}
 	var mine: Array = view.hand.my_forms()
 	for i in mine.size():
 		var c := Card.instantiate()
@@ -102,6 +104,34 @@ func bind(v) -> void:
 	_say(view.sim.spec["desc"], "#ffffff")
 	_say("Порада: " + view.sim.spec["hints"][view.player_side], "#f0c860")
 	refresh()
+
+
+var _squads := {}                # номер групи → її картка
+
+## Картки груп стоять перед карткою першого зі своїх загонів.
+func _group_cards() -> void:
+	var live: Array = view.hand.groups.keys().filter(func(k): return view.hand.squad(k).size() > 1)
+	for k in _squads.keys():
+		if not k in live:
+			_squads[k].queue_free()
+			_squads.erase(k)
+	for k in live:
+		if _squads.has(k):
+			continue
+		var c := Card.instantiate()
+		c.set_script(GroupCard)
+		cards.add_child(c)
+		c.setup_group(k, view)
+		c.wheel.connect(func(d): %Scroll.scroll_horizontal += d * 60)
+		_squads[k] = c
+	for k in live:
+		var roots: Array = view.hand.squad(k).map(func(f): return f.parent if f.parent != null else f)
+		for c in _cards:
+			if c.form in roots:
+				var to: int = c.get_index()
+				cards.move_child(_squads[k], to if _squads[k].get_index() > to else to - 1)
+				break
+		_squads[k].refresh()
 
 
 var _from = null                 # від якої картки Shift вибирає ряд
@@ -146,6 +176,7 @@ func _say(text: String, color: String) -> void:
 
 
 func refresh() -> void:
+	_group_cards()
 	for c in _cards:
 		c.refresh()
 	%Morale.text = "Дух: просто" if Gfx.simple else "Дух: докладно"
@@ -211,9 +242,11 @@ func refresh() -> void:
 	%Serry.toggle_mode = true
 	%Serry.set_pressed_no_signal(f.serry > 0)
 	%Serry.tooltip_text = "Зімкнений стрій: %s  [.]\nЗімкнені піки тиснуть сильніше й спиняють кінноту, але повзуть, втомлюються, не біжать, і ядра беруть більше людей.\nСамі змикаються, коли ворог уже близько, і можуть не встигнути. Натискай по колу: самі → зімкнутись зараз → не змикатись." % {0: "самі вирішують", 1: "зімкнутись зараз", -1: "не змикатись"}[f.serry]
-	var lim: Vector2 = f.wide_limits()
-	%Deeper.disabled = f.rigid() or f.wide <= lim.x + 0.02
-	%Wider.disabled = f.rigid() or f.wide >= lim.y - 0.02
+	var gr: int = view.hand.squad_of(f)
+	var full: bool = gr > 0 and view.hand.squad(gr).filter(func(g): return g.active()).all(func(g): return g in view.hand.selected)
+	%Group.disabled = not full and view.hand.selected.size() + view.hand.parts.size() < 2
+	%Group.off = full
+	%Group.tooltip_text = "Розпустити групу %d  [G]" % gr if full else "Зібрати вибраних у групу  [G]\nСпільна картка: головний — найчисельніший загін, а за рівної сили досвідченіший. Правою кнопкою на малій картці можна обрати іншого.\nЦифра на картці — її клавіша."
 	%Charge.disabled = f.is_guns()
 	%Merge.disabled = view.hand.merge_list().size() < 2
 	var set_up: bool = view.sim.phase.deploying
@@ -223,7 +256,7 @@ func refresh() -> void:
 	%Give.tooltip_text = "Поволі відступати  [J]\nКрок за кроком назад, лицем до ворога, не перестаючи битись. Натисни вдруге, щоб стати."
 	%Work.disabled = view.sim.land.work_kinds(f).is_empty()
 	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.land.works_left(view.player_side)]
-	for b in [%Split, %Serry, %Skirm, %Fire, %Free, %Deeper, %Wider, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
+	for b in [%Split, %Serry, %Skirm, %Fire, %Free, %Group, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
 		b.queue_redraw()
 
 

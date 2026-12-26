@@ -3,6 +3,7 @@ extends Node
 
 const DataCheck := preload("res://scripts/sim/data_check.gd")
 const View := preload("res://scripts/view/battle_view.gd")
+const Gfx := preload("res://scripts/view/gfx.gd")
 var view: BattleView
 var _key := ""
 var _side := 0
@@ -17,6 +18,8 @@ func _ready() -> void:
 			push_warning(l)
 		if DisplayServer.get_name() != "headless":
 			OS.alert("\n".join(wrong.slice(0, 8)) + ("" if wrong.size() <= 8 else "\n…і ще %d" % (wrong.size() - 8)), "Помилка в data/*.json")
+	Gfx.load_settings()
+	Gfx.apply_window()
 	%Menu.play.connect(choose)
 	%Muster.go.connect(start)
 	%Muster.back.connect(to_menu)
@@ -34,6 +37,12 @@ func _ready() -> void:
 		choose(args["battle"], int(args.get("side", "0")))
 	elif args.has("battle"):
 		start(args["battle"], int(args.get("side", "0")))
+
+
+func _input(ev: InputEvent) -> void:
+	if ev is InputEventKey and ev.pressed and not ev.echo and (ev.keycode == KEY_F11 or ev.keycode in [KEY_ENTER, KEY_KP_ENTER] and ev.alt_pressed):
+		Gfx.toggle_window()
+		get_viewport().set_input_as_handled()
 
 
 ## Якщо в битві є загони з доктринами, спершу обирають перки.

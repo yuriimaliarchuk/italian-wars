@@ -57,6 +57,7 @@ func _draw() -> void:
 			var gw := font.get_string_size(gt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 			draw_rect(Rect2(gs - Vector2(gw / 2 + 7, 13), Vector2(gw + 14, 20)), Color(0.08, 0.055, 0.035, 0.7))
 			draw_string(font, gs + Vector2(-gw / 2, 2), gt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color.WHITE if int(g["now"]) < 0 else (Color("#a5ef9a") if int(g["now"]) == view.player_side else Color("#ff9c8a")))
+	_depth_note(font)
 	if view.hand.hover != null and view.hand.hover.n > 0:
 		# у кого саме влучить наказ
 		var h = view.hand.hover
@@ -65,6 +66,19 @@ func _draw() -> void:
 		var f = banner_at(get_local_mouse_position())
 		if f != null and get_viewport().gui_get_hovered_control() == null:
 			_note(font, get_local_mouse_position() + Vector2(18, 26), "%s, %d · %s" % [f.name, f.men(), f.state_label()], Color(0.08, 0.055, 0.035, 0.88))
+
+
+## Поки тягнуть лінію: скільки людей у ряд і скільки рядів вийде в кожного загону.
+func _depth_note(font: Font) -> void:
+	var h: ViewHand = view.hand
+	if h.drag_from == Vector2.INF or h.drag_from.distance_to(h.drag_to) <= h.DRAG or h.selected.is_empty():
+		return
+	for p in h.line_plan(view.lens.pick(h.drag_from), view.lens.pick(h.drag_to)):
+		var q: Vector2i = p[0].grid(p[3])
+		var txt := "%d × %d" % [q.x, q.y] if h.selected.size() > 1 else "%d у ряд, %d %s" % [q.x, q.y, "ряд" if q.y % 10 == 1 and q.y % 100 != 11 else ("ряди" if q.y % 10 in [2, 3, 4] and not q.y % 100 in [12, 13, 14] else "рядів")]
+		var s: Vector2 = view.lens.on_screen(p[1], 3.0)
+		if s.x > -5000:
+			_note(font, s - Vector2(font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x / 2.0, 0), txt, Color(0.08, 0.055, 0.035, 0.8))
 
 
 func _note(font: Font, at: Vector2, txt: String, bg: Color) -> void:
@@ -248,6 +262,11 @@ func _plate(font: Font, r: Rect2, f, k: float, team: Color, on: bool) -> void:
 	draw_rect(Rect2(x - 1.4 * k, p.position.y + 8.0 * k, 21 * k, 2.6 * k), Color(0.05, 0.035, 0.02, 0.8))
 	draw_rect(Rect2(x - 1.4 * k, p.position.y + 8.0 * k, 21 * k * v, 2.6 * k), Style.bar_color(v).lightened(0.15))
 	_order(Vector2(p.end.x - 6 * k, p.get_center().y), f, k * 0.82, team)
+	var gr: int = view.hand.squad_of(f)
+	if gr > 0:         # номер групи — його клавіша
+		var g := Vector2(p.end.x + 8 * k, p.get_center().y)
+		draw_circle(g, 6.8 * k, Style.INK)
+		draw_string(font, g + Vector2(-6 * k, 4.2 * k), str(gr), HORIZONTAL_ALIGNMENT_CENTER, 12 * k, int(11 * k), Style.GOLD)
 	if f.is_gen:
 		var txt := "★ " + _last(f.name)
 		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x

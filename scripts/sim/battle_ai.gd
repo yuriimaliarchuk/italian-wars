@@ -354,7 +354,7 @@ func aim_part(f, b) -> void:
 	if b == null or b.n == 0:
 		return
 	f.tpart = b
-	if f.blocks.size() > 1 or f.rigid():
+	if f.blocks.size() > 1 or f.rigid() or f.md()["at"][f.blocks[0].id].has("wedge"):
 		return
 	var want: float = maxf(b.hw * 2.2, 17.0)
 	if f.width(f.wide) > want * 1.15:

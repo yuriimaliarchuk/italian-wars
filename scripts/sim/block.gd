@@ -301,52 +301,76 @@ func crew_places() -> void:
 		slot_ang[i] = a
 
 
-## Квадрат із порожнечею k×k усередині: кільця ззовні досередини, крайні — перші.
-func _slots_hollow(k: int) -> void:
-	var s := k + 2
-	while s * s - k * k < n:
-		s += 2
-	cols = s
-	var i := 0
+## Прямокутник із порожнечею всередині: кільця ззовні досередини, крайні — перші. w розтягує його вшир, глибина — навпаки.
+## Повертає [місця, відступ від краю, куди лицем, бійців уздовж фронту, бійців углиб].
+func hollow_at(k: int, w: float) -> Array:
+	var kx := maxi(1, roundi(k * w))
+	var ky := maxi(1, roundi(k / w))
+	var t := 1
+	while (kx + t * 2) * (ky + t * 2) - kx * ky < n:
+		t += 1
+	var sx := kx + t * 2
+	var sy := ky + t * 2
+	var at := PackedVector2Array()
+	var dep := PackedFloat32Array()
+	var ang := PackedFloat32Array()
 	var ring := 0
-	while i < n and ring * 2 < s:
-		var side := s - ring * 2
-		var h := (side - 1) / 2.0
+	while at.size() < n and ring * 2 < mini(sx, sy):
+		var a := sx - ring * 2
+		var b := sy - ring * 2
+		var hx := (a - 1) / 2.0
+		var hy := (b - 1) / 2.0
 		for e in 4:
-			for j in maxi(1, side - 1):
-				if i >= n:
+			for q in maxi(1, (a if e % 2 == 0 else b) - 1):
+				if at.size() >= n:
 					break
-				var a := j - h
-				var p := Vector2(a, h)
+				var p := Vector2(q - hx, hy)
 				match e:
-					1: p = Vector2(h, -a)
-					2: p = Vector2(-a, -h)
-					3: p = Vector2(-h, a)
-				slots[i] = p * sp
-				slot_dep[i] = ring if allround else (s - 1) / 2.0 - p.y
-				slot_ang[i] = e * PI / 2.0 if allround else 0.0
-				i += 1
+					1: p = Vector2(hx, hy - q)
+					2: p = Vector2(hx - q, -hy)
+					3: p = Vector2(-hx, q - hy)
+				at.append(p * sp)
+				dep.append(float(ring) if allround else (sy - 1) / 2.0 - p.y)
+				ang.append(e * PI / 2.0 if allround else 0.0)
 		ring += 1
-	hw = s * sp / 2.0
-	hd = hw
+	return [at, dep, ang, sx, sy]
+
+
+func _slots_hollow(k: int) -> void:
+	var q := hollow_at(k, wide)
+	for i in mini(n, q[0].size()):
+		slots[i] = q[0][i]
+		slot_dep[i] = q[1][i]
+		slot_ang[i] = q[2][i]
+	cols = q[3]
+	hw = q[3] * sp / 2.0
+	hd = q[4] * sp / 2.0
+
+
+## Клин: у кожному ряду на кілька коней більше. w — тупіший чи гостріший. Повертає [місця, найширший ряд, рядів].
+func wedge_at(w: float) -> Array:
+	var grow := clampi(roundi(3.0 * w), 1, 8)
+	var at := PackedVector2Array()
+	var r := 0
+	while at.size() < n:
+		var row := mini(2 + r * grow, n - at.size())
+		for j in row:
+			at.append(Vector2((j - (row - 1) / 2.0) * sp, -r * spy))
+		r += 1
+	for j in n:
+		at[j].y += (r - 1) * spy / 2.0
+	return [at, 2 + (r - 1) * grow, r]
 
 
 func _slots_wedge() -> void:
-	var i := 0
-	var r := 0
-	while i < n:
-		var row := mini(2 + r * 3, n - i)
-		for j in row:
-			slots[i] = Vector2((j - (row - 1) / 2.0) * sp, -r * spy)
-			slot_dep[i] = r
-			slot_ang[i] = 0.0
-			i += 1
-		r += 1
-	cols = 2 + (r - 1) * 3
-	for j in n:
-		slots[j].y += (r - 1) * spy / 2.0
+	var q := wedge_at(wide)
+	for i in n:
+		slots[i] = q[0][i]
+		slot_dep[i] = roundf(((q[2] - 1) * spy / 2.0 - slots[i].y) / spy)
+		slot_ang[i] = 0.0
+	cols = q[1]
 	hw = cols * sp / 2.0 * 0.7
-	hd = r * spy / 2.0
+	hd = q[2] * spy / 2.0
 
 
 ## Поставити всіх на місця одразу (розстановка).

@@ -122,11 +122,16 @@ func alive() -> bool:
 	return not view.sim.phase.lost_for_good(form) or form.orig.any(func(b): return b.f != form and not view.sim.phase.lost_for_good(b.f))
 
 
+## Усі живі загони цієї формації розійшлись по групах: тоді вони на картках груп.
+func _all_grouped() -> bool:
+	return form.orig.all(func(b): return view.sim.phase.lost_for_good(b.f) or view.hand.squad_of(b.f) > 0)
+
+
 func refresh() -> void:
 	_t = STEP
 	if form == null or view == null or view.sim == null:
 		return
-	visible = alive()
+	visible = alive() and not _all_grouped()
 	if not visible:
 		return
 	var col := Color(form.def["color"])
@@ -154,14 +159,14 @@ func refresh() -> void:
 	%Tab.tooltip_text = _tip()
 	# основа
 	var g = main.f
-	var gone: bool = main.n == 0 or view.sim.phase.lost_for_good(g)
+	var gone: bool = main.n == 0 or view.sim.phase.lost_for_good(g) or view.hand.squad_of(g) > 0
 	var dead: bool = gone or not g.active()
 	var apart: bool = g != form
 	%Back.color = Color("#a89c84") if dead else (Style.PAPER_D.lerp(col, 0.28) if not apart else Color("#dfe8c4"))
 	%Apart.visible = apart and not dead
 	%Picture.modulate.a = 0.3 if dead else 1.0
 	%Men.text = str(main.n)
-	%State.text = "нема" if gone else g.state_label()
+	%State.text = ("у групі %d" % view.hand.squad_of(g) if view.hand.squad_of(g) > 0 else "нема") if gone else g.state_label()
 	%State.modulate = Style.RED if g.engaged or dead else Color(Style.INK, 0.75)
 	var v: float = 0.0 if dead else (g.resolve_share() if Gfx.simple else g.spirit_share())
 	_bar(%Spirit, v, Style.bar_color(v))
@@ -200,7 +205,7 @@ func _tip() -> String:
 
 func _part(p: Control, b) -> void:
 	var g = b.f
-	var gone: bool = b.n == 0 or view.sim.phase.lost_for_good(g)
+	var gone: bool = b.n == 0 or view.sim.phase.lost_for_good(g) or view.hand.squad_of(g) > 0
 	# місце лишаємо порожнім, щоб сусідні частини не перестрибували під курсором
 	p.modulate.a = 0.0 if gone else 1.0
 	p.mouse_filter = Control.MOUSE_FILTER_IGNORE if gone else Control.MOUSE_FILTER_STOP

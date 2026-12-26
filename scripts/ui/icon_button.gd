@@ -88,8 +88,11 @@ func _draw() -> void:
 				var x := (i - 2) * gap
 				draw_line(c + Vector2(x, 8), c + Vector2(x, -8), ink, 2.2, true)
 				draw_colored_polygon(_pts(c + Vector2(x, -8), [-2, 0, 2, 0, 0, -5]), Style.RED if not disabled else ink)
-		"deeper": _grid(c, 3, 6, ink)
-		"wider": _grid(c, 7, 2, ink)
+		"group":      # велика картка й малі поруч
+			draw_rect(Rect2(c + Vector2(-13, -9), Vector2(11, 18)), ink, false, 2.4)
+			for y in [-9.0, 1.5]:
+				draw_rect(Rect2(c + Vector2(1, y), Vector2(5, 7.5)), Style.GOLD.darkened(0.15) if not disabled else ink)
+				draw_rect(Rect2(c + Vector2(8, y), Vector2(5, 7.5)), Style.GOLD.darkened(0.15) if not disabled else ink)
 	if fill > 0.0 and not disabled:
 		draw_rect(Rect2(5, size.y - 5, (size.x - 20) * fill, 2.5), Style.GREEN)
 	if off and not disabled:
@@ -109,12 +112,6 @@ func _arrow(a: Vector2, b: Vector2, col: Color) -> void:
 	var d := (b - a).normalized()
 	for s in [-0.7, 0.7]:
 		draw_line(b, b - d.rotated(s) * 4.5, col, 2.0, true)
-
-
-func _grid(c: Vector2, w: int, h: int, ink: Color) -> void:
-	for x in w:
-		for y in h:
-			draw_circle(c + Vector2((x - (w - 1) / 2.0) * 4.0, (y - (h - 1) / 2.0) * 4.0), 1.4, ink)
 
 
 ## Схема шикування: частини формації згори, кольором — рід військ.
