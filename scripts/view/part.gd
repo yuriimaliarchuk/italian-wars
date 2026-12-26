@@ -14,6 +14,7 @@ var village: ViewVillage
 var scene: ViewScene
 var night: ViewNight
 var scars: ViewScars
+var signs: ViewSigns
 var fx: ViewFx
 var film: ViewFilm
 var hand: ViewHand

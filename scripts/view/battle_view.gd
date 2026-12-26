@@ -2,7 +2,7 @@ class_name BattleView
 extends Node3D
 ## Показ бою: крутить симуляцію і щокадру по черзі будить свої частини. Кожна — окремий вузол і окремий файл (основа — part.gd):
 ## relief рельєф, nature природа й світло, units бійці, lens камера, field позначки на землі, village хутори, scene погода й мета,
-## night ніч і гравюра, scars сліди бою, fx події й звук, film повтор, hand рука гравця: вибір і накази.
+## night ніч і гравюра, scars сліди бою, signs великі прапори, fx події й звук, film повтор, hand рука гравця: вибір і накази.
 
 signal changed          # змінився вибір
 signal ended
@@ -21,6 +21,7 @@ var village := ViewVillage.new()
 var scene := ViewScene.new()
 var night := ViewNight.new()
 var scars := ViewScars.new()
+var signs := ViewSigns.new()
 var fx := ViewFx.new()
 var film := ViewFilm.new()
 var hand := ViewHand.new()
@@ -42,7 +43,7 @@ var _said := false
 
 
 func _init() -> void:
-	var all := {"relief": relief, "nature": nature, "units": units, "lens": lens, "field": field, "village": village, "scene": scene, "night": night, "scars": scars, "fx": fx, "film": film, "hand": hand}
+	var all := {"relief": relief, "nature": nature, "units": units, "lens": lens, "field": field, "village": village, "scene": scene, "night": night, "scars": scars, "signs": signs, "fx": fx, "film": film, "hand": hand}
 	for k: String in all:
 		var p: ViewPart = all[k]
 		p.name = k.capitalize()

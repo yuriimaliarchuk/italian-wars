@@ -1,6 +1,6 @@
 extends Control
 ## Накладка на полі: прапорці над загонами, хто куди йде й кого б'є, рамка вибору, підпис ворожої частини під курсором.
-## Прапорець читається здалеку: герб — чиї, значок над ним — рід військ, стрілка збоку — наказ, крапки — скільки людей, смужка — дух.
+## Прапорець читається здалеку: герб — чиї, табличка — рід військ, крапки — скільки людей, смужка — дух, стрілка — наказ. Білий — тікають.
 
 const Style := preload("res://scripts/ui/style.gd")
 const Look := preload("res://scripts/ui/skin.gd")
@@ -13,6 +13,8 @@ var _spots: Array = []          # [Rect2, загін] — щоб вибират�
 
 func _process(_d: float) -> void:
 	queue_redraw()
+	if view != null and not is_visible_in_tree():
+		view.signs.sweep()      # інтерфейс сховано — прапори теж
 
 
 ## Чий прапорець під курсором.
@@ -174,7 +176,86 @@ func _sways() -> void:
 
 # ---------- Прапорці ----------
 
+## Повна картинка: велике полотнище у світі (battle_signs.gd), під ним табличка. Проста: малий вимпел, намальований тут.
 func _banners(font: Font) -> void:
+	if not Gfx.full:
+		_pennants(font)
+		return
+	var list: Array = []
+	for f in view.sim.forms:
+		var runs: bool = f.routed and not f.gone and not f.merged and f.men() > 5
+		if not (f.active() or runs) or f.men() == 0 or not view.shown(f):
+			continue
+		var c: Vector2 = f.blocks[0].c
+		var foot: Vector2 = view.lens.on_screen(c, 0.4)
+		var top: Vector2 = view.lens.on_screen(c, 9.0)
+		if foot.x < -5000 or top.x < -5000 or foot.x < 0 or foot.x > size.x or foot.y < 40 or top.y > size.y - 130:
+			continue
+		var d: float = view.lens.cam.position.distance_to(view.relief.to3(c))
+		# здалеку менший, та не дрібний; зблизька не затуляє поля
+		var h := clampf(4600.0 / maxf(1.0, d), 22.0, 50.0) * (0.8 if f.parent != null or runs else 1.0) * (1.12 if f in view.hand.selected else 1.0)
+		var lift := maxf(18.0, foot.y - top.y)      # згори прапор стояв би просто на людях
+		var r := Rect2(Vector2(foot.x, foot.y - lift - h), Vector2(h * 1.5, h))
+		r.position.y = maxf(r.position.y, 48.0)
+		list.append([foot, f, d, r, h / 34.0, runs])
+	list.sort_custom(func(a, b): return a[2] < b[2])
+	var used: Array = []
+	for q in list:
+		var r: Rect2 = q[3]
+		var k: float = q[4]
+		for i in 5:
+			var hit := false
+			for u in used:
+				if u.intersects(r.grow_individual(-3, 0, -3, 13 * k)):
+					r.position.y = u.position.y - r.size.y - 14.0 * k
+					hit = true
+			if not hit:
+				break
+		used.append(r.grow_individual(0, 0, 0, 13 * k))
+		q[3] = r
+	for i in range(list.size() - 1, -1, -1):
+		var q: Array = list[i]
+		var f = q[1]
+		var r: Rect2 = q[3]
+		if r.position.y < 30.0:
+			continue
+		var on: bool = f in view.hand.selected
+		var team := MINE if f.side == view.player_side else FOE
+		var blink: bool = f.shaky and int(Time.get_ticks_msec() / 260) % 2 == 0
+		var edge := Style.GOLD if on or f.is_gen else team
+		view.signs.put(f, r, q[0], Color.WHITE if blink else edge, 0.085 if on or blink else 0.05, q[5], 0.75 if q[5] else 1.0)
+		if not q[5]:
+			_plate(font, r, f, q[4], team, on)
+			_spots.append([r.grow_individual(4, 3, 4, 15 * q[4]), f])
+	_spots.reverse()          # під курсором — ближчий
+	view.signs.sweep()
+
+
+## Табличка під полотнищем: рід військ, сила крапками, смужка духу, наказ.
+func _plate(font: Font, r: Rect2, f, k: float, team: Color, on: bool) -> void:
+	k = clampf(k, 0.72, 1.15)
+	var p := Rect2(r.position.x + 2, r.end.y + 2.0 + r.size.y * 0.05, 50 * k, 13 * k)
+	draw_rect(p.grow(1.2), Style.GOLD if on else Color(0.05, 0.035, 0.02, 0.85))
+	draw_rect(p, team.darkened(0.25))
+	var o := Vector2(p.position.x + 7 * k, p.get_center().y)
+	draw_circle(o, 6.6 * k, Style.PAPER)
+	_role(o, f, k * 0.82)
+	var x := p.position.x + 17 * k
+	var share := clampf(float(f.men()) / maxf(1.0, f.n0), 0.0, 1.0)
+	for i in 6:
+		draw_circle(Vector2(x + i * 3.6 * k, p.position.y + 4.2 * k), 1.35 * k, Style.PAPER if share * 6.0 > i + 0.15 else Color(Style.PAPER, 0.25))
+	var v: float = f.resolve_share() if Gfx.simple else f.spirit_share()
+	draw_rect(Rect2(x - 1.4 * k, p.position.y + 8.0 * k, 21 * k, 2.6 * k), Color(0.05, 0.035, 0.02, 0.8))
+	draw_rect(Rect2(x - 1.4 * k, p.position.y + 8.0 * k, 21 * k * v, 2.6 * k), Style.bar_color(v).lightened(0.15))
+	_order(Vector2(p.end.x - 6 * k, p.get_center().y), f, k * 0.82, team)
+	if f.is_gen:
+		var txt := "★ " + _last(f.name)
+		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
+		draw_rect(Rect2(p.position.x, p.end.y + 2, tw + 8, 14), Color(0.08, 0.055, 0.035, 0.72))
+		draw_string(font, Vector2(p.position.x + 4, p.end.y + 13), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Style.PAPER if f.side == view.player_side else Color("#ffb8a4"))
+
+
+func _pennants(font: Font) -> void:
 	var list: Array = []
 	for f in view.sim.forms:
 		if not f.active() or f.men() == 0 or not view.shown(f):
