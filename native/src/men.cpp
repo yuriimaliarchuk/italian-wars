@@ -109,7 +109,7 @@ struct B {
 	Object *o; int n, role, side, gid, gbase = 0, lane, aim_gid;
 	PackedVector2Array pos, prev, vel, slots; PackedFloat32Array cd, seeds, sang, sdep, buf, apt; PackedByteArray apk, amo, arx; PackedFloat32Array alu; uint8_t *mo, *rx; float *lu; bool rocks; float killp, low, brace, tip, hold; PackedVector4Array ast; PackedVector2Array app; S4 *st; V *pp; float gait; PackedInt32Array uid, duel; PackedByteArray hot;
 	V *p, *pv, *v; const V *sl; float *c_, *bf, *pt; uint8_t *pk; float reach_k, march, press, fear, rout_e; const float *sd, *sa, *sz; const int *u; int *du; uint8_t *ho;
-	V c, drift, fw, aim, da, dab; float dw, speed, rag, hw, order; bool routed, near_, charge, flee, back, ditch, in_ditch, single;
+	V c, drift, fw, aim, da, dab; float dw, speed, rag, hw, order, room = 0.25f, seed = 0; bool routed, near_, charge, flee, back, ditch, in_ditch, single;
 	std::vector<int32_t> strikes, ask_me, ask_he, hit_who, shove_who; std::vector<Vector3> hit_v; std::vector<Vector2> shove_v;
 	float dev = 0; V mean{0, 0};
 	V away{0, 1}, panic{0, 0}, chase{0, 0}; float dent = 0, dent_x = 0, mass = 1; float bow = 0, heave_t = 9, heave_a = 0, wave = 0, wph = 0, str = 0;      // куди тікають, звідки пішла паніка, за ким погнались; вигин строю, поштовх рядів, хвиля на марші
@@ -119,6 +119,12 @@ struct B {
 	float push_at(float x) const { float q = x / bw + BINS * 0.5f - 0.5f; int k = cl(int(std::floor(q)), 0, BINS - 2); float f = clf(q - k, 0, 1); return bul[k] * (1 - f) + bul[k + 1] * f; }
 	bool loose = false; float loose_t = 0; V go{0, 0}, gov{0, 0}; std::vector<Wall> walls;      // перебігають на нове місце врозсип
 	PackedFloat32Array aev; float *ev = nullptr, ev_v = 4; int ev_left = 0; bool dress = false; float spin = 0; V ldir{0, 0};      // перебудова: по 6 чисел на місце (evolution.gd)
+	// Наскільки боєць вибіг наперед чи відстав. Рветься ряд цілими стовпчиками: хто за ким біжить, ті тримають відстань,
+	// а сам по собі кожен гуляє лише настільки, щоб не ввійти в сусіда (room).
+	float ragged(float x, float s) const {
+		const float own = std::min(rag, room), all = rag - own;
+		return own * (s - 0.5f) * 2 + (all > 0.f ? all * (0.6f * std::sin(x * 1.9f + seed) + 0.4f * std::sin(x * 0.73f + seed * 2.3f)) : 0.f);
+	}
 	bool has_foe = false, foe_pike = false, fury = false; V fc{0, 0}, ff{0, 0}, fh{0, 0};      // з ким б'ється частина; щойно врізались
 };
 #define SN(x) ([]() -> const StringName & { static const StringName s(x); return s; }())
@@ -149,7 +155,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 		b.dress = float(o->get(SN("dress_t"))) > 0.f;
 		if (int(o->get(SN("ev_left"))) > 0) { b.aev = o->get(SN("ev")); if (b.aev.size() >= b.n * 6) { b.ev = b.aev.ptrw(); b.ev_v = o->get(SN("ev_v")); } }
 		b.loose = o->get(SN("loose")); if (b.loose) { b.ldir = v2(o->get(SN("loose_dir"))); b.loose_t = o->get(SN("loose_t")); b.go = v2(o->get(SN("go"))); b.gov = v2(o->get(SN("go_v"))); PackedFloat32Array w = o->get(SN("j_walls")); for (int q = 0; q + 5 < w.size(); q += 6) b.walls.push_back({V{w[q], w[q + 1]}, V{w[q + 2], w[q + 3]}, w[q + 4], w[q + 5]}); } b.ditch = o->get(SN("j_ditch")); b.da = v2(o->get(SN("j_da"))); b.dab = v2(o->get(SN("j_dab"))); b.dw = o->get(SN("j_dw")); b.in_ditch = o->get(SN("in_ditch"));
-		b.c = v2(o->get(SN("c"))); b.drift = v2(o->get(SN("drift"))); b.fw = v2(o->get(SN("face"))); b.aim = v2(o->get(SN("aim"))); b.rag = o->get(SN("rag")); b.hw = o->get(SN("hw")); b.order = o->get(SN("order"));
+		b.c = v2(o->get(SN("c"))); b.drift = v2(o->get(SN("drift"))); b.fw = v2(o->get(SN("face"))); b.aim = v2(o->get(SN("aim"))); b.rag = o->get(SN("rag")); b.seed = std::fmod(float(o->get(SN("bid"))) * 1.7f, PI2); b.room = std::max(0.1f, (std::min(float(o->get(SN("sp"))), float(o->get(SN("spy")))) - (b.role == 5 ? 1.2f : 0.5f)) * 0.5f); b.hw = o->get(SN("hw")); b.order = o->get(SN("order"));
 		b.ast = o->get(SN("st")); b.app = o->get(SN("pp")); b.st = (S4 *)b.ast.ptrw(); b.pp = (V *)b.app.ptrw(); b.gait = o->get(SN("gait")); b.reach_k = o->get(SN("j_reach")); b.march = o->get(SN("march")); b.press = o->get(SN("press")); b.fear = o->get(SN("fear")); b.rout_e = o->get(SN("rout_e")); b.apk = o->get(SN("pk")); b.apt = o->get(SN("pt")); b.pk = b.apk.ptrw(); b.pt = b.apt.ptrw();
 		b.amo = o->get(SN("mo")); b.arx = o->get(SN("rx")); b.alu = o->get(SN("luck")); b.mo = b.amo.ptrw(); b.rx = b.arx.ptrw(); b.lu = b.alu.ptrw(); b.rocks = bool(o->get(SN("j_rocks"))); b.killp = o->get(SN("kill_p")); b.low = o->get(SN("lowered")); b.brace = o->get(SN("brace")); b.tip = o->get(SN("j_tip")); b.hold = o->get(SN("j_hold"));
 		b.single = b.role >= 1 && b.role <= 5;
@@ -280,7 +286,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					float r = (s - 0.5f) * 1.6f; V dir = turn(b.away, r); V w = dir * (b.speed * (0.7f + s * 0.6f)); u += (w - u) * 0.18f; if (b.crowd) u += elbow(b.cbase + i, p, u, s) * 1.4f; u = past(p, u, s); q = p + u * DT; mv = 1; ang = std::atan2(dir.y, dir.x);
 					if (b.rocks) { u = around(p, u, true, s); q = p + u * DT; }
 				} else {
-					V sl = b.sl[i]; float ah = sl.y + b.rag * (s - 0.5f) * 2 - (b.sz[i] > 0 ? b.fear * s * s * 1.8f : 0.f) + bend(b, sl, b.sz[i], maxd); V et; const bool evo = !b.loose && evolve(b, i, p, rt, et); const bool still = evo && b.ev[i * 6] < 1.5f; const float left = evo ? (b.c + rt * sl.x + fw * sl.y - p).len() : 0.f; if (evo) { sl = et; ah = et.y; }
+					V sl = b.sl[i]; float ah = sl.y + b.ragged(sl.x, s) - (b.sz[i] > 0 ? b.fear * s * s * 1.8f : 0.f) + bend(b, sl, b.sz[i], maxd); V et; const bool evo = !b.loose && evolve(b, i, p, rt, et); const bool still = evo && b.ev[i * 6] < 1.5f; const float left = evo ? (b.c + rt * sl.x + fw * sl.y - p).len() : 0.f; if (evo) { sl = et; ah = et.y; }
 					V at = (b.loose ? b.go : b.c) + rt * sl.x + fw * ah, tk; if (trunk(at, 0.45f, tk)) at += tk; V d = at - p; float l = d.len(); bool turned = false;
 					// наказ іде від прапора: перші рушають одразу, задні — слідом
 					float lag = std::min(1.6f, b.sz[i] * 0.07f + std::fabs(sl.x) * 0.025f + s * 0.3f); if (b.loose) lag = clf((b.hw + 1.f - sl.x * b.ldir.x - sl.y * b.ldir.y) * 0.11f, 0, 3) + s * 0.35f;      // рукав біжить низкою: ближчі до нового місця — першими
@@ -311,7 +317,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 		const float reach = REACH[b.role] * b.reach_k, leash = LEASH[b.role], lim0 = b.speed * (b.in_ditch ? 0.45f : 1.f), rself = cav ? 1.7f : 0.8f;
 		const std::vector<int> &eh = head[1 - b.side]; V tot{0, 0};
 		for (int i = 0; i < b.n; i++, bf += STRIDE) {
-			int me = b.gbase + i; V p = gp[me], u = b.v[i], sl = b.sl[i]; float s = b.sd[i], ah = sl.y + b.rag * (s - 0.5f) * 2 + bend(b, sl, b.sz[i], maxd);
+			int me = b.gbase + i; V p = gp[me], u = b.v[i], sl = b.sl[i]; float s = b.sd[i], ah = sl.y + b.ragged(sl.x, s) + bend(b, sl, b.sz[i], maxd);
 			V et; const bool evo = !b.loose && evolve(b, i, p, rt, et); if (evo) { sl = et; ah = et.y; }
 			V d = (b.loose ? b.go : b.c) + rt * sl.x + fw * ah - p; float l = d.len(), ang = base + b.sa[i], act = 0; b.c_[i] -= DT;
 			int k = b.pk[i]; if (k) { b.pt[i] -= DT; if (b.pt[i] <= 0 && k != 10) b.pk[i] = k = 0; }

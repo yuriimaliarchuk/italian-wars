@@ -69,6 +69,11 @@ func _ready() -> void:
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
+	if "--run" in OS.get_cmdline_user_args():
+		await _group(_run_apart)
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit(1 if bad else 0)
+		return
 	if "--maps" in OS.get_cmdline_user_args():
 		await _group(_data)
 		await _group(_library)
@@ -142,6 +147,7 @@ func _ready() -> void:
 	await _group(_menu_path)
 	await _group(_squads)
 	await _group(_depth)
+	await _group(_run_apart)
 	await _group(_own_models)
 	await _group(_library)
 	await _group(_map_editor)
@@ -2891,3 +2897,35 @@ func _map_editor() -> void:
 	Lib.home = ""
 	Battle.load_data()
 	MapEditor.doc = null
+
+
+## На бігу в атаку стрій рветься, але люди не забігають одне в одного.
+func _run_apart() -> void:
+	for ty in ["battaglia", "tercio", "colunela", "gendarmes"]:
+		seed(dice)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": ty, "x": 0, "y": 200}], "army1": [{"type": "battaglia", "x": 0, "y": 200}]}
+		s.setup("_t")
+		var f = s.forms[0]
+		f.auto = false; f.alert = false; f.skirmish = false
+		s.order_attack(f, s.forms[1], true)
+		var tight := 0
+		var men := 0
+		var wild := 0.0
+		for i in 160:
+			s.tick()
+			if i < 80 or i % 20: continue
+			for b in f.blocks:
+				var rt := Vector2(-b.face.y, b.face.x)
+				for k in b.n:
+					men += 1
+					var d: Vector2 = b.pos[k] - b.c
+					wild += absf(d.dot(b.face) - b.slots[k].y)
+					var near := 9.0
+					for j in b.n:
+						if j != k: near = minf(near, b.pos[k].distance_to(b.pos[j]))
+					if near < (0.85 if b.role == "cav" else 0.38): tight += 1
+		ok(tight < men * 0.05, "біг, %s: злиплих %.1f%%" % [ty, 100.0 * tight / men])
+		ok(f.run and wild / men > 0.2, "біг, %s: але це біг, а не парад: у середньому %.2f м від свого ряду" % [ty, wild / men])
+		s.close()
