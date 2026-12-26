@@ -74,6 +74,7 @@ func _ready() -> void:
 		await _group(_ranks)
 		await _group(_facing)
 		await _group(_calm)
+		await _group(_ride_off)
 		await _group(_serry)
 		await _group(_swords)
 		await _group(_gunners)
@@ -118,6 +119,7 @@ func _ready() -> void:
 	await _group(_ranks)
 	await _group(_facing)
 	await _group(_calm)
+	await _group(_ride_off)
 	await _group(_serry)
 	await _group(_swords)
 	await _group(_gunners)
@@ -1019,7 +1021,7 @@ func _facing() -> void:
 	c.order_move(f, f.c + Vector2(80, 0))
 	var worst := 0.0
 	var mixed := 0
-	for i in 160:
+	for i in 210:
 		c.tick()
 		c.events.clear()
 		if i % 10 == 0:
@@ -1033,7 +1035,7 @@ func _facing() -> void:
 					mixed += 1 if absf(d.dot(b.face)) < b.hd - 1.0 and absf(d.cross(b.face)) < b.hw - 1.0 else 0
 	ok(worst < 2.6, "поворот на чверть: піки лишаються квадратом, люди не далі %.1f м від місць" % worst)
 	ok(mixed == 0, "рукави обходять піки, а не йдуть крізь них: %d" % mixed)
-	ok(absf(b.face.angle_to(f.face)) < 0.15 and f.lag() < 2.0, "за вісім секунд стрій зібрано (кут %.2f, рукав за %.1f м)" % [absf(b.face.angle_to(f.face)), f.lag()])
+	ok(absf(b.face.angle_to(f.face)) < 0.15 and f.lag() < 2.0, "за десять секунд стрій зібрано (кут %.2f, рукав за %.1f м)" % [absf(b.face.angle_to(f.face)), f.lag()])
 	c.close()
 	# довертаючись, люди ступають лицем за ходом, а не ковзають боком: і вільно, і з опущеними піками перед ворогом
 	for near in [false, true]:
@@ -1117,6 +1119,19 @@ func _facing() -> void:
 	s.close()
 
 
+## Кіннота перед піками: відходячи далеко, розвертає коней і скаче, а не задкує кроком; доїхавши, стає фронтом до ворога.
+func _ride_off() -> void:
+	var s = duel({"type": "gendarmes", "x": 0, "y": 30}, {"type": "battaglia", "x": 0, "y": 0}, 0.2, func(q):
+		q.order_move(q.forms[0], Vector2(0, 110), Vector2(0, -1)))
+	var f = s.forms[0]
+	var y0: float = f.c.y
+	for i in 100: s.tick()
+	ok(f.face.y > 0.7, "відходять мордами до дороги, а не задом (%.2f)" % f.face.y)
+	ok(f.c.y - y0 > 22.0, "за п'ять секунд від'їхали: %.0f м" % (f.c.y - y0))
+	for i in 400: s.tick()
+	ok(f.c.distance_to(Vector2(0, 110)) < 6.0 and f.face.y < -0.8, "доїхали й стали до ворога (%.0f м, %.2f)" % [f.c.distance_to(Vector2(0, 110)), f.face.y])
+
+
 ## Мисливець за смиканням: у справжньому бою загони не міняють наказ і напрям туди-сюди, сутичка не їздить полем, рукави не літають.
 func _calm() -> void:
 	var flips := 0
@@ -1165,7 +1180,7 @@ func _calm() -> void:
 	ok(flips == 0, "накази не смикаються: %d" % flips)
 	ok(spins <= 3, "загони не крутяться туди-сюди: %d" % spins)
 	ok(fast < 40, "сутичка не їздить полем: %d тиків" % fast)
-	ok(glide < 20, "рукави не літають: %d тиків швидше за 8 м/с" % glide)
+	ok(glide < 20, "рукави не літають: %d тиків швидше, ніж біжать люди" % glide)
 
 
 func _serry() -> void:
@@ -1511,7 +1526,7 @@ func _initiative(pike: Dictionary) -> void:
 			ok(s.log.any(func(l): return "алебарди б'ють у бік" in l["text"]), "алебарди баталії самі вийшли з-за пік")
 			while s.t < 400.0 and s.forms[0].active() and s.forms[2].active():
 				s.tick()
-			for i in 200: s.tick()
+			for i in 300: s.tick()
 			var win = s.forms[0] if s.forms[0].active() else s.forms[2]
 			ok(win.blocks.all(func(b): return b.react == "" and b.c.distance_to(win.c + win.right() * (b.off.x + b.tuck) + win.face * (b.off.y + b.tuck_y)) < 1.0), "після бою всі вернулись на місця")
 	ok(res["stay"] == 0 and res["hedgehog"] == 0, "без ініціативи і в їжаку стрільці стоять")

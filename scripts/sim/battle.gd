@@ -115,7 +115,7 @@ func _turn(f, want: Vector2, dt: float) -> float:
 		f.face_t = 1.5
 		f.reface(-f.face)
 		return 0.0
-	if not thin and absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
+	if not thin and absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and (not _foe_close(f) or _riding_off(f)):
 		f.face_t = 3.0 / f.drill(1.2) / serry.turn(f)
 		f.reface(want)
 		return 0.0
@@ -166,10 +166,18 @@ func _turn_rate(f) -> float:
 	return r if f.is_cav() else minf(r, crowd.base_speed(f) * f.drill(0.6) / f.half)
 
 
+## Кінноті далеко назад: коні розвертаються й скачуть геть, а не задкують перед списами.
+func _riding_off(f) -> bool:
+	return f.is_cav() and f.order == "move" and not f.engaged and (f.dest - f.c).dot(f.dest_face if f.dest_face != Vector2.ZERO else f.face) < 0.0
+
+
 ## Як іти до місця: тримати один фронт усю дорогу чи розвернути стрій за ходом. Вирішуємо раз на наказ,
 ## щоб загін не перешиковувався двічі — спершу за напрямком руху, а тоді знову біля місця.
 func _keep_front(f, dir: Vector2, l: float) -> Vector2:
 	if f.order != "move" or f.evading:
+		return Vector2.ZERO
+	if l > 25.0 and _riding_off(f):
+		f.leg = Vector2.INF           # доїдуть — тоді й стануть фронтом до ворога
 		return Vector2.ZERO
 	var near: float = clampf(f.body * 2.5, 75.0, 100.0)
 	if f.leg == Vector2.INF or f.leg.distance_to(f.dest) > 8.0:
@@ -255,7 +263,9 @@ func _move(f, dt: float) -> void:
 		# хто відбігає, той просто повертається спиною: загін не описує дуги
 		# зчеплені боєм не розвертаються й не біжать: задкують, тримаючи ворога на вістрі
 		f.breaking = f.order == "move" and f.break_t > 0.0 and not charge and not f.evading
-		var ang := 0.0 if f.evading or f.breaking else _turn(f, front if front != Vector2.ZERO else dir, dt)
+		# центри майже збіглися: напрям «на ворога» стрибає щотика — коні тримають, куди скакали
+		var on_top: bool = f.is_cav() and f.order == "attack" and l < f.half * 0.45
+		var ang := 0.0 if f.evading or f.breaking or on_top else _turn(f, front if front != Vector2.ZERO else dir, dt)
 		f.wheel = 0.0
 		f.swing = Vector2.ZERO
 		if front == Vector2.ZERO and ang > 0.1 and ang < (1.9 if _thin(f) else 0.85) and not f.is_cav() and not f.is_guns() and not f.engaged and not f.evading and not f.breaking and l > f.half * 3.0:
@@ -269,10 +279,10 @@ func _move(f, dt: float) -> void:
 					b.shake = minf(0.7, b.shake + float(B["BREAK_SHAKE"]) / f.drill(1.2) * dt)
 		if f.is_cav() and f.order == "attack" and f.close_in and not f.run and not f.engaged:
 			spd *= 0.8           # підходять риссю, бережуть коней для галопу
-		if f.gather_t > 0.0 and not f.engaged and not f.evading:
+		if f.gather_t > 0.0 and not f.engaged and not f.evading and not _riding_off(f):
 			spd *= 0.12 if f.order == "attack" else 0.4        # спершу зібратись
 		spd *= serry.pace(f)
-		if f.run and f.fatigue < 85.0 and not f.breaking and serry.share(f) < 0.6:
+		if (f.run or _riding_off(f) and _foe_close(f)) and f.fatigue < 85.0 and not f.breaking and serry.share(f) < 0.6:
 			spd *= float(B["GALLOP_RUN"] if f.gallop else B["RUN"])
 			f.fatigue = minf(100.0, f.fatigue + dt * 1.6 * f.tire_k)
 			# бігом щільного ряду не втримаєш
@@ -363,7 +373,7 @@ func _move(f, dt: float) -> void:
 	var rt: Vector2 = f.right()
 	var bs: float = (crowd.base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
 	if not f.is_cav():
-		bs = minf(bs, maxf(6.0 * f.drill(1.0), f.pace * 1.3 + 1.0))                 # і бігом людина не швидша за себе
+		bs = minf(bs, maxf(5.0 * f.drill(0.7), f.pace * 1.3 + 1.0))                 # і бігом людина не швидша за себе
 	for b in f.blocks:
 		var g: Vector2 = f.c + rt * (b.off.x + b.tuck) + f.face * (b.off.y + b.tuck_y)
 		var look2: Vector2 = f.face
@@ -539,7 +549,7 @@ func _sink(f, dir: Vector2) -> void:
 			continue             # повз них або вже геть від них
 		var stop: float = d.dot(dir) - maxf(0.0, ext - float(B["SINK"]))      # скільки ще можна проїхати
 		if stop < 0.0:
-			f.c += dir * maxf(stop, -1.4)      # галоп — понад метр за тик: спиняти треба не слабше
+			f.c += dir * maxf(stop, -minf(1.4, f.pace * TICK + 0.12))      # спиняє не слабше за хід, але й не жбурляє назад того, хто йшов кроком
 		if stop < 1.0 or (y.c - f.blocks[0].mean).dot(dir) < maxf(0.0, ext - float(B["SINK"])):
 			f.charge_t = 0.0      # удар видихся: далі рубанина
 		if f.order == "move" and not f.evading and f.auto_rest <= 0.0 and not f.is_gen and d.normalized().dot(dir) > 0.35:

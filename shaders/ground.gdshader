@@ -7,7 +7,8 @@ uniform sampler2D detail_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear : filter_linear, repeat_disable;      // витоптане, кров
 uniform bool strip = false;          // смуга рову: колір із вершин
 varying vec3 wp;
-void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
+varying float sunny;      // тінь хмари велика й м'яка: досить рахувати у вершинах
+void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; sunny = sunlit(wp.xz); }
 void fragment() {
 	vec4 m = texture(macro, (wp.xz + 450.0) / 900.0);
 	float grass = m.a;
@@ -29,7 +30,7 @@ void fragment() {
 	ALBEDO = mix(dc, gc, edge);
 	float bl = smoothstep(0.14, 0.80, wr.g * (0.35 + a.g * 1.0 + (b.r - 0.5) * 0.9));
 	ALBEDO = mix(ALBEDO, vec3(0.060, 0.010, 0.008) * (0.6 + d * 0.8), bl * 0.68);
-	ALBEDO *= sunlit(wp.xz);
+	ALBEDO *= sunny;
 	vec4 n1 = texture(detail_n, wp.xz / 2.6);
 	vec2 nn = mix(n1.ba, n1.rg, edge) - 0.5;
 	vec3 wn = normalize(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

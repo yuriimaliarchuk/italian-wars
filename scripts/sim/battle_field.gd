@@ -151,13 +151,26 @@ func _ai_general(f) -> void:
 	var to: Vector2 = mid + back * 48.0
 	if weak != null:
 		to = weak.blocks[0].c + back * 38.0
+	var danger := false
+	var tight := 1.0
 	for o in war.forms:
-		# від кінноти — за свої піки, заздалегідь
-		if o.side != f.side and o.active() and war.known(o) and o.c.distance_to(f.c) < (120.0 if o.is_cav() else 55.0) + o.body:
-			var far: Vector2 = f.c + (f.c - o.c).normalized() * 55.0
-			to = far if o.is_cav() == false else mid + (mid - o.c).normalized() * 42.0
-			foe = o
-			break
+		# тікає від найближчої загрози, а не від першої-ліпшої; від кінноти — за свої піки, заздалегідь
+		if o.side != f.side and o.active() and war.known(o):
+			var q: float = o.c.distance_to(f.c) / ((120.0 if o.is_cav() else 55.0) + o.body)
+			if q < tight:
+				tight = q
+				foe = o
+				danger = true
+	if danger:
+		to = mid + (mid - foe.c).normalized() * 42.0 if foe.is_cav() else f.c + (f.c - foe.c).normalized() * 55.0
+	# вирішив — їде кілька секунд, хіба що дорога веде просто на ворога
+	if f.order == "move" and war.t - f.plan_t < 5.0 and (not danger or (f.dest - f.c).normalized().dot((foe.c - f.c).normalized()) < 0.4):
+		return
+	# утік від небезпеки — перечікує там, а не вертається тієї ж миті туди, звідки втікав
+	if not danger and f.auto_rest > 0.0:
+		return
+	if danger:
+		f.auto_rest = 7.0
 	# з почтом — за строєм, а не всередині нього
 	for k in 3:
 		for o in war.forms:
@@ -167,6 +180,7 @@ func _ai_general(f) -> void:
 	if f.order == "move" and f.dest.distance_to(to) < 9.0:
 		return              # місце майже те саме: їде, куди їхав, а не довертає щомиті
 	if f.c.distance_to(to) > (3.0 if f.order == "move" else 20.0):
+		f.plan_t = war.t
 		war.ai._go(f, to, -back, foe != null and foe.c.distance_to(f.c) < 60.0)
 	elif f.order != "idle":
 		war.ai._halt(f, -back)
