@@ -365,13 +365,22 @@ func _shoot(b, dt: float) -> void:
 		if war.t - b.last_fire > 14.0:
 			b.drill_n = 0
 		var r: int = b.turn % rk
+		if r == 0:
+			if not _in_step(b):
+				return
+			b.drill_n = 0
+			b.wave_t = war.t
 		var men := _ready_men(b, tg, r * b.cols, (r + 1) * b.cols)
 		for e in men:
 			_volley(b, e, men[e], _edge(b, e), 1.0)
 			b.spent += 1.0 / (all * men.size())
 			b.drill_n = clampi(r + 1, b.drill_n, rk)
 		b.turn = (r + 1) % rk
-		b.fire_t = reload / all
+		# ряд за рядом котиться хвиля, а тоді всі разом заряджають: темп одного бійця той самий, міняється лише ритм
+		var gap := minf(float(war.B["WAVE_GAP"]), reload / all)
+		b.fire_t = gap if b.turn > 0 else maxf(gap, reload * rk / all - gap * (rk - 1))
+		if b.turn == 0:
+			b.target_t = war.t + b.fire_t      # заряджають, та цілі не забули
 		if b.spent >= 0.999:
 			b.spent -= 1.0
 			war.skirmish._spend(b)
@@ -395,11 +404,36 @@ func _reload_foot(b) -> float:
 	return float(war.B["RELOAD_MUSKET"] if b.role == "musket" else war.B["RELOAD_SHOT"]) * b.load_k * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 
 
+## Рукави однієї формації стріляють разом: хто зарядив раніше, чекає на решту, але не довше за WAVE_WAIT.
+## Контрмарш так не робить: там вогонь рівний і безперервний.
+func _in_step(b) -> bool:
+	var late := false
+	for x in b.f.blocks:
+		if x == b or not x.role in ["shot", "musket"] or x.n == 0 or x.ammo <= 0 or x.contact or x.blade or x.react != "":
+			continue
+		if war.t - x.wave_t < float(war.B["WAVE_GAP"]):
+			b.wait_t = 0.0
+			return true          # сусід уже почав
+		if war.t - x.last_fire < 40.0 and x.fire_t > 0.2 and x.fire_t < float(war.B["WAVE_WAIT"]):
+			late = true
+	if late and b.wait_t < float(war.B["WAVE_WAIT"]):
+		b.fire_t = 0.15
+		b.wait_t += 0.15
+		b.target_t = war.t
+		return false
+	b.wait_t = 0.0
+	return true
+
+
 ## Вогонь загонів із доктриною. Контрмарш: перший ряд стріляє і йде назад між шеренгами. Без нього — залп трьох рядів і довга тиша.
 func _drilled(b, tg, rk: int) -> void:
 	var f = b.f
 	var rows := 1 if f.counter else mini(VOLLEY_RANKS + tiers(b, tg), rk)      # на схилі задні бачать понад передніми
 	b.vol_n = rows
+	if not f.counter:
+		if not _in_step(b):
+			return
+		b.wave_t = war.t
 	b.drill_m = 0 if f.counter else 2
 	var men := _ready_men(b, tg, 0, rows * b.cols)
 	if men.is_empty():

@@ -92,7 +92,7 @@ static func ready() -> bool:
 	return ClassDB.class_exists("BattleNative")
 
 
-const COUNTERMARCH := 1594       # відтоді стрільці вміють контрмарш
+const COUNTERMARCH := 1594       # відтоді голландська й шведська муштра вміє контрмарш; терції б'ють хвилею рядів
 
 func setup(k: String, dice := -1) -> void:
 	if B.is_empty():
@@ -117,7 +117,7 @@ func setup(k: String, dice := -1) -> void:
 				Doctrine.train_all(f)
 				f.counter = "countermarch" in f.perks
 			else:
-				f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and a["type"] != "reiters"
+				f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and bool(FORMS[a["type"]].get("counter", false))
 			f.setup(forms.size(), s, a, FORMS[a["type"]] if f.perks == null else Doctrine.apply(FORMS[a["type"]], f.doctrine, f.perks))
 			f.pic = str(a.get("pic", ""))
 			f.disc = clampf(f.disc + f.disc_perk, 0.1, 1.0)

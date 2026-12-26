@@ -74,6 +74,7 @@ func _ready() -> void:
 		await _group(_serry)
 		await _group(_swords)
 		await _group(_gunners)
+		await _group(_wave)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -114,6 +115,7 @@ func _ready() -> void:
 	await _group(_serry)
 	await _group(_swords)
 	await _group(_gunners)
+	await _group(_wave)
 	await _group(_picture)
 	await _group(_mark_part)
 	await _group(_mouse)
@@ -491,7 +493,7 @@ func _drill(pike: Dictionary) -> void:
 			"мушкети за %d м від цілі: перший залп на %.0f с, пройшли %.0f м, залпів %d" % [d, first, walked, n])
 	var a = duel({"type": "tercio", "x": 0, "y": 20}, {"type": "tercio", "x": 0, "y": 40}, 0.5, func(q): q.order_hold(q.forms[2]))
 	for i in 300: a.tick()
-	ok(a.forms[0].blocks.filter(func(b): return a.t - b.last_fire < 9.0).size() == 4, "терція, що стоїть, стріляє всіма чотирма рукавами")
+	ok(a.forms[0].blocks.filter(func(b): return a.t - b.last_fire < 18.0).size() == 4, "терція, що стоїть, стріляє всіма чотирма рукавами")
 	var m = duel({"type": "gendarmes", "x": 0, "y": 0}, {"type": "gendarmes", "x": 250, "y": 270}, 0.5)
 	var b0 = m.forms[0].blocks[0]
 	var at := {}
@@ -1298,6 +1300,45 @@ func _initiative(pike: Dictionary) -> void:
 		c.tick()
 		hid = maxi(hid, c.forms[0].blocks.filter(func(b): return b.react == "shelter").size())
 	ok(hid >= 2, "від кінноти стрільці тікають за піки (%d)" % hid)
+
+
+## Рукави терції б'ють однією хвилею й разом заряджають, голландці — рівно, без пауз; рейтари стріляють здаля.
+func _wave() -> void:
+	var hush := {}
+	for ty in ["tercio", "dutch"]:
+		seed(3 + dice - 7)
+		var s = duel({"type": ty, "x": 0, "y": 45}, {"type": "tercio", "x": 0, "y": 45}, 0.0, func(q):
+			q.forms[2].fire = false
+			q.forms[0].counter = ty == "dutch"
+			q.order_attack(q.forms[0], q.forms[2], false, null, true))
+		var at: Array = []
+		for i in 1400:
+			s.tick()
+			for e in s.events:
+				if e["k"] == "volley" and e["b"].f == s.forms[0]: at.append(s.t)
+			s.events.clear()
+		hush[ty] = 0.0
+		for i in range(1, at.size()): hush[ty] = maxf(hush[ty], at[i] - at[i - 1])
+		ok(at.size() > 20, "%s: стріляє (%d залпів)" % [ty, at.size()])
+	ok(hush["tercio"] > 8.0 and hush["dutch"] < 5.0, "терція гримить і мовчить %.1f с, голландці без пауз (%.1f с)" % [hush["tercio"], hush["dutch"]])
+	var ro := Battle.new()
+	ro.setup("rocroi")
+	ok(ro.forms.all(func(f): return f.counter == (f.type in ["dutch", "brigade"])), "Рокруа: контрмарш лише в голландської муштри, терції б'ють хвилею")
+	ro.close()
+	var ce := Battle.new()
+	ce.setup("cerignola")
+	ok(not ce.forms.any(func(f): return f.counter), "Чериньйола: контрмаршу ще не знають")
+	ce.close()
+	var c = duel({"type": "tercio", "x": 0, "y": 40}, {"type": "reiters", "x": 0, "y": 40, "mode": "caracole"}, 0.0, func(q):
+		q.forms[0].fire = false
+		q.order_attack(q.forms[2], q.forms[0], false))
+	var fired := 0
+	while c.t < 25.0:
+		c.tick()
+		fired += c.events.filter(func(e): return e["k"] == "volley").size()
+		c.events.clear()
+	var gap: float = c.fire._edge(c.forms[2].blocks[0], c.forms[0].blocks[0])
+	ok(gap > 20.0 and fired >= 8, "караколь б'є з %.0f м, залпів за 25 с: %d" % [gap, fired])
 
 
 func _battles() -> void:

@@ -177,7 +177,7 @@ func _move(f, dt: float) -> void:
 				if f.caracoles() and not f.close_in:
 					var q = f.tpart if f.tpart != null else f.target.blocks[0]
 					var u: Vector2 = (f.c - q.c).normalized()
-					stop = 15.0 + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
+					stop = float(B["STOP_PISTOL"]) + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
 				if _locked(f) and not (f.is_cav() and f.tpart != null and not f.on_part and f.moved > 0.5):
 					stop = INF
 				if f.is_cav() and f.tpart != null and not f.on_part and f.close_in:
