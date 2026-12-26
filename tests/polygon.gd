@@ -209,6 +209,7 @@ func watch(s, k: String, act: String, sd: int, mem: Dictionary, melee: bool, t0:
 		var through := false
 		var foe := 99.0
 		var fp := Vector2.ZERO
+		var ahead := false          # є ворог перед очима
 		var g := Vector2i((p / 3.0).floor())
 		for x in 3:
 			for y in 3:
@@ -220,6 +221,7 @@ func watch(s, k: String, act: String, sd: int, mem: Dictionary, melee: bool, t0:
 						tight = tight or d < (0.85 if both else 0.38)
 					else:
 						through = through or d < (0.85 if both else 0.38)
+						ahead = ahead or absf(wrapf((all[q][0] - p).angle() - ang, -PI, PI)) < 1.2
 						if d < foe:
 							foe = d
 							fp = all[q][0]
@@ -230,7 +232,9 @@ func watch(s, k: String, act: String, sd: int, mem: Dictionary, melee: bool, t0:
 		var reach := 4.5 if b.role == "pike" else (3.0 if cav else 2.2)
 		if foe < reach and s.t - t0 > 3.0:
 			mark.call("без діла біля ворога", s.t - o["hit"] > 3.0, 1.0)
-			if not cav: mark.call("спиною до ворога", absf(wrapf((fp - p).angle() - ang, -PI, PI)) > 2.2, 1.0)
+			# б'ється з тим, хто спереду, — не хиба, хоч би хто стояв ззаду
+			var facing: bool = ahead or where.has(b.duel[i]) and absf(wrapf((where[b.duel[i]] - p).angle() - ang, -PI, PI)) < 1.2
+			mark.call("спиною до ворога", not facing and absf(wrapf((fp - p).angle() - ang, -PI, PI)) > 2.2, 1.0)
 		var he: int = b.duel[i]
 		if he >= 0 and where.has(he):
 			if o.get("he", -1) != he: o["pair"] = s.t

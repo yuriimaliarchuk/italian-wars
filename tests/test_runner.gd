@@ -72,6 +72,7 @@ func _ready() -> void:
 	if "--run" in OS.get_cmdline_user_args():
 		await _group(_run_apart)
 		await _group(_about)
+		await _group(_horses_apart)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit(1 if bad else 0)
 		return
@@ -150,6 +151,7 @@ func _ready() -> void:
 	await _group(_depth)
 	await _group(_run_apart)
 	await _group(_about)
+	await _group(_horses_apart)
 	await _group(_own_models)
 	await _group(_library)
 	await _group(_map_editor)
@@ -2971,3 +2973,54 @@ func _about() -> void:
 			for i in core.n: walk += core.pos[i].distance_to(was.get(core.uid[i], core.pos[i])) / core.n
 			ok(walk < 1.2, "%s: піки лишились, де стояли (%.1f м)" % [name, walk])
 		s.close()
+
+
+## Кінна сутичка: коні не стоять одне в одному. Алебардники, кинувшись на кінноту, не стають посеред своїх пік.
+func _horses_apart() -> void:
+	var tight := 0
+	var men := 0
+	for k in 3:
+		seed(dice + k)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("poligon_kin_kin")
+		for f in s.forms: f.auto = false; f.alert = false
+		s.order_attack(s.forms[0], s.forms[1], true)
+		s.order_attack(s.forms[1], s.forms[0], true)
+		while s.t < 40.0 and not s.done and s.forms.all(func(f): return f.active()):
+			s.tick()
+			s.events.clear()
+			if s.ticks % 5 or not s.forms[0].engaged: continue
+			for f in s.forms:
+				var b = f.blocks[0]
+				men += b.n
+				for i in b.n:
+					for j in b.n:
+						if i != j and b.pk[i] != 7 and b.pk[j] != 7 and b.pos[i].distance_squared_to(b.pos[j]) < 0.72:
+							tight += 1
+							break
+		s.close()
+	ok(tight < men * 0.02, "кінна сутичка: злиплих коней %.1f%%" % (100.0 * tight / maxf(1, men)))
+	var inside := 0
+	var all := 0
+	for k in 3:
+		seed(dice + k)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("poligon_kin_piky")
+		for f in s.forms: f.auto = false; f.alert = false
+		var g = s.forms[1]
+		s.order_attack(s.forms[0], g, true)
+		s.order_hold(g)
+		var pike = g.core()
+		var dopp = g.blocks.filter(func(b): return b.role == "halberd")[0]
+		while s.t < 45.0 and not s.done and s.forms.all(func(f): return f.active()):
+			s.tick()
+			s.events.clear()
+			if s.ticks % 5 or dopp.react != "melee": continue
+			for i in dopp.n:
+				all += 1
+				var d: Vector2 = dopp.pos[i] - pike.c
+				inside += int(absf(d.dot(pike.face)) < pike.hd - 1.0 and absf(d.cross(pike.face)) < pike.hw - 1.0)
+		s.close()
+	ok(all > 200 and inside < all * 0.2, "алебардники б'ються з кіннотою, а не стоять у своїх піках: %.0f%% із %d" % [100.0 * inside / maxf(1, all), all])

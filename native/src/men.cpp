@@ -523,6 +523,18 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 			if (b.crowd && e < 0 && !charging) { V k2 = elbow(b.cbase + i, p, u, s); w += k2 * 5.f; u += k2 * 0.5f; }
 			u += soft((w - u) * grip, charging ? 1.6f : (cav ? 0.8f : (shy ? 0.32f : 0.75f)));
 			if (cav && b.pk[i] == 16) u *= 0.6f; else if (cav && b.pk[i] != 8) { float hdg = ang; V u2 = rein(b.st[i], u, w, l, going, hdg, e < 0 && !b.fury); if (e < 0 || turning) ang = hdg; u = charging ? u : u2; } float ul = u.len(); if (ul > (cav ? 24.f : 16.f)) u *= (cav ? 24.f : 16.f) / ul; else if (ul < 0.09f) { u = {0, 0}; ul = 0; }
+			// Кінь у коня не в'їде: свої розминаються завжди, чужі — щойно минув перший удар (у ньому лави справді проходять одна крізь одну).
+			if (cav && !b.routed) {
+				int sx = cl(int((p.x + HALF) / 1.5f), 1, 398), sy = cl(int((p.y + HALF) / 1.5f), 1, 398);
+				for (int yy = sy - 1; yy <= sy + 1; yy++) for (int xx = sx - 1; xx <= sx + 1; xx++) for (int j = fhead[yy * 400 + xx]; j >= 0; j = fnext[j]) {
+					if (j == me || !gcav[j] || gpk[j] == 7 || gpk[j] == 11) continue;
+					const bool own = nb[gb[j]]->side == b.side; if (!own && (charging || b.fury)) continue;
+					V a = p - gp[j]; const float al = a.len(), r = own ? 1.35f : 1.2f; if (al > r) continue;
+					if (al < 0.05f) { const float an = s * PI2; u += V{std::cos(an), std::sin(an)} * 0.8f; continue; }
+					const V n = a * (1.f / al); const float in = -(u - gvl[j]).dot(n); if (in > 0) u += n * (in * 0.5f);
+					u += n * ((r - al) * 1.6f);
+				}
+			}
 			if (b.rocks) u = around(p, u, going > 0.4f, s);
 			u = past(p, u, s);
 			// ворог іще не дістає, а ноги несуть убік: іде лицем туди, куди йде, а розвернеться, коли зійдуться

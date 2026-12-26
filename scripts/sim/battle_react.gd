@@ -360,7 +360,32 @@ func react_goal(b) -> Array:
 		var p := _rider(b, e)
 		if p.distance_to(f.c) < f.radius + 22.0:
 			var w: Vector2 = (b.c - p).normalized()
-			return [p + w * (b.hd * 0.5 + 0.8), -w]
+			return [_clear_of_pikes(b, p + w * (b.hd * 0.5 + 0.8), -w), -w]
 	var u: Vector2 = (b.c - e.c).normalized()
 	var ext: float = e.hw * absf(u.dot(Vector2(-e.face.y, e.face.x))) + e.hd * absf(u.dot(e.face))
 	return [e.c + u * (minf(ext, e.hw + e.hd) + b.hd + 0.8), -u]
+
+
+## Місце для бою не може бути посеред власних пік: тоді стають під найближчим їхнім боком, а до ворога дотягуються ті, кому зручно.
+func _clear_of_pikes(b, at: Vector2, look: Vector2) -> Vector2:
+	var rt := Vector2(-look.y, look.x)
+	for x in b.f.blocks:
+		if x == b or x.role != "pike" or x.n == 0:
+			continue
+		var xr := Vector2(-x.face.y, x.face.x)
+		# півширини нашої частини, якщо дивитись уздовж пік
+		var ex: float = x.hw + b.hw * absf(rt.dot(xr)) + b.hd * absf(look.dot(xr)) + 0.4
+		var ey: float = x.hd + b.hw * absf(rt.dot(x.face)) + b.hd * absf(look.dot(x.face)) + 0.4
+		var d := Vector2((at - x.c).dot(xr), (at - x.c).dot(x.face))
+		if absf(d.x) >= ex or absf(d.y) >= ey:
+			continue
+		var me := Vector2((b.c - x.c).dot(xr), (b.c - x.c).dot(x.face))
+		var best := d
+		var least := INF
+		for q: Vector2 in [Vector2(ex, d.y), Vector2(-ex, d.y), Vector2(d.x, ey), Vector2(d.x, -ey)]:
+			var l := q.distance_to(d) + q.distance_to(me) * 0.7
+			if l < least:
+				least = l
+				best = q
+		at = x.c + xr * best.x + x.face * best.y
+	return at
