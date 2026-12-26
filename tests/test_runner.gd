@@ -1033,6 +1033,35 @@ func _facing() -> void:
 	ok(mixed == 0, "рукави обходять піки, а не йдуть крізь них: %d" % mixed)
 	ok(absf(b.face.angle_to(f.face)) < 0.15 and f.lag() < 2.0, "за вісім секунд стрій зібрано (кут %.2f, рукав за %.1f м)" % [absf(b.face.angle_to(f.face)), f.lag()])
 	c.close()
+	# контрмарш порідлого рукава: ніхто не стріляє двічі поспіль
+	for left in [60, 40, 28]:
+		Battle.BATTLES["_t4"] = Battle.BATTLES["rocroi"].duplicate(true)
+		Battle.BATTLES["_t4"]["army1"] = [{"type": "tercio", "x": 0, "y": 30}]
+		Battle.BATTLES["_t4"]["army0"] = [{"type": "battaglia", "x": 0, "y": 30}]
+		var r = Battle.new()
+		r.ai_sides = [false, false]
+		r.setup("_t4")
+		var g = r.forms[1]
+		var q = g.blocks[1]
+		while q.n > left:
+			q.kill_at(q.n - 1)
+		var last := {}
+		var twice := 0
+		var shots := 0
+		while r.t < 60.0:
+			r.tick()
+			for e in r.events:
+				if e["k"] == "volley" and e["b"] == q:
+					var now := {}
+					for m in e["who"]:
+						now[q.uid[m]] = true
+						twice += 1 if last.has(q.uid[m]) else 0
+					last = now
+					shots += 1
+			r.events.clear()
+		ok(shots > 2 and twice == 0, "контрмарш, %d у рукаві (%d ряди): залпів %d, двічі поспіль ніхто (%d)" % [left, q.rank_count(), shots, twice])
+		r.close()
+	Battle.BATTLES.erase("_t4")
 	# компетентний захист: комп'ютерна терція не йде на більший квадрат
 	var s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "battaglia", "x": 0, "y": -40}, 0.0)
 	s.ai_sides = [true, true]

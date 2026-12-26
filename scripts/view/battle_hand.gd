@@ -191,9 +191,9 @@ func mark_color(b) -> Color:
 
 func _mark(b) -> Color:
 	if b in parts:
-		return Color(0.45, 1.0, 0.55, 1.0)
+		return Color(0.55, 1.0, 0.45, 1.0)
 	if b.f in selected:
-		return Color(1.0, 0.92, 0.45, 0.95)
+		return Color(0.36, 0.92, 0.30, 0.85)
 	if b == hover:
 		return Color(1.0, 0.35, 0.22, 0.6)
 	for f in selected:

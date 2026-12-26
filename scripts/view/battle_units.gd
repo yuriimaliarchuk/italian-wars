@@ -65,6 +65,8 @@ func _build_block3d(b, col: Color) -> void:
 	var sm := _shader_mat("shadow")
 	sm.set_shader_parameter("ring", true)
 	sm.set_shader_parameter("dot_size", 5.0 if b.role == "cav" else 3.0)
+	if b.role == "cav":
+		sm.set_shader_parameter("kite", Vector2(1.35, 3.0))
 	var um := _shader_mat("soldier")
 	um.set_shader_parameter("kind", k[0])
 	um.set_shader_parameter("tint", col)
