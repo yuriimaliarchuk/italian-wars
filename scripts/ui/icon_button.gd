@@ -130,7 +130,7 @@ func _mode(c: Vector2, ink: Color) -> void:
 		var o := Vector2(float(a["x"]), -float(a["y"]))
 		var h := Vector2.ZERO
 		if a.has("cols"):
-			h = Vector2(float(a["cols"]) * b.sp, ceilf(b.n0 / float(a["cols"])) * b.sp) / 2.0
+			h = Vector2(float(a["cols"]) * b.sp, ceilf(b.n0 / float(a["cols"])) * b.spy) / 2.0
 		elif a.has("hollow"):
 			h = Vector2.ONE * sqrt(b.n0 + pow(float(a["hollow"]) / b.sp, 2)) * b.sp / 2.0
 		else:

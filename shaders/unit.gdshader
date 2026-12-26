@@ -22,7 +22,7 @@ varying float flip;
 varying float view;
 void vertex() {
 	vec2 p = m_pos(MODEL_MATRIX, alpha);
-	p += (fract(vec2(INSTANCE_CUSTOM.w * 7.3, INSTANCE_CUSTOM.w * 13.7)) - 0.5) * 0.38;    // живий стрій, не шахівниця
+	p += (fract(vec2(INSTANCE_CUSTOM.w * 7.3, INSTANCE_CUSTOM.w * 13.7)) - 0.5) * 0.20;    // живий стрій, не шахівниця
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
 	vec3 r = normalize(vec3(INV_VIEW_MATRIX[0].x, 0.0, INV_VIEW_MATRIX[0].z));

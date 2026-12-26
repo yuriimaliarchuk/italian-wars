@@ -16,7 +16,7 @@ uniform float len = 5.4;
 varying float along;
 void vertex() {
 	vec2 p = m_pos(MODEL_MATRIX, alpha);
-	p += (fract(vec2(INSTANCE_CUSTOM.w * 7.3, INSTANCE_CUSTOM.w * 13.7)) - 0.5) * 0.38;    // живий стрій, не шахівниця
+	p += (fract(vec2(INSTANCE_CUSTOM.w * 7.3, INSTANCE_CUSTOM.w * 13.7)) - 0.5) * 0.20;    // живий стрій, не шахівниця
 	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	float up = mix(0.0, pike_mo.w - 1.52, carry) + 1.52 + (cd.w - 0.5) * 0.10 + sin(now * 2.2 + cd.w * 30.0) * 0.02 * (1.0 + (cd.y > 0.5 && cd.y < 2.0 ? 2.0 : 0.0));

@@ -64,7 +64,7 @@ func _build_block3d(b, col: Color) -> void:
 	var k := _kind(b)
 	var sm := _shader_mat("shadow")
 	sm.set_shader_parameter("ring", true)
-	sm.set_shader_parameter("dot_size", 0.85)
+	sm.set_shader_parameter("dot_size", 5.0 if b.role == "cav" else 3.0)
 	var um := _shader_mat("soldier")
 	um.set_shader_parameter("kind", k[0])
 	um.set_shader_parameter("tint", col)
@@ -149,7 +149,7 @@ func build_units() -> void:
 	_ghost_mat = _shader_mat("shadow")
 	_ghost_mat.set_shader_parameter("hmap", relief.hmap)
 	_ghost_mat.set_shader_parameter("sel", Color(0.75, 1.0, 0.55, 0.9))
-	_ghost_mat.set_shader_parameter("dot_size", 0.7)
+	_ghost_mat.set_shader_parameter("dot_size", 0.5)
 	_ghost = _mm(QuadMesh.new(), _ghost_mat, GHOSTS, false, -10)
 	_ghost.visible_instance_count = 0
 	var pl := PlaneMesh.new()
@@ -326,7 +326,7 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 	var way_n: int = who[3] if who.size() > 3 else 0
 	var push := v.x * cos(yaw) + v.z * sin(yaw)
 	var way := (1.0 if push > 0.0 else -1.0) if absf(push) > 0.3 and randf() < 0.8 else (1.0 if randf() < 0.45 else -1.0)
-	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, way * (1.0 + float(who[2]))), Vector3(way_n, float(who[1]), 1.0 if alive else 0.0)), to3(p + Vector2(v.x, v.z) * fall + (Vector2(fposmod(float(who[1]) * 7.3, 1.0), fposmod(float(who[1]) * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.38)))
+	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, way * (1.0 + float(who[2]))), Vector3(way_n, float(who[1]), 1.0 if alive else 0.0)), to3(p + Vector2(v.x, v.z) * fall + (Vector2(fposmod(float(who[1]) * 7.3, 1.0), fposmod(float(who[1]) * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.20)))
 	mm.set_instance_custom_data(i, form_color(f).srgb_to_linear())
 
 
@@ -606,8 +606,9 @@ func cam_at() -> Vector3:
 	return _eye
 
 
-## Крапки на землі там, де стануть бійці. plan: [[формація, центр, обличчя, ширина], …]
-func show_ghosts(plan: Array) -> void:
+## Крапки на землі там, де стануть бійці. plan: [[формація, центр, обличчя, ширина], …]; a — наскільки яскраві.
+func show_ghosts(plan: Array, a := 0.8) -> void:
+	_ghost_mat.set_shader_parameter("sel", Color(0.86, 0.95, 0.70, a))
 	var buf := PackedFloat32Array()
 	buf.resize(GHOSTS * 16)
 	var k := 0
@@ -730,7 +731,7 @@ func _in_hand(b, a: float) -> Vector3:
 	var q: PackedFloat32Array = b.buf
 	var p := Vector2(q[1], q[9]) * 0.5 * (1.0 - a) * (1.0 - a) + Vector2(q[0], q[8]) * (0.5 + a - a * a) + Vector2(q[3], q[11]) * 0.5 * a * a
 	var s: float = q[15]
-	p += (Vector2(fposmod(s * 7.3, 1.0), fposmod(s * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.38
+	p += (Vector2(fposmod(s * 7.3, 1.0), fposmod(s * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.20
 	var fw := Vector2.from_angle(lerp_angle(q[4], q[12], a))
 	var h := to3(p + Vector2(-fw.y, fw.x) * (0.17 if b.role != "cav" else 0.30) + fw * 0.24)
 	h.y += 0.0 if b.role != "cav" else 0.9

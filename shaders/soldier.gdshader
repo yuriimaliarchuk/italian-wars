@@ -21,7 +21,7 @@ uniform vec3 aim_rank = vec3(0.0, 0.0, 1.0);          // котрий ряд ц�
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
 	vec2 mv = m_vel(MODEL_MATRIX, alpha), hd = vec2(cos(cd.x), sin(cd.x));
-	vec2 p = m_pos(MODEL_MATRIX, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
+	vec2 p = m_pos(MODEL_MATRIX, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.20;
 	float speed = length(mv) / 0.05;
 	// крок: фаза від пройденої відстані, стійка, скільки руху вперед і вбік
 	vec4 gt = vec4(m_gait(MODEL_MATRIX, alpha), m_guard(MODEL_MATRIX, alpha), dot(mv, hd) / max(length(mv), 1e-4), dot(mv, vec2(-hd.y, hd.x)) / max(length(mv), 1e-4));

@@ -336,7 +336,9 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 			}
 			float show = b.rx[i]; bool shy = false;
 			// хто ще мчить, той не спиняється за наказом: кожен кінь несе свій розгін, доки не розтратить його об людей
-			const float v0 = u.len(); const bool charging = b.charge || (cav && b.fury && k != 8 && v0 > 6.f && b.ho[i]); const V head = v0 > 3.f ? u * (1.f / v0) : fw;
+			const float v0 = u.len(); const V head = v0 > 3.f ? u * (1.f / v0) : fw;
+			// удар несе вершника вперед, та не далі, ніж на вісімнадцять метрів від своїх: інакше проскочить усю баталію
+			const bool alone = cav && d.dot(head) < -18.f, charging = !alone && (b.charge || (cav && b.fury && k != 8 && v0 > 6.f && b.ho[i]));
 			// натиск і передих: лінія відходить на крок не вся разом, а хвилею
 			bool lull = !cav && !charging && b.press > 0.1f + 0.4f * (1 + std::sin(sl.x * 0.3f + b.gid * 1.7f)) + s * 0.1f;
 			int e = -1; float el = 36; bool paired = false, turning = false;
@@ -469,16 +471,26 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					}
 				}
 			} else if (charging) { w = head * lim0; grip *= 0.5f; }
-			else if (cav && b.fury && v0 > 6.f && (b.fc - p).dot(head) > 0) { w = head * std::max(lim0, v0); grip *= 0.5f; }      // ще мчить на ворога: рано завертати
+			else if (cav && !alone && b.fury && v0 > 6.f && (b.fc - p).dot(head) > 0) { w = head * std::max(lim0, v0); grip *= 0.5f; }      // ще мчить на ворога: рано завертати
 			else if (b.has_foe && cav && !b.routed) {
 				// проскочив повз чи стоїть скраю — не чекає, а завертає до найближчого краю ворожого строю
 				V fr{-b.ff.y, b.ff.x}, r = p - b.fc; float gx = clf(r.dot(fr), -b.fh.x, b.fh.x), gy = clf(r.dot(b.ff), -b.fh.y, b.fh.y);
-				if (b.foe_pike && r.dot(b.ff) > b.fh.y * 0.4f) { gx = (r.dot(fr) >= 0 ? 1.f : -1.f) * (b.fh.x + 1.f); gy = -b.fh.y * 0.3f; }      // не на вістря: об'їжджає збоку
+				const float own = b.u[i] * 0.618034f - std::floor(b.u[i] * 0.618034f);      // у кожного своє місце вздовж краю: інакше всі їдуть в одну точку й стають низкою
+				if (b.foe_pike && r.dot(b.ff) > b.fh.y * 0.4f) { gx = (r.dot(fr) >= 0 ? 1.f : -1.f) * (b.fh.x + 1.f); gy = b.fh.y * (0.35f - 1.35f * own); }      // не на вістря: об'їжджає збоку
+				else if (std::fabs(r.dot(fr)) > b.fh.x && std::fabs(r.dot(b.ff)) > b.fh.y) { if (b.u[i] & 1) gy *= 1.f - 1.6f * own; else gx *= 1.f - 1.6f * own; }
 				V g = b.fc + fr * gx + b.ff * gy - p; float gl = g.len();
 				if (gl < 60.f && gl > 0.5f) { w = g * (std::min(lim0 * 0.6f, 1.5f + gl * 1.2f) / gl); ang = std::atan2(g.y, g.x); l = std::max(l, 1.f); }
 			}
 			else if (creep && !cav) { const bool behind = d.dot(fw) < 0;      // подався вперед із поштовхом — там і лишається, а не відскакує
 				if (u.l2() < 0.12f ? l < (behind ? 0.8f : 0.32f) + s * 0.4f : l < 0.1f) w = {0, 0}; else if (l < 0.5f) w = d * (1.25f / std::max(l, 0.01f)); }
+			// розгін скінчився посеред живого строю пік: стояти там — смерть. Вершник пробивається до найближчого краю й рубає вже звідти
+			if (cav && !charging && k != 8 && b.has_foe && b.foe_pike && v0 < 6.f && !(e >= 0 && nb[gb[e]]->order < 0.3f)) {
+				V fr{-b.ff.y, b.ff.x}, r = p - b.fc; const V own = b.mean - b.fc;
+				const float x = r.dot(fr), y = r.dot(b.ff), ex = b.fh.x - std::fabs(x), ey = b.fh.y - std::fabs(y), in = std::min(ex, ey);
+				// до своїх, а не навиліт крізь чужий стрій
+				const float ex2 = ex + (x * own.dot(fr) < 0 ? 6.f : 0.f), ey2 = ey + (y * own.dot(b.ff) < 0 ? 6.f : 0.f);
+				if (in > 0.2f && std::min(ex2, ey2) < 6.f) { V n = ex2 < ey2 ? fr * (x >= 0 ? 1.f : -1.f) : b.ff * (y >= 0 ? 1.f : -1.f); w = w * 0.25f + n * (2.6f + std::min(in, 4.f)); grip = std::max(grip, 0.3f); turning = true; ang = std::atan2(n.y, n.x); }
+			}
 			// налетів на вістря: рахуємо кожну піку, повз яку кінь перетинає лінію вістрів саме в цю мить
 			if (cav && u.l2() > 9.f && b.pk[i] != 8) {
 				int hx = cl(int((p.x + HALF) / 3), 2, 197), hy = cl(int((p.y + HALF) / 3), 2, 197); bool stop = false;

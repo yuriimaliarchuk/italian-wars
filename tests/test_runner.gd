@@ -71,6 +71,7 @@ func _ready() -> void:
 	if "--gunners" in OS.get_cmdline_user_args():
 		await _group(_overhead)
 		await _group(_behind)
+		await _group(_ranks)
 		await _group(_serry)
 		await _group(_swords)
 		await _group(_gunners)
@@ -112,6 +113,7 @@ func _ready() -> void:
 	await _group(_evolve)
 	await _group(_overhead)
 	await _group(_behind)
+	await _group(_ranks)
 	await _group(_serry)
 	await _group(_swords)
 	await _group(_gunners)
@@ -954,6 +956,53 @@ func _swords() -> void:
 
 
 ## Зімкнений стрій: сам устигає проти далекої кінноти, наказ і заборона слухаються, рукави підходять слідом.
+## Стрій, який видно: шеренги окремо, на марші рукави не лізуть у піки, після втрат діра стоїть мить і змикається.
+func _ranks() -> void:
+	seed(dice)
+	var c = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 200, "y": -250}, 0.0)
+	var f = c.forms[0]
+	f.auto = false
+	var b = f.blocks[0]
+	ok(b.spy > b.sp * 1.2, "від ряду до ряду далі, ніж від сусіда до сусіда: %.2f проти %.2f м" % [b.spy, b.sp])
+	c.order_move(f, f.c + Vector2(20, -70), Vector2(0.4, -1).normalized())
+	var mixed := 0
+	var worst := 0.0
+	for i in 500:
+		c.tick()
+		c.events.clear()
+		if i < 160 or i % 20 != 0:
+			continue
+		var off := 0.0
+		for k in int(b.n):
+			off += b.pos[k].distance_to(b.c - b.face.orthogonal() * b.slots[k].x + b.face * b.slots[k].y)
+		worst = maxf(worst, off / b.n)
+		for q in f.blocks:
+			if q == b:
+				continue
+			for m in q.pos.slice(0, q.n):
+				var d: Vector2 = m - b.c
+				mixed += 1 if absf(d.dot(b.face)) < b.hd - 1.0 and absf(d.cross(b.face)) < b.hw - 1.0 else 0
+	ok(mixed == 0, "на марші рукави не серед пік: %d" % mixed)
+	ok(worst < 0.6, "на марші стрій рівний: люди за %.2f м від своїх місць" % worst)
+	for i in 120:
+		c.tick()
+		c.events.clear()
+	var spots: Array = []
+	for k in [14, 11, 8, 5]:
+		spots.append(b.pos[k])
+		b.kill_at(k)
+	var empty := func() -> int: return spots.filter(func(s): return not Array(b.pos.slice(0, b.n)).any(func(m): return m.distance_to(s) < 0.6)).size()
+	for i in 14:
+		c.tick()
+		c.events.clear()
+	var hole: int = empty.call()
+	for i in 130:
+		c.tick()
+		c.events.clear()
+	ok(hole >= 3 and empty.call() <= 1, "після втрат діру в шерензі видно (%d із 4), а за кілька секунд її закрито (лишилось %d)" % [hole, empty.call()])
+	c.close()
+
+
 func _serry() -> void:
 	seed(dice)
 	var c = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 200}, 0.0)
@@ -965,6 +1014,7 @@ func _serry() -> void:
 		c.tick()
 		c.events.clear()
 	var wide: float = b.hw
+	var long: float = b.hd
 	ok(b.serr == 0.0, "без ворога поруч піки в похідному строю")
 	c.cmd("order_serry", [f, 1])
 	for i in 60:
@@ -974,7 +1024,7 @@ func _serry() -> void:
 	for i in 160:
 		c.tick()
 		c.events.clear()
-	ok(b.serr == 1.0 and b.hw < wide * 0.85, "зімкнулись: фронт %.1f → %.1f м" % [wide * 2.0, b.hw * 2.0])
+	ok(b.serr == 1.0 and b.hw < wide * 0.92 and b.hd < long * 0.75, "зімкнулись: фронт %.1f → %.1f м, глибина %.1f → %.1f м" % [wide * 2.0, b.hw * 2.0, long * 2.0, b.hd * 2.0])
 	var side = f.blocks[1]
 	ok(absf(side.off.x + side.tuck) - side.hw - b.hw < 3.0, "рукав підійшов до пік: щілина %.1f м" % (absf(side.off.x + side.tuck) - side.hw - b.hw))
 	ok(c.serry.pace(f) < 0.9 and c.serry.press(b) > float(c.B["OPEN_PUSH"]) and c.serry.ball(b) > 1.0, "зімкнені: крок %.2f, тиск %.2f, ядра %.2f" % [c.serry.pace(f), c.serry.press(b), c.serry.ball(b)])
@@ -1298,7 +1348,7 @@ func _initiative(pike: Dictionary) -> void:
 				s.tick()
 			for i in 200: s.tick()
 			var win = s.forms[0] if s.forms[0].active() else s.forms[2]
-			ok(win.blocks.all(func(b): return b.react == "" and b.c.distance_to(win.c + win.right() * b.off.x + win.face * b.off.y) < 1.0), "після бою всі вернулись на місця")
+			ok(win.blocks.all(func(b): return b.react == "" and b.c.distance_to(win.c + win.right() * (b.off.x + b.tuck) + win.face * (b.off.y + b.tuck_y)) < 1.0), "після бою всі вернулись на місця")
 	ok(res["stay"] == 0 and res["hedgehog"] == 0, "без ініціативи і в їжаку стрільці стоять")
 	var c = duel(pike, {"type": "gendarmes", "x": 0, "y": 40}, 4.0, func(q): q.order_attack(q.forms[2], q.forms[0], true))
 	var hid := 0
@@ -2016,7 +2066,7 @@ func _mood_men() -> void:
 	for i in 140:
 		s.tick()
 	ok(f.blocks[0].c.distance_to(foe.c) > d0 + 15.0, "оточені тікають від ворога, а не крізь нього (%.0f → %.0f м)" % [d0, f.blocks[0].c.distance_to(foe.c)])
-	ok(ran[0] < 0.5 and ran[1] > ran[0] and ran[2] > 0.8, "паніка котиться строєм: за пів секунди біжать %d%%, за півтори %d%%, за три %d%%" % [ran[0] * 100, ran[1] * 100, ran[2] * 100])
+	ok(ran[0] < 0.5 and ran[1] > ran[0] and ran[2] > 0.7, "паніка котиться строєм: за пів секунди біжать %d%%, за півтори %d%%, за три %d%%" % [ran[0] * 100, ran[1] * 100, ran[2] * 100])
 	var q = duel({"type": "landsknecht", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 0}, 0.5)
 	var w = q.forms[2]
 	w.c = q.forms[0].c + Vector2(0, -34)

@@ -95,7 +95,7 @@ func _flag_spot(h) -> Vector2:
 	var rk: int = h.rank_count()
 	if rk < 3:
 		return Vector2(x, -h.hd - 0.9)
-	var y: float = -roundf(h.hd * 0.3 / h.sp) * h.sp + (h.sp * 0.5 if rk % 2 == 1 else 0.0)
+	var y: float = -roundf(h.hd * 0.3 / h.spy) * h.spy + (h.spy * 0.5 if rk % 2 == 1 else 0.0)
 	return Vector2(x, y)
 
 

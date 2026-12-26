@@ -54,7 +54,13 @@ func tick() -> void:
 					f.order = "idle"
 					if not f.resume.is_empty() and not ai_sides[f.side]:
 						var to: Array = f.resume
-						order_move(f, to[0], to[1], to[2])
+						var next = _in_way(f, to[0])
+						if next != null:      # той утік, та за ним стоять інші: навиліт крізь них не поскачеш
+							order_attack(f, next, true)
+							f.resume = to
+							f.run = false
+						else:
+							order_move(f, to[0], to[1], to[2])
 			if f.tpart != null:
 				if f.tpart.n == 0 or not f.tpart.f.active() or f.order != "attack":
 					f.tpart = null
@@ -318,7 +324,7 @@ func _move(f, dt: float) -> void:
 	var rt: Vector2 = f.right()
 	var bs: float = (crowd.base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
 	for b in f.blocks:
-		var g: Vector2 = f.c + rt * (b.off.x + b.tuck) + f.face * b.off.y
+		var g: Vector2 = f.c + rt * (b.off.x + b.tuck) + f.face * (b.off.y + b.tuck_y)
 		var look2: Vector2 = f.face
 		if b.react != "":
 			var rg := react.react_goal(b)
@@ -411,6 +417,18 @@ func _scatter(b, g: Vector2, dt: float) -> void:
 				b.j_walls.append_array([x.c.x, x.c.y, x.face.x, x.face.y, x.hw, x.hd])
 
 
+## Чий стрій стоїть просто на дорозі до to, вже під самим носом.
+func _in_way(f, to: Vector2):
+	var dir: Vector2 = (to - f.c).normalized()
+	for o in forms:
+		if o.side == f.side or not o.active():
+			continue
+		for b in o.blocks:
+			if b.n > 0 and ai._gap(b, f.c) < 14.0 and (b.c - f.c).dot(dir) > 0.0:
+				return o
+	return null
+
+
 ## Чардж: з GALLOP метрів до ворога кіннота сама переходить у галоп і опускає списи.
 func _gallop(f) -> void:
 	if not f.is_cav():
@@ -455,7 +473,7 @@ func _sink(f, dir: Vector2) -> void:
 			continue             # повз них або вже геть від них
 		var stop: float = d.dot(dir) - maxf(0.0, ext - float(B["SINK"]))      # скільки ще можна проїхати
 		if stop < 0.0:
-			f.c += dir * maxf(stop, -0.6)
+			f.c += dir * maxf(stop, -1.4)      # галоп — понад метр за тик: спиняти треба не слабше
 		if stop < 1.0 or (y.c - f.blocks[0].mean).dot(dir) < maxf(0.0, ext - float(B["SINK"])):
 			f.charge_t = 0.0      # удар видихся: далі рубанина
 		if f.order == "move" and not f.evading and d.normalized().dot(dir) > 0.35:
@@ -817,6 +835,8 @@ func _auto_cav(f) -> bool:
 		var foe = f.target
 		var part = f.tpart
 		var d: Vector2 = (f.c - foe.c).normalized()
+		if d.dot(f.face) > -0.2:      # вгрузли до середини чи далі: назад тим самим боком, а не навиліт
+			d = -f.face
 		say(f.side, "%s: відходить на розгін" % f.name)
 		order_move(f, f.c + d * 70.0, -d, true)
 		f.again = [foe, part]

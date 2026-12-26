@@ -408,7 +408,7 @@ func _raw_rects(w: float) -> Array:
 			out.append([Vector2(float(a["x"]), float(a["y"])), b.hw, b.hd])
 			continue
 		var cl := clampi(int(round(float(a["cols"]) * w)), 1, b.n)
-		out.append([Vector2(float(a["x"]) * w, float(a["y"]) / w), cl * b.sp / 2.0, ceili(float(b.n) / cl) * b.sp / 2.0])
+		out.append([Vector2(float(a["x"]) * w, float(a["y"]) / w), cl * b.sp / 2.0, ceili(float(b.n) / cl) * b.spy / 2.0])
 	return out
 
 
@@ -430,7 +430,7 @@ func spots(w: float) -> PackedVector2Array:
 		for i in int(b.n):
 			var r: int = i / cl
 			var row: int = mini(cl, b.n - r * cl)
-			out.append(o + Vector2((i % cl - (row - 1) / 2.0) * b.sp, ((rk - 1) / 2.0 - r) * b.sp))
+			out.append(o + Vector2((i % cl - (row - 1) / 2.0) * b.sp, ((rk - 1) / 2.0 - r) * b.spy))
 	return out
 
 

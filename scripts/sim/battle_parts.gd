@@ -89,6 +89,7 @@ func split_part(b):
 	g.face = b.face
 	g.dest = b.c
 	b.tuck = 0.0
+	b.tuck_y = 0.0
 	b.f = g
 	g.set_mode("battle", false, true)
 	_shrink(f)

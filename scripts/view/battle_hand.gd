@@ -143,6 +143,10 @@ func show_all() -> bool:
 	return Input.is_physical_key_pressed(KEY_SPACE)
 
 
+var fresh := 0.0                # 1 — наказ щойно дали, 0 — давно
+var _goals: Array = []
+
+
 func frame_marks(delta: float) -> void:
 	hover = null
 	if not (selected.is_empty() and parts.is_empty()) and drag_from == Vector2.INF and box_from == Vector2.INF and get_viewport().gui_get_hovered_control() == null:
@@ -151,6 +155,7 @@ func frame_marks(delta: float) -> void:
 		if foe != null:
 			hover = part_at(w, foe)
 	_ghost_t -= delta
+	fresh = maxf(0.0, fresh - delta / 4.0)
 	if drag_from != Vector2.INF and drag_from.distance_to(drag_to) > DRAG:
 		if _ghost_t <= 0.0:
 			_ghost_t = 0.04
@@ -160,16 +165,22 @@ func frame_marks(delta: float) -> void:
 			_ghost_t = 0.04
 			units.show_ghosts(carry_plan(lens.pick(carry_from), lens.pick(drag_to), carry_turn))
 	elif _ghost_t <= 0.0:
-		_ghost_t = 0.3
+		_ghost_t = 0.1
 		var plan: Array = []
+		var goals: Array = []
 		for f in (sim.side_forms(player_side) if show_all() else selected):
 			if f.order == "move" and f.c.distance_to(f.dest) > 3.0:
 				plan.append([f, f.dest, f.dest_face if f.dest_face != Vector2.ZERO else (f.dest - f.c).normalized(), f.shape()])
+				goals.append(f.dest)
 				var from: Vector2 = f.dest
 				for w in f.path:
 					plan.append([f, w[0], w[1] if w[1] != Vector2.ZERO else (w[0] - from).normalized(), f.shape()])
 					from = w[0]
-		units.show_ghosts(plan)
+		# щойно наказали — видно добре, а далі гаснуть: шлях ще знати треба, та поле має лишатись полем
+		if goals != _goals:
+			_goals = goals
+			fresh = 1.0
+		units.show_ghosts(plan, 0.8 if show_all() else 0.16 + 0.55 * clampf(fresh * 1.6, 0.0, 1.0))
 
 
 func mark_color(b) -> Color:
@@ -184,10 +195,10 @@ func _mark(b) -> Color:
 	if b.f in selected:
 		return Color(1.0, 0.92, 0.45, 0.95)
 	if b == hover:
-		return Color(1.0, 0.35, 0.22, 1.0)
+		return Color(1.0, 0.35, 0.22, 0.6)
 	for f in selected:
-		if f.order == "attack" and (f.tpart == b or (f.tpart == null and f.target == b.f)):
-			return Color(0.9, 0.25, 0.18, 0.75)
+		if f.order == "attack" and not f.engaged and (f.tpart == b or (f.tpart == null and f.target == b.f)):
+			return Color(0.9, 0.25, 0.18, 0.4)
 	return Color(0, 0, 0, 0)
 
 

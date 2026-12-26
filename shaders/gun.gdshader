@@ -13,7 +13,7 @@ varying float along;
 void vertex() {
 	vec2 p = m_pos(MODEL_MATRIX, alpha);
 	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
-	p += (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
+	p += (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.20;
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x));
 	vec3 r = vec3(-f.z, 0.0, f.x);

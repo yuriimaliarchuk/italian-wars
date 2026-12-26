@@ -22,7 +22,7 @@ varying flat vec2 cell;
 varying flat float shade;
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM; float a = m_ang(MODEL_MATRIX, cd.x, alpha);
-	vec2 p = m_pos(MODEL_MATRIX, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
+	vec2 p = m_pos(MODEL_MATRIX, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.20;
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r, ck = floor(cd.y + 0.004), cf = cd.y - ck, sp = length(m_vel(MODEL_MATRIX, alpha)) * 20.0;
 	vec3 mid = vec3(p.x, h + size.y * 0.40, p.y), to = mid - CAMERA_POSITION_WORLD; float d = length(to); to /= d;
 	float side = mod(floor((a - atan(to.z, to.x)) / 0.7853982 + 0.5), 8.0), high = step(0.62, -asin(clamp(to.y, -1.0, 1.0)));

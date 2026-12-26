@@ -18,7 +18,7 @@ func muster() -> void:
 				_follow(f, b)
 				b.snap()
 		for b in f.blocks:
-			if b.tuck != 0.0:
+			if b.tuck != 0.0 or b.tuck_y != 0.0:
 				b.snap()
 
 
@@ -62,11 +62,13 @@ func _tighten(b) -> void:
 	if b.layout.has("hollow") or b.placed == false:
 		return
 	var sp: float = lerpf(float(war.B["OPEN_STEP"]), float(war.B["SERRY_STEP"]), b.serr)
-	var k: float = sp / b.sp
+	var spy: float = lerpf(float(war.B["OPEN_RANK"]), float(war.B["SERRY_STEP"]), b.serr)
+	var k := Vector2(sp / b.sp, spy / b.spy)
 	b.sp = sp
-	b.hw *= k
-	b.hd *= k
-	b.slots = Transform2D(0.0, Vector2(k, k), 0.0, Vector2.ZERO) * b.slots
+	b.spy = spy
+	b.hw *= k.x
+	b.hd *= k.y
+	b.slots = Transform2D(0.0, k, 0.0, Vector2.ZERO) * b.slots
 
 
 ## Піки стягнулись — рукави обабіч підходять слідом, щоб між ними не лишилось щілини для коней.
@@ -74,21 +76,25 @@ func _follow(f, core) -> void:
 	if f.blocks.filter(func(b): return b.role == "pike").size() != 1 or core.layout.has("hollow"):
 		return
 	var gap: float = core.hw * (core.SPACING["pike"] / core.sp - 1.0)
+	var back: float = core.hd * (float(war.B["OPEN_RANK"]) / core.spy - 1.0)      # квадрат став мілкіший — ті, хто за ним чи перед ним, теж підходять
 	for b in f.blocks:
 		if b != core:
+			b.tuck_y = -signf(b.off.y - core.off.y) * back if absf(b.off.y - core.off.y) > core.hd * 0.9 and absf(b.off.x - core.off.x) < core.hw * 0.8 else 0.0
 			b.tuck = -signf(b.off.x) * gap if absf(b.off.x - core.off.x) > core.hw * 0.8 else 0.0
 
 
 ## Пік у загоні більше нема (розійшлись або полягли) — рукавам нема до чого тулитись.
 func _untuck(f, dt: float) -> void:
 	for b in f.blocks:
-		if b.tuck == 0.0:
+		if b.tuck == 0.0 and b.tuck_y == 0.0:
 			continue
 		if f.blocks.size() == 1:
-			f.c += f.right() * b.tuck      # лишився сам — центр загону там, де він стоїть
+			f.c += f.right() * b.tuck + f.face * b.tuck_y      # лишився сам — центр загону там, де він стоїть
 			b.tuck = 0.0
+			b.tuck_y = 0.0
 		else:
 			b.tuck = move_toward(b.tuck, 0.0, 0.5 * dt)
+			b.tuck_y = move_toward(b.tuck_y, 0.0, 0.5 * dt)
 
 
 func school(b) -> Array:

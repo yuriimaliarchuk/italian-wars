@@ -18,13 +18,15 @@ static func plan(b, quick := false) -> void:
 		return
 	var fw: Vector2 = b.face
 	var rt := Vector2(-fw.y, fw.x)
+	# план рахує в рівній сітці, тож глибину стискаємо, а наприкінці розтягуємо назад
+	var ky: float = 1.0 if b.layout.has("hollow") else b.sp / b.spy
 	var men := PackedVector2Array()
 	men.resize(b.n)
 	for i in b.n:
 		var d: Vector2 = b.pos[i] - b.c
-		men[i] = Vector2(d.dot(rt), d.dot(fw))
+		men[i] = Vector2(d.dot(rt), d.dot(fw) * ky)
 	var sp: float = b.sp
-	var slots: PackedVector2Array = b.slots
+	var slots: PackedVector2Array = Transform2D(0.0, Vector2(1.0, ky), 0.0, Vector2.ZERO) * b.slots
 	var who := PackedInt32Array()      # місце → хто на ньому стоятиме
 	who.resize(b.n)
 	who.fill(-1)
@@ -69,6 +71,10 @@ static func plan(b, quick := false) -> void:
 	b._permute(who)
 	if quick:
 		return
+	if ky != 1.0:
+		for i in range(0, ev.size(), EV):
+			ev[i + 3] /= ky
+			ev[i + 5] /= ky
 	b.ev = ev
 	b.ev_left = go.size()
 	b.ev_n = go.size()

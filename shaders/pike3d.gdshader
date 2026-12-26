@@ -14,7 +14,7 @@ uniform float len = 5.4;
 varying float along;
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
-	vec2 p = m_pos(MODEL_MATRIX, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.38;
+	vec2 p = m_pos(MODEL_MATRIX, alpha) + (fract(vec2(cd.w * 7.3, cd.w * 13.7)) - 0.5) * 0.20;
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	cd = smooth_act(cd, alpha);
 	vec3 b, d, hr, hl; float raw = MODEL_MATRIX[1].y, mo = mo_now(raw), fade = mo_fade(raw, alpha); pike_line(cd, now, mo, b, d, hr, hl);

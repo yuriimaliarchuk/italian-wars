@@ -92,7 +92,7 @@ func _lines() -> void:
 			for w in f.path:
 				pts.append(w[0])
 			for i in pts.size() - 1:
-				_arc_line(pts[i], pts[i + 1], Color(1.0, 0.93, 0.62, 0.85 if sel else 0.45), 2.2 if sel else 1.4, 0.0, true)
+				_arc_line(pts[i], pts[i + 1], Color(1.0, 0.93, 0.62, (0.45 if all else 0.12 + 0.45 * view.hand.fresh)), 1.6, 0.0, false)
 		elif foe != null and foe.active() and view.shown(foe) and not f.engaged:
 			# кілька загонів б'ють одного — лінії розходяться віялом
 			var k: int = n.get(foe, 0)
@@ -100,8 +100,8 @@ func _lines() -> void:
 			var to: Vector2 = foe.c if f.tpart == null else f.tpart.c
 			var col := Color(1.0, 0.62, 0.20) if mine else Color(0.95, 0.22, 0.14)
 			_arc_line(f.c, to, Color(col, 0.5 if sel else 0.22), 1.8 if sel else 1.2, 0.03 + 0.03 * k, not f.close_in or not f.moved > 0.0)
-		# хто зараз стріляє — тонка пунктирна від рукава до того, в кого б'є
-		if sel or all:
+		# хто в кого стріляє — лише коли гравець сам попросив показати все: постріли й так видно
+		if all:
 			for b in f.blocks:
 				if b.is_shooter() and b.n > 0 and view.sim.t - b.last_fire < 5.0 and b.target != null and b.target.n > 0 and view.shown(b.target.f):
 					_arc_line(b.c, b.target.c, Color(1.0, 0.95, 0.75, 0.5) if mine else Color(1.0, 0.45, 0.35, 0.5), 1.2, 0.04, true)
@@ -216,8 +216,9 @@ func _banner(font: Font, r: Rect2, f, k: float, foot: Vector2) -> void:
 		draw_circle(Vector2(c.x + (i - 2.5) * 4.6 * k, y), 1.6 * k, Style.PAPER if share * 6.0 > i + 0.15 else Color(Style.PAPER, 0.22))
 	var v: float = f.resolve_share() if Gfx.simple else f.spirit_share()
 	draw_rect(Rect2(c.x - 13 * k, y + 3 * k, 26 * k * v, 2.4 * k), Style.bar_color(v).lightened(0.15))
-	if on or f.is_gen:
-		var txt := ("★ " + _last(f.name)) if f.is_gen else "%s %d" % [f.def["short"] if f.core_role() != "" or f.is_guns() else "СТР", f.men()]
+	# підпис лише в полководця: число й назва решти — на картці внизу й під курсором
+	if f.is_gen:
+		var txt := "★ " + _last(f.name)
 		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		draw_rect(Rect2(c.x - tw / 2 - 4, y + 8 * k, tw + 8, 14), Color(0.08, 0.055, 0.035, 0.72))
 		draw_string(font, Vector2(c.x - tw / 2, y + 8 * k + 11), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Style.PAPER if mine else Color("#ffb8a4"))

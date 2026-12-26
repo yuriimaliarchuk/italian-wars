@@ -3,7 +3,9 @@ extends RefCounted
 ## Тримає справжні позиції бійців у щільних масивах. Лад (order) рахується з того, наскільки
 ## бійці відхилились від своїх місць, тому повороти, рів і втрати псують стрій самі собою.
 
-const SPACING := {"pike": 1.05, "shot": 1.15, "musket": 1.15, "sword": 1.1, "halberd": 1.1, "cav": 2.1, "gun": 1.9, "lightgun": 1.4}
+const SPACING := {"pike": 1.05, "shot": 1.05, "musket": 1.05, "sword": 1.05, "halberd": 1.05, "cav": 2.0, "gun": 1.9, "lightgun": 1.4}
+## Від ряду до ряду далі, ніж від сусіда до сусіда: саме тому око бачить шеренги. Піки в зімкненому строю стають щільно (battle_serry).
+const RANKS := {"pike": 1.45, "shot": 1.5, "musket": 1.5, "sword": 1.4, "halberd": 1.4, "cav": 2.3}
 const Dice := preload("res://scripts/sim/dice.gd")
 const Shared := preload("res://scripts/sim/men_shared.gd")
 const DT := 0.05
@@ -15,7 +17,8 @@ var id := ""
 var role := "pike"
 var n0 := 0
 var n := 0
-var sp := 1.05
+var sp := 1.05             # від сусіда до сусіда
+var spy := 1.05            # від ряду до ряду
 var c := Vector2.ZERO      # справжній центр частини
 var drift := Vector2.ZERO  # швидкість самої частини
 var off := Vector2.ZERO    # місце у формації: x праворуч, y вперед
@@ -176,7 +179,8 @@ var carry := 0.0           # похід: піки на плечі
 var j_tip: float = 4.6     # скільки піки стирчить уперед: на цю лінію й налітають коні
 var j_reach: float = 1.0   # на скільки далі чи ближче дістає піка: залежить від хвату
 var serr := 0.0            # піки: 0 — похідний стрій, 1 — зімкнений (battle_serry.gd)
-var tuck := 0.0            # на скільки підсунутись до пік, що зімкнулись
+var tuck := 0.0            # на скільки підсунутись до пік, що зімкнулись: убік і вглиб
+var tuck_y := 0.0
 var j_hold := 1.0          # чи втримає піка коня
 var lowered := 0.0         # піки: 0 — вгору, 1 — опущені
 var fire_t := 0.0
@@ -202,6 +206,7 @@ func setup(owner, d: Dictionary) -> void:
 	n = n0
 	pistol = bool(d.get("pistol", false))
 	sp = SPACING[role]
+	spy = RANKS.get(role, sp)
 	pos.resize(n)
 	prev.resize(n)
 	seeds.resize(n)
@@ -246,6 +251,10 @@ func set_layout(d: Dictionary, w := 1.0, seat := true) -> void:
 	wide = w
 	off = Vector2(float(d["x"]) * w, float(d["y"]) / w)
 	allround = bool(d.get("allround", false))
+	# у каре, їжаку й «стіні» всі тиснуться докупи: там не до рівних шеренг
+	var tight: bool = f.md().get("serried", false) or f.md()["at"].values().any(func(q): return q.has("hollow"))
+	if role != "pike":
+		spy = sp if tight else RANKS.get(role, sp)
 	rebuild()
 	if placed and seat:
 		reslot()
@@ -269,11 +278,11 @@ func rebuild() -> void:
 		for i in n:
 			var r := i / cols
 			var row := mini(cols, n - r * cols)
-			slots[i] = Vector2((i % cols - (row - 1) / 2.0) * sp, ((rk - 1) / 2.0 - r) * sp)
+			slots[i] = Vector2((i % cols - (row - 1) / 2.0) * sp, ((rk - 1) / 2.0 - r) * spy)
 			slot_dep[i] = r
 			slot_ang[i] = 0.0
 		hw = cols * sp / 2.0
-		hd = rk * sp / 2.0
+		hd = rk * spy / 2.0
 
 
 const CREW := [Vector2(-0.95, -0.3), Vector2(0.95, -0.3), Vector2(-1.15, -1.7), Vector2(1.15, -1.7), Vector2(-0.6, -3.1), Vector2(0.7, -3.0), Vector2(-1.7, 0.5), Vector2(1.9, -4.0)]
@@ -328,16 +337,16 @@ func _slots_wedge() -> void:
 	while i < n:
 		var row := mini(2 + r * 3, n - i)
 		for j in row:
-			slots[i] = Vector2((j - (row - 1) / 2.0) * sp, -r * sp)
+			slots[i] = Vector2((j - (row - 1) / 2.0) * sp, -r * spy)
 			slot_dep[i] = r
 			slot_ang[i] = 0.0
 			i += 1
 		r += 1
 	cols = 2 + (r - 1) * 3
 	for j in n:
-		slots[j].y += (r - 1) * sp / 2.0
+		slots[j].y += (r - 1) * spy / 2.0
 	hw = cols * sp / 2.0 * 0.7
-	hd = r * sp / 2.0
+	hd = r * spy / 2.0
 
 
 ## Поставити всіх на місця одразу (розстановка).
@@ -345,7 +354,7 @@ func snap() -> void:
 	face = f.face
 	var fw := face
 	var rt := Vector2(-fw.y, fw.x)
-	c = f.c + rt * (off.x + tuck) + fw * off.y
+	c = f.c + rt * (off.x + tuck) + fw * (off.y + tuck_y)
 	go = c
 	loose = false
 	ev_left = 0
@@ -378,13 +387,18 @@ func kill_at(i: int) -> Vector2:
 	var p := pos[i]
 	var last := n - 1
 	if layout.has("cols"):
+		var calm: bool = not near and not contact and drift.length_squared() < 0.3
+		var at := i / cols
 		var j := i
 		while j + cols < n:
 			_move_man(j + cols, j)
 			# місце вбитого займають не вмить: наступний переступає, за ним іще один
 			if pk[j] == 0 and hot[j] == 0:
 				pk[j] = 9
-				pt[j] = minf(0.9, 0.15 + 0.1 * (j / cols)) + seeds[j] * 0.3
+				if calm:      # під вогнем діру видно: спершу озираються на вбитого, тоді по черзі ступають уперед
+					pt[j] = 0.9 + minf(1.6, 0.35 * (j / cols - at)) + seeds[j] * 0.7
+				else:
+					pt[j] = minf(0.9, 0.15 + 0.1 * (j / cols)) + seeds[j] * 0.3
 			j += cols
 		_move_man(last, j)
 	else:
