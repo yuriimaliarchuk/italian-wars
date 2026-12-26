@@ -15,6 +15,22 @@ var _goal_t := 0.0
 
 func build_scene() -> void:
 	village.build_village()
+	take_light()
+	if Gfx.full and not Gfx.ink:
+		_birds()
+		_vignette()
+	_goal = MeshInstance3D.new()
+	_goal.mesh = _goal_mesh
+	_goal.material_override = _flat_mat()
+	add_child(_goal)
+	draw_works()
+	remake_sea()
+	frame_weather()
+
+
+## Запам'ятати, яким світло було на початку: погода й ніч міняють його щокадру.
+func take_light() -> void:
+	day = {}
 	for n in relief.get_children() + nature.get_children():
 		if n is WorldEnvironment:
 			env = n.environment
@@ -26,17 +42,14 @@ func build_scene() -> void:
 	day["sky"] = env.fog_sky_affect
 	day["amb"] = env.ambient_light_energy
 	day["sat"] = env.adjustment_saturation if env.adjustment_enabled else 1.0
-	if Gfx.full and not Gfx.ink:
-		_birds()
-		_vignette()
-	_goal = MeshInstance3D.new()
-	_goal.mesh = _goal_mesh
-	_goal.material_override = _flat_mat()
-	add_child(_goal)
-	draw_works()
+
+
+func remake_sea() -> void:
+	if _sea != null:
+		_sea.free()
+		_sea = null
 	if not sim.sea.is_empty():
 		_build_sea()
-	frame_weather()
 
 
 var _sea: MeshInstance3D

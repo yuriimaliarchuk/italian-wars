@@ -81,6 +81,11 @@ func apply_style() -> void:
 
 # ---------- Ніч ----------
 
+## Світло поставили наново (редактор карт): небо темнити від початку.
+func fresh_sky() -> void:
+	_sky_n = -1.0
+
+
 func frame_weather() -> void:
 	scene.frame_weather()
 	var nt: float = sim.night

@@ -99,8 +99,10 @@ func bind(v) -> void:
 		c.pick_part.connect(view.hand.select_part)
 		c.wheel.connect(func(d): %Scroll.scroll_horizontal += d * 60)
 		_cards.append(c)
-	_say(view.sim.spec["desc"], "#ffffff")
-	_say("Порада: " + view.sim.spec["hints"][view.player_side], "#f0c860")
+	if str(view.sim.spec.get("desc", "")) != "":
+		_say(view.sim.spec["desc"], "#ffffff")
+	if str(view.sim.spec["hints"][view.player_side]) != "":
+		_say("Порада: " + view.sim.spec["hints"][view.player_side], "#f0c860")
 	refresh()
 
 

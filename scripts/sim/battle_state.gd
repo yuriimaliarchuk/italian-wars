@@ -15,6 +15,8 @@ const TICK := 0.05
 static var B := {}
 static var FORMS := {}
 static var BATTLES := {}
+const Maps := preload("res://scripts/sim/maps.gd")
+static var sketchy := false        # редактор карт: сітка висот не потрібна, бо люди лише стоять
 
 # системи бою: кожна — свій файл, лежить у battle_*.gd, бачить бій через war
 var combat: WarCombat
@@ -82,6 +84,7 @@ static func load_data() -> void:
 	B = U.flatten(U.load_json("res://data/balance.json"))
 	FORMS = U.load_json("res://data/formations.json")
 	BATTLES = U.load_json("res://data/battles.json")
+	BATTLES.merge(Maps.all())
 
 
 ## Без модуля бою не буде. Чому його може не бути, каже main.gd.
@@ -97,13 +100,9 @@ func setup(k: String, dice := -1) -> void:
 	dice_seed = dice if dice >= 0 else randi()
 	Dice.r.seed = dice_seed
 	key = k
-	spec = BATTLES[k]
 	smoke.resize(GN * GN)
 	smoke.fill(0.0)
-	sea = spec.get("sea", [])
-	if spec.has("ditch"):
-		var d: Dictionary = spec["ditch"]
-		ditch = [Vector2(d["ax"], d["ay"]), Vector2(d["bx"], d["by"]), float(d["w"])]
+	sketch(BATTLES[k])
 	for s in 2:
 		for i in spec["army%d" % s].size():
 			var a: Dictionary = spec["army%d" % s][i]
@@ -124,28 +123,44 @@ func setup(k: String, dice := -1) -> void:
 			forms.append(f)
 			by_id[f.id] = f
 			next_id = f.id
-	weather = WEATHERS[weather_pick] if WEATHERS.has(weather_pick) else spec.get("weather", [])
-	if not weather.is_empty():
-		rain = float(weather[0][1])
-		fog = float(weather[0][2])
-		mud = rain * 0.5
-		night = _nt(weather[0])
-	for w in spec.get("works", []):
-		works.append({"kind": w["kind"], "a": Vector2(w["ax"], w["ay"]), "b": Vector2(w["bx"], w["by"]), "side": -1})
-	if spec.has("goal"):
-		goal = spec["goal"].duplicate()
-		goal.merge({"now": int(goal.get("owner", -1)), "p": 0.0, "score": 0.0, "by": -1})
 	_ground_cache()
 	crowd.number_men()
 	crew.muster_staff()
 	steady.muster_coh()
 	serry.muster()
 	afoot.muster_afoot()
-	_plant()
-	_build_houses()
 	nat = ClassDB.instantiate("BattleNative")
 	nat.seed(Dice.r.randi())
 	_give_field()
+
+
+## Саме поле, без військ: рельєф, рови, гаї, хати, укриття, погода, мета. Редактор карт кличе це на кожну правку.
+func sketch(from: Dictionary) -> void:
+	spec = from
+	sea = spec.get("sea", [])
+	ditch = []
+	if spec.has("ditch"):
+		var d: Dictionary = spec["ditch"]
+		ditch = [Vector2(d["ax"], d["ay"]), Vector2(d["bx"], d["by"]), float(d["w"])]
+	weather = WEATHERS[weather_pick] if WEATHERS.has(weather_pick) else spec.get("weather", [])
+	rain = 0.0
+	fog = 0.0
+	mud = 0.0
+	night = 0.0
+	if not weather.is_empty():
+		rain = float(weather[0][1])
+		fog = float(weather[0][2])
+		mud = rain * 0.5
+		night = _nt(weather[0])
+	works = []
+	for w in spec.get("works", []):
+		works.append({"kind": w["kind"], "a": Vector2(w["ax"], w["ay"]), "b": Vector2(w["bx"], w["by"]), "side": -1})
+	goal = {}
+	if spec.has("goal"):
+		goal = spec["goal"].duplicate()
+		goal.merge({"now": int(goal.get("owner", -1)), "p": 0.0, "score": 0.0, "by": -1})
+	_plant()
+	_build_houses()
 
 
 ## Формація такою, якою була того року: ключ "eras" у formations.json — список змін, кожна від свого "from".
@@ -182,6 +197,7 @@ static func _nt(w: Array) -> float:
 
 ## Дерева гаїв: одні й ті самі для картинки й для куль.
 func _plant() -> void:
+	trees = []
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 5
 	for f in spec.get("forests", []):
@@ -198,6 +214,10 @@ var _hg := PackedFloat32Array()
 
 ## Висоти поля рахуємо раз на битву: далі всі питають сітку.
 func _ground_cache() -> void:
+	if sketchy:
+		_hg = PackedFloat32Array()
+		_hg.resize(HGRID * HGRID)
+		return
 	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch"), spec.get("sea")])
 	if not _hcache.has(id):
 		var h := PackedFloat32Array()

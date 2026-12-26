@@ -90,6 +90,10 @@ static func prune(keep := 12) -> void:
 func open(battle_script):
 	var s = battle_script.new()
 	battle_script.weather_pick = str(head.get("weather", ""))
+	if head.has("spec"):             # бій на своїй карті: її файлу тут може й не бути
+		if battle_script.B.is_empty():
+			battle_script.load_data()
+		battle_script.BATTLES[head["battle"]] = head["spec"]
 	s.launch(head["battle"], int(head["side"]), int(head["seed"]))
 	_i = 0
 	_m = 0
