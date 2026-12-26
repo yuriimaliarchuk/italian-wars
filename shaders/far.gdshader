@@ -13,6 +13,11 @@ uniform float aim = 0.0;
 uniform float couch = 0.0;
 uniform vec3 aim_rank = vec3(0.0, 0.0, 1.0);
 uniform float gain = 1.0;
+varying flat vec3 dye;
+vec3 own_cloth(float s) {
+	float k = fract(s * 19.0);
+	return k < 0.28 ? vec3(0.105, 0.068, 0.040) : (k < 0.50 ? vec3(0.170, 0.132, 0.082) : (k < 0.68 ? vec3(0.050, 0.050, 0.055) : (k < 0.84 ? vec3(0.090, 0.092, 0.060) : vec3(0.200, 0.185, 0.150))));
+}
 varying flat vec2 cell;
 varying flat float shade;
 void vertex() {
@@ -26,6 +31,7 @@ void vertex() {
 	else if (sp > 0.5 && ck < 2.0) { f = kind == 5 && couch > 0.5 ? 7.0 : 1.0 + mod(floor((m_gait(MODEL_MATRIX, alpha) / 6.2832 + (kind < 4 ? fract(cd.w * 61.7) : 0.0)) * 4.0), 4.0); }
 	else if (aim > 0.5 && (kind == 6 || abs(cd.z - aim_rank.y) < 0.5)) f = 7.0;
 	cell = vec2(f, high * 8.0 + side);
+	dye = mix(mix(vec3(dot(tint, vec3(0.30, 0.55, 0.15))), tint, 0.68) * 0.78, mix(own_cloth(cd.w), tint, 0.16), fract(cd.w * 7.7) < 0.46 ? 0.10 : 0.86);
 	shade = 0.86 + 0.30 * fract(cd.w * 31.0);
 	float tl = kind < 5 ? 0.94 + 0.17 * fract(cd.w * 41.3) : 1.0;
 	// лежачий чи збитий із ніг — картинка хилиться
@@ -43,5 +49,5 @@ void fragment() {
 	vec4 t = texture(atlas, at, -0.5); float m = texture(atlas, at + vec2(0.5, 0.0), -0.5).r;
 	// на віддалі дрібне зникає з мипмап: поріг трохи нижчий, щоб бійці не худнули
 	if (t.a < 0.36) discard;
-	ALBEDO = (t.rgb * 0.92 + tint * m * 0.64) * shade * gain; ROUGHNESS = 1.0;
+	ALBEDO = (t.rgb * 0.50 + dye * m * 0.58) * shade * gain; ROUGHNESS = 1.0;
 }

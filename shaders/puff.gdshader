@@ -8,6 +8,7 @@ uniform float lit = 1.0;       // уночі дим не світиться са
 uniform vec2 wind = vec2(1.1, 0.35);
 varying float a;
 varying vec3 col;
+varying float low;
 void vertex() {
 	float birth = MODEL_MATRIX[0].x;
 	vec4 cd = INSTANCE_CUSTOM;            // розмір, життя, вид (0 дим, 1 спалах, 2 пил, 3 чорний дим), випадковість
@@ -16,7 +17,7 @@ void vertex() {
 	vec3 up = INV_VIEW_MATRIX[1].xyz;
 	vec3 c = MODEL_MATRIX[3].xyz;
 	float size = cd.x;
-	col = vec3(0.93, 0.91, 0.86);
+	col = vec3(0.74, 0.735, 0.71); low = 0.0;
 	if (cd.z > 3.5) {
 		// грудка дерну: вилітає й падає
 		float t = now - birth, an0 = cd.w * 97.0, v0 = 1.2 + 2.6 * fract(cd.w * 31.0), up0 = 3.0 + 3.4 * fract(cd.w * 57.0);
@@ -31,18 +32,23 @@ void vertex() {
 		c.xz += wind * (now - birth) * (0.7 + cd.w * 0.6);
 		c.y += g * cd.x * 0.35 + u * cd.x * 0.35;
 		a = u >= 0.0 && u < 1.0 ? pow(1.0 - u, 1.5) * 0.62 * smoothstep(0.0, 0.03, u) : 0.0;
+		if (cd.z < 0.5) {
+			// пороховий дим важкий: стелиться вздовж ряду, шириться вбік і поволі рветься
+			low = 1.0; c.y -= u * cd.x * 0.22; a *= 0.70 - 0.30 * smoothstep(0.1, 0.6, u); size *= 1.0 + 0.9 * u;
+		}
 		if (cd.z > 2.5) col = vec3(0.24, 0.21, 0.19);
 		else if (cd.z > 1.5) { col = vec3(0.74, 0.64, 0.46); a *= 0.45; }
 		col *= (0.9 + cd.w * 0.1) * lit;
 	}
 	if (a <= 0.0) size = 0.0;
-	float an = cd.w * 6.28 + u * 0.4;
-	vec2 q = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * VERTEX.xy * size;
+	float an = low > 0.5 ? (cd.w - 0.5) * 0.8 + u * 0.3 : cd.w * 6.28 + u * 0.4;
+	vec2 vx = low > 0.5 ? VERTEX.xy * vec2(cd.w < 0.5 ? -1.25 : 1.25, 0.78 + 0.2 * u) : VERTEX.xy;
+	vec2 q = mat2(vec2(cos(an), sin(an)), vec2(-sin(an), cos(an))) * vx * size;
 	VERTEX = (VIEW_MATRIX * vec4(c + r * q.x + up * q.y, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
 void fragment() {
 	vec4 t = texture(tex, UV);
-	ALBEDO = col * t.rgb;
+	ALBEDO = col * t.rgb * mix(1.0, mix(1.10, 0.74, UV.y), low);
 	ALPHA = t.a * a;
 }

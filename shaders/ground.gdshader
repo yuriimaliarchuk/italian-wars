@@ -10,7 +10,7 @@ void vertex() { wp = (MODEL_MATRIX * vec4(VERTEX, 1.0)).xyz; }
 void fragment() {
 	vec4 m = texture(macro, (wp.xz + 450.0) / 900.0);
 	float grass = m.a;
-	if (strip) { m.rgb = mix(m.rgb, pow(COLOR.rgb, vec3(2.2)) * 0.8, COLOR.a); grass *= 1.0 - COLOR.a; }
+	if (strip) { m.rgb = mix(m.rgb, mix(vec3(dot(pow(COLOR.rgb, vec3(2.2)), vec3(0.4, 0.4, 0.2))), pow(COLOR.rgb, vec3(2.2)), 0.72) * 0.58, COLOR.a); grass *= 1.0 - COLOR.a; }
 	vec3 a = texture(detail, wp.xz / 2.6).rgb, b = texture(detail, wp.zx / 9.7 + 0.37).rgb, c = texture(detail, wp.xz / 61.0).rgb;
 	vec2 wr = texture(wear, (wp.xz + 300.0) / 600.0).rg;
 	float mud = smoothstep(0.08, 0.95, wr.r * (0.35 + b.g * 0.75 + a.g * 0.55));
@@ -18,8 +18,11 @@ void fragment() {
 	float far = smoothstep(20.0, 160.0, length(VERTEX));
 	float edge = smoothstep(0.10, 0.62, grass + (c.b - 0.5) * 0.9 + (b.g - 0.5) * 0.35);
 	float g = mix(a.r * 0.6 + b.r * 0.4, 0.38, far * 0.75), d = mix(a.g * 0.55 + b.g * 0.45, 0.5, far * 0.6);
-	vec3 gc = m.rgb * (0.50 + g * 1.25) * mix(vec3(1.0), vec3(1.16, 1.02, 0.74), c.b * 0.7);
+	vec3 gc = m.rgb * (0.50 + g * 1.25) * mix(vec3(1.0), vec3(1.08, 1.00, 0.84), c.b * 0.7);
 	vec3 dc = mix(m.rgb, vec3(0.20, 0.145, 0.075), 0.55) * (0.55 + d * 0.95);
+	// середній масштаб: горбики й куртини, видні й здалеку
+	vec3 e = texture(detail, wp.zx / 23.0 + 0.11).rgb, h = texture(detail, wp.xz / 143.0 + 0.53).rgb;
+	gc *= 0.52 + 0.62 * e.r + 0.36 * h.g;
 	ALBEDO = mix(dc, gc, edge);
 	float bl = smoothstep(0.14, 0.80, wr.g * (0.35 + a.g * 1.0 + (b.r - 0.5) * 0.9));
 	ALBEDO = mix(ALBEDO, vec3(0.060, 0.010, 0.008) * (0.6 + d * 0.8), bl * 0.68);

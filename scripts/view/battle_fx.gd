@@ -235,8 +235,8 @@ func _fx_volley(e: Dictionary) -> void:
 		var dl := randf() * (0.12 if salvo else 0.22)
 		var up := 2.5 if b.pistol else 1.75
 		units.puff(to3(p, up), 0.9, 0.09, 1, dl)
-		if i % 2 == 0:
-			units.puff(to3(p + dir * randf_range(0.5, 2.5), up - 0.15), randf_range(3.4, 5.6), randf_range(11.0, 20.0) * (1.2 if salvo else 1.0), 0, dl)
+		if i % 3 < 2:
+			units.puff(to3(p + dir * randf_range(0.4, 3.2), up - 0.35), randf_range(2.6, 4.6), randf_range(12.0, 24.0) * (1.2 if salvo else 1.0), 0, dl)
 
 
 func _fx_cannon(e: Dictionary) -> void:

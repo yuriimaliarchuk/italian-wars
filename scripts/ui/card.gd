@@ -256,7 +256,7 @@ func _marks() -> void:
 			m.draw_line(q + Vector2(-7, 6), q + Vector2(7, -6), Style.RED, 2.0, true)
 	# нашивки: досвід
 	for i in form.xp - 1:
-		var q := Vector2(w - 14, 76 - i * 6)
+		var q := Vector2(w - 14, 55 - i * 6)
 		m.draw_polyline(PackedVector2Array([q + Vector2(-6, -3), q, q + Vector2(6, -3)]), Color("#8a5a12"), 2.5, true)
 	# прапори: несуть, лежить (блимає), забрали
 	for i in form.colors.size():
@@ -273,15 +273,15 @@ func _marks() -> void:
 			m.draw_colored_polygon(PackedVector2Array([q, q + Vector2(8, 3.5), q + Vector2(0, 7)]), Color(form.def["flag"][0]))
 			m.draw_polyline(PackedVector2Array([q, q + Vector2(8, 3.5), q + Vector2(0, 7)]), pc, 1.2, true)
 	if form.xp == 0:
-		m.draw_string(f, Vector2(w - 44, 80), "рекрути", HORIZONTAL_ALIGNMENT_RIGHT, 40, 9, Style.RED)
+		m.draw_string(f, Vector2(w - 44, 58), "рекрути", HORIZONTAL_ALIGNMENT_RIGHT, 40, 9, Style.RED)
 	if form.led:
-		m.draw_string(f, Vector2(6, 80), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#a8741a"))
+		m.draw_string(f, Vector2(6, 58), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#a8741a"))
 	var g: int = view.hand.group_of(form)
 	if g > 0:
-		m.draw_circle(Vector2(w - 13, 36), 9.0, Style.INK)
-		m.draw_string(f, Vector2(w - 22, 40), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
+		m.draw_circle(Vector2(w - 13, 31), 8.0, Style.INK)
+		m.draw_string(f, Vector2(w - 22, 35), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
 	if main.is_shooter() or main.pistol:
-		_ammo(m, Vector2(w - 9, 40) if own else Vector2(6, 48), form.orig[0])
+		_ammo(m, Vector2(w - 9, 26) if own else Vector2(6, 26), form.orig[0])
 
 
 func _part_marks(p: Control, b) -> void:
@@ -289,10 +289,10 @@ func _part_marks(p: Control, b) -> void:
 	if b.n == 0:
 		return
 	if b.role == "lightgun" and Look.tex("cards/part_lightgun") == null:
-		m.draw_circle(Vector2(12, 34), 6, Style.INK, false, 2.0)
-		m.draw_line(Vector2(10, 30), Vector2(30, 24), Style.INK, 4.0)
+		m.draw_circle(Vector2(11, 24), 5, Style.INK, false, 2.0)
+		m.draw_line(Vector2(9, 21), Vector2(28, 15), Style.INK, 4.0)
 	if b.is_shooter():
-		_ammo(m, Vector2(3, 7), b)
+		_ammo(m, Vector2(3, 5), b, 22.0)
 	if b.mark != null:           # указана ціль
 		var c := Vector2(m.size.x - 10, 11)
 		m.draw_circle(c, 7.5, Color(Style.PAPER, 0.9))
@@ -302,8 +302,7 @@ func _part_marks(p: Control, b) -> void:
 
 
 ## Набої: стовпчик, що тане; порожній — червоний.
-func _ammo(m: Control, p: Vector2, b) -> void:
-	var h := 30.0
+func _ammo(m: Control, p: Vector2, b, h := 24.0) -> void:
 	var v := clampf(float(b.ammo) / maxf(1.0, b.ammo0), 0.0, 1.0)
 	m.draw_rect(Rect2(p, Vector2(4, h)), Color(Style.RED, 0.9) if v <= 0.0 else Color(Style.INK, 0.22))
 	m.draw_rect(Rect2(p + Vector2(0, h * (1.0 - v)), Vector2(4, h * v)), Style.RED if v < 0.25 else Color("#4a4036"))

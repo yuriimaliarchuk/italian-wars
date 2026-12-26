@@ -68,10 +68,10 @@ func frame_weather() -> void:
 	_frame_sea()
 	var fg: float = sim.fog
 	var rn: float = sim.rain
-	var gray := Color("#b9bfc4").lerp(Color("#8f979f"), rn)
+	var gray := Color("#8c959b").lerp(Color("#7a838b"), rn)
 	# здалеку туман рідший, інакше полководець не бачив би й своїх
 	var far := clampf(lens.dist / 60.0, 1.0, 4.5)
-	env.fog_density = lerpf(day["fog"], 0.0105 / far, pow(fg, 1.6)) + rn * 0.0022 / far
+	env.fog_density = lerpf(day["fog"], 0.0082 / far, pow(fg, 1.6)) + rn * 0.0022 / far
 	if Gfx.ink and Gfx.full:
 		env.fog_density *= 0.45        # гравер не розмиває далечінь
 	env.fog_light_color = (day["col"] as Color).lerp(gray, clampf(fg * 1.4 + rn, 0.0, 1.0))

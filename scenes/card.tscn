@@ -25,7 +25,7 @@ script = ExtResource("1")
 
 [node name="Tab" type="Control" parent="."]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(104, 30)
+custom_minimum_size = Vector2(90, 27)
 layout_mode = 2
 mouse_filter = 0
 
@@ -122,11 +122,11 @@ theme_override_styles/panel = SubResource("frame")
 [node name="Body" type="HBoxContainer" parent="."]
 layout_mode = 2
 mouse_filter = 2
-theme_override_constants/separation = 4
+theme_override_constants/separation = 3
 
 [node name="Main" type="Control" parent="Body"]
 unique_name_in_owner = true
-custom_minimum_size = Vector2(104, 112)
+custom_minimum_size = Vector2(90, 86)
 layout_mode = 2
 size_flags_vertical = 0
 clip_contents = true
@@ -145,8 +145,8 @@ unique_name_in_owner = true
 layout_mode = 0
 offset_left = 0.0
 offset_top = 2.0
-offset_right = 104.0
-offset_bottom = 84.0
+offset_right = 90.0
+offset_bottom = 61.0
 expand_mode = 1
 stretch_mode = 5
 mouse_filter = 2
@@ -154,9 +154,9 @@ mouse_filter = 2
 [node name="Low" type="ColorRect" parent="Body/Main"]
 layout_mode = 0
 offset_left = 0.0
-offset_top = 84.0
-offset_right = 104.0
-offset_bottom = 112.0
+offset_top = 60.0
+offset_right = 90.0
+offset_bottom = 86.0
 color = Color(0.937, 0.886, 0.753, 0.92)
 mouse_filter = 2
 
@@ -176,11 +176,11 @@ mouse_filter = 2
 [node name="State" type="Label" parent="Body/Main/Low"]
 unique_name_in_owner = true
 layout_mode = 0
-offset_left = 32.0
+offset_left = 26.0
 offset_top = 0.0
-offset_right = 99.0
+offset_right = 85.0
 offset_bottom = 15.0
-theme_override_font_sizes/font_size = 11
+theme_override_font_sizes/font_size = 10
 horizontal_alignment = 2
 vertical_alignment = 1
 clip_text = true
@@ -192,7 +192,7 @@ unique_name_in_owner = true
 layout_mode = 0
 offset_left = 5.0
 offset_top = 16.0
-offset_right = 99.0
+offset_right = 85.0
 offset_bottom = 20.0
 color = Color(0.165, 0.114, 0.07, 0.25)
 mouse_filter = 2
@@ -208,9 +208,9 @@ mouse_filter = 2
 unique_name_in_owner = true
 layout_mode = 0
 offset_left = 5.0
-offset_top = 22.0
-offset_right = 99.0
-offset_bottom = 25.0
+offset_top = 21.0
+offset_right = 85.0
+offset_bottom = 24.0
 color = Color(0.165, 0.114, 0.07, 0.25)
 mouse_filter = 2
 
@@ -233,7 +233,7 @@ mouse_filter = 2
 unique_name_in_owner = true
 visible = false
 layout_mode = 0
-offset_right = 104.0
+offset_right = 90.0
 offset_bottom = 5.0
 color = Color(0.373, 0.478, 0.208, 1)
 mouse_filter = 2

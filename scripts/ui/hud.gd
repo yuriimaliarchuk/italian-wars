@@ -289,6 +289,7 @@ func _process(_d: float) -> void:
 	%Replay.visible = view.film.replaying
 	$Bottom.visible = not view.film.replaying
 	%Paper.visible = not view.film.replaying
+	%Paper.offset_left = -panel.size.x - 22.0      # папір лише під кнопками, решта — поле
 	if view.film.replaying:
 		var last: int = view.film.rec.frames.size() * 2
 		_bar_self = true

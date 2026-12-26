@@ -1,4 +1,4 @@
-[gd_scene load_steps=10 format=3]
+[gd_scene load_steps=11 format=3]
 
 [ext_resource type="PackedScene" path="res://scenes/debug.tscn" id="dbg"]
 [ext_resource type="Theme" path="res://scenes/theme.tres" id="theme"]
@@ -29,6 +29,13 @@ content_margin_left = 8.0
 content_margin_right = 8.0
 content_margin_bottom = 6.0
 
+[sub_resource type="StyleBoxFlat" id="topbar"]
+content_margin_left = 12.0
+content_margin_top = 3.0
+content_margin_right = 12.0
+content_margin_bottom = 3.0
+bg_color = Color(0.08, 0.055, 0.035, 0.62)
+
 [node name="Hud" type="Control"]
 layout_mode = 3
 anchors_preset = 15
@@ -57,7 +64,8 @@ anchor_bottom = 0
 offset_left = 0
 offset_top = 0
 offset_right = 0
-offset_bottom = 44
+offset_bottom = 36
+theme_override_styles/panel = SubResource("topbar")
 
 [node name="H" type="HBoxContainer" parent="Top"]
 layout_mode = 2
@@ -68,6 +76,7 @@ unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 clip_text = true
+theme_override_colors/font_color = Color(0.937, 0.886, 0.753, 1)
 text_overrun_behavior = 3
 
 [node name="Power" type="Control" parent="Top/H"]
@@ -153,9 +162,9 @@ anchor_top = 0
 anchor_right = 0
 anchor_bottom = 0
 offset_left = 14
-offset_top = 54
+offset_top = 44
 offset_right = 244
-offset_bottom = 60
+offset_bottom = 50
 mouse_filter = 2
 bbcode_enabled = true
 fit_content = true
@@ -170,9 +179,9 @@ anchors_preset = -1
 anchor_left = 1.0
 anchor_right = 1.0
 offset_left = -184.0
-offset_top = 54.0
+offset_top = 44.0
 offset_right = -12.0
-offset_bottom = 226.0
+offset_bottom = 216.0
 tooltip_text = "Клік — перенести камеру"
 script = ExtResource("mini")
 
@@ -183,9 +192,9 @@ anchors_preset = -1
 anchor_left = 0.5
 anchor_right = 0.5
 offset_left = -270.0
-offset_top = 56.0
+offset_top = 46.0
 offset_right = 270.0
-offset_bottom = 60.0
+offset_bottom = 50.0
 grow_horizontal = 2
 
 [node name="H" type="HBoxContainer" parent="Deploy"]
@@ -213,10 +222,12 @@ text = "До бою!"
 unique_name_in_owner = true
 layout_mode = 1
 anchors_preset = -1
+anchor_left = 1
 anchor_top = 1
 anchor_right = 1
 anchor_bottom = 1
-offset_top = -130
+offset_left = -508
+offset_top = -128
 
 [node name="Bottom" type="PanelContainer" parent="."]
 mouse_filter = 2
@@ -228,7 +239,7 @@ anchor_top = 1
 anchor_right = 1
 anchor_bottom = 1
 offset_left = 0
-offset_top = -166
+offset_top = -130
 offset_right = 0
 offset_bottom = 0
 
@@ -250,7 +261,7 @@ unique_name_in_owner = true
 mouse_filter = 2
 size_flags_vertical = 8
 layout_mode = 2
-theme_override_constants/separation = 8
+theme_override_constants/separation = 5
 
 [node name="Panel" type="HBoxContainer" parent="Bottom/Row"]
 unique_name_in_owner = true

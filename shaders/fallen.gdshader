@@ -4,6 +4,7 @@ render_mode skip_vertex_transform, cull_front;
 #include "soldier_pose.gdshaderinc"
 #include "soldier_look.gdshaderinc"
 uniform int kind = 0;
+varying float v_age;
 global uniform float war_now;
 #define now war_now
 uniform sampler2D hmap : filter_linear, repeat_disable;
@@ -15,6 +16,7 @@ void vertex() {
 	bool cav = kind >= 5, up = MODEL_MATRIX[2].z > 0.5;      // up — здався: на колінах, без зброї
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	bool horse = id >= 20;
+	v_age = clamp((now - a.x) / 30.0, 0.0, 1.0);
 	float fly = cav ? 0.0 : step(1.0, b.x), since = max(0.0, now - a.x);
 	// скільки триває: ноги підламались — мить, рана в живіт — довше
 	float len = cav ? (way == 7 ? 1.5 : (way == 6 || way == 8 ? 1.0 : 1.35)) : (way == 1 ? 1.8 : (way == 2 ? 1.2 : (way == 3 ? 2.1 : 1.05)));
@@ -117,5 +119,5 @@ void vertex() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(r * n.x + vec3(0.0, n.y, 0.0) + f * n.z, 0.0)).xyz);
 }
 void fragment() {
-	float ro, me; ALBEDO = look(ro, me) * 0.8; ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.3;
+	float ro, me; ALBEDO = mix(look(ro, me) * 0.85, vec3(0.135, 0.112, 0.078), 0.22 + 0.34 * v_age); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.3;
 }

@@ -56,30 +56,30 @@ func _light() -> void:
 	env.background_mode = Environment.BG_SKY
 	env.sky = sky
 	env.ambient_light_source = Environment.AMBIENT_SOURCE_SKY
-	env.ambient_light_energy = 1.15
+	env.ambient_light_energy = 0.95
 	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	env.tonemap_mode = Environment.TONE_MAPPER_ACES
 	env.tonemap_exposure = 1.0
 	env.tonemap_white = 5.0
 	env.ssao_enabled = true
 	env.ssao_radius = 1.1
-	env.ssao_intensity = 1.5
+	env.ssao_intensity = 2.0
 	env.fog_enabled = true
-	env.fog_light_color = Color("#a9b8c6")
+	env.fog_light_color = Color("#8b949a")
 	env.fog_sun_scatter = 0.08
-	env.fog_density = 0.00045
+	env.fog_density = 0.0007
 	env.fog_aerial_perspective = 0.55
 	env.fog_sky_affect = 0.0
 	env.adjustment_enabled = true
-	env.adjustment_saturation = 0.98
-	env.adjustment_contrast = 1.04
+	env.adjustment_saturation = 0.84
+	env.adjustment_contrast = 1.10
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
 	sun = DirectionalLight3D.new()
 	sun.rotation = Vector3(deg_to_rad(-36), deg_to_rad(-52), 0)
-	sun.light_energy = 1.75
-	sun.light_color = Color("#ffe7c2")
+	sun.light_energy = 1.55
+	sun.light_color = Color("#ffeed6")
 	sun.light_angular_distance = 0.0
 	sun.shadow_enabled = true
 	sun.shadow_blur = 0.8
@@ -105,18 +105,34 @@ func _paint_macro() -> void:
 	var b := FastNoiseLite.new()
 	b.seed = 21
 	b.frequency = 0.045
+	var d := FastNoiseLite.new()
+	d.seed = 43
+	d.frequency = 0.085
+	d.fractal_octaves = 4
+	# дві польові дороги, кожна зі своїм вигином: колії видно, поле перестає бути килимом
+	var turn := float(hash(sim.key) % 628) / 100.0
+	var lanes := [[turn, -70.0, 26.0, 0.017], [turn - 1.5, 95.0, 34.0, 0.012]] if sim.sea.is_empty() else []
 	for j in MAC:
 		for i in MAC:
 			var p := Vector2((i + 0.5) / MAC, (j + 0.5) / MAC) * EXT * 2.0 - Vector2(EXT, EXT)
 			var v := a.get_noise_2d(p.x, p.y)
 			var w := b.get_noise_2d(p.x, p.y)
-			var c := Color("#4a5a26").lerp(Color("#7a7a3e"), clampf(0.42 + v * 1.3 + w * 0.35, 0.0, 1.0))
+			var u := d.get_noise_2d(p.x, p.y)
+			var c := Color("#3b4626").lerp(Color("#6b6a3f"), clampf(0.40 + v * 1.2 + w * 0.7, 0.0, 1.0))
+			c = c.lerp(Color("#2c361d"), clampf(u * 1.6 - 0.12, 0.0, 0.38))            # темні куртини густої трави
+			c = c.lerp(Color("#847b52"), clampf(-w * 1.5 - u * 0.8 - 0.42, 0.0, 0.55))      # суха, вигоріла
 			var g := clampf(0.80 + v * 0.5 + w * 0.55, 0.0, 1.0)
 			if maxf(absf(p.x), absf(p.y)) > 300.0:
 				var cell := Vector2(floorf(p.x / 70.0 + v), floorf(p.y / 55.0))
 				var hsh := fposmod(sin(cell.dot(Vector2(12.9, 78.2))) * 43758.5, 1.0)
-				c = c.lerp([Color("#b39a4c"), Color("#56682f"), Color("#7d6238"), Color("#8f9148")][int(hsh * 4.0) % 4], 0.6)
+				c = c.lerp([Color("#8f8150"), Color("#465530"), Color("#66533a"), Color("#737547")][int(hsh * 4.0) % 4], 0.6)
 				g = [0.75, 0.9, 0.12, 0.8][int(hsh * 4.0) % 4]
+			for ln in lanes:
+				var q := p.rotated(float(ln[0]))
+				var off := absf(q.y - float(ln[1]) - sin(q.x * float(ln[3])) * float(ln[2]) - v * 14.0)
+				var trk := (1.0 - smoothstep(1.2, 3.4, off + w * 1.6)) * clampf(0.75 + u * 1.2, 0.0, 1.0)
+				c = c.lerp(Color("#6f5f43"), trk * 0.8)
+				g *= 1.0 - trk * 0.85
 			if not sim.sea.is_empty():
 				# мокрий пісок біля води, сухий на пляжі, у дюнах — жмути очерету
 				var sx: float = p.x - float(sim.sea[1])
@@ -128,10 +144,10 @@ func _paint_macro() -> void:
 				var dd: float = sim.seg_dist(p, sim.ditch[0], sim.ditch[1]) / float(sim.ditch[2])
 				g *= clampf(dd - 1.7, 0.0, 1.0)
 			if sim.in_forest(p):
-				c = c.lerp(Color("#46502a"), 0.7)
+				c = c.lerp(Color("#2f3820"), 0.75)
 			# схили світліші згори й темніші знизу: пагорб видно й здалеку
 			var z: float = sim.height_exact(p)
-			c = c.lerp(Color("#a59a56"), clampf(z / 16.0, 0.0, 0.55))
+			c = c.lerp(Color("#7f7a4e"), clampf(z / 16.0, 0.0, 0.5))
 			if z < -0.3 and not sim.over_ditch(p, 8.0):
 				# яр: осока на дні, глинисті боки
 				c = c.lerp(Color("#3f4322"), clampf(-z / 3.0, 0.0, 0.75))
@@ -201,7 +217,7 @@ func _land() -> void:
 			var edge := ground(p.clamp(Vector2(-440, -440), Vector2(440, 440)))
 			var far := clampf((float(radii[r]) - 470.0) / 1500.0, 0.0, 1.0)
 			var h := edge * (1.0 - far) - (3.0 if r == 0 else 0.0) + far * (40.0 + 330.0 * maxf(0.0, hz.get_noise_2d(p.x, p.y) + 0.35)) + absf(hz.get_noise_2d(p.y * 3.0, p.x * 3.0)) * 34.0 * minf(1.0, far * 5.0)
-			var c := Color("#6f7a3c").lerp(Color("#4c5b34"), clampf(0.5 + hz.get_noise_2d(p.x * 5.0, p.y * 5.0) * 1.6, 0.0, 1.0)).lerp(Color("#6d7478"), smoothstep(110.0, 230.0, h))
+			var c := Color("#5b6440").lerp(Color("#3c4830"), clampf(0.5 + hz.get_noise_2d(p.x * 5.0, p.y * 5.0) * 1.6, 0.0, 1.0)).lerp(Color("#6d7478"), smoothstep(110.0, 230.0, h))
 			if not sim.sea.is_empty():
 				c = c.lerp(Color("#a89c70"), 0.6 * (1.0 - far))
 				if p.x < float(sim.sea[1]):
@@ -286,14 +302,16 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	rng.seed = 31 + kind
 	var s = Sculpt.new()
 	s.brush(0, Color("#54402c"), 0.0, 0.0, 1.0)
-	var top := 4.6 if kind == 0 else 9.0
-	s.lathe(Vector3(0, -0.4, 0), Vector3(rng.randf_range(-0.2, 0.2), top, 0.1), [[0, 0.42], [0.12, 0.27], [0.6, 0.19], [1, 0.06]], 9)
+	var top := 9.0 if kind == 1 else 4.6
+	s.lathe(Vector3(0, -0.4, 0), Vector3(rng.randf_range(-0.2, 0.2), top, 0.1), [[0, 0.42], [0.12, 0.27], [0.6, 0.19], [1, 0.06]], 9 if kind != 2 else 4)
 	var puffs: Array = []
-	if kind == 0:
-		for i in 9:
+	if kind != 1:
+		for i in (9 if kind == 0 else 6):
 			var a := i * 2.4
 			var tip := Vector3(cos(a) * rng.randf_range(1.2, 2.5), rng.randf_range(4.0, 6.9), sin(a) * rng.randf_range(1.2, 2.5))
-			s.tube(Vector3(0, rng.randf_range(2.2, 3.8), 0), tip, 0.10, 0.03, 5)
+			var root := rng.randf_range(2.2, 3.8)
+			if kind == 0:
+				s.tube(Vector3(0, root, 0), tip, 0.10, 0.03, 5)
 			puffs.append([tip, rng.randf_range(1.3, 1.9)])
 		puffs.append([Vector3(0, 7.3, 0), 1.9])
 		puffs.append([Vector3(0, 5.4, 0), 2.1])
@@ -309,17 +327,17 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var mid := Vector3(0, 5.2, 0)
 	for p in puffs:
-		for i in (7 if kind == 0 else 6):
+		for i in ([7, 6, 3][kind]):
 			var dir := Vector3(rng.randfn(), rng.randfn() * 0.8, rng.randfn()).normalized()
 			var c: Vector3 = p[0] + dir * float(p[1]) * rng.randf_range(0.25, 0.75)
 			var b := Basis.looking_at(Vector3(rng.randfn(), rng.randfn() * 0.6, rng.randfn()).normalized(), Vector3(0.1, 1, 0).normalized())
-			var sz: float = p[1] * rng.randf_range(0.75, 1.05)
+			var sz: float = p[1] * rng.randf_range(0.75, 1.05) * (1.35 if kind == 2 else 1.0)
 			var qs := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 			for t in [0, 1, 2, 0, 2, 3]:
 				var q: Vector2 = qs[t]
 				var v: Vector3 = c + b * Vector3(q.x, q.y, 0) * sz
 				st.set_normal(((v - mid) * Vector3(1, 0.7, 1) + Vector3(0, 1.2, 0)).normalized())
-				st.set_uv(Vector2((q.x * 0.5 + 0.5 + kind) * 0.5, 0.5 - q.y * 0.5))
+				st.set_uv(Vector2((q.x * 0.5 + 0.5 + kind % 2) * 0.5, 0.5 - q.y * 0.5))
 				var ao := clampf(0.45 + (v - mid).length() * 0.16 + (v.y - 4.0) * 0.05, 0.35, 1.15)
 				st.set_color(Color(ao, ao, ao))
 				st.add_vertex(v)
@@ -327,7 +345,7 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	var lm := ShaderMaterial.new()
 	lm.shader = load("res://shaders/leaves.gdshader")
 	lm.set_shader_parameter("tex", LEAVES)
-	lm.set_shader_parameter("tone", Color("#87955f") if kind == 0 else Color("#58704c"))
+	lm.set_shader_parameter("tone", [Color("#66724a"), Color("#465a3e"), Color("#4d5a38")][kind])
 	me.surface_set_material(1, lm)
 	return me
 
@@ -350,23 +368,44 @@ func _woods() -> void:
 			kinds[1 if row else 0].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.4)), to3(p, -0.1)))
 	for k in 2:
 		_scatter_mm(_tree_mesh(k), kinds[k])
+	_belts(rng)
 	# кущі на полі: дрібні крони без стовбура
 	var bush: Array = []
 	for i in 46:
 		var p := Vector2(rng.randf_range(-300, 300), rng.randf_range(-300, 300))
 		if not sim.over_ditch(p, 6.0) and absf(p.x) > 60.0 and not relief.shore(p):
 			bush.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(0.28, 0.17, 0.28) * rng.randf_range(0.8, 1.6)), to3(p, -0.55)))
-	_scatter_mm(_tree_mesh(0), bush)
+	var low := _tree_mesh(0)
+	(low.surface_get_material(1) as ShaderMaterial).set_shader_parameter("tone", Color("#3f4a2c"))
+	_scatter_mm(low, bush)
 	_farms(rng)
+
+
+## Узлісся за межею поля: густі пояси простих дерев, різних на зріст, щоб обрій закривав ліс, а не поодинокі кульки.
+func _belts(rng: RandomNumberGenerator) -> void:
+	var items: Array = []
+	var nz := FastNoiseLite.new()
+	nz.seed = 77
+	nz.frequency = 0.006
+	for i in 2600:
+		var a := rng.randf() * TAU
+		var dir := Vector2(cos(a), sin(a))
+		var p := dir * (rng.randf_range(318.0, 436.0) / maxf(absf(dir.x), absf(dir.y)))
+		if nz.get_noise_2d(p.x, p.y) < 0.10 or relief.shore(p):
+			continue
+		var s := rng.randf_range(0.75, 1.55)
+		items.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.25), s * rng.randf_range(0.85, 1.35), s * rng.randf_range(0.8, 1.25))), to3(p, -0.4)))
+	_scatter_mm(_tree_mesh(2), items)
+	(get_child(get_child_count() - 1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # тіні з-за краю поля ніхто не бачить
 
 
 func _farms(rng: RandomNumberGenerator) -> void:
 	var wall := BoxMesh.new()
 	wall.size = Vector3(9, 5, 7)
-	wall.material = _mat("#cbb58c")
+	wall.material = _mat("#a99a7c")
 	var roof := PrismMesh.new()
 	roof.size = Vector3(10, 2.8, 8)
-	roof.material = _mat("#9c5636")
+	roof.material = _mat("#74503c")
 	var ws: Array = []
 	var rs: Array = []
 	for g in 9:
