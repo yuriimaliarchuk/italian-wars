@@ -56,6 +56,9 @@ func _ready() -> void:
 		Gfx.save()
 		Snd.play("click")
 		_look())
+	%Window.pressed.connect(func():
+		Snd.play("click")
+		Gfx.toggle_window())
 	%Cursor.pressed.connect(func():
 		var ks: Array = Cursors.SIZES.keys()
 		Gfx.cursor = ks[(ks.find(Gfx.cursor) + 1) % ks.size()]
@@ -88,6 +91,11 @@ func open_tab(id: String) -> void:
 	for q in Battle.BATTLES["_tabs"]:
 		if q[0] == id:
 			%Sub.text = q[2]
+
+
+func _process(_d: float) -> void:
+	if visible:
+		%Window.text = "Екран: %s" % ("увесь" if Gfx.is_full() else "вікно")
 
 
 func _look() -> void:

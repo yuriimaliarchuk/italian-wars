@@ -380,10 +380,10 @@ func refresh_radius() -> void:
 			body = maxf(body, r)
 
 
-## Чи можна міняти глибину: порожнисті квадрати й клин мають сталу форму.
+## Чи форма стала. Лише їжак: йому треба бути квадратом, щоб щетинитись на всі боки. Решту тягнуть мишею, як хочуть.
 func rigid() -> bool:
 	for a in md()["at"].values():
-		if a.has("hollow") or a.has("wedge"):
+		if a.get("allround", false):
 			return true
 	return false
 
@@ -392,15 +392,29 @@ func shape() -> float:
 	return 1.0 if rigid() else wide
 
 
-## Межі ширини: простий загін — від 8 рядів до одного-двох, складна формація — доки частини ще прикривають одна одну.
+## Межі ширини. Один загін — від глибокої колони (удвічі глибша, ніж ширша) до тонкої лінії; складна формація — доки в кожної частини лишається хоч два ряди.
 func wide_limits() -> Vector2:
 	if rigid():
 		return Vector2.ONE
+	var at: Dictionary = md()["at"]
+	if blocks.any(func(b): return not at[b.id].has("cols")):
+		return Vector2(0.55, 1.9)
 	if blocks.size() > 1:
-		return Vector2(0.6, 1.7)
-	var col := float(md()["at"][blocks[0].id]["cols"])
+		var top := 2.6
+		for b in blocks:
+			if b.n > 12:
+				top = minf(top, maxf(1.2, b.n / 2.0 / float(at[b.id]["cols"])))
+		return Vector2(clampf(_deep(blocks[0]) / float(at[blocks[0].id]["cols"]), 0.5, 1.0), top)
+	var col := float(at[blocks[0].id]["cols"])
 	var m := maxf(1.0, blocks[0].n)
-	return Vector2(m / 8.0 / col, m / col)
+	if is_guns():
+		return Vector2(m / 8.0 / col, m / col)
+	return Vector2(minf(1.0, _deep(blocks[0]) / col), maxf(1.0, m / 2.0 / col))
+
+
+## Скільки людей в ряд у найглибшій колоні: удвічі глибша, ніж широка.
+func _deep(b) -> float:
+	return maxf(4.0, sqrt(b.n * 0.45))
 
 
 ## Місця частин за ширини w: [зсув, пів ширини, пів глибини] — для примари й для розрахунку ширини.
@@ -413,13 +427,21 @@ func rects(w: float) -> Array:
 
 
 func _raw_rects(w: float) -> Array:
+	if rigid():
+		w = 1.0
 	var out: Array = []
 	for b in blocks:
 		if b.n == 0:
 			continue
 		var a: Dictionary = md()["at"][b.id]
 		if not a.has("cols"):
-			out.append([Vector2(float(a["x"]), float(a["y"])), b.hw, b.hd])
+			var o := Vector2(float(a["x"]) * w, float(a["y"]) / w)
+			if a.has("hollow"):
+				var q: Array = b.hollow_at(int(round(float(a["hollow"]) / b.SPACING[b.role])), w)
+				out.append([o, q[3] * b.sp / 2.0, q[4] * b.sp / 2.0])
+			else:
+				var q: Array = b.wedge_at(w)
+				out.append([o, q[1] * b.sp / 2.0 * 0.7, q[2] * b.spy / 2.0])
 			continue
 		var cl := clampi(int(round(float(a["cols"]) * w)), 1, b.n)
 		out.append([Vector2(float(a["x"]) * w, float(a["y"]) / w), cl * b.sp / 2.0, ceili(float(b.n) / cl) * b.spy / 2.0])
@@ -429,14 +451,17 @@ func _raw_rects(w: float) -> Array:
 ## Місце кожного бійця відносно центру формації за ширини w (для крапок на землі).
 func spots(w: float) -> PackedVector2Array:
 	var out := PackedVector2Array()
+	if rigid():
+		w = 1.0
 	var pv := pivot_at(w)
 	for b in blocks:
 		if b.n == 0:
 			continue
 		var a: Dictionary = md()["at"][b.id]
 		if not a.has("cols"):
-			for i in b.n:
-				out.append(b.off + b.slots[i])
+			var o2 := Vector2(float(a["x"]) * w, float(a["y"]) / w) - pv
+			for q in (b.hollow_at(int(round(float(a["hollow"]) / b.SPACING[b.role])), w)[0] if a.has("hollow") else b.wedge_at(w)[0]):
+				out.append(o2 + q)
 			continue
 		var cl := clampi(int(round(float(a["cols"]) * w)), 1, b.n)
 		var rk := ceili(float(b.n) / cl)
@@ -446,6 +471,17 @@ func spots(w: float) -> PackedVector2Array:
 			var row: int = mini(cl, b.n - r * cl)
 			out.append(o + Vector2((i % cl - (row - 1) / 2.0) * b.sp, ((rk - 1) / 2.0 - r) * b.spy))
 	return out
+
+
+## Скільки людей у ряд і скільки рядів у головної частини за ширини w.
+func grid(w: float) -> Vector2i:
+	var b = blocks[0]
+	var a: Dictionary = md()["at"][b.id]
+	if a.has("cols"):
+		var cl := clampi(roundi(float(a["cols"]) * (1.0 if rigid() else w)), 1, maxi(1, b.n))
+		return Vector2i(cl, ceili(float(b.n) / cl))
+	var q: Array = b.hollow_at(roundi(float(a["hollow"]) / b.SPACING[b.role]), 1.0 if rigid() else w) if a.has("hollow") else b.wedge_at(w)
+	return Vector2i(q[3], q[4]) if a.has("hollow") else Vector2i(q[1], q[2])
 
 
 func width(w: float) -> float:

@@ -321,9 +321,35 @@ func group_of(f) -> int:
 	return 0
 
 
-## Формація разом із відокремленими від неї загонами.
+var lead := {}                  # номер групи → головний, якого обрав гравець
+
+
+## Хто ще в групі, головний — перший: обраний гравцем, а ні — найчисельніший; за майже рівної сили — досвідченіший. Почет головним не стає сам.
+func squad(k: int) -> Array:
+	var l: Array = groups.get(k, []).filter(func(f): return not sim.phase.lost_for_good(f))
+	if l.size() < 2:
+		return l
+	var top = lead.get(k)
+	if not top in l:
+		var most: int = l.reduce(func(m, f): return maxi(m, 0 if f.is_gen else f.men()), 0)
+		top = null
+		for f in l:
+			if not f.is_gen and f.men() >= most * 0.85 and (top == null or f.xp > top.xp or f.xp == top.xp and f.men() > top.men()):
+				top = f
+		if top == null:
+			top = l[0]
+	return [top] + l.filter(func(f): return f != top)
+
+
+## Номер групи з двох і більше: такі загони живуть на спільній картці.
+func squad_of(f) -> int:
+	var k := group_of(f)
+	return k if k > 0 and squad(k).size() > 1 else 0
+
+
+## Формація разом із відокремленими від неї загонами. Хто пішов у групу, той уже не з ними.
 func whole(f) -> Array:
-	return ([f] + sim.parts.children(f)).filter(func(g): return g.active() and not g.blocks.is_empty())
+	return ([f] + sim.parts.children(f)).filter(func(g): return g.active() and not g.blocks.is_empty() and squad_of(g) == 0)
 
 
 ## Клік по загону з групи вибирає всю групу; ще раз по ньому ж — лише його.
@@ -343,22 +369,36 @@ func set_group(k: int, list: Array) -> void:
 		groups[q] = groups[q].filter(func(f): return not f in list)
 		if groups[q].is_empty():
 			groups.erase(q)
+	lead.erase(k)
 	if not list.is_empty():
 		groups[k] = list.duplicate()
 
 
 ## G: зібрати вибраних у групу або розпустити її.
 func toggle_group() -> void:
+	commit()                 # вибрані рукави стають окремими загонами й ідуть у групу
 	if selected.is_empty():
 		return
 	var g := group_of(selected[0])
 	if g > 0 and selected.all(func(f): return f in groups[g]) and selected.size() == groups[g].filter(func(f): return f.active()).size():
 		groups.erase(g)
 	elif selected.size() > 1:
-		var k := 1
-		while groups.has(k) and k < 9:
-			k += 1
-		set_group(k, selected)
+		set_group(_free_number(), selected)
+	view.changed.emit()
+
+
+## Номер для нової групи: той, що був на картці першого з її загонів, — тоді чужі цифри не зсуваються. Зайнятий — перший вільний.
+func _free_number() -> int:
+	var mine := my_forms()
+	var want: Array = []
+	for f in selected:
+		if f.parent == null:
+			want.append(mine.find(f) + 1)
+	want.sort()
+	for k in want + range(mini(9, mine.size() + 1), 10) + range(1, 10):
+		if k >= 1 and k <= 9 and (not groups.has(k) or groups[k].all(func(f): return f in selected)):
+			return k
+	return 9
 
 
 func _select_where(fn: Callable) -> void:

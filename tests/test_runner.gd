@@ -132,6 +132,8 @@ func _ready() -> void:
 	await _group(_colors)
 	await _group(_view)
 	await _group(_menu_path)
+	await _group(_squads)
+	await _group(_depth)
 	await _group(_walking)
 	await _group(_crowded)
 	await _group(_mood_men)
@@ -1960,6 +1962,79 @@ func _menu_path() -> void:
 	m.to_menu()
 	ok(m.get_node("%Menu").visible, "повернення з бою в меню")
 	m.queue_free()
+
+
+## Групи гравця: спільна картка, головний — найчисельніший, за рівної сили — досвідченіший, або кого обрав гравець.
+func _squads() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	m.start("rocroi", 0)
+	m.view.begin()
+	await get_tree().process_frame
+	var v = m.view
+	v.set_process(false)
+	var hud = m.get_node("%Hud")
+	var mine: Array = v.hand.my_forms()
+	mine[2].xp = 3
+	v.hand.select([mine[1], mine[2], mine[5]])
+	_key(v, KEY_G)
+	ok(v.hand.squad_of(mine[1]) == 2 and v.hand.squad(2).size() == 3, "група бере номер картки першого з загонів")
+	ok(v.hand.squad(2)[0] == mine[2], "за майже рівної сили головний — досвідченіший")
+	hud.refresh()
+	var c = hud._squads.get(2)
+	ok(c != null and c.visible and c.form == mine[2] and c.get_node("%Parts").get_child_count() == 2, "картка групи: головний і дві малі")
+	ok(not hud._cards[1].visible and not hud._cards[2].visible and hud._cards[0].visible, "свої картки в згрупованих сховано")
+	v.hand.lead[2] = mine[5]
+	ok(v.hand.squad(2)[0] == mine[5], "головного можна обрати самому")
+	v.hand.select([])
+	_key(v, KEY_2)
+	ok(v.hand.selected.size() == 3, "цифра вибирає всю групу")
+	_key(v, KEY_G)
+	hud.refresh()
+	ok(v.hand.squad_of(mine[1]) == 0 and hud._cards[1].visible and hud._squads.is_empty(), "G ще раз — розпустити, картки вернулись")
+	# рукав іде в групу до кінноти, а терція лишається на своїй картці
+	v.hand.select([mine[5]])
+	v.hand.select_part(mine[0].orig[1], true)
+	_key(v, KEY_G)
+	hud.refresh()
+	var g = mine[0].orig[1].f
+	ok(g.parent == mine[0] and v.hand.squad_of(g) > 0 and hud._cards[0].visible and not g in v.hand.whole(mine[0]), "рукав у групі, а його полк — на своїй картці")
+	var k: int = v.hand.squad_of(g)
+	g.gone = true
+	hud.refresh()
+	ok(v.hand.squad_of(mine[5]) == 0 and hud._cards[5].visible and not hud._squads.has(k), "лишився один — групи нема")
+	m.queue_free()
+
+
+## Мишею глибину міняє кожен: цілий стрій, порожній квадрат, клин і відокремлені загони. Лише їжак — завжди квадрат.
+func _depth() -> void:
+	for key in ["rocroi", "marignano", "lutzen", "cerignola"]:
+		for split in [false, true]:
+			var s = Battle.new()
+			s.setup(key)
+			for f in s.forms.duplicate():
+				if f.is_gen or f.is_guns():
+					continue
+				if split:
+					for b in f.blocks.slice(1): s.cmd("split_part", [b])
+				var bad: Array = []
+				for md in f.def["modes"]:
+					f.set_mode(md)
+					var l: Vector2 = f.wide_limits()
+					s.cmd("order_wide", [f, 1.0])
+					var usual: Vector2i = f.grid(f.wide)
+					s.cmd("order_wide", [f, l.x])
+					var deep: Vector2i = f.grid(f.wide)
+					s.cmd("order_wide", [f, l.y])
+					var thin: Vector2i = f.grid(f.wide)
+					if f.spots(f.shape()).size() != f.men():
+						bad.append("%s: крапок не стільки, як людей" % md)
+					if md == "hedgehog":
+						if deep != thin: bad.append(md)
+					elif deep.y < usual.y or deep.x > usual.x or thin.x <= deep.x * 1.3 or thin.y >= deep.y:
+						bad.append("%s %s %s %s" % [md, deep, usual, thin])
+				ok(bad.is_empty(), "%s, %s%s: від глибокого до тонкого %s" % [key, f.name, " (сам)" if split else "", bad])
+			s.close()
 
 
 const Cavalry := preload("res://tests/cavalry.gd")

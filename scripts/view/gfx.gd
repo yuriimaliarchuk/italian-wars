@@ -8,6 +8,7 @@ static var lines := 0               # лінії цілей: 0 свої, 1 ус�
 static var simple := true          # бойовий дух однією смужкою, як у Total War; false — дух і згуртованість окремо. Механіка та сама
 static var quality := "auto"        # auto, high, fast (quality.gd)
 static var cursor := "normal"       # small, normal, big (ui/cursors/cursors.json)
+static var screen := false           # на весь екран
 static var _read := false
 
 
@@ -23,6 +24,7 @@ static func load_settings() -> void:
 		lines = int(c.get_value("gfx", "lines", 0))
 		cursor = str(c.get_value("gfx", "cursor", "normal"))
 		quality = str(c.get_value("gfx", "quality", "auto"))
+		screen = bool(c.get_value("gfx", "screen", false))
 	for a in OS.get_cmdline_user_args():
 		if a == "--simple": full = false
 		if a == "--full": full = true
@@ -39,4 +41,21 @@ static func save() -> void:
 	c.set_value("gfx", "simple", simple)
 	c.set_value("gfx", "quality", quality)
 	c.set_value("gfx", "cursor", cursor)
+	c.set_value("gfx", "screen", screen)
 	c.save(PATH)
+
+
+## На весь екран чи у вікні: F11, Alt+Enter, кнопки в меню й у бою. Вікно могли розгорнути й самою системою, тож питаємо в неї.
+static func toggle_window() -> void:
+	screen = not is_full()
+	apply_window()
+	save()
+
+
+static func is_full() -> bool:
+	return DisplayServer.window_get_mode() in [DisplayServer.WINDOW_MODE_FULLSCREEN, DisplayServer.WINDOW_MODE_EXCLUSIVE_FULLSCREEN]
+
+
+static func apply_window() -> void:
+	if DisplayServer.get_name() != "headless" and screen != is_full():
+		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if screen else DisplayServer.WINDOW_MODE_WINDOWED)
