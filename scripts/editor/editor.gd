@@ -1,7 +1,7 @@
 class_name MapEditor
 extends Control
-## Редактор карт: мишею ставиш пагорби, села, річки й загони, а він зберігає битву у файл.
-## Дані й «скасувати» — map_doc.gd, поле — map_field.gd, контури поверх поля — map_marks.gd, файли — scripts/sim/maps.gd.
+## Редактор карт: мишею ставиш пагорби, села, річки й загони, а він зберігає битву у файл. Правити можна й саме поле, без битви.
+## Дані й «скасувати» — map_doc.gd, поле — map_field.gd, контури поверх поля — map_marks.gd, файли — scripts/sim/library.gd.
 ## Права панель — editor_props.gd. Тут: інструменти, миша, клавіші й верхній рядок.
 
 signal play(side: int)          # спробувати в бою, не зберігаючи
@@ -10,7 +10,7 @@ signal leave
 const Doc := preload("res://scripts/editor/map_doc.gd")
 const Marks := preload("res://scripts/editor/map_marks.gd")
 const Props := preload("res://scripts/editor/editor_props.gd")
-const Maps := preload("res://scripts/sim/maps.gd")
+const Lib := preload("res://scripts/sim/library.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const DRAFT := "user://maps_draft.json"      # незбережене: лишається й після падіння гри
@@ -45,6 +45,11 @@ var _autosave := -1.0
 var _pick: PopupMenu
 var _ask: ConfirmationDialog
 var _then := Callable()
+var _own_ask: ConfirmationDialog
+var _name_ask: ConfirmationDialog
+var _name_line: LineEdit
+var _then_name := Callable()
+var _tools: PanelContainer
 
 
 func _init() -> void:
@@ -62,11 +67,11 @@ func _init() -> void:
 
 ## Гра закрилась чи впала з незбереженою картою — підняти її.
 func _rescue() -> void:
-	if not FileAccess.file_exists(DRAFT) or Maps.home != Maps.HOME:
+	if not FileAccess.file_exists(DRAFT) or Lib.home != "":
 		return
 	var d = JSON.parse_string(FileAccess.get_file_as_string(DRAFT))
 	if d is Dictionary and d.get("spec") is Dictionary and d["spec"].has("army0") and d["spec"].has("army1"):
-		doc.open(d["spec"], str(d.get("key", "")))
+		doc.open(d["spec"], str(d.get("key", "")), str(d.get("kind", "battles")))
 		doc._saved = ""
 		_note_later = "Підняв незбережену карту «%s»" % doc.spec["name"]
 
@@ -102,11 +107,36 @@ func _ready() -> void:
 	_hint.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_hint)
 	_ask = ConfirmationDialog.new()
-	_ask.title = "Карта не збережена"
-	_ask.ok_button_text = "Не зберігати"
 	_ask.cancel_button_text = "Лишитись"
 	_ask.confirmed.connect(func(): _then.call())
 	add_child(_ask)
+	_own_ask = ConfirmationDialog.new()
+	_own_ask.title = "Готова битва"
+	_own_ask.ok_button_text = "Змінити її"
+	_own_ask.cancel_button_text = "Скасувати"
+	_own_ask.add_button("Окремою копією", true, "copy")
+	_own_ask.confirmed.connect(func():
+		_sure = true
+		save())
+	_own_ask.custom_action.connect(func(_a):
+		_own_ask.hide()
+		save_as())
+	add_child(_own_ask)
+	_name_ask = ConfirmationDialog.new()
+	_name_ask.ok_button_text = "Зберегти"
+	_name_ask.cancel_button_text = "Скасувати"
+	_name_line = LineEdit.new()
+	_name_ask.add_child(_name_line)
+	_name_ask.register_text_enter(_name_line)
+	_name_ask.confirmed.connect(func():
+		if _name_line.text.strip_edges() != "":
+			_then_name.call(_name_line.text.strip_edges()))
+	add_child(_name_ask)
+	for w: ConfirmationDialog in [_ask, _own_ask, _name_ask]:
+		var paper := StyleBoxFlat.new()
+		paper.bg_color = Style.PAPER
+		paper.set_content_margin_all(12)
+		w.add_theme_stylebox_override("panel", paper)
 	_refresh()
 	if _note_later != "":
 		note(_note_later)
@@ -140,12 +170,14 @@ func _build_top() -> void:
 	h.add_theme_constant_override("separation", 6)
 	p.add_child(h)
 	_button(h, "← Меню", "Карта лишиться такою, як є: вернешся — продовжиш.", func(): leave.emit())
-	_button(h, "Нова", "Чисте поле", func(): _safe(func(): load_map(Doc.blank())))
-	var o := _button(h, "Відкрити", "Своя карта або копія готової битви", func(): _open_list())
+	_button(h, "Нова битва", "Чисте поле, порожні війська", func(): _safe(func(): load_map(Doc.blank())))
+	_button(h, "Нове поле", "Лише земля й забудова, щоб ставити на ній різні битви", func(): _safe(new_field))
+	_button(h, "Відкрити", "Будь-яка битва або поле", func(): _open_list())
 	_pick = PopupMenu.new()
 	_pick.id_pressed.connect(_picked)
-	o.add_child(_pick)
-	_btn["save"] = _button(h, "Зберегти", "⌘S. Файл — у data/maps", save)
+	add_child(_pick)
+	_btn["save"] = _button(h, "Зберегти", "⌘S. Файли — у data/battles і data/maps", save)
+	_button(h, "Як нове…", "Зберегти окремою копією під іншою назвою", save_as)
 	_btn["undo"] = _button(h, "↶", "Скасувати (⌘Z)", undo)
 	_btn["redo"] = _button(h, "↷", "Повернути (⇧⌘Z)", redo)
 	_button(h, "Згори", "Подивитись на поле прямо згори, або назад навскоси", func():
@@ -162,8 +194,17 @@ func _build_top() -> void:
 		_btn["play%d" % s] = _button(h, "", "Спробувати в бою. Зберігати не треба; кнопка меню в бою верне сюди.", func(): try_out(s))
 
 
+func _rebuild_tools() -> void:
+	_tools.queue_free()
+	_pads = []
+	_build_tools()
+	move_child(_tools, 2)            # під діалогами, над полем
+	take_tool("")
+
+
 func _build_tools() -> void:
 	var p := PanelContainer.new()
+	_tools = p
 	p.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
 	p.offset_top = 58
 	p.offset_bottom = -46
@@ -234,20 +275,34 @@ func _safe(f: Callable) -> void:
 		f.call()
 		return
 	_then = f
+	_ask.title = "Не збережено"
+	_ask.ok_button_text = "Не зберігати"
 	_ask.dialog_text = "«%s» має незбережені зміни. Вони зникнуть." % doc.spec["name"]
 	_ask.popup_centered()
 
 
-func load_map(d: Dictionary, key := "") -> void:
-	doc.open(d, key)
+func load_map(d: Dictionary, key := "", kind := "battles") -> void:
+	doc.open(d, key, kind)
+	_sure = false
 	_show_all()
 
 
-func copy_battle(key: String) -> void:
-	doc.copy_of(Battle.BATTLES[key], key)
+func new_field() -> void:
+	var d := Doc.blank()
+	d["name"] = "Нове поле"
+	load_map(d, "", "maps")
+
+
+## Нова битва на готовому полі.
+func battle_on(map: String) -> void:
+	var d := Doc.blank()
+	for k in Lib.FIELD:
+		d.erase(k)
+	d["map"] = map
+	d["name"] = Lib.title("maps", map) + ": нова битва"
+	load_map(Lib.patch(Lib.under(d, ""), d))
 	doc._saved = ""
-	_show_all()
-	note("Це копія: сама битва лишилась, як була")
+	_refresh()
 
 
 func _show_all() -> void:
@@ -262,85 +317,213 @@ var _listed: Array = []
 func _open_list() -> void:
 	_pick.clear()
 	_listed = []
-	var mine: Dictionary = Maps.all()
-	if not mine.is_empty():
-		_pick.add_separator("Мої карти")
-	for k: String in mine:
-		_pick.add_item(str(mine[k].get("name", k)), _listed.size())
-		_listed.append(["own", k])
-	_pick.add_separator("Копія готової битви")
-	for k: String in Battle.BATTLES:
-		if not k.begins_with("_") and Battle.BATTLES[k].get("tab", "") != "own":
-			_pick.add_item(str(Battle.BATTLES[k]["name"]), _listed.size())
-			_listed.append(["copy", k])
-	_pick.position = Vector2i(get_screen_position() + Vector2(170, 52))
+	var put := func(head: String, kind: String, keys: Array) -> void:
+		if keys.is_empty():
+			return
+		_pick.add_separator(head)
+		for k: String in keys:
+			_pick.add_item(str(Battle.BATTLES[k]["name"]) if kind == "battles" else Lib.title(kind, k), _listed.size())
+			_listed.append([kind, k])
+	var all: Array = Battle.BATTLES.keys().filter(func(k): return not k.begins_with("_"))
+	put.call("Мої битви", "battles", all.filter(func(k): return Battle.BATTLES[k].get("tab") == "own"))
+	put.call("Готові битви", "battles", all.filter(func(k): return Battle.BATTLES[k].get("tab") != "own"))
+	put.call("Поля", "maps", Lib.sorted("maps", Battle.BATTLES.get("_order", [])))
+	_pick.position = Vector2i(get_screen_position() + Vector2(300, 52))
 	_pick.max_size = Vector2i(500, int(size.y) - 80)
 	_pick.popup()
 
 
 func _picked(i: int) -> void:
-	var q: Array = _listed[i]
-	_safe(func():
-		if q[0] == "copy":
-			copy_battle(q[1])
-		else:
-			open_own(q[1]))
+	ask_open(_listed[i][1], _listed[i][0])
 
 
-## З меню: своя карта або копія готової, не гублячи відкритої.
-func ask_open(key: String) -> void:
-	_safe(func():
-		if Maps.has(key): open_own(key)
-		else: copy_battle(key))
+## Відкрити битву чи поле, не гублячи того, що вже на столі.
+func ask_open(key: String, kind := "battles") -> void:
+	_safe(func(): open_own(key, kind))
 
 
-func open_own(key: String) -> void:
-	var m: Dictionary = Maps.all()
-	if m.has(key):
-		var d: Dictionary = m[key]
-		d.erase("tab")
-		load_map(d, key)
+func open_own(key: String, kind := "battles") -> void:
+	var d := _fresh(key, kind)
+	if not d.is_empty():
+		load_map(d, key, kind)
 
+
+func _fresh(key: String, kind: String) -> Dictionary:
+	if not Lib.raw[kind].has(key):
+		return {}
+	if kind == "maps":
+		var d := Doc.blank()
+		for k in Lib.FIELD:
+			d.erase(k)
+		var m := Lib.whole("maps", key)
+		d.merge(Lib.field(key), true)
+		d["name"] = m.get("name", key)
+		d["desc"] = m.get("desc", "")
+		return d
+	var b := Lib.battle(key)
+	b.merge({"name": key, "desc": "", "spirit": [0, 0], "sides": ["Сторона 1", "Сторона 2"], "hints": ["", ""], "army0": [], "army1": [], "lanes": hash(key) % 628})      # чого у файлі не дописали
+	return b
+
+
+var _sure := false              # готову битву дозволено переписати
 
 func save() -> void:
 	_commit()
-	var k: String = doc.key
-	if k == "":
-		k = Maps.fresh_key(str(doc.spec["name"]), Battle.BATTLES.keys() + Maps.files().keys())
-	var err := Maps.save(k, doc.spec)
+	if doc.kind == "battles" and doc.key != "" and doc.spec.get("tab", "own") != "own" and not _sure and Lib.home == "":
+		_own_ask.dialog_text = "«%s» — готова битва гри. Змінити її саму чи зберегти окремою копією?" % doc.spec["name"]
+		_own_ask.popup_centered()
+		return
+	_store(doc.key if doc.key != "" else _new_key(str(doc.spec["name"])))
+
+
+func _new_key(title: String) -> String:
+	return Lib.fresh_key(title, Lib.raw[doc.kind].keys())
+
+
+func save_as() -> void:
+	_commit()
+	prompt("Назва копії", str(doc.spec["name"]) + (" (копія)" if doc.key != "" else ""), func(t: String):
+		doc.spec["name"] = t
+		if doc.kind == "battles":
+			doc.spec.erase("tab")
+		_commit()
+		_store(_new_key(t)))
+
+
+func _store(k: String) -> void:
+	var err := Lib.save(doc.kind, k, Lib.slim(doc.spec) if doc.kind == "battles" else Lib.slim_field(doc.spec))
 	if err != OK:
 		note("Не вдалося зберегти: %s" % error_string(err))
 		return
 	doc.saved(k)
-	var own: Dictionary = doc.spec.duplicate(true)
-	own["tab"] = "own"
-	Battle.BATTLES[k] = own
+	_relearn()
 	_write_draft()
 	_refresh()
-	note("Збережено: %s%s.json" % [Maps.dir().trim_prefix("res://"), k])
+	note("Збережено: %s" % Lib.path(doc.kind, k).trim_prefix("res://"))
+
+
+## Файли змінились — битви й роди військ перечитати. Відкрите на столі лишається.
+func _relearn() -> void:
+	Battle.load_data()
+
+
+## JSON правили повз гру: підхопити. Незбережене на столі важливіше за файл.
+func reread() -> void:
+	var d := _fresh(doc.key, doc.kind) if doc.key != "" else {}
+	if not d.is_empty() and not doc.dirty() and not Lib.same(d, doc.spec):
+		load_map(d, doc.key, doc.kind)
+		note("Файл змінився — перечитав")
+	else:
+		field.show_map(doc.spec, MapField.ARMY)
+	_rebuild_tools()
+	props.forget()
+	_refresh()
 
 
 func delete_map() -> void:
 	if doc.key == "":
 		return
-	Maps.remove(doc.key)
-	Battle.BATTLES.erase(doc.key)
+	var on: Array = Lib.users(doc.key) if doc.kind == "maps" else []
+	if not on.is_empty():
+		note("На цьому полі стоять битви: %s. Спершу дай їм інше" % ", ".join(on.map(func(k): return Lib.title("battles", k))))
+		return
+	Lib.remove(doc.kind, doc.key)
+	_relearn()
 	doc.key = ""
 	doc._saved = ""
 	_refresh()
-	note("Файл прибрано. Карта ще відкрита: «Зберегти» створить його знову")
+	note("Файл прибрано. Усе ще відкрите: «Зберегти» створить його знову")
+
+
+# ---------- Поле окремо від битви ----------
+
+## Записати землю цієї битви в поле, на якому вона стоїть.
+func push_field() -> void:
+	var m := str(doc.spec["map"])
+	_then = func(): _write_field(m, Lib.title("maps", m))
+	var on: Array = Lib.users(m).filter(func(k): return k != doc.key or doc.kind != "battles")
+	if on.is_empty():
+		_then.call()
+		return
+	_ask.title = "Поле спільне"
+	_ask.ok_button_text = "Змінити всюди"
+	_ask.dialog_text = "На полі «%s» стоять ще битви: %s. Земля зміниться й там." % [Lib.title("maps", m), ", ".join(on.map(func(k): return Lib.title("battles", k)))]
+	_ask.popup_centered()
+
+
+func field_as_new() -> void:
+	prompt("Назва поля", str(doc.spec["name"]), func(t: String):
+		_write_field(Lib.fresh_key(t, Lib.raw["maps"].keys()), t))
+
+
+func _write_field(k: String, title: String) -> void:
+	var d := Lib.slim_field(doc.spec)
+	d["name"] = title
+	d.erase("desc")
+	if Lib.raw["maps"].has(k) and Lib.raw["maps"][k].has("desc"):
+		d["desc"] = Lib.raw["maps"][k]["desc"]
+	d.erase("goal")                 # мета — справа битви
+	var err := Lib.save("maps", k, d)
+	if err != OK:
+		note("Не вдалося зберегти: %s" % error_string(err))
+		return
+	doc.spec["map"] = k
+	_commit()
+	_relearn()
+	props.forget()
+	_refresh()
+	note("Поле «%s» — у файлі %s" % [title, Lib.path("maps", k).trim_prefix("res://")])
+
+
+# ---------- Свій рід війська ----------
+
+## Із поправок одного загону — окремий рід: файл у data/units, що спирається на теперішній.
+func unit_as_new() -> void:
+	var o = doc.of(sel)
+	prompt("Назва роду війська", str(o.get("name", Battle.FORMS[o["type"]]["name"])), func(t: String): make_unit(sel, t))
+
+
+func make_unit(r: Array, title: String) -> String:
+	var o = doc.of(r)
+	var k := Lib.fresh_key(title, Lib.raw["units"].keys())
+	var d := {"base": o["type"], "name": title}
+	d.merge(o.get("set", {}), true)
+	for q in ["morale", "disc", "pikes", "color", "flag"]:
+		if o.has(q):
+			d[q] = o[q]
+	var err := Lib.save("units", k, d)
+	if err != OK:
+		note("Не вдалося зберегти: %s" % error_string(err))
+		return ""
+	o["type"] = k
+	for q in ["set", "morale", "disc", "pikes"]:
+		o.erase(q)
+	_relearn()
+	_rebuild_tools()
+	done(MapField.ARMY)
+	note("Новий рід війська — %s. Він уже в списку ліворуч" % Lib.path("units", k).trim_prefix("res://"))
+	return k
+
+
+func prompt(title: String, text: String, f: Callable) -> void:
+	_name_ask.title = title
+	_name_line.text = text
+	_then_name = f
+	_name_ask.popup_centered(Vector2i(420, 110))
+	_name_line.grab_focus()
+	_name_line.select_all()
 
 
 func _write_draft() -> void:
 	_autosave = -1.0
-	if Maps.home != Maps.HOME:
+	if Lib.home != "":
 		return
 	if not doc.dirty():
 		DirAccess.remove_absolute(DRAFT)
 		return
 	var f := FileAccess.open(DRAFT, FileAccess.WRITE)
 	if f != null:
-		f.store_string(JSON.stringify({"key": doc.key, "spec": doc.spec}))
+		f.store_string(JSON.stringify({"key": doc.key, "kind": doc.kind, "spec": doc.spec}))
 
 
 func try_out(side: int) -> void:
@@ -413,7 +596,7 @@ func twin_sel() -> void:
 func _refresh() -> void:
 	_btn["undo"].disabled = not doc.can_undo()
 	_btn["redo"].disabled = not doc.can_redo()
-	_btn["name"].text = str(doc.spec["name"]) + ("  •" if doc.dirty() else "")
+	_btn["name"].text = ("Поле: " if doc.kind == "maps" else "") + str(doc.spec["name"]) + ("  •" if doc.dirty() else "")
 	for s in 2:
 		_btn["play%d" % s].text = "Грати: " + str(doc.spec["sides"][s])
 		_btn["side%d" % s].text = "%s %s" % ["▼" if s == 0 else "▲", doc.spec["sides"][s]]
@@ -602,7 +785,7 @@ func _right(m: Vector2) -> void:
 
 
 func _unhandled_key_input(ev: InputEvent) -> void:
-	if not (ev is InputEventKey and ev.pressed) or _ask.visible:
+	if not (ev is InputEventKey and ev.pressed) or _ask.visible or _own_ask.visible or _name_ask.visible:
 		return
 	var cmd: bool = ev.is_command_or_control_pressed()
 	var k: Key = ev.physical_keycode if ev.physical_keycode != KEY_NONE else ev.keycode      # літера та сама й на українській розкладці

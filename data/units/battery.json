@@ -1,0 +1,8 @@
+{
+	"name": "Батарея", "short": "ГАР", "nation": "", "color": "#6b5a45", "flag": ["#6b5a45", "#efe2c0", "saltire"], "disc": 0.6, "morale": 60,
+	"desc": "Чотири гармати. Що глибший стрій ворога, то страшніше ядро.",
+	"blocks": [{"id": "gun", "role": "gun", "n": 32}],
+	"modes": {
+		"battle": {"name": "Позиція", "desc": "Стріляє по тих, кого видно.", "speed": 0.35, "push": 0.3, "fire": "roll", "at": {"gun": {"x": 0, "y": 0, "cols": 16}}}
+	}
+}

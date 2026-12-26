@@ -140,7 +140,7 @@ var _from = null                 # від якої картки Shift вибир
 func card_click(c, ctrl: bool, shift: bool, dbl := false) -> void:
 	var f = c.form
 	if ctrl and dbl:
-		view.hand.select(view.sim.side_forms(view.player_side).filter(func(g): return g.type == f.type))
+		view.hand.select(view.sim.side_forms(view.player_side).filter(func(g): return g.unit == f.unit))
 	elif shift and _from != null and _from != c and _cards.has(_from):
 		var a: int = _cards.find(_from)
 		var z: int = _cards.find(c)

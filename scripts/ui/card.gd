@@ -33,7 +33,7 @@ func setup(f, n: int, v) -> void:
 	main = f.orig[0]
 	var role: String = "officer" if f.is_gen and main.role != "cav" else main.role
 	var kind: String = "general" if f.is_gen else main.role
-	var pic := Look.first((["cards/" + str(f.pic)] if f.pic != "" else []) + ["cards/" + f.type, "cards/" + kind])
+	var pic := Look.first((["cards/" + str(f.pic)] if f.pic != "" else []) + ["cards/" + f.unit, "cards/" + f.type, "cards/" + kind])
 	own = pic != null
 	%Picture.texture = pic if own else icon(role, Color(f.def["color"]), main.pistol)
 	if own:

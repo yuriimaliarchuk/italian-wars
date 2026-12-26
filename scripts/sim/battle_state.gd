@@ -15,7 +15,8 @@ const TICK := 0.05
 static var B := {}
 static var FORMS := {}
 static var BATTLES := {}
-const Maps := preload("res://scripts/sim/maps.gd")
+const Lib := preload("res://scripts/sim/library.gd")
+static var B0 := {}              # числа балансу без поправок окремої битви
 static var sketchy := false        # редактор карт: сітка висот не потрібна, бо люди лише стоять
 
 # системи бою: кожна — свій файл, лежить у battle_*.gd, бачить бій через war
@@ -81,10 +82,23 @@ var nat = null                  # модуль на C++ (native/): кожен б
 
 
 static func load_data() -> void:
-	B = U.flatten(U.load_json("res://data/balance.json"))
+	Lib.read()
+	B0 = U.flatten(U.load_json("res://data/balance.json"))
+	B = B0
 	FORMS = U.load_json("res://data/formations.json")
+	for k in Lib.sorted("units", FORMS.get("_order", [])):
+		var d := Lib.unit(k)
+		if d.has("blocks") and d.has("modes"):       # без цього в бій не можна; що не так, скаже data_check.gd
+			FORMS[k] = d
+	var was := BATTLES
 	BATTLES = U.load_json("res://data/battles.json")
-	BATTLES.merge(Maps.all())
+	for k in Lib.sorted("battles", BATTLES.get("_order", [])):
+		BATTLES[k] = Lib.battle(k)
+		if not BATTLES[k].has("tab"):
+			BATTLES[k]["tab"] = "own"
+	for k in was:                # чернетка редактора й тестові битви живуть лише в пам'яті
+		if str(k).begins_with("_") and not BATTLES.has(k):
+			BATTLES[k] = was[k]
 
 
 ## Без модуля бою не буде. Чому його може не бути, каже main.gd.
@@ -103,12 +117,16 @@ func setup(k: String, dice := -1) -> void:
 	smoke.resize(GN * GN)
 	smoke.fill(0.0)
 	sketch(BATTLES[k])
+	B = B0 if not spec.has("balance") else B0.merged(spec["balance"], true)
 	for s in 2:
 		for i in spec["army%d" % s].size():
 			var a: Dictionary = spec["army%d" % s][i]
 			var f := Formation.new()
-			f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and bool(era(a["type"], int(spec.get("year", 0))).get("counter", false))
-			f.setup(forms.size(), s, a, era(a["type"], int(spec.get("year", 0))))
+			var d := era(a["type"], int(spec.get("year", 0)))
+			if a.has("set"):             # поправки саме цьому загонові
+				d = Lib.patch(d, a["set"])
+			f.counter = int(spec.get("year", 0)) >= COUNTERMARCH and bool(d.get("counter", false))
+			f.setup(forms.size(), s, a, d)
 			f.pic = str(a.get("pic", ""))
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
 			f.morale = f.morale0
@@ -116,7 +134,7 @@ func setup(k: String, dice := -1) -> void:
 				b.ammo = int(B["PISTOL_SHOTS"]) if b.pistol else int(B["BALLS"] if b.role in ["gun", "lightgun"] else B["SHOTS"])
 				b.ammo0 = b.ammo
 				if b.role == "pike":
-					b.style = FORMS["_pikes"][str(a.get("pikes", FORMS[a["type"]].get("pikes", "spanish")))]
+					b.style = FORMS["_pikes"][str(a.get("pikes", d.get("pikes", "spanish")))]
 					b.j_reach = float(b.style["reach"])
 					b.j_tip = clampf(5.4 - float(b.style["behind"]), 3.6, 4.9)
 				b.fire_t = Dice.r.randf_range(1.0, 4.0)
@@ -167,6 +185,13 @@ func sketch(from: Dictionary) -> void:
 ## Пізніша доба лягає поверх ранішої; частини зливаються за id, шикування — за назвою, решта просто міняється.
 static func era(type: String, year: int) -> Dictionary:
 	var base: Dictionary = FORMS[type]
+	if base.has("base"):           # спершу основа такою, якою була того року, тоді власні відміни роду
+		var own: Dictionary = Lib.raw["units"][type].duplicate(true)
+		own.erase("eras")
+		var eras = base.get("eras", [])
+		base = Lib.patch(era(str(base["base"]), year), own)
+		base["kin"] = FORMS[type]["kin"]
+		base["eras"] = eras
 	var steps: Array = base.get("eras", []).filter(func(e): return year >= int(e["from"]))
 	if steps.is_empty():
 		return base

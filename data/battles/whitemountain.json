@@ -1,0 +1,33 @@
+{
+	"year": 1620,
+	"mood": "overcast",
+	"spirit": [-29, 27],
+	"tab": "thirty",
+	"name": "Біла Гора, 1620",
+	"map": "whitemountain",
+	"desc": "Під Прагою чехи стали на гребені, стомлені й без платні. Католики підходять у ранковому тумані. Дві години, що вирішили долю Чехії на три століття.",
+	"sides": ["Чехи", "Імперія і Ліга"],
+	"hints": ["Гора — твій союзник. Не сходь із неї, стріляй згори, а кіннотою бий того, хто захекався.", "Їхній дух хиткий. Тисни масою на одне крило, і решта побіжить."],
+	"weather": [[0, 0, 0.8], [70, 0, 0.5], [140, 0, 0.1]],
+	"army0": [
+		{"type": "dutch", "x": -85, "y": 95, "name": "Моравський полк", "color": "#8a2f3a", "flag": ["#a8262c", "#f2ead6", "triband"], "stance": "hold", "xp": 2},
+		{"type": "dutch", "x": 0, "y": 92, "name": "Полк Турна", "color": "#8a2f3a", "flag": ["#a8262c", "#f2ead6", "triband"], "stance": "hold", "xp": 1},
+		{"type": "dutch", "x": 85, "y": 95, "name": "Чеський полк", "color": "#8a2f3a", "flag": ["#a8262c", "#f2ead6", "triband"], "stance": "hold", "xp": 0},
+		{"type": "battery", "x": 42, "y": 100, "stance": "hold", "xp": 1},
+		{"type": "reiters", "x": 150, "y": 115, "name": "Чеська кіннота", "mode": "battle", "color": "#8a2f3a", "flag": ["#a8262c", "#f2ead6", "triband"], "stance": "hold", "xp": 1},
+		{"type": "reiters", "x": -150, "y": 115, "name": "Кіннота Ангальта", "mode": "battle", "color": "#8a2f3a", "flag": ["#a8262c", "#f2ead6", "triband"], "stance": "advance", "xp": 2},
+		{"type": "general", "x": 0, "y": 140, "name": "Християн Ангальтський", "color": "#8a2f3a", "flag": ["#a8262c", "#f2ead6", "triband"], "stance": "hold", "xp": 2}
+	],
+	"army1": [
+		{"type": "tercio", "x": -60, "y": 110, "name": "Валлони Бюкуа", "morale": 112, "stance": "advance", "xp": 2},
+		{"type": "tercio", "x": 30, "y": 110, "name": "Полк Тіллі", "morale": 112, "stance": "advance", "xp": 2},
+		{"type": "tercio", "x": -15, "y": 170, "name": "Баварці", "morale": 108, "stance": "advance", "xp": 1},
+		{"type": "battery", "x": 80, "y": 125, "stance": "hold", "xp": 1},
+		{"type": "reiters", "x": -150, "y": 130, "name": "Імперська кіннота", "mode": "caracole", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1},
+		{"type": "reiters", "x": 140, "y": 135, "name": "Кіннота Ліги", "mode": "battle", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1},
+		{"type": "general", "x": 0, "y": 200, "name": "Граф Тіллі", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
+	],
+	"goal": {"x": 0, "y": 95, "r": 28, "name": "Гребінь Білої Гори", "owner": 0, "limit": 460},
+	"works0": 1,
+	"works1": 0
+}

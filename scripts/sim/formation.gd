@@ -7,7 +7,8 @@ const Evolution := preload("res://scripts/sim/evolution.gd")
 
 var id := 0
 var side := 0
-var type := ""
+var type := ""                  # кревність: tercio, battaglia… За нею живуть звички комп'ютера й фігури
+var unit := ""                  # сам рід війська: файл у data/units. Без "base" це те саме, що type
 var def := {}
 var name := ""
 var blocks: Array = []
@@ -180,7 +181,8 @@ func disc_name() -> String:
 func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 	id = i
 	side = s
-	type = spec["type"]
+	unit = spec["type"]
+	type = str(d.get("kin", unit))
 	def = d.duplicate()
 	for k in ["color", "flag"]:
 		if spec.has(k):

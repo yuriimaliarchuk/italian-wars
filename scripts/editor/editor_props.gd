@@ -3,6 +3,7 @@ extends PanelContainer
 
 const Style := preload("res://scripts/ui/style.gd")
 const Doc := preload("res://scripts/editor/map_doc.gd")
+const Lib := preload("res://scripts/sim/library.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const MOODS := {"overcast": "Похмурий день", "morning": "Ранок", "clear": "Ясний день", "evening": "Надвечір'я", "dusk": "Захід сонця"}
 const SKIES := {"": "Суха", "rain": "Дощ", "fog": "Ранковий туман", "change": "Мінлива", "dusk": "Смеркає", "night": "Ніч"}
@@ -24,6 +25,11 @@ func _ready() -> void:
 	_sc = ScrollContainer.new()
 	_sc.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	add_child(_sc)
+
+
+## Наступного разу перемалювати, хоч би й нічого не змінилось: змінились файли.
+func forget() -> void:
+	_shown = null
 
 
 func fill() -> void:
@@ -222,7 +228,7 @@ func _unit(o: Dictionary) -> void:
 		else: o["name"] = x)
 	_pick("Рід війська", ts.map(func(k): return Battle.FORMS[k]["name"]), ts, o["type"], MapField.ARMY, func(x):
 		o["type"] = x
-		for k in ["mode", "morale", "disc", "pikes", "pic"]: o.erase(k))
+		for k in ["mode", "morale", "disc", "pikes", "pic", "set"]: o.erase(k))
 	var ns: Array = Doc.NATIONS.keys()
 	var mine = null if o.has("flag") or o.has("color") else ""
 	for n in ns:
@@ -244,11 +250,63 @@ func _unit(o: Dictionary) -> void:
 	_pick("Що робить на початку", ["Наступає", "Стоїть на місці"], ["advance", "hold"], o.get("stance", "advance"), MapField.ARMY, func(x): o["stance"] = x)
 	_pick("Досвід", XP, [0, 1, 2, 3], int(o.get("xp", 1)), MapField.ARMY, func(x): o["xp"] = x)
 	_num("Бойовий дух", o.get("morale", fo["morale"]), 20, 180, 1, MapField.ARMY, func(x): o["morale"] = x)
+	# люди: однакові частини (чотири рукави) міняємо разом
+	var full: Dictionary = Lib.patch(fo, o.get("set", {}))
+	var same := {}
+	for b in full["blocks"]:
+		var q := "%s %d" % [b["role"], b["n"]]
+		same[q] = same.get(q, []) + [b]
+	for q in same:
+		var ids: Array = same[q].map(func(b): return b["id"])
+		var n := int(same[q][0]["n"])
+		var called: String = {"cav": "Вершники", "gun": "Гармати"}.get(same[q][0]["role"], Battle.FORMS["_parts"].get(same[q][0]["role"], {}).get("name", same[q][0]["role"]))
+		_num(called + ("" if ids.size() == 1 else ", %d по" % ids.size()), n, 1, maxf(12.0, n * 2.5), 1, MapField.ARMY, func(x): Doc.set_men(o, ids, int(x)))
+	if o.has("set"):
+		ed._button(_v, "Вернути звичайну кількість", "Прибрати поправки цього загону", func():
+			o.erase("set")
+			ed.done(MapField.ARMY))
+	ed._button(_v, "Зробити окремим родом війська…", "Новий файл у data/units: з'явиться в списку ліворуч і годиться для інших битв", ed.unit_as_new)
+
+
+const WORDS := {"lanes": "дороги", "hills": "пагорби", "ravines": "яри", "ditch": "рів", "sea": "море", "villages": "села", "forests": "гаї", "works": "укриття", "props": "речі"}
+
+## Лише поле: без військ і сторін.
+func _field_only() -> void:
+	var s: Dictionary = ed.doc.spec
+	_head("Поле")
+	_text("Назва", s["name"], 0, func(x): s["name"] = x if x != "" else "Поле")
+	_text("Нотатка", s.get("desc", ""), 0, func(x): s["desc"] = x, true)
+	_small("Це місцевість без битви. Військо тут можна поставити лише на пробу: у файл поля воно не пишеться.")
+	if ed.doc.key != "":
+		var on: Array = Lib.users(ed.doc.key)
+		_small("Битви на ньому: " + (", ".join(on.map(func(k): return Lib.title("battles", k))) if not on.is_empty() else "поки жодної"))
+		if not on.is_empty():
+			_small("Збережеш — земля зміниться в усіх.", Color("#8a5a10"))
+		ed._button(_v, "Нова битва на цьому полі", "", func(): ed._safe(func(): ed.battle_on(ed.doc.key)))
+		ed._button(_v, "Видалити файл", "У кошик", ed.delete_map)
+
+
+## На якому полі стоїть битва.
+func _ground(s: Dictionary) -> void:
+	var ks: Array = Lib.sorted("maps", Battle.BATTLES.get("_order", []))
+	_pick("Поле", ["Своє, лише в цій битві"] + ks.map(func(k): return Lib.title("maps", k)), [""] + ks, s.get("map", ""), MapField.ALL, func(x): ed.doc.stand_on(x))
+	var odd: Array = ed.doc.strays()
+	if not odd.is_empty():
+		_small("Тут не так, як у полі: %s. Це збережеться лише в цій битві." % ", ".join(odd.map(func(k): return WORDS[k])), Color("#8a5a10"))
+		ed._button(_v, "Записати зміни в саме поле", "Земля зміниться в усіх битвах на ньому", ed.push_field)
+		ed._button(_v, "Вернути, як у полі", "", func():
+			ed.doc.stand_on(s["map"])
+			ed.done(MapField.ALL))
+	ed._button(_v, "Зберегти землю як нове поле…", "Щоб ставити на ній інші битви", ed.field_as_new)
 
 
 func _battle() -> void:
+	if ed.doc.kind == "maps":
+		_field_only()
+		return
 	var s: Dictionary = ed.doc.spec
 	_head("Битва")
+	_ground(s)
 	_text("Назва", s["name"], 0, func(x): s["name"] = x if x != "" else "Без назви")
 	_text("Про що вона", s.get("desc", ""), 0, func(x): s["desc"] = x, true)
 	_num("Рік", s.get("year", 1520), 1490, 1650, 1, MapField.ARMY, func(x): s["year"] = x)
@@ -284,7 +342,7 @@ func _battle() -> void:
 	if bad.is_empty() and odd.is_empty():
 		_small("Усе гаразд: можна в бій.", Style.GREEN)
 	if ed.doc.key != "":
-		ed._button(_v, "Видалити файл карти", "Файл — у кошик", ed.delete_map)
+		ed._button(_v, "Видалити файл битви", "Файл — у кошик", ed.delete_map)
 
 
 func _sky(k: String) -> Array:

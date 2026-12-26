@@ -5,6 +5,13 @@ extends RefCounted
 const ROLES := ["pike", "shot", "musket", "sword", "halberd", "cav", "gun", "lightgun"]
 const FIRES := ["", "salvo", "ranks", "none", "caracole", "volley"]
 const FILES := ["balance", "formations", "battles"]
+const Lib := preload("res://scripts/sim/library.gd")
+const U := preload("res://scripts/data_util.gd")
+# ключі, які гра розуміє: решта — майже завжди одрук. Ключі з «_» попереду — нотатки для людей
+static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather", "spirit", "name", "desc", "sides", "hints", "army0", "army1", "goal", "works0", "works1", "deploy0", "deploy1", "powder_blast", "balance"] + Lib.FIELD
+static var KNOW_MAP: Array = ["base", "name", "desc", "goal"] + Lib.FIELD
+const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "set"]
+const KNOW_UNIT := ["base", "kin", "staff", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "eras", "card", "counter", "file"]
 
 static var bad: Array[String] = []
 
@@ -13,24 +20,44 @@ static func say(where: String, what: String) -> void:
 	bad.append("%s: %s" % [where, what])
 
 
-static func run(path := "res://data") -> Array[String]:
+## extra — тека, що заступає data (тести кладуть туди навмисне зіпсоване).
+static func run(extra := "") -> Array[String]:
 	bad = []
+	var kept := Lib.raw.duplicate()
+	Lib.read(Lib.layers() + ([extra] if extra != "" else []))
 	var d := {}
-	for f in FILES:
-		var j := JSON.new()
-		var text := FileAccess.get_file_as_string("%s/%s.json" % [path, f])
-		if text == "":
-			say(f + ".json", "файлу нема або він порожній")
-		elif j.parse(text) != OK:
-			say(f + ".json", "рядок %d: не читається (%s). Найчастіше це зайва або забута кома чи лапки" % [j.get_error_line() + 1, j.get_error_message()])
-		else:
-			d[f] = j.data
-	if d.size() < FILES.size():
-		return bad
-	_balance(d["balance"])
-	_forms(d["formations"])
-	_battles(d["battles"], d["formations"])
+	for f: String in FILES:
+		var p := extra + f + ".json"
+		d[f] = Lib.read_file(p if extra != "" and FileAccess.file_exists(p) else Lib.ROOT + f + ".json", f + ".json")
+	if d.values().all(func(x): return x != null):
+		_balance(d["balance"])
+		var forms: Dictionary = d["formations"]
+		var units := {}
+		for k: String in Lib.raw["units"]:
+			_keys("units/%s.json" % k, Lib.raw["units"][k], KNOW_UNIT)
+			units[k] = Lib.unit(k)
+			if units[k].has("blocks") and units[k].has("modes"):
+				forms[k] = units[k]
+		_forms(units)
+		for k: String in Lib.raw["maps"]:
+			var w := "maps/%s.json" % k
+			if not Lib.raw["maps"][k].has("army0"):
+				_keys(w, Lib.raw["maps"][k], KNOW_MAP)
+			_field(w, Lib.whole("maps", k))
+		for k: String in Lib.raw["battles"]:
+			_keys("battles/%s.json" % k, Lib.raw["battles"][k], KNOW_BATTLE)
+			_battle("battles/%s.json" % k, Lib.battle(k), forms, U.flatten(d["balance"]))
+	# спершу причина (не прочиталось, нема основи), тоді те, що з неї випливає
+	bad = Lib.bad + bad.filter(func(l): return not l in Lib.bad) as Array[String]
+	if extra != "":
+		Lib.raw = kept
 	return bad
+
+
+static func _keys(w: String, d: Dictionary, know: Array) -> void:
+	for k: String in d:
+		if not k.begins_with("_") and not k.trim_suffix("+") in know:
+			say(w, "невідомий ключ «%s».%s" % [k, near(k, know)])
 
 
 static func num(where: String, o: Dictionary, k: String, lo: float, hi: float, need := true) -> void:
@@ -44,14 +71,7 @@ static func num(where: String, o: Dictionary, k: String, lo: float, hi: float, n
 
 
 static func near(x: String, list: Array) -> String:
-	var best := ""
-	var s := 0.55
-	for q in list:
-		var k := x.similarity(str(q))
-		if k > s:
-			s = k
-			best = str(q)
-	return "" if best == "" else " Може, «%s»?" % best
+	return Lib.near(x, list)
 
 
 static func _balance(d: Dictionary) -> void:
@@ -76,7 +96,7 @@ static func _forms(d: Dictionary) -> void:
 	for t in d:
 		if str(t).begins_with("_"):
 			continue
-		var w := "formations.json, %s" % t
+		var w := "units/%s.json" % t
 		var f: Dictionary = d[t]
 		for k in ["name", "color", "blocks", "modes", "morale"]:
 			if not f.has(k):
@@ -114,48 +134,95 @@ static func _forms(d: Dictionary) -> void:
 					num(wm + ", " + id, at[id], "cols", 1, 400, false)
 
 
-## Одна карта з редактора: що саме завадить почати бій.
+## Одна битва з редактора: що саме завадить її почати.
 static func map(spec: Dictionary, forms: Dictionary) -> Array[String]:
+	var was := bad
 	bad = []
-	_battles({"_": {}, "карта": spec}, forms)
+	_battle("", spec, forms, {})
+	_field("", spec)
 	var out: Array[String] = []
 	for l in bad:
-		out.append(l.trim_prefix("battles.json, карта").trim_prefix(", ").trim_prefix(": "))
-	bad = []
+		out.append(l.trim_prefix(", ").trim_prefix(": "))
+	bad = was
 	return out
 
 
-static func _battles(d: Dictionary, forms: Dictionary) -> void:
-	var types := forms.keys().filter(func(k): return not str(k).begins_with("_"))
-	for k in d:
-		if str(k).begins_with("_") or not d[k] is Dictionary:
+## Земля, забудова, укриття: числа на місці й у розумних межах.
+static func _field(w: String, d: Dictionary) -> void:
+	for q in [["hills", ["x", "y", "r", "h"]], ["forests", ["x", "y", "r"]], ["villages", ["x", "y", "r"]], ["works", ["ax", "ay", "bx", "by"]], ["ravines", ["w", "d"]]]:
+		var l = d.get(q[0], [])
+		if not l is Array:
+			say(w, "«%s» має бути списком [ … ]" % q[0])
 			continue
-		var b: Dictionary = d[k]
-		var w := "battles.json, %s" % k
-		for q in ["sides", "hints"]:
-			if not b.get(q) is Array or b[q].size() != 2:
-				say(w, "«%s» — це два написи: для першої сторони й для другої" % q)
-		for p in b.get("props", []):
-			if not p is Array or p.size() < 3:
-				say(w, "«props»: річ пишеться так: [\"barrel\", x, y, поворот, розмір]")
-			elif not FileAccess.file_exists("res://models/%s.glb" % p[0]) and not ResourceLoader.exists("res://models/%s.glb" % p[0]):
-				say(w, "«props»: нема файлу models/%s.glb" % p[0])
-		for s in 2:
-			var army = b.get("army%d" % s)
-			if not army is Array or army.is_empty():
-				say(w, "«army%d» порожня: у кожної сторони має бути хоч один загін" % s)
+		for i in l.size():
+			var wi := "%s, %s, %d-й" % [w, q[0], i + 1]
+			if not l[i] is Dictionary:
+				say(wi, "має бути { … }")
 				continue
-			for i in army.size():
-				var a: Dictionary = army[i]
-				var wa := "%s, army%d, загін %d (%s)" % [w, s, i + 1, a.get("name", a.get("type", "?"))]
-				var t := str(a.get("type", ""))
-				if not t in types:
-					say(wa, "нема такої формації: «%s».%s" % [t, near(t, types)])
+			for k in q[1]:
+				num(wi, l[i], k, -450, 450)
+			if q[0] == "ravines" and (not l[i].get("pts") is Array or l[i]["pts"].size() < 2):
+				say(wi, "«pts» — це бодай дві точки: [[x, y], [x, y]]")
+			if q[0] == "villages":
+				for h in l[i].get("houses", [null]):
+					if not h is Array or h.size() < 3:
+						say(wi, "«houses»: хата пишеться так: [x, y, поворот] або [x, y, поворот, \"church\"]")
+						break
+			if q[0] == "works" and not l[i].get("kind", "") in ["wall", "hedge", "gabions", "stakes"]:
+				say(wi, "невідоме укриття «%s».%s" % [l[i].get("kind", ""), near(str(l[i].get("kind", "")), ["wall", "hedge", "gabions", "stakes"])])
+	if d.has("ditch"):
+		for k in ["ax", "ay", "bx", "by", "w"]:
+			num(w + ", ditch", d["ditch"], k, -450, 450)
+	if d.has("sea") and (not d["sea"] is Array or d["sea"].size() != 3):
+		say(w, "«sea» — три числа: край води спершу, наприкінці, за скільки секунд")
+	for p in d.get("props", []):
+		if not p is Array or p.size() < 3:
+			say(w, "«props»: річ пишеться так: [\"barrel\", x, y, поворот, розмір]")
+		elif not FileAccess.file_exists("res://models/%s.glb" % p[0]) and not ResourceLoader.exists("res://models/%s.glb" % p[0]):
+			say(w, "«props»: нема файлу models/%s.glb" % p[0])
+
+
+static func _battle(w: String, b: Dictionary, forms: Dictionary, balance: Dictionary) -> void:
+	var types := forms.keys().filter(func(k): return not str(k).begins_with("_"))
+	for q in ["sides", "hints"]:
+		if not b.get(q) is Array or b[q].size() != 2:
+			say(w, "«%s» — це два написи: для першої сторони й для другої" % q)
+	if not b.has("name"):
+		say(w, "нема «name»")
+	if b.has("goal"):
+		for k in ["x", "y", "r"]:
+			num(w + ", goal", b["goal"], k, -300, 300)
+	if not balance.is_empty():
+		for k in b.get("balance", {}):
+			if not balance.has(k):
+				say(w, "«balance»: нема числа «%s».%s" % [k, near(str(k), balance.keys())])
+	for s in 2:
+		var army = b.get("army%d" % s)
+		if not army is Array or army.is_empty():
+			say(w, "«army%d» порожня: у кожної сторони має бути хоч один загін" % s)
+			continue
+		for i in army.size():
+			var a: Dictionary = army[i]
+			var wa := "%s, army%d, загін %d (%s)" % [w, s, i + 1, a.get("name", a.get("type", "?"))]
+			_keys(wa, a, KNOW_SQUAD)
+			var t := str(a.get("type", ""))
+			if not t in types:
+				say(wa, "нема такого роду війська: «%s».%s" % [t, near(t, types)])
+				continue
+			num(wa, a, "x", -300, 300)
+			num(wa, a, "y", -300, 300)
+			num(wa, a, "morale", 1, 200, false)
+			num(wa, a, "disc", 0, 1, false)
+			num(wa, a, "xp", 0, 3, false)
+			var f: Dictionary = forms[t]
+			if a.has("set"):
+				if not a["set"] is Dictionary:
+					say(wa, "«set» — це { … } з тим, що міняється в роді війська")
 					continue
-				num(wa, a, "x", -300, 300)
-				num(wa, a, "y", -300, 300)
-				num(wa, a, "morale", 1, 200, false)
-				num(wa, a, "disc", 0, 1, false)
-				num(wa, a, "xp", 0, 3, false)
-				if a.has("mode") and not forms[t]["modes"].has(a["mode"]):
-					say(wa, "нема шикування «%s».%s" % [a["mode"], near(str(a["mode"]), forms[t]["modes"].keys())])
+				_keys(wa + ", set", a["set"], KNOW_UNIT)
+				for q in a["set"].get("blocks", []):
+					if not f["blocks"].any(func(x): return x["id"] == q.get("id")):
+						say(wa, "«set»: частини «%s» у цього роду нема.%s" % [q.get("id", "?"), near(str(q.get("id", "")), f["blocks"].map(func(x): return x["id"]))])
+				f = Lib.patch(f, a["set"])
+			if a.has("mode") and not f["modes"].has(a["mode"]):
+				say(wa, "нема шикування «%s».%s" % [a["mode"], near(str(a["mode"]), f["modes"].keys())])

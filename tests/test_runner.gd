@@ -70,6 +70,8 @@ func _ready() -> void:
 		get_tree().quit()
 		return
 	if "--maps" in OS.get_cmdline_user_args():
+		await _group(_data)
+		await _group(_library)
 		await _group(_map_editor)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit(1 if bad else 0)
@@ -141,6 +143,7 @@ func _ready() -> void:
 	await _group(_squads)
 	await _group(_depth)
 	await _group(_own_models)
+	await _group(_library)
 	await _group(_map_editor)
 	await _group(_walking)
 	await _group(_crowded)
@@ -155,22 +158,85 @@ const DataCheck := preload("res://scripts/sim/data_check.gd")
 func _data() -> void:
 	var wrong := DataCheck.run()
 	ok(wrong.is_empty(), "дані без помилок: %s" % "; ".join(wrong))
-	# навмисне псуємо копію: кожен одрук має дати своє повідомлення
-	DirAccess.make_dir_recursive_absolute("user://bad")
-	for f in DataCheck.FILES:
-		var text := FileAccess.get_file_as_string("res://data/%s.json" % f)
-		if f == "battles":
-			text = text.replace("\"type\": \"tercio\"", "\"type\": \"tertio\"")
-		var o := FileAccess.open("user://bad/%s.json" % f, FileAccess.WRITE)
-		o.store_string(text)
-		o.close()
-	wrong = DataCheck.run("user://bad")
-	ok(wrong.size() > 0 and "tercio" in wrong[0], "одрук у назві формації видно, і є підказка: %s" % (wrong[0] if wrong.size() > 0 else "нічого"))
-	var o2 := FileAccess.open("user://bad/balance.json", FileAccess.WRITE)
-	o2.store_string("{\n\"a\": {\n\"X\": 1,,\n}}")
-	o2.close()
-	wrong = DataCheck.run("user://bad")
-	ok(wrong.size() == 1 and "рядок" in wrong[0], "зайву кому видно з номером рядка: %s" % wrong)
+	# навмисне псуємо копії: кожен одрук має дати своє повідомлення
+	var broken := func(path: String, text: String) -> Array:
+		DirAccess.make_dir_recursive_absolute(("user://bad/" + path).get_base_dir())
+		FileAccess.open("user://bad/" + path, FileAccess.WRITE).store_string(text)
+		var out: Array = DataCheck.run("user://bad/")
+		DirAccess.remove_absolute("user://bad/" + path)
+		return out
+	_wipe_lib("user://bad/")
+	DirAccess.remove_absolute("user://bad/balance.json")
+	var push := FileAccess.get_file_as_string("res://data/battles/push.json")
+	for q in [
+		["battles/push.json", push.replace("\"tercio\"", "\"tertio\""), "«tercio»", "одрук у назві роду війська"],
+		["battles/push.json", push.replace("\"stance\"", "\"stanse\""), "«stance»", "одрук у ключі загону"],
+		["battles/push.json", push.replace("\"map\": \"push\"", "\"map\": \"pushh\""), "нема поля «pushh». Може, «push»?", "битва на полі, якого нема"],
+		["battles/new.json", "{\"base\": \"bicoca\"}", "«bicocca»", "основа битви, якої нема"],
+		["battles/new.json", "{\"base\": \"push\", \"balance\": {\"PAACE\": 1}}", "«PACE»", "одрук у числі балансу"],
+		["battles/new.json", "{\"base\": \"push\", \"army0\": [{\"type\": \"tercio\", \"x\": 0, \"y\": 90, \"set\": {\"blocks\": [{\"id\": \"pikes\", \"n\": 100}]}}]}", "«pike»", "поправка частини, якої нема"],
+		["maps/new.json", "{\"name\": \"Х\", \"hills\": [{\"x\": 0, \"y\": 0, \"r\": 40}]}", "«h»", "пагорб без висоти"],
+		["units/new.json", "{\"base\": \"new\"}", "по колу", "рід, що спирається сам на себе"],
+		["balance.json", "{\n\"a\": {\n\"X\": 1,,\n}}", "рядок 3", "зайва кома, з номером рядка"],
+	]:
+		wrong = broken.call(q[0], q[1])
+		ok(wrong.any(func(l): return q[2] in l), "перевірка даних: %s: %s" % [q[3], wrong.slice(0, 2)])
+	ok(DataCheck.run().is_empty(), "перевірка даних: після псування все на місці")
+
+
+## Бібліотека: успадкування, поля окремо від битв, поправки загонові, свої роди військ.
+func _library() -> void:
+	const Lib := preload("res://scripts/sim/library.gd")
+	ok(Lib.patch({"a": 1, "b": {"c": 2, "d": 3}, "l": [1]}, {"a": null, "b": {"c": 5}, "l+": [2]}) == {"b": {"c": 5, "d": 3}, "l": [1, 2]}, "злиття: null прибирає, словники вглиб, плюс дописує")
+	ok(Lib.patch([{"id": "x", "n": 1}, {"id": "y", "n": 2}], [{"id": "y", "n": 9}]) == [{"id": "x", "n": 1}, {"id": "y", "n": 9}], "злиття: частини — за id")
+	for k in Lib.raw["battles"]:
+		var full := Lib.battle(k)
+		ok(Lib.same(Lib.patch(Lib.under(full, ""), Lib.slim(full)), full) and Lib.slim(full).size() <= Lib.raw["battles"][k].size() + 1, "%s: у файл іде лише своє, і збирається назад такою самою" % k)
+	_wipe_lib("user://test_lib/")
+	Lib.home = "user://test_lib/"
+	Lib.save("units", "old_guard", {"base": "tercio", "name": "Стара гвардія", "morale": 170, "blocks": [{"id": "pike", "n": 400}]})
+	Lib.save("maps", "bald", {"name": "Гола рівнина", "hills": []})
+	Lib.save("battles", "moved", {"base": "bicocca", "map": "bald", "name": "Бікокка в полі", "ditch": {"ax": -20, "ay": 0, "bx": 20, "by": 0, "w": 4}})
+	Lib.save("battles", "moved2", {"base": "bicocca", "ditch": null, "army0+": [{"type": "old_guard", "x": 200, "y": 200, "set": {"disc": 0.9}}], "balance": {"PACE": 0.25}})
+	Battle.load_data()
+	ok(DataCheck.run().is_empty(), "свої сутності проходять перевірку: %s" % [DataCheck.run().slice(0, 2)])
+	var a: Dictionary = Battle.BATTLES["bicocca"]
+	var b: Dictionary = Battle.BATTLES["moved"]
+	ok(b["map"] == "bald" and b["hills"].is_empty() and not b.has("villages") and b["ditch"]["w"] == 4 and Lib.same({"q": a["army0"]}, {"q": b["army0"]}), "інше поле одним словом: земля нова, війська ті самі, свій рів поверх")
+	ok(b["tab"] == "own" and a["tab"] == "italy", "похідна битва — серед своїх")
+	var c: Dictionary = Battle.BATTLES["moved2"]
+	ok(not c.has("ditch") and c.has("villages") and c["army0"].size() == a["army0"].size() + 1, "null прибрав рів, а загін додався")
+	for y in [1520, 1643]:
+		var u := Battle.era("old_guard", y)
+		var t := Battle.era("tercio", y)
+		ok(u["blocks"][0]["n"] == 400 and u["blocks"][1]["n"] == t["blocks"][1]["n"] and u["blocks"][1]["role"] == t["blocks"][1]["role"] and u["kin"] == "tercio", "свій рід у %d: піки свої, рукави — як у терції того року" % y)
+	var s = Battle.new()
+	s.launch("moved2", 0, 5)
+	var g = s.forms.filter(func(f): return f.unit == "old_guard")[0]
+	ok(g.type == "tercio" and g.name == "Стара гвардія" and g.blocks[0].n == 400 and g.disc >= 0.9 and g.morale0 >= 170.0, "свій рід і поправка дійшли до бою")
+	ok(is_equal_approx(float(s.B["PACE"]), 0.25), "число балансу лише для цієї битви")
+	s.cmd("begin")
+	for i in 100: s.tick()
+	s.close()
+	var s2 = Battle.new()
+	s2.setup("push", 5)
+	ok(is_equal_approx(float(s2.B["PACE"]), float(Battle.B0["PACE"])), "в іншій битві воно звичайне")
+	s2.close()
+	Lib.save("units", "loop_a", {"base": "loop_b"})
+	Lib.save("units", "loop_b", {"base": "loop_a"})
+	Lib.save("battles", "loop", {"base": "loop"})
+	Battle.load_data()
+	ok(not Battle.FORMS.has("loop_a") and Battle.FORMS.has("tercio"), "коло в основах не валить гру")
+	_wipe_lib("user://test_lib/")
+	Lib.home = ""
+	Battle.load_data()
+	ok(not Battle.BATTLES.has("moved"), "прибрано")
+
+
+func _wipe_lib(root: String) -> void:
+	for k in ["units", "maps", "battles"]:
+		for f in DirAccess.get_files_at(root + k) if DirAccess.dir_exists_absolute(root + k) else PackedStringArray():
+			DirAccess.remove_absolute(root + k + "/" + f)
 
 
 ## Межа часу: тик великої битви мусить вкладатись. Міряємо відносно швидкості самої машини, щоб повільний сервер не лаявся дарма.
@@ -2682,17 +2748,16 @@ func _picture() -> void:
 ## Редактор карт: дані, «скасувати», файли, миша.
 func _map_editor() -> void:
 	const Doc := preload("res://scripts/editor/map_doc.gd")
-	const Maps := preload("res://scripts/sim/maps.gd")
-	Maps.home = "user://test_maps/"
-	for k in Maps.files():
-		Maps.remove(k)
+	const Lib := preload("res://scripts/sim/library.gd")
+	_wipe_lib("user://test_data/")
+	Lib.home = "user://test_data/"
 	var bad: Array = []
 	for k: String in Battle.BATTLES:
 		if k.begins_with("_"):
 			continue
 		var c = Doc.new()
 		c.copy_of(Battle.BATTLES[k], k)
-		var back = JSON.parse_string(Maps.text(c.spec))
+		var back = JSON.parse_string(Lib.text(c.spec))
 		if back == null or not c.errors(Battle.FORMS).is_empty() or JSON.stringify(back) != JSON.stringify(JSON.parse_string(JSON.stringify(c.spec))):
 			bad.append(k)
 	ok(bad.is_empty(), "карта: копія кожної битви пишеться у файл і читається такою самою %s" % [bad])
@@ -2725,7 +2790,7 @@ func _map_editor() -> void:
 			for y in x:
 				if d._v(hs[x]).distance_to(d._v(hs[y])) < 9.0: close += 1
 	ok(close == 0, "карта: хати в селі не налазять одна на одну")
-	ok(Maps.fresh_key("Битва під Берестечком!", ["bytva_pid_berestechkom"]) == "bytva_pid_berestechkom_2", "карта: назва файлу латиницею й без повтору")
+	ok(Lib.fresh_key("Битва під Берестечком!", ["bytva_pid_berestechkom"]) == "bytva_pid_berestechkom_2", "карта: назва файлу латиницею й без повтору")
 	# редактор як вузол: клацаємо й тягнемо
 	MapEditor.doc = d
 	d.saved("")
@@ -2770,7 +2835,42 @@ func _map_editor() -> void:
 	ok(not Gfx.full or e.field.sharp(), "редактор: чистовик дорахувався у фоні")
 	d.spec["name"] = "Проба"
 	e.save()
-	ok(Maps.has("proba") and not d.dirty(), "редактор: карта у файлі")
+	ok(Lib.has("battles", "proba") and not d.dirty(), "редактор: битва у файлі")
+	e.choose(["unit", 0, 0])
+	Doc.set_men(d.of(["unit", 0, 0]), ["pike"], 200)
+	e.done(MapField.ARMY)
+	ok(e.field.sim.forms[0].blocks[0].n == 200 and e.field.sim.forms[0].blocks[1].n == 54, "редактор: пік рівно стільки, скільки задано")
+	var made: String = e.make_unit(["unit", 0, 0], "Мала терція")
+	ok(made == "mala_tertsiia" and d.of(["unit", 0, 0])["type"] == made and e.field.sim.forms[0].blocks[0].n == 200, "редактор: з поправок вийшов свій рід війська (%s)" % made)
+	ok(e._pads.any(func(b): return b.get_meta("tool") == "unit:" + made), "редактор: він у списку")
+	e._write_field("dolyna", "Долина")
+	ok(d.spec["map"] == "dolyna" and Lib.slim(d.spec).keys().filter(func(k): return k in Lib.FIELD).is_empty(), "редактор: земля стала окремим полем, у битві лишилось посилання")
+	d.stand_on("bicocca")
+	e.done(MapField.ALL)
+	ok(d.spec["villages"].size() == 1 and int(d.spec["villages"][0]["x"]) == 190 and d.spec["army0"].size() == 2, "редактор: битву переставлено на інше поле, війська на місці")
+	d.of(["hill", 0])["h"] = 20
+	e.done(MapField.LAND)
+	ok(d.strays() == ["hills"], "редактор: видно, чим земля відрізняється від поля (%s)" % [d.strays()])
+	d.stand_on("dolyna")
+	e.done(MapField.ALL)
+	e.save()
+	Lib.save("maps", "old_one", d.spec)        # так писав редактор, доки поля й битви були разом
+	Battle.load_data()
+	ok(Battle.BATTLES["old_one"]["tab"] == "own" and Battle.BATTLES["old_one"]["army0"].size() == 2, "давня карта з військами лишається битвою")
+	Lib.save("battles", "old_one", Lib.slim(Lib.battle("old_one")))
+	ok(not Lib.raw["maps"]["old_one"].has("army0"), "після збереження вона розходиться на битву й поле")
+	ok(Lib.has("battles", "proba") and not Lib.raw["battles"]["proba"].has("hills"), "редактор: у файлі битви землі нема")
+	# файл поправили в іншому вікні
+	var txt := FileAccess.get_file_as_string("user://test_data/battles/proba.json").replace("\"Проба\"", "\"Інакше\"")
+	FileAccess.open("user://test_data/battles/proba.json", FileAccess.WRITE).store_string(txt)
+	Battle.load_data()
+	e.reread()
+	ok(d.spec["name"] == "Інакше", "редактор: підхопив правку з файлу")
+	e.open_own("dolyna", "maps")
+	ok(d.kind == "maps" and d.spec["army0"].is_empty() and not d.spec["hills"].is_empty(), "редактор: поле відкривається й без битви")
+	e.battle_on("dolyna")
+	ok(d.kind == "battles" and d.key == "" and d.spec["map"] == "dolyna" and not d.spec["hills"].is_empty(), "редактор: нова битва на готовому полі")
+	e.open_own("proba")
 	var side := [-1]
 	e.play.connect(func(s): side[0] = s)
 	e.try_out(1)
@@ -2785,8 +2885,9 @@ func _map_editor() -> void:
 	for i in 200: s.tick()
 	ok(s.forms.size() == 3 and s.forms[0].men() > 300, "своя карта: бій іде")
 	s.close()
-	Maps.remove("proba")
-	Battle.BATTLES.erase("proba")
-	ok(not Maps.has("proba"), "карту видалено")
-	Maps.home = Maps.HOME
+	Lib.remove("battles", "proba")
+	ok(not Lib.has("battles", "proba"), "битву видалено")
+	_wipe_lib("user://test_data/")
+	Lib.home = ""
+	Battle.load_data()
 	MapEditor.doc = null
