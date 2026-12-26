@@ -82,12 +82,12 @@ func _build_block3d(b, col: Color) -> void:
 		mms.append(_mm(QuadMesh.new(), pm, b.n0))
 		mats.append(pm)
 	# тінь кидає окрема груба модель: тіні малюються до чотирьох разів, і докладна там лише гальмує
-	var sh := _mm(Sculpt.make(k[1], 3), null, b.n0)
+	var sh := _mm(Sculpt.make(k[1], 3, b.f.type), null, b.n0)
 	_last_mm.material_override = um
 	_last_mm.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_SHADOWS_ONLY
 	for m in mats:
 		m.set_shader_parameter("hmap", relief.hmap)
-	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "kind": k[1], "lod": 2, "sh": sh, "far": null, "col": col, "band": [null, null, null, null], "cnt": PackedInt32Array([0, 0, 0, 0])})
+	vis.append({"b": b, "mms": mms, "mats": mats, "mesh": k[1], "folk": b.f.type, "kind": k[1], "lod": 2, "sh": sh, "far": null, "col": col, "band": [null, null, null, null], "cnt": PackedInt32Array([0, 0, 0, 0])})
 
 
 func build_units() -> void:
@@ -96,9 +96,9 @@ func build_units() -> void:
 		for f in sim.forms:
 			for b in f.blocks + sim.crew.staff.filter(func(q): return q.f == f):
 				for l in 4:
-					Sculpt.make(_kind(b)[1], l)
+					Sculpt.make(_kind(b)[1], l, f.type)
 					if b.role in ["shot", "musket"]:
-						Sculpt.make("sword", l)
+						Sculpt.make("sword", l, f.type)
 	for f in sim.forms:
 		var col := form_color(f)
 		for b in f.blocks + sim.crew.staff.filter(func(q): return q.f == f):
@@ -367,7 +367,7 @@ func _band(v: Dictionary, k: int) -> MultiMesh:
 	var e = v["band"][k]
 	if e == null:
 		var pic: bool = k == 3 and FAR_PICS.has(v["mesh"])
-		var mm := _mm(_far_quad() if pic else Sculpt.make(v["kind"], k), null, v["b"].n0)
+		var mm := _mm(_far_quad() if pic else Sculpt.make(v["kind"], k, v["folk"]), null, v["b"].n0)
 		_last_mm.material_override = _far_mat(v) if pic else v["mats"][1]
 		e = {"mm": mm, "node": _last_mm}
 		v["band"][k] = e
@@ -399,10 +399,10 @@ func _pour(v: Dictionary, eye: Vector3) -> void:
 	if kind != v["kind"]:
 		v["kind"] = kind
 		v["mats"][1].set_shader_parameter("kind", 2 if kind == "sword" else _kind(b)[0])
-		v["sh"].mesh = Sculpt.make(kind, 3)
+		v["sh"].mesh = Sculpt.make(kind, 3, v["folk"])
 		for k in 4:
 			if v["band"][k] != null and not (k == 3 and FAR_PICS.has(v["mesh"])):
-				v["band"][k]["mm"].mesh = Sculpt.make(kind, k)
+				v["band"][k]["mm"].mesh = Sculpt.make(kind, k, v["folk"])
 		_far_mat(v)
 	if not v.has("quad"):
 		v["quad"] = true

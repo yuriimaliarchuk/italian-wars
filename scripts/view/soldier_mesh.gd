@@ -11,6 +11,9 @@ const LEATHER := Color("#6b4a2e")
 const LINEN := Color("#ddd2ba")
 const WOOD := Color("#7a5636")
 
+const Own := preload("res://scripts/view/own_model.gd")
+const OWN_TRIS := [900, 400, 120, 40]      # скільки трикутників лишаємо чужій моделі на кожній докладності
+
 static var _cache := {}
 var v := PackedVector3Array()
 var nn := PackedVector3Array()
@@ -28,6 +31,7 @@ var rough := 0.9
 var pat := 0
 var based_reiter := false
 var who := ""       # captain, drummer, fifer, horner, captain_horse, trumpeter: замість зброї — своє
+var folk := ""     # формація, якщо для неї зліплено свій убір (models/hat_landsknecht.glb)
 var q := 0          # 0 — зблизька … 3 — дуже далеко
 
 
@@ -143,11 +147,14 @@ func commit() -> ArrayMesh:
 
 
 ## kind: pike, shot, sword, halberd, gun, gendarme, reiter. lod: 0…3.
-static func make(kind: String, lod: int) -> ArrayMesh:
-	var key := kind + str(lod)
+static func make(kind: String, lod: int, type := "") -> ArrayMesh:
+	if type != "" and not ["head", "hat", "morion", "cabasset"].any(func(s): return Own.has("%s_%s" % [s, type])):
+		type = ""
+	var key := kind + str(lod) + type
 	if not _cache.has(key):
 		var m = load("res://scripts/view/soldier_mesh.gd").new()
 		m.q = lod
+		m.folk = type
 		var base: String = {"captain": "halberd", "drummer": "sword", "fifer": "sword", "horner": "sword", "ensign": "sword", "cornet": "gendarme", "captain_horse": "gendarme", "trumpeter": "reiter"}.get(kind, kind)
 		if "@" in kind:
 			base = kind.get_slice("@", 1)
@@ -331,9 +338,51 @@ func _headgear(kind: String) -> void:
 			brush(HEAD, Color(0.9, 0.9, 0.9), 0.75, 0.0, 1.0)
 			lathe(Vector3(0, 1.79, -0.04), Vector3(0, 1.84, -0.42), [[0, 0.02], [0.25, 0.065], [0.7, 0.06], [1, 0.0]], 7, 1.0, 1.7)
 		return
+	if _own("head", 0):          # зліплено один убір для всіх
+		return
 	# 10: моріон, 11: капелюх із пером, 12: сама чуприна (вище), 13: кабасет
 	var hel := STEEL if kind != "reiter" else Color("#55585e")
 	brush(HEAD, hel, 0.0, 0.85, 0.36, 0, 10)
+	if not _own("morion", 10):
+		_morion()
+	brush(HEAD, hel, 0.0, 0.85, 0.4, 0, 13)
+	if not _own("cabasset", 13):
+		lathe(Vector3(0, 1.69, 0), Vector3(0, 1.90, -0.01), [[0, 0.165], [0.06, 0.16], [0.10, 0.11], [0.5, 0.098], [0.85, 0.035], [1, 0.0]], 11, 0.86, 1.05)
+	brush(HEAD, Color("#4b3b2c"), 0.15, 0.0, 0.95, 2, 11)
+	if _own("hat", 11):
+		return
+	lathe(Vector3(0, 1.735, 0), Vector3(0, 1.90, -0.02), [[0, 0.0], [0, 0.21], [0.05, 0.205], [0.10, 0.10], [0.75, 0.088], [0.97, 0.07], [1, 0.0]], 12)
+	if q < 2:
+		brush(HEAD, Color(0.95, 0.92, 0.85), 0.35, 0.0, 1.0, 0, 11)
+		lathe(Vector3(0.10, 1.79, 0.02), Vector3(0.10, 1.94, -0.26), [[0, 0.012], [0.35, 0.05], [0.8, 0.045], [1, 0.0]], 6, 0.5, 1.4)
+
+
+## Убір, зліплений руками: спершу для цієї формації, далі — спільний. Метал і шорсткість — від «пензля». Повертає, чи знайшовся.
+func _own(slot: String, va: int) -> bool:
+	var m: Dictionary = Own.points("%s_%s" % [slot, folk]) if folk != "" else {}
+	if m.is_empty():
+		m = Own.points(slot)
+	if m.is_empty():
+		return false
+	variant = va
+	pat = 0
+	bone = HEAD
+	if slot in ["hat", "head"]:
+		metal = 0.0
+		rough = 0.95
+	var map := {}
+	for i in Own.fit(m, OWN_TRIS[q]):
+		if not map.has(i):
+			map[i] = v.size()
+			var k: Color = m["c"][i]
+			col = k
+			tint = k.a
+			_put(m["v"][i], m["n"][i])
+		ix.append(map[i])
+	return true
+
+
+func _morion() -> void:
 	lathe(Vector3(0, 1.70, 0), Vector3(0, 1.88, 0), [[0, 0.118], [0.35, 0.112], [0.75, 0.07], [1, 0.0]], 11, 0.88, 1.08)
 	if q < 2:
 		# криси моріона загнуті спереду й ззаду догори, гребінь — уздовж
@@ -348,13 +397,6 @@ func _headgear(kind: String) -> void:
 		for j in seg:
 			ix.append_array([k + j, k + j + seg + 1, k + j + 1, k + j + 1, k + j + seg + 1, k + j + seg + 2])
 		blade([Vector2(1.84, -0.11), Vector2(1.80, 0.12), Vector2(1.87, 0.10), Vector2(1.925, 0.0), Vector2(1.89, -0.09)], 0.006)
-	brush(HEAD, hel, 0.0, 0.85, 0.4, 0, 13)
-	lathe(Vector3(0, 1.69, 0), Vector3(0, 1.90, -0.01), [[0, 0.165], [0.06, 0.16], [0.10, 0.11], [0.5, 0.098], [0.85, 0.035], [1, 0.0]], 11, 0.86, 1.05)
-	brush(HEAD, Color("#4b3b2c"), 0.15, 0.0, 0.95, 2, 11)
-	lathe(Vector3(0, 1.735, 0), Vector3(0, 1.90, -0.02), [[0, 0.0], [0, 0.21], [0.05, 0.205], [0.10, 0.10], [0.75, 0.088], [0.97, 0.07], [1, 0.0]], 12)
-	if q < 2:
-		brush(HEAD, Color(0.95, 0.92, 0.85), 0.35, 0.0, 1.0, 0, 11)
-		lathe(Vector3(0.10, 1.79, 0.02), Vector3(0.10, 1.94, -0.26), [[0, 0.012], [0.35, 0.05], [0.8, 0.045], [1, 0.0]], 6, 0.5, 1.4)
 
 
 func _weapon(kind: String) -> void:

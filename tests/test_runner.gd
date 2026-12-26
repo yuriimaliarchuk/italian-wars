@@ -134,6 +134,7 @@ func _ready() -> void:
 	await _group(_menu_path)
 	await _group(_squads)
 	await _group(_depth)
+	await _group(_own_models)
 	await _group(_walking)
 	await _group(_crowded)
 	await _group(_mood_men)
@@ -2035,6 +2036,59 @@ func _depth() -> void:
 						bad.append("%s %s %s %s" % [md, deep, usual, thin])
 				ok(bad.is_empty(), "%s, %s%s: від глибокого до тонкого %s" % [key, f.name, " (сам)" if split else "", bad])
 			s.close()
+
+
+## Модель із Nomad: GLB у теці — і вона в грі. Пурпур стає кольором загону, решта лишає свій колір, здалеку простішає.
+func _own_models() -> void:
+	var Own = load("res://scripts/view/own_model.gd")
+	var Sculpt = load("res://scripts/view/soldier_mesh.gd")
+	ok(FileAccess.file_exists("res://models/mannequin.glb"), "манекен на місці")
+	DirAccess.make_dir_recursive_absolute("user://models_test")
+	beret("user://models_test/head_landsknecht.glb")
+	Own.dir = "user://models_test/"
+	Own.forget()
+	var m: Dictionary = Own.points("head_landsknecht")
+	ok(not m.is_empty() and m["c"].size() > 100, "GLB прочитано")
+	ok(Array(m["c"]).any(func(c): return c.a > 0.9) and Array(m["c"]).any(func(c): return c.a == 0.0 and c.g > 0.9), "пурпур — колір загону, біле перо — біле")
+	var plain: ArrayMesh = Sculpt.make("pike", 0)
+	var mine: ArrayMesh = Sculpt.make("pike", 0, "landsknecht")
+	ok(mine != plain and Sculpt.make("pike", 0, "tercio") == plain, "берет лише в ландскнехтів")
+	var top: float = mine.get_aabb().end.y
+	ok(top > 1.8 and top < 2.2, "сидить на голові (верх %.2f м)" % top)
+	var near: int = Own.fit(m, 900).size() / 3
+	var far: int = Own.fit(m, 40).size() / 3
+	ok(near <= 900 and far < near / 3, "здалеку простіший: %d → %d трикутників" % [near, far])
+	Own.dir = Own.DIR
+	Own.forget()
+	for k in Sculpt._cache.keys():
+		if k.ends_with("landsknecht"): Sculpt._cache.erase(k)
+
+
+## Пробний берет: пурпурова сплющена куля й біле перо — таким його віддав би Nomad.
+static func beret(path: String) -> void:
+	var s = load("res://scripts/view/soldier_mesh.gd").new()
+	s.brush(1, Color(1, 0, 1))
+	s.ball(Vector3(0, 1.80, 0.01), Vector3(0.21, 0.065, 0.20), 40, 24)
+	s.brush(1, Color(1, 1, 1))
+	s.ball(Vector3(0.12, 1.88, -0.10), Vector3(0.035, 0.05, 0.20), 16, 10)
+	var arr: Array = s.commit().surface_get_arrays(0)
+	for i in arr[Mesh.ARRAY_COLOR].size():
+		var c: Color = arr[Mesh.ARRAY_COLOR][i]
+		arr[Mesh.ARRAY_COLOR][i] = Color(c.r, c.g, c.b).srgb_to_linear()
+	var bare := []
+	bare.resize(Mesh.ARRAY_MAX)
+	for k in [Mesh.ARRAY_VERTEX, Mesh.ARRAY_NORMAL, Mesh.ARRAY_COLOR, Mesh.ARRAY_INDEX]: bare[k] = arr[k]
+	var me := ArrayMesh.new()
+	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, bare)
+	var root := Node3D.new()
+	var q := MeshInstance3D.new()
+	q.mesh = me
+	root.add_child(q)
+	var doc := GLTFDocument.new()
+	var st := GLTFState.new()
+	doc.append_from_scene(root, st)
+	doc.write_to_filesystem(st, path)
+	root.free()
 
 
 const Cavalry := preload("res://tests/cavalry.gd")

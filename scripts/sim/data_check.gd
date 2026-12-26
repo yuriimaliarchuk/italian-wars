@@ -124,6 +124,11 @@ static func _battles(d: Dictionary, forms: Dictionary) -> void:
 		for q in ["sides", "hints"]:
 			if not b.get(q) is Array or b[q].size() != 2:
 				say(w, "«%s» — це два написи: для першої сторони й для другої" % q)
+		for p in b.get("props", []):
+			if not p is Array or p.size() < 3:
+				say(w, "«props»: річ пишеться так: [\"barrel\", x, y, поворот, розмір]")
+			elif not FileAccess.file_exists("res://models/%s.glb" % p[0]) and not ResourceLoader.exists("res://models/%s.glb" % p[0]):
+				say(w, "«props»: нема файлу models/%s.glb" % p[0])
 		for s in 2:
 			var army = b.get("army%d" % s)
 			if not army is Array or army.is_empty():

@@ -39,7 +39,28 @@ func _many(mesh: Mesh, mat: Material, items: Array) -> void:
 	add_child(n)
 
 
+const Own := preload("res://scripts/view/own_model.gd")
+
+## Речі, зліплені руками: "props" у битві — [назва з models/, x, y, поворот°, розмір]. Лише краса: кулі й люди їх не помічають.
+func _props() -> void:
+	for p in sim.spec.get("props", []):
+		var me := Own.prop(str(p[0]))
+		if me == null:
+			continue
+		var mat := _mat("#ffffff")
+		mat.vertex_color_use_as_albedo = true
+		mat.vertex_color_is_srgb = true
+		me.surface_set_material(0, mat)
+		var n := MeshInstance3D.new()
+		n.mesh = me
+		n.position = to3(Vector2(p[1], p[2]))
+		n.rotation.y = -deg_to_rad(float(p[3]) if p.size() > 3 else 0.0)
+		n.scale = Vector3.ONE * (float(p[4]) if p.size() > 4 else 1.0)
+		add_child(n)
+
+
 func build_village() -> void:
+	_props()
 	if sim.houses.is_empty():
 		return
 	var rng := RandomNumberGenerator.new()
