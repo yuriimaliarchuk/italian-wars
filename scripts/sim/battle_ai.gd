@@ -203,6 +203,13 @@ func _ai_foot(f, foe) -> void:
 				else:
 					_hit(f, foe, d < 45.0 and f.fatigue < 70.0)
 		"tercio":
+			# на більший квадрат пік не лізуть: стоять, доки є набої, — рукави б'ють упритул, а піки приймають удар
+			var heavy: bool = foe.type in ["battaglia", "landsknecht"] and f.has_shot() and foe.morale > foe.morale0 * 0.45
+			if heavy and (f.engaged or d < 92.0) and f.mode != "hedgehog":
+				_ai_mode(f, "battle", 4.0)
+				_halt(f, look)
+				f.order = "hold"
+				return
 			if f.engaged or d < 24.0:
 				_ai_mode(f, "battle", 4.0)
 				_hit(f, foe)

@@ -33,6 +33,7 @@ func _draw() -> void:
 	if view == null or view.sim == null:
 		return
 	_lines()
+	_sways()
 	for m in view.hand.marks:
 		var s: Vector2 = view.lens.on_screen(m["p"], 0.3)
 		draw_arc(s, 8.0 + m["t"] * 26.0, 0, TAU, 28, Color(Style.RED if m["foe"] else Style.PAPER, 1.0 - m["t"] / 0.9), 3.0, true)
@@ -125,6 +126,48 @@ func _arc_line(a: Vector2, z: Vector2, col: Color, w: float, bend: float, dash: 
 	var d := (pts[m] - pts[m - 1]).normalized()
 	if d != Vector2.ZERO:
 		draw_colored_polygon(PackedVector2Array([pts[m] + d * 5.0, pts[m] - d * 6.0 + d.orthogonal() * 5.0, pts[m] - d * 6.0 - d.orthogonal() * 5.0]), col)
+
+
+## Де зійшлась наша піхота: кутики показують, у який бік сунеться сутичка. Зелені — тиснемо ми, червоні — нас.
+## Один, два чи три — наскільки дужче. Стоять рівно — нічого.
+var _sway := {}
+
+func _sways() -> void:
+	if Gfx.lines == 2 and not view.hand.show_all():
+		return
+	var best := {}
+	for ct in view.sim.contacts:
+		var a = ct[0] if ct[0].f.side == view.player_side else ct[1]
+		var b = ct[1] if a == ct[0] else ct[0]
+		if a.n == 0 or b.n == 0 or a.f.is_cav() or b.f.is_cav() or not view.shown(b.f):
+			continue
+		var k := Vector2i(a.f.id, b.f.id)
+		var w: int = mini(a.n, b.n)
+		if not best.has(k) or w > best[k][0]:
+			best[k] = [w, a, b]
+	for k in best:
+		var a = best[k][1]
+		var b = best[k][2]
+		var v: float = lerpf(_sway.get(k, 0.0), view.sim.combat.sway(a, b), 0.03)      # не блимає: показує те, що тримається
+		_sway[k] = v
+		if absf(v) < 0.2:
+			continue
+		var d: Vector2 = (b.c - a.c).normalized()
+		var p: Vector2 = a.c + d * (absf(d.dot(a.face)) * a.hd + absf(d.cross(a.face)) * a.hw + 1.0)
+		var col := Color(0.55, 0.95, 0.45, 0.9) if v > 0.0 else Color(1.0, 0.42, 0.32, 0.95)
+		var go := d * signf(v)
+		var n := 1 if absf(v) < 0.45 else (2 if absf(v) < 0.75 else 3)
+		for i in n:
+			var tip: Vector2 = p + go * ((i - (n - 1) / 2.0) * 2.2 + 1.0)
+			var s := PackedVector2Array()
+			for q in [tip - go * 1.8 + go.orthogonal() * 2.6, tip, tip - go * 1.8 - go.orthogonal() * 2.6]:
+				s.append(view.lens.on_screen(q, 2.6))
+			if s[0].x > -5000 and s[1].x > -5000 and s[2].x > -5000:
+				draw_polyline(s, Color(0.05, 0.04, 0.03, 0.6), 6.0, true)
+				draw_polyline(s, col, 3.0, true)
+	for k in _sway.keys():
+		if not best.has(k):
+			_sway.erase(k)
 
 
 # ---------- Прапорці ----------

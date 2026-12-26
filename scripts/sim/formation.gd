@@ -83,6 +83,8 @@ var cav_who = null
 var stir_t := -99.0        # коли розум востаннє змінив «стояти» на «йти» чи навпаки
 var swing := Vector2.ZERO   # куди заходить плечем, стоячи
 var wheel := 0.0           # заходить плечем: кут за секунду
+var lane_of = null           # кого зі своїх обходимо дорогою до ворога, і з котрого боку
+var lane_s := 1.0
 var half := 8.0            # пів ширини всього строю
 var pack := 0.0            # гармати: 0 — на позиції, 1 — причеплені й їдуть
 var pack_goal := 0.0
@@ -262,6 +264,8 @@ func set_mode(m: String, lock := false, turned := false) -> void:
 			continue
 		if not turned:
 			b.c += face * (float(deep[b]) - b.hd)
+		elif b.react == "" and not engaged and not is_cav():
+			_quarter(b)
 		Evolution.plan(b)
 	refresh_radius()
 
@@ -315,11 +319,25 @@ static func _perms(a: Array) -> Array:
 func reface(dir: Vector2) -> void:
 	face = dir.normalized()
 	for b in blocks:
-		if b.react == "":
+		if b.react == "" and (engaged or is_cav() or is_guns()):
 			b.face = face
 	set_mode(mode, false, true)
 	for b in blocks:
 		b.fire_t = minf(b.fire_t, 2.5)
+
+
+## Поворот, як на муштрі: «праворуч!» — кожен повертається на місці на чверть, пів чи три чверті кола, і стрій лишається строєм;
+## решту кута частина доходить плечем (battle._move). Рукав їде довкола пік по дузі, тож свій кут він здебільша набирає дорогою.
+func _quarter(b) -> void:
+	var was: Vector2 = b.c - c
+	var to: Vector2 = right() * b.off.x + face * b.off.y
+	var arc: float = was.angle_to(to) if was.length() > 6.0 and to.length() > 6.0 else 0.0
+	b.face = b.face.rotated(roundf((b.face.angle_to(face) - arc) / (PI / 2.0)) * PI / 2.0).normalized()
+
+
+## Чи ще довертаються плечем після повороту.
+func wheeling() -> bool:
+	return not is_cav() and blocks.any(func(b): return b.n > 0 and b.react == "" and absf(b.face.angle_to(face)) > 0.12)
 
 
 ## Наскільки найдальша частина відстала від свого місця, м.

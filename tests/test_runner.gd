@@ -72,6 +72,7 @@ func _ready() -> void:
 		await _group(_overhead)
 		await _group(_behind)
 		await _group(_ranks)
+		await _group(_facing)
 		await _group(_serry)
 		await _group(_swords)
 		await _group(_gunners)
@@ -114,6 +115,7 @@ func _ready() -> void:
 	await _group(_overhead)
 	await _group(_behind)
 	await _group(_ranks)
+	await _group(_facing)
 	await _group(_serry)
 	await _group(_swords)
 	await _group(_gunners)
@@ -1001,6 +1003,46 @@ func _ranks() -> void:
 		c.events.clear()
 	ok(hole >= 3 and empty.call() <= 1, "після втрат діру в шерензі видно (%d із 4), а за кілька секунд її закрито (лишилось %d)" % [hole, empty.call()])
 	c.close()
+
+
+## Поворот, як на муштрі: піки лишаються строєм, рукави йдуть довкола них. Двоє на одного стають поруч. Хто слабший у лоб, стоїть і стріляє.
+func _facing() -> void:
+	seed(dice)
+	var c = duel({"type": "tercio", "x": 0, "y": 100}, {"type": "battaglia", "x": 230, "y": -260}, 0.0)
+	var f = c.forms[0]
+	f.auto = false
+	var b = f.blocks[0]
+	for i in 40:
+		c.tick()
+	c.order_move(f, f.c + Vector2(80, 0))
+	var worst := 0.0
+	var mixed := 0
+	for i in 160:
+		c.tick()
+		c.events.clear()
+		if i % 10 == 0:
+			var off := 0.0
+			for k in int(b.n):
+				off += b.pos[k].distance_to(b.c - b.face.orthogonal() * b.slots[k].x + b.face * b.slots[k].y)
+			worst = maxf(worst, off / b.n)
+			for q in f.blocks.slice(1):
+				for m in q.pos.slice(0, q.n):
+					var d: Vector2 = m - b.c
+					mixed += 1 if absf(d.dot(b.face)) < b.hd - 1.0 and absf(d.cross(b.face)) < b.hw - 1.0 else 0
+	ok(worst < 2.6, "поворот на чверть: піки лишаються квадратом, люди не далі %.1f м від місць" % worst)
+	ok(mixed == 0, "рукави обходять піки, а не йдуть крізь них: %d" % mixed)
+	ok(absf(b.face.angle_to(f.face)) < 0.15 and f.lag() < 2.0, "за вісім секунд стрій зібрано (кут %.2f, рукав за %.1f м)" % [absf(b.face.angle_to(f.face)), f.lag()])
+	c.close()
+	# компетентний захист: комп'ютерна терція не йде на більший квадрат
+	var s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "battaglia", "x": 0, "y": -40}, 0.0)
+	s.ai_sides = [true, true]
+	var ran := false
+	while s.t < 40.0 and not s.done:
+		s.tick()
+		s.events.clear()
+		ran = ran or s.t > 3.0 and s.forms[0].order == "attack" and s.forms[0].close_in
+	ok(not ran and int(s.forms[2].losses.get("shot", 0)) > 15, "терція проти баталії стоїть і стріляє (від куль полягло %d)" % int(s.forms[2].losses.get("shot", 0)))
+	s.close()
 
 
 func _serry() -> void:

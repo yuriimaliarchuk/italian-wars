@@ -527,6 +527,8 @@ func _fire_queue() -> void:
 
 ## Кожен стрілець пускає справжню кулю. Влучність — це розкид: віддаль, глибина строю, пагорб, ліс і свої на шляху
 ## вирішують самі. Дим не заступає кулю, а заважає цілитись.
+const TRIES := 9
+
 func _bullets(b, tg, who: Array, fear: float) -> void:
 	var s := PackedFloat32Array()
 	var v0: float = float(war.B["SPEED_BALL_MUSKET"] if b.role == "musket" else (war.B["SPEED_BALL_PISTOL"] if b.pistol else war.B["SPEED_BALL_SHOT"]))
@@ -542,10 +544,11 @@ func _bullets(b, tg, who: Array, fear: float) -> void:
 		if not b.pistol:
 			# цілиться лише в того, до кого лінія чиста від своїх
 			var tries := 0
-			while tries < 5 and not ((tg.pos[m] - b.pos[i]).normalized().dot(b.face) > FIRE_ARC - 0.1 and _clear_line(b, b.pos[i], tg.pos[m], tg)):
-				m = war.combat._pick(tg, b.pos[i])
+			while tries < TRIES and not ((tg.pos[m] - b.pos[i]).normalized().dot(b.face) > FIRE_ARC - 0.1 and _clear_line(b, b.pos[i], tg.pos[m], tg)):
+				# найближчий стоїть біля самих наших пік, і лінія до нього закрита: шукає далі по строю
+				m = war.combat._pick(tg, b.pos[i]) if tries < 2 else Dice.r.randi() % int(tg.n)
 				tries += 1
-			if tries == 5:
+			if tries == TRIES:
 				continue
 		var at: Vector2 = tg.pos[m] + tg.drift * (b.pos[i].distance_to(tg.pos[m]) / v0)
 		_aim(s, b, b.pos[i], up0, at, 1.0, v0, wob, 0.02, pw, 3 if fear > 1.5 else 0)

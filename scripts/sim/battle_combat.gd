@@ -359,6 +359,13 @@ func _separate(a, b, ax: Vector2, pen: float) -> void:
 		b.f.nudge += ax * s * (1.0 - k)
 
 
+## Хто кого тисне: 1 — a жене b, −1 — навпаки, біля нуля — стоять. Для позначок на полі; кінноту тут не міряємо.
+func sway(a, b) -> float:
+	var pa := _force(a, war.side_hit(a, b))
+	var pb := _force(b, war.side_hit(b, a))
+	return clampf((pa - pb) / maxf(0.01, pa + pb) * 3.0, -1.0, 1.0)
+
+
 func _force(b, sd: String) -> float:
 	var k: float = {"pike": 1.0, "halberd": 0.6, "sword": 0.5}.get(b.role, 0.25)
 	var dp := minf(float(war.B["DEPTH_MAX"]), b.depth())

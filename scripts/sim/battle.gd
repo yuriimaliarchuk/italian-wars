@@ -122,6 +122,35 @@ func _turn(f, want: Vector2, dt: float) -> float:
 	return absf(ang)
 
 
+## Між нами й ворогом уже б'ються свої: не лізти їм у спини, а заходити поруч, з вільнішого боку.
+func _beside(f, goal: Vector2) -> Vector2:
+	var u: Vector2 = goal - f.c
+	var l := u.length()
+	if l > 150.0 or l < 1.0:
+		return Vector2.INF
+	u /= l
+	var r := Vector2(-u.y, u.x)
+	for g in forms:
+		if g == f or g.side != f.side or not g.active() or not g.engaged or g.parent == f or f.parent == g:
+			continue
+		var d: Vector2 = g.c - f.c
+		var al := d.dot(u)
+		var lat := d.dot(r)
+		var need: float = g.half + f.half
+		if al < 0.0 or al > l + 4.0 or absf(lat) > need * 0.8:
+			continue
+		if f.lane_of != g:
+			f.lane_of = g
+			f.lane_s = -signf(lat) if absf(lat) > 3.0 else (1.0 if f.id % 2 == 0 else -1.0)
+			# з того боку вже хтось свій — отже з іншого
+			var p: Vector2 = g.c + r * f.lane_s * (need + 3.0)
+			if forms.any(func(o): return o != f and o != g and o.side == f.side and o.active() and o.c.distance_to(p) < o.half + f.half * 0.7):
+				f.lane_s = -f.lane_s
+		return g.c + r * f.lane_s * (need + 3.0)
+	f.lane_of = null
+	return Vector2.INF
+
+
 func _thin(f) -> bool:
 	return f.blocks.size() == 1 and not f.is_cav() and not f.is_guns() and f.blocks[0].hw > f.blocks[0].hd * 2.5
 
@@ -184,6 +213,11 @@ func _move(f, dt: float) -> void:
 					var q = f.tpart if f.tpart != null else f.target.blocks[0]
 					var u: Vector2 = (f.c - q.c).normalized()
 					stop = float(B["STOP_PISTOL"]) + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
+				if f.close_in and f.tpart == null and not f.engaged and not f.evading:
+					var by := _beside(f, goal)
+					if by != Vector2.INF:
+						goal = by
+						look = (goal - f.c).normalized()
 				if _locked(f) and not (f.is_cav() and f.tpart != null and not f.on_part and f.moved > 0.5):
 					stop = INF
 				if f.is_cav() and f.tpart != null and not f.on_part and f.close_in:
@@ -246,7 +280,7 @@ func _move(f, dt: float) -> void:
 		if not f.is_cav() and not f.engaged:
 			spd *= 0.55 + 0.45 * f.cohesion()
 			spd *= clampf(1.6 - f.lag() * 0.12, 0.15, 1.0)     # чекаємо, поки частини стануть на місця
-			if evolve.busy(f) and not f.evading:
+			if (evolve.busy(f) or f.wheeling()) and not f.evading:
 				spd *= 0.35
 		if charge:
 			spd *= f.charge_t / float(B["CHARGE_TIME"]) * 0.75
@@ -356,13 +390,14 @@ func _move(f, dt: float) -> void:
 		if b.react != "" and b.react != "post":
 			b.aim = Vector2.ZERO
 		var ba: float = b.face.angle_to(look2)
-		b.face = b.face.rotated(clampf(ba, -2.2 * dt, 2.2 * dt)).normalized()
+		var turn_v := 2.2
+		if not f.is_cav() and not f.is_guns() and not f.engaged and b.react == "" and b.n > 12 and f.blocks[0].placed:
+			turn_v = maxf(minf(2.2, WHEEL * f.drill(0.6) / Vector2(b.hw, b.hd).length()), _turn_rate(f) * 1.2)      # крайній іде пішки
+		b.face = b.face.rotated(clampf(ba, -turn_v * dt, turn_v * dt)).normalized()
 		b.spin = lerpf(b.spin, minf(absf(ba) / dt, 1.0) if not f.engaged else 0.0, 0.2)
 		_scatter(b, g, dt)
-		var v: Vector2 = g - b.c
-		var vl := v.length()
 		var c0: Vector2 = b.c
-		b.c = g if vl < bs * dt else b.c + v / vl * bs * dt
+		b.c = _toward(f, b, g, bs * dt)
 		b.drift = (b.c - c0) / dt
 		b.in_ditch = over_ditch(b.c, b.hd * 0.5) if not ditch.is_empty() else false
 		var rg2 := 0.25
@@ -393,7 +428,30 @@ func _move(f, dt: float) -> void:
 			b.carry = move_toward(b.carry, 1.0 if want == 0.0 and f.moved > 1.0 and not f.engaged else 0.0, dt * 0.8)
 
 
-## Стрільці й мечники, яким змінилось місце у строю, не їдуть туди квадратом: кожен біжить сам, оббігаючи піки.
+const WHEEL := 3.4         # м/с: з якою швидкістю йде крайній, коли частина довертається плечем
+const CALM := 14.0         # стільки секунд до ворога — і рукави переходять строєм, а не бігом поодинці
+
+
+## Крок частини до свого місця. Рукав, якому треба на інший бік пік, іде довкола них по дузі й заходить за нею обличчям.
+func _toward(f, b, g: Vector2, s: float) -> Vector2:
+	var v: Vector2 = g - b.c
+	if v.length() <= s:
+		return g
+	var co = f.core()
+	if co != null and co != b and not b.loose and b.react == "" and not f.engaged:
+		var a: Vector2 = b.c - co.c
+		var z: Vector2 = g - co.c
+		var turn: float = a.angle_to(z)
+		var r := minf(a.length(), z.length())
+		if r > 6.0 and absf(turn) > 0.3:
+			var out := maxf(a.length(), Vector2(co.hw, co.hd).length() + minf(b.hd, b.hw) + 1.0)      # по дузі повз ріг квадрата
+			var da := clampf(turn, -s / out, s / out)
+			b.face = b.face.rotated(da).normalized()
+			return co.c + a.normalized().rotated(da) * move_toward(a.length(), out, s * 0.5)
+	return b.c + v.normalized() * s
+
+
+## Стрільці й мечники, яким змінилось місце у строю перед самим ворогом, не їдуть туди квадратом: кожен біжить сам, оббігаючи піки.
 ## Центр частини (b.c) тим часом переходить, як і раніше: за ним рахуються вогонь і сутички.
 func _scatter(b, g: Vector2, dt: float) -> void:
 	b.go_v = (g - b.go) / dt if g.distance_to(b.go) < 0.5 else Vector2.ZERO
@@ -404,7 +462,7 @@ func _scatter(b, g: Vector2, dt: float) -> void:
 		b.loose_t += dt
 		if not can or far < 0.3 and (b.dev < 0.35 or b.loose_t > 14.0):
 			b.loose = false
-	elif can and far > 3.5:
+	elif can and far > 3.5 and (b.f.engaged or b.near or b.f.evading or evolve.eta(b.f) < CALM):
 		b.loose = true
 		b.loose_t = 0.0
 		b.ev_left = 0
@@ -615,7 +673,7 @@ func _friends_apart() -> void:
 							wa = 1.0
 						elif b.parent == a:
 							wa = 0.0
-						var s: float = minf(float(o[1]), 0.12)
+						var s: float = minf(float(o[1]), 0.18 if a.engaged and b.engaged else 0.12)
 						a.c -= Vector2(o[0]) * s * wa
 						b.c += Vector2(o[0]) * s * (1.0 - wa)
 
