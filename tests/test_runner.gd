@@ -75,6 +75,7 @@ func _ready() -> void:
 		await _group(_horses_apart)
 		await _group(_horses_calm)
 		await _group(_reform_apart)
+		await _group(_melee_apart)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit(1 if bad else 0)
 		return
@@ -156,6 +157,7 @@ func _ready() -> void:
 	await _group(_horses_apart)
 	await _group(_horses_calm)
 	await _group(_reform_apart)
+	await _group(_melee_apart)
 	await _group(_own_models)
 	await _group(_library)
 	await _group(_map_editor)
@@ -3096,3 +3098,42 @@ func _reform_apart() -> void:
 					tight += int(near > 1)       # себе теж порахували
 		s.close()
 		ok(tight < men * q[2], "%s, %s: злиплих %.1f%%" % [q[0], q[1], 100.0 * tight / men])
+
+
+## Рукопашна: задні ряди, до яких ворог не дістає, стоять поряд, а не одне в одному; мечники виходять поміж своїми піками.
+func _melee_apart() -> void:
+	for k in ["poligon_mechi", "poligon_piky"]:
+		seed(dice)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup(k)
+		for f in s.forms: f.auto = false; f.alert = false; f.skirmish = false
+		s.order_attack(s.forms[0], s.forms[1], true)
+		if k == "poligon_piky": s.order_attack(s.forms[1], s.forms[0], true)
+		while s.t < 90.0 and not (s.forms[0].engaged and s.forms[1].engaged):
+			s.tick()
+			s.events.clear()
+		var t0: float = s.t
+		var tight := {}
+		var men := {}
+		while s.t < t0 + 15.0 and not s.done and s.forms.all(func(f): return f.active()):
+			s.tick()
+			s.events.clear()
+			if s.ticks % 5: continue
+			for f in s.forms:
+				var grid := {}
+				for b in f.blocks:
+					for i in b.n:
+						if not b.pk[i] in [7, 8, 11]: grid.get_or_add(Vector2i(b.pos[i].floor()), []).append(b.pos[i])
+				for b in f.blocks:
+					if b.role in ["shot", "musket"]: continue
+					for i in b.n:
+						if b.pk[i] in [7, 8, 11]: continue
+						var near := 0
+						for x in 3:
+							for y in 3:
+								for p: Vector2 in grid.get(Vector2i(b.pos[i].floor()) + Vector2i(x - 1, y - 1), []): near += int(p.distance_to(b.pos[i]) < 0.38)
+						men[f.unit] = men.get(f.unit, 0) + 1
+						tight[f.unit] = tight.get(f.unit, 0) + int(near > 1)
+		s.close()
+		for u in men: ok(tight[u] < men[u] * 0.018, "рукопашна, %s: злиплих %.1f%%" % [u, 100.0 * tight[u] / men[u]])

@@ -76,6 +76,7 @@ func _evade(f) -> void:
 		return
 	if not f.evading:
 		f.evading = true
+		f.evade_t = war.t
 		f.was_target = f.target if f.order == "attack" else null
 		war.say(f.side, "%s: відходять від %s" % [f.name, "кінноти" if foe.is_cav() else "піхоти"])
 	f.order = "move"
@@ -87,9 +88,12 @@ func _evade(f) -> void:
 
 ## Відірвались: обличчям до ворога, і знову до вогню.
 func _resume(f) -> void:
+	# відбігають раз і подалі, а не ривками по кілька кроків
+	if war.t - f.evade_t < 3.0 and f.c.distance_to(f.dest) > 4.0:
+		return
 	f.evading = false
 	f.run = false
-	f.order = "idle"
+	f.order = "hold" if f.stance == "hold" and war.ai_sides[f.side] else "idle"
 	f.dest = f.c
 	if f.was_target != null and f.was_target.active() and f.has_shot():
 		f.order = "attack"

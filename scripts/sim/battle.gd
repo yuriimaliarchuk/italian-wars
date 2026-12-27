@@ -560,6 +560,7 @@ func _sink(f, dir: Vector2) -> void:
 			order_attack(f, foe, true)
 			f.resume = way
 			f.run = false
+			f.turn_t = t
 			say(f.side, "%s: зчепились із ворогом на дорозі" % f.name)
 			return
 
@@ -852,17 +853,27 @@ func _decide(f) -> void:
 	plan._ai(f, TICK)
 	var go: bool = f.order in ["move", "attack"]
 	if go == (was[0] in ["move", "attack"]):
+		# іти чи атакувати — теж не передумують щопівсекунди, коли дві цілі однаково ласі
+		if go and f.order != was[0]:
+			if t - f.turn_t < 3.0 and not f.engaged and not f.routed and not (f.order == "attack" and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
+				_as_was(f, was)
+			else:
+				f.turn_t = t
 		return
 	if t - f.stir_t < (1.8 if plan._foe_near(f, 45.0) else 3.5) and f.order != "give" and not f.engaged and not f.routed and not (go and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
-		f.order = was[0]
-		f.dest = was[1]
-		f.dest_face = was[2]
-		f.run = was[3]
-		f.target = was[4]
-		f.tpart = was[5]
-		f.close_in = was[6]
+		_as_was(f, was)
 	else:
 		f.stir_t = t
+
+
+func _as_was(f, was: Array) -> void:
+	f.order = was[0]
+	f.dest = was[1]
+	f.dest_face = was[2]
+	f.run = was[3]
+	f.target = was[4]
+	f.tpart = was[5]
+	f.close_in = was[6]
 
 
 ## Поволі відступати, не перестаючи битись: лицем до ворога, крок за кроком. Удруге — стати.

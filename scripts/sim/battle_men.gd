@@ -83,9 +83,9 @@ func _crowds(jobs: Array) -> void:
 						y.j_crowd = true
 						if f.routed and not o.routed and o.side == f.side:
 							_run_over(x, y)
-	# перебудова й поворот: люди одного загону теж ідуть одне повз одного
+	# перебудова, поворот і рукопашна: люди одного загону теж ідуть одне повз одного
 	for f in war.forms:
-		if f.gone or f.routed or not (f.blocks.any(func(b): return b.ev_left > 0 or b.role == "cav" and b.order < 0.93) or absf(f.face.angle_to(f.dest_face)) > 0.05):
+		if f.gone or f.routed or not (f.engaged and not f.is_cav() or f.blocks.any(func(b): return b.ev_left > 0 or b.role == "cav" and b.order < 0.93) or absf(f.face.angle_to(f.dest_face)) > 0.05):
 			continue
 		for b in f.blocks:
 			b.j_crowd = b.j_crowd or b.n > 0
