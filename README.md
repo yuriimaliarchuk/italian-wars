@@ -11,6 +11,8 @@
 ## Збірки
 `bash tools/export.sh <шлях до Godot>` кладе в `build/` архіви для Windows, macOS і Linux. Потрібні шаблони експорту тієї ж версії (Editor → Manage Export Templates). Як запускати — `docs/PLAY.txt`.
 
+**Таблиця балансу.** `docs/balance.xlsx` — усі числа гри з калькуляторами; копія для правок у Google Таблицях. `tools/balance_sheet.py fill` заповнює її з гри, `take` забирає правки назад у `data/` і матрицю `M` у `battle_combat.gd`. `tools/docs_html.py` готує доки для Google Диска.
+
 ## Чим це не Total War
 
 - **Формація складається з частин.** Піки, рукави стрільців, мечники, гармати мають свої місця, свій лад і б'ються окремо.
