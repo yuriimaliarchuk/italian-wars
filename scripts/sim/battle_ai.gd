@@ -395,11 +395,14 @@ func _ai_cav(f) -> void:
 	for o in war.forms:
 		if o.side != f.side and o.active():
 			var s := _cav_score(f, o)
-			if f.target == o:
-				s += 12.0
+			if f.target == o or f.prey == o:      # і доки їде в обхід, коли цілі в наказі ще нема
+				s += 12.0 if war.t - f.prey_t > 5.0 else 30.0      # щойно вибрав — не перескакує на сусіда
 			if s > bs:
 				bs = s
 				best = o
+	if f.prey != best:
+		f.prey = best
+		f.prey_t = war.t
 	if best == null:
 		return
 	# піхоти вже нема — чекати нема на кого

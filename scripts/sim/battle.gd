@@ -861,7 +861,7 @@ const NEAR := 4.5          # те саме, коли ворог поруч
 
 ## Полководець не смикає загін: щойно рушили чи стали — кілька секунд так і буде, хіба що ворог під носом.
 func _decide(f) -> void:
-	var was := [f.order, f.dest, f.dest_face, f.run, f.target, f.tpart, f.close_in]
+	var was := [f.order, f.dest, f.dest_face, f.run, f.target, f.tpart, f.close_in, f.ai_state, f.prey]
 	plan._ai(f, TICK)
 	var go: bool = f.order in ["move", "attack"]
 	if go == (was[0] in ["move", "attack"]):
@@ -895,6 +895,8 @@ func _as_was(f, was: Array) -> void:
 	f.target = was[4]
 	f.tpart = was[5]
 	f.close_in = was[6]
+	f.ai_state = was[7]         # і задум той самий: інакше вершник скаче в атаку, а гадає, що об'їжджає
+	f.prey = was[8]
 
 
 ## Поволі відступати, не перестаючи битись: лицем до ворога, крок за кроком. Удруге — стати.

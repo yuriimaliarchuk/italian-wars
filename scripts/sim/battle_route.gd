@@ -113,12 +113,26 @@ func route_step(f, goal: Vector2) -> Vector2:
 		f.route = []
 		return goal
 	if war.t > f.route_t or f.route_to.distance_to(goal) > 25.0:
+		var way := _find_route(f, goal)
+		# дві дороги майже однакові — їдуть тією, якою вже їдуть, а не розвертаються що кілька секунд
+		var keep: bool = not f.route.is_empty() and f.route_to.distance_to(goal) < 60.0 and _way_cost(f, f.route, goal) < _way_cost(f, way, goal) * 1.2
 		f.route_t = war.t + 4.0 + (f.id % 5) * 0.3
 		f.route_to = goal
-		f.route = _find_route(f, goal)
+		if not keep:
+			f.route = way
 	while not f.route.is_empty() and f.c.distance_to(f.route[0]) < 10.0:
 		f.route.pop_front()
 	return goal if f.route.is_empty() else f.route[0]
+
+
+func _way_cost(f, way: Array, goal: Vector2) -> float:
+	var g := _route_grid(_route_class(f))
+	var from: Vector2 = f.c
+	var s := 0.0
+	for p in way + [goal]:
+		s += _line_cost(g, from, p)
+		from = p
+	return s
 
 
 func _find_route(f, goal: Vector2) -> Array:
