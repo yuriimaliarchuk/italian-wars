@@ -75,6 +75,7 @@ func _ready() -> void:
 		await _group(_horses_apart)
 		await _group(_horses_calm)
 		await _group(_riders_strike)
+		await _group(_helpers_strike)
 		await _group(_reform_apart)
 		await _group(_melee_apart)
 		print("ПОМИЛОК: %d" % bad)
@@ -158,6 +159,7 @@ func _ready() -> void:
 	await _group(_horses_apart)
 	await _group(_horses_calm)
 	await _group(_riders_strike)
+	await _group(_helpers_strike)
 	await _group(_reform_apart)
 	await _group(_melee_apart)
 	await _group(_own_models)
@@ -3171,3 +3173,34 @@ func _riders_strike() -> void:
 					idle += int(s.t - float(hit.get(b.uid[i], t0)) > 3.0)
 		s.close()
 	ok(near > 500 and idle < near * 0.2, "кінна сутичка: стоять біля ворога й не б'ють %.0f%% (із %d)" % [100.0 * idle / maxf(1, near), near])
+
+
+
+## Піхота: хто обступив чужий двобій, той теж б'є, а не стоїть із піднятою зброєю.
+func _helpers_strike() -> void:
+	var idle := 0
+	var near := 0
+	var s = duel({"type": "arquebus", "x": 0, "y": 30}, {"type": "arquebus", "x": 0, "y": -10}, 0.5)
+	var a = s.forms[0]
+	var o = s.forms[2]
+	for f in [a, o]: f.skirmish = false; f.fire = false
+	s.order_attack(a, o, true)
+	s.order_attack(o, a, true)
+	var hit := {}
+	var t0 := 0.0
+	while s.t < 60.0 and not s.done and a.active() and o.active() and (t0 == 0.0 or s.t < t0 + 20.0):
+		s.tick()
+		s.events.clear()
+		if t0 == 0.0:
+			if not a.engaged: continue
+			t0 = s.t
+		for f in [a, o]:
+			var b = f.blocks[0]
+			var x = (o if f == a else a).blocks[0]
+			for i in b.n:
+				if b.pk[i] == 3 and b.pt[i] > b.DUR[3] - 0.051: hit[b.uid[i]] = s.t
+				if s.ticks % 5 or s.t < t0 + 3.0 or not b.hot[i] or b.duel[i] >= 0 or b.pk[i] in [7, 9, 10, 11]: continue
+				if not Array(x.pos.slice(0, x.n)).any(func(p): return p.distance_squared_to(b.pos[i]) < 2.2): continue
+				near += 1
+				idle += int(s.t - float(hit.get(b.uid[i], t0)) > 3.0)
+	ok(near > 200 and idle < near * 0.42, "помічники в чужому двобої: без діла %.0f%% (із %d)" % [100.0 * idle / maxf(1, near), near])

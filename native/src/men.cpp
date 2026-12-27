@@ -411,9 +411,11 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 					}
 				} else if (el <= hit) {
 					if (b.c_[i] < WIND && b.c_[i] >= WIND - DT * 1.01f) {       // замахується: який це буде удар і чи влучить — вирішено вже зараз
-						b.lu[i] = rf() * (aside ? 10.f : extra ? 10.f : (pike && vr == 5 ? 1.6f : 1.f)); float r = rf(); b.mo[i] = paired && gpk[e] == 11 ? 4 : (r < 0.34f ? 0 : (r < 0.62f ? 1 : (r < 0.84f ? 2 : 3)));
+						b.lu[i] = rf() * (aside || extra ? 10.f : aid ? 4.f : (pike && vr == 5 ? 1.6f : 1.f)); float r = rf(); b.mo[i] = paired && gpk[e] == 11 ? 4 : (r < 0.34f ? 0 : (r < 0.62f ? 1 : (r < 0.84f ? 2 : 3)));
 					}
-					if (b.c_[i] <= WIND && ((busy && !extra && (!aid || rf() < 0.4f)) || (aside && el > 1.8f) || (lull && rf() < 0.9f))) b.c_[i] = rr(0.8f, 1.6f);
+					// Двоє, що обступили чужий двобій, теж рубають. Раніше жереб «бити чи ні» кидали щотика замаху, і до удару майже не доходило.
+					// Та зайнятий іншим відбиває їх частіше, ніж свого супротивника; третій і далі чекають.
+					if (b.c_[i] <= WIND && ((busy && !extra && !aid) || (aside && el > 1.8f) || (lull && rf() < 0.9f))) b.c_[i] = rr(0.8f, 1.6f);
 					else if (b.c_[i] <= 0) { b.c_[i] = rr(0.6f, 1.3f); b.pk[i] = pike ? 4 : 3; b.pt[i] = DUR[3]; k = b.pk[i]; b.strikes.push_back(e); b.strikes.push_back(facing > 0.25f ? 0 : (facing < -0.45f ? 2 : 1)); b.strikes.push_back(paired); b.strikes.push_back(i); }
 					if (!charging) w = dr + d * (l < leash ? 1.6f : 3.2f);
 				}
