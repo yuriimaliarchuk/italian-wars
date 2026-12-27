@@ -76,6 +76,7 @@ func _ready() -> void:
 		await _group(_horses_calm)
 		await _group(_riders_strike)
 		await _group(_helpers_strike)
+		await _group(_steady_mind)
 		await _group(_reform_apart)
 		await _group(_melee_apart)
 		print("ПОМИЛОК: %d" % bad)
@@ -160,6 +161,7 @@ func _ready() -> void:
 	await _group(_horses_calm)
 	await _group(_riders_strike)
 	await _group(_helpers_strike)
+	await _group(_steady_mind)
 	await _group(_reform_apart)
 	await _group(_melee_apart)
 	await _group(_own_models)
@@ -3204,3 +3206,34 @@ func _helpers_strike() -> void:
 				near += 1
 				idle += int(s.t - float(hit.get(b.uid[i], t0)) > 3.0)
 	ok(near > 200 and idle < near * 0.42, "помічники в чужому двобої: без діла %.0f%% (із %d)" % [100.0 * idle / maxf(1, near), near])
+
+
+## Комп'ютер не передумує туди-сюди: рушив, за мить став, за мить знов рушив. Полководець не їздить маятником за строєм.
+func _steady_mind() -> void:
+	var back := 0
+	var general := 0
+	var minutes := 0.0
+	for q in [["pavia", 1], ["breitenfeld", 1], ["cerignola", 2]]:
+		seed(int(q[1]) + dice)
+		var s = Battle.new()
+		s.launch(q[0], 0, int(q[1]) + dice)
+		s.ai_sides = [true, true]
+		s.cmd("begin")
+		var mem := {}
+		while s.t < 110.0 and not s.done:
+			s.tick()
+			s.events.clear()
+			for f in s.forms:
+				if not f.active():
+					mem.erase(f)
+					continue
+				minutes += s.TICK / float(s.B["PACE"]) / 60.0
+				var m: Array = mem.get_or_add(f, [f.order, "", 0.0])      # теперішній наказ, попередній, відколи
+				if f.order == m[0]: continue
+				if f.order == m[1] and s.t - m[2] < 6.0:
+					back += 1
+					general += int(f.is_gen)
+				mem[f] = [f.order, m[0], s.t]
+		s.close()
+	ok(back / minutes < 0.45, "комп'ютер передумав і вернувся: %.2f раза на загін за хвилину" % (back / minutes))
+	ok(general < 28, "полководці не їздять маятником: %d" % general)

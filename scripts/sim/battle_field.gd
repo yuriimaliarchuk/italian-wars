@@ -145,6 +145,11 @@ func _ai_general(f) -> void:
 	if n == 0:
 		return
 	mid /= n
+	# до кого поїхав підбадьорити, з тим і лишається, доки той не оговтається: інакше їздить маятником
+	var was = f.tend
+	if was != null and was != weak and was.active() and was.morale < was.morale0 * 0.75 and (weak == null or weak.active() and weak.morale > was.morale - was.morale0 * 0.15):
+		weak = was
+	f.tend = weak
 	var back := Vector2(0, 1.0 if f.side == 0 else -1.0)
 	var to: Vector2 = mid + back * 48.0
 	if weak != null:
@@ -177,6 +182,10 @@ func _ai_general(f) -> void:
 	to = to.clamp(Vector2(-270, -270), Vector2(270, 270))
 	if f.order == "move" and f.dest.distance_to(to) < 9.0:
 		return              # місце майже те саме: їде, куди їхав, а не довертає щомиті
+	# стоїть за строєм і нікому не потрібен — за дрібницю не рушає: хіба що стрій пішов далеко вперед чи вбік
+	var off: Vector2 = to - f.c
+	if f.order != "move" and not danger and weak == null and absf(off.dot(back)) < 25.0 and absf(off.x) < 45.0:
+		return
 	if f.c.distance_to(to) > (3.0 if f.order == "move" else 20.0):
 		f.plan_t = war.t
 		war.ai._go(f, to, -back, foe != null and foe.c.distance_to(f.c) < 60.0)

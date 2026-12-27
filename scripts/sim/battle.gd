@@ -354,6 +354,8 @@ func _move(f, dt: float) -> void:
 		f.moved = maxf(0.0, f.moved - dt * 2.0)
 		if f.order == "move" and not battery._hauls(f) and not f.balk:
 			f.order = "idle"
+			if f.is_gen or not f.is_cav():
+				f.stir_t = t          # доїхав — теж «став»: сторож у _decide має це знати
 			if not f.path.is_empty():
 				var nx: Array = f.path.pop_front()
 				order_move(f, nx[0], nx[1], nx[2])
@@ -847,6 +849,9 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 			f.tpart = part
 
 
+const STAND := 8.0         # с: стільки стоять, перш ніж знову рушити, коли ворог далеко
+const NEAR := 4.5          # те саме, коли ворог поруч
+
 ## Полководець не смикає загін: щойно рушили чи стали — кілька секунд так і буде, хіба що ворог під носом.
 func _decide(f) -> void:
 	var was := [f.order, f.dest, f.dest_face, f.run, f.target, f.tpart, f.close_in]
@@ -860,7 +865,16 @@ func _decide(f) -> void:
 			else:
 				f.turn_t = t
 		return
-	if t - f.stir_t < (1.8 if plan._foe_near(f, 45.0) else 3.5) and f.order != "give" and not f.engaged and not f.routed and not (go and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
+	# квадрат піхоти й полководець передумують повільніше за кінноту: інакше стають від кожного вершника вдалині й тут-таки йдуть далі
+	var heavy: bool = f.is_gen or not f.is_cav()
+	var calm_for := 3.5
+	if plan._foe_near(f, 80.0 if f.is_gen else 45.0):
+		calm_for = 1.8 if not heavy or f.is_gen else NEAR
+	elif heavy:
+		calm_for = STAND if go else 5.0
+	if not go and heavy and ai._cav_threat(f) != null:
+		calm_for = 1.8          # мчить кіннота: стати й наїжитись — негайно
+	if t - f.stir_t < calm_for and f.order != "give" and not f.engaged and not f.routed and not (go and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
 		_as_was(f, was)
 	else:
 		f.stir_t = t
