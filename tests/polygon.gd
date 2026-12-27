@@ -113,6 +113,8 @@ func fight(k: String, sd: int) -> void:
 	var s = start(k, sd)
 	var a = s.forms[0]
 	var b = s.forms[1]
+	# рукави при піках ховаються за них, як у грі; окремі стрільці стоять, інакше сутички не буде
+	for f in s.forms: f.skirmish = f.blocks.size() > 1
 	s.order_attack(a, b, true)
 	if k == "poligon_piky" or k == "poligon_kin_kin": s.order_attack(b, a, true)
 	else: s.order_hold(b)
