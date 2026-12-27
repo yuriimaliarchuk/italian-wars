@@ -1,6 +1,11 @@
 // Повітря, спільне для всієї землі: тіні хмар, що поволі пливуть полем.
 global uniform float war_now;
 global uniform float war_clouds;          // 0 — чисте небо, 1 — важкі тіні
+// Поле світліше за людей: інакше темне сукно в ньому тоне. Пісок і так світлий — його майже не чіпаємо.
+vec3 lit_field(vec3 c) {
+	float l = dot(c, vec3(0.3, 0.55, 0.15));
+	return mix(vec3(l), c, 0.90) * mix(vec3(1.66, 1.63, 1.40), vec3(1.0), smoothstep(0.10, 0.28, l));
+}
 float air_h(vec2 p) { p = fract(p * vec2(0.1031, 0.1030)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
 float air_n(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);

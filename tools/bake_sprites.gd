@@ -46,6 +46,7 @@ func _ready() -> void:
 
 func _shoot(mm: MultiMeshInstance3D, mat: ShaderMaterial, tint: Color) -> Image:
 	mat.set_shader_parameter("tint", tint)
+	mat.set_shader_parameter("side_c", tint)      # шарф і перо теж фарбуються на місці
 	mm.material_override = mat
 	for i in 3:
 		await RenderingServer.frame_post_draw

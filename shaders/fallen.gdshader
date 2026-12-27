@@ -3,6 +3,8 @@ render_mode skip_vertex_transform, cull_front;
 // Полеглий: падає або летить по дузі, лягає й лишається на полі. Матриця екземпляра — дані, як у corpse.gdshader.
 #include "soldier_pose.gdshaderinc"
 #include "soldier_look.gdshaderinc"
+uniform vec3 side_a : source_color = vec3(0.6, 0.15, 0.12);
+uniform vec3 side_b : source_color = vec3(0.17, 0.33, 0.66);
 uniform int kind = 0;
 varying float v_age;
 global uniform float war_now;
@@ -114,7 +116,7 @@ void vertex() {
 	w = lay * w + mv; n = lay * n;
 	if (!wears(va, s, row) || (cav && way == 8 && !horse) || ((cav || up) && !horse && (id == 10 || (up && id == 11)))) w = vec3(0.0, -8.0, 0.0);
 	vec3 f = vec3(cos(yaw), 0.0, sin(yaw)), r = vec3(-f.z, 0.0, f.x);
-	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = s; v_tint = INSTANCE_CUSTOM.rgb;
+	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = s; v_tint = INSTANCE_CUSTOM.rgb; v_side = INSTANCE_CUSTOM.a > 0.5 ? side_b : side_a; v_part = float(id);
 	VERTEX = (VIEW_MATRIX * vec4(p - vec3(0.0, 0.08, 0.0) + r * w.x + vec3(0.0, w.y, 0.0) + f * w.z, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(r * n.x + vec3(0.0, n.y, 0.0) + f * n.z, 0.0)).xyz);
 }

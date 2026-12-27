@@ -6,6 +6,8 @@ varying float v_metal;
 varying float v_rough;
 varying float v_seed;
 varying vec3 v_tint;
+varying vec3 v_side;        // барва війська: шарф, перо, попона
+varying float v_part;       // котра кістка: 0 тулуб, 1 голова
 float h31(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 vec3 own_cloth(float s) {
 	float k = fract(s * 19.0);
@@ -13,7 +15,7 @@ vec3 own_cloth(float s) {
 }
 float own_share(float s) { return fract(s * 7.7) < 0.46 ? 0.10 : 0.86; }
 // рослинна фарба: темніша й не така чиста, як на прапорі
-vec3 muted(vec3 t) { return mix(vec3(dot(t, vec3(0.30, 0.55, 0.15))), t, 0.60) * 0.68; }
+vec3 muted(vec3 t) { return mix(vec3(dot(t, vec3(0.30, 0.55, 0.15))), t, 0.70) * 0.84; }
 vec3 look(out float rough, out float metal) {
 	int pat = int(v_pat + 0.5);
 	vec3 c = pow(v_col.rgb, vec3(2.2));
@@ -22,17 +24,23 @@ vec3 look(out float rough, out float metal) {
 	vec3 own = own_cloth(v_seed);
 	vec3 team = muted(v_tint);
 	vec3 dye = mix(team, own, own_share(v_seed)) * (0.80 + 0.45 * fract(v_seed * 31.0));
+	// у пішого війська частина рукавів і штанів — теж у барві сторони: здалеку саме її й видно
+	if ((pat == 1 || pat == 3) && fract(v_seed * 23.0) < 0.55) dye = mix(dye, v_side * 0.72, 0.70);
 	if (pat == 1) {
 		float st = smoothstep(0.35, 0.65, abs(fract((atan(v_obj.z, v_obj.x) * 1.9) + v_obj.y * 0.6) - 0.5) * 2.0);
 		dye = mix(dye, mix(vec3(0.52, 0.42, 0.24), dye * 0.30, step(0.5, fract(v_seed * 11.0))), st * 0.75);
 	} else if (pat == 5) {
+		// більшість попон у барві війська, решта строкаті: одностроїв ще нема
+		if (fract(v_seed * 57.0) < 0.72) dye = v_side * (0.62 + 0.30 * fract(v_seed * 31.0));
 // попона: ромби, тонка сітка між ними й облямівка по подолу
 		vec2 g = vec2(v_obj.z * 3.2 + v_obj.y * 2.6, v_obj.z * 3.2 - v_obj.y * 2.6), f = abs(fract(g) - 0.5);
 		float line = smoothstep(0.43, 0.47, max(f.x, f.y)), hem = 1.0 - smoothstep(0.735, 0.745, v_obj.y), chk = mod(floor(g.x) + floor(g.y), 2.0);
 		dye = mix(dye * mix(1.0, 0.80, chk), dye * 0.42, max(line * 0.7, hem));
 		dye = mix(dye, vec3(0.42, 0.31, 0.10), smoothstep(0.735, 0.74, v_obj.y) * (1.0 - smoothstep(0.765, 0.77, v_obj.y)));
 	}
-	if (pat < 4 && v_col.a > 0.3 && v_obj.y > 0.92 && v_obj.y < 1.52 && abs(v_obj.x) < 0.30) dye = mix(dye, v_tint * 1.05, 1.0 - smoothstep(0.055, 0.075, abs(v_obj.y - 1.20 - v_obj.x * 1.15)));
+	float sash = 1.0 - smoothstep(0.080, 0.100, abs(v_obj.y - 1.20 - v_obj.x * 1.15));
+	if (pat < 4 && v_col.a > 0.3 && v_obj.y > 0.92 && v_obj.y < 1.52 && abs(v_obj.x) < 0.30) dye = mix(dye, v_side * 1.25, sash);
+	if (v_part > 0.5 && v_part < 1.5 && pat == 0 && v_col.a > 0.5 && v_obj.y > 1.70) dye = v_side * 1.25;      // перо
 	c = mix(c, dye * c * 2.6, v_col.a);
 	if (pat == 4 || pat == 7) {
 		// масть: гніді з чорними ногами, вороні, руді, буланий і сірі в яблуках; грива до масті
@@ -69,6 +77,8 @@ vec3 look(out float rough, out float metal) {
 	if (v_metal > 0.5) { c = mix(c, vec3(dot(c, vec3(0.333))) * vec3(1.03, 1.02, 1.00), 0.8);
 		// сталь темна, з полиском; третина лат ворононі, решта потьмяніла в поході, хто як чистив
 		float k = fract(v_seed * 47.0); c *= k < 0.34 ? 0.20 : mix(0.42, 0.66, fract(v_seed * 89.0)); c = mix(c, vec3(0.105, 0.060, 0.032), 0.28 * smoothstep(0.62, 0.95, n));
-		metal = 0.62; rough = clamp(rough, 0.30, 0.52); }
+		metal = 0.62; rough = clamp(rough, 0.30, 0.52);
+		// шарф пов'язано й поверх лат
+		if (v_part < 0.5 && pat < 4 && v_obj.y > 0.92 && v_obj.y < 1.48) { c = mix(c, v_side * (0.55 + 0.35 * n), sash); metal *= 1.0 - sash; rough = mix(rough, 0.9, sash); } }
 	return c;
 }

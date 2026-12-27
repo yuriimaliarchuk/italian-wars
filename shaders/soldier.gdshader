@@ -6,6 +6,7 @@ render_mode skip_vertex_transform, cull_front;
 #include "soldier_look.gdshaderinc"
 uniform sampler2D hmap : filter_linear, repeat_disable;
 uniform vec3 tint : source_color = vec3(0.7, 0.2, 0.2);
+uniform vec3 side_c : source_color = vec3(0.6, 0.15, 0.12);          // барва війська
 uniform int kind = 0;
 global uniform float war_alpha;
 #define alpha war_alpha
@@ -72,11 +73,13 @@ void vertex() {
 	if (!wears(va, cd.w, cd.z)) w = vec3(0.0, -5.0, 0.0);
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
-	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = cd.w; v_tint = tint;
+	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = cd.w; v_tint = tint; v_side = side_c; v_part = float(id);
 	vec3 wp = vec3(p.x, h, p.y) + r * w.x + vec3(0.0, w.y, 0.0) + f * w.z;
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(r * n.x + vec3(0.0, n.y, 0.0) + f * n.z, 0.0)).xyz);
 }
 void fragment() {
 	float ro, me; ALBEDO = look(ro, me); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.4;
+	// світло по краю: темні постаті не зливаються з травою
+	EMISSION = vec3(1.0, 0.94, 0.82) * (0.015 + min(ALBEDO, vec3(0.2)) * 0.45) * pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 2.5);
 }

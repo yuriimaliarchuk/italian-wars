@@ -33,6 +33,39 @@ func _behind_works(b) -> bool:
 	return sim.works.any(func(w): return w.get("of", -1) == b.f.id and w["kind"] != "stakes")
 
 
+const SIDE_RED := Color("#b3261c")
+const SIDE_BLUE := Color("#2c55a8")
+var _reds: Array = []
+
+
+## Барва війська: шарф, перо, попона. Береться з прапора полководця, тож Франція синя, а Іспанія й Імперія червоні, хоч би за кого грали.
+func side_color(side: int) -> Color:
+	if _reds.is_empty():
+		_reds = reds(sim.forms)
+	return SIDE_RED if _reds[side] else SIDE_BLUE
+
+
+## Котра сторона червона: та, в чийого полководця прапор ближчий до червоного. Завжди рівно одна.
+static func reds(forms: Array) -> Array:
+	var far := [1.0, 1.0]
+	for side in 2:
+		var mine := forms.filter(func(f): return f.side == side)
+		var chief := mine.filter(func(f): return f.type == "general")
+		var best := Color.GRAY
+		for f in (chief if not chief.is_empty() else mine):
+			var fl: Array = f.def.get("flag", [])
+			for k in mini(2, fl.size()):
+				var c := Color(fl[k])
+				if c.s * c.v > best.s * best.v:
+					best = c
+		if best.s > 0.0:
+			far[side] = minf(best.h, 1.0 - best.h)
+			# обидва прапори червоні (Біла Гора): червоний шарф — у того, хто під бургундським хрестом
+			if (chief if not chief.is_empty() else mine).any(func(f): return str((f.def.get("flag", ["", "", ""]) as Array)[2]) == "saltire"):
+				far[side] -= 0.02
+	return [far[0] <= far[1], far[0] > far[1]]
+
+
 func form_color(f) -> Color:
 	var c := Color(f.def["color"])
 	# темні барви війська здалеку зливаються в чорне: піднімаємо, не міняючи відтінку
@@ -70,6 +103,7 @@ func _build_block3d(b, col: Color) -> void:
 	var um := _shader_mat("soldier")
 	um.set_shader_parameter("kind", k[0])
 	um.set_shader_parameter("tint", col)
+	um.set_shader_parameter("side_c", side_color(b.f.side))
 	um.set_shader_parameter("anim", MEN)
 	um.set_shader_parameter("horse_anim", HORSE)
 	um.set_shader_parameter("loose", 0.45 if b.f.type in ["dutch", "brigade"] else 1.0)
@@ -268,6 +302,8 @@ func _build_fallen() -> void:
 	for k in FALLEN.size():
 		var m := _shader_mat("fallen")
 		m.set_shader_parameter("kind", k if k < 7 else 2)
+		m.set_shader_parameter("side_a", side_color(0))
+		m.set_shader_parameter("side_b", side_color(1))
 		m.set_shader_parameter("hmap", relief.hmap)
 		m.set_shader_parameter("anim", MEN)
 		m.set_shader_parameter("horse_anim", HORSE)
@@ -329,7 +365,9 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 	var push := v.x * cos(yaw) + v.z * sin(yaw)
 	var way := (1.0 if push > 0.0 else -1.0) if absf(push) > 0.3 and randf() < 0.8 else (1.0 if randf() < 0.45 else -1.0)
 	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, way * (1.0 + float(who[2]))), Vector3(way_n, float(who[1]), 1.0 if alive else 0.0)), to3(p + Vector2(v.x, v.z) * fall + (Vector2(fposmod(float(who[1]) * 7.3, 1.0), fposmod(float(who[1]) * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.20)))
-	mm.set_instance_custom_data(i, form_color(f).srgb_to_linear())
+	var fc := form_color(f).srgb_to_linear()
+	fc.a = float(f.side)          # чий він: за цим шейдер бере барву війська
+	mm.set_instance_custom_data(i, fc)
 
 
 ## Повтор почався спочатку: поле знову чисте.
@@ -379,6 +417,7 @@ func _far_mat(v: Dictionary) -> ShaderMaterial:
 		var m := _shader_mat("far")
 		m.set_shader_parameter("hmap", relief.hmap)
 		m.set_shader_parameter("tint", v["col"])
+		m.set_shader_parameter("side_c", side_color(v["b"].f.side))
 		v["far"] = m
 	var kind: String = v["kind"]
 	if FAR_PICS.has(kind):

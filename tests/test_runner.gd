@@ -124,6 +124,7 @@ func _ready() -> void:
 		return
 	await _group(_data)
 	await _group(_data_forms)
+	await _group(_side_colors)
 	await _group(_budget)
 	await _group(_shape)
 	await _group(_rules)
@@ -283,6 +284,15 @@ func _budget() -> void:
 	var mid: float = ms[ms.size() / 2]
 	var top: float = ms[int(ms.size() * 0.99)]
 	ok(mid < unit * 0.16 and top < unit * 0.45, "тик Рокруа вкладається в межу: звичайний %.1f мс, важкий %.1f мс (міра машини %.0f мс)" % [mid, top, unit])
+
+
+## Барва війська іде за прапором полководця, і сторони завжди різні.
+func _side_colors() -> void:
+	for q in [["pavia", true], ["rocroi", false], ["whitemountain", false], ["marignano", false], ["poligon_kin_kin", true]]:
+		var s = Battle.new()
+		s.setup(q[0])
+		var r: Array = ViewUnits.reds(s.forms)
+		ok(r[0] == q[1] and r[1] != q[1], "%s: червоні шарфи з того боку, що й червоний прапор" % q[0])
 
 
 func _data_forms() -> void:
