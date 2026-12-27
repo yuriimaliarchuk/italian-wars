@@ -724,10 +724,11 @@ func _hunt(dt: float) -> void:
 		for b in f.blocks:
 			if b.n == 0:
 				continue
+			# середина юрби, а не кількох навмання: за нею йдуть білий прапор, погоня й напрям утечі
 			var m := Vector2.ZERO
-			for k in 4:
-				m += b.pos[Dice.r.randi() % int(b.n)]
-			b.c = m / 4.0
+			for i in b.n:
+				m += b.pos[i]
+			b.c = b.c.lerp(m / b.n, 0.3)
 			for h in hunters:
 				if b.n > 0 and h.c.distance_to(b.c) < 40.0 and Dice.r.randf() < dt * 7.0:
 					if land.quarter(f, h):

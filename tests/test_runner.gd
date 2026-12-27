@@ -77,6 +77,7 @@ func _ready() -> void:
 		await _group(_riders_strike)
 		await _group(_helpers_strike)
 		await _group(_steady_mind)
+		await _group(_rout_centre)
 		await _group(_reform_apart)
 		await _group(_melee_apart)
 		print("ПОМИЛОК: %d" % bad)
@@ -162,6 +163,7 @@ func _ready() -> void:
 	await _group(_riders_strike)
 	await _group(_helpers_strike)
 	await _group(_steady_mind)
+	await _group(_rout_centre)
 	await _group(_reform_apart)
 	await _group(_melee_apart)
 	await _group(_own_models)
@@ -3237,3 +3239,29 @@ func _steady_mind() -> void:
 		s.close()
 	ok(back / minutes < 0.45, "комп'ютер передумав і вернувся: %.2f раза на загін за хвилину" % (back / minutes))
 	ok(general < 28, "полководці не їздять маятником: %d" % general)
+
+
+## Загін тікає: його середина йде разом із юрбою, а не скаче від одного втікача до іншого (за нею — білий прапор і погоня).
+func _rout_centre() -> void:
+	var s = duel({"type": "landsknecht", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": -70}, 0.5)
+	var f = s.forms[0]
+	s.order_attack(s.forms[2], f, true)
+	s.combat.rout(f)
+	for i in 30: s.tick()
+	var b = f.blocks[0]
+	var was: Vector2 = b.c
+	var worst := 0.0
+	var off := 0.0
+	var n := 0
+	for i in 120:
+		s.tick()
+		s.events.clear()
+		if b.n < 6 or f.gone: break
+		var m := Vector2.ZERO
+		for k in b.n: m += b.pos[k] / b.n
+		worst = maxf(worst, b.c.distance_to(was))
+		off += b.c.distance_to(m)
+		was = b.c
+		n += 1
+	s.close()
+	ok(n > 30 and worst < 2.5 and off / n < 4.0, "утеча: середина загону не скаче (крок до %.1f м, від юрби в середньому %.1f м)" % [worst, off / n])
