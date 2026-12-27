@@ -38,6 +38,7 @@ func setup(f, n: int, v) -> void:
 	%Picture.texture = pic if own else icon(role, Color(f.def["color"]), main.pistol)
 	if own:
 		%Picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+		Look.dress(%Picture, pic, view.units.side_color(f.side))
 	%Title.text = "%d %s" % [n, f.def.get("card", f.name) if f.name == f.def["name"] else f.name]
 	%Tab.gui_input.connect(func(ev):
 		if _roll(ev): %Tab.accept_event()
@@ -52,8 +53,8 @@ func setup(f, n: int, v) -> void:
 			var p := PART.instantiate()
 			p.set_meta("b", b)
 			%Parts.add_child(p)
-			var t := Look.tex("cards/part_" + b.role)
-			p.get_node("%Picture").texture = t if t != null else icon(b.role, Color(f.def["color"]))
+			if not Look.dress_part(p.get_node("%Picture"), b.role, view.units.side_color(f.side)):
+				p.get_node("%Picture").texture = icon(b.role, Color(f.def["color"]))
 			p.get_node("%Marks").draw.connect(_part_marks.bind(p, b))
 			p.gui_input.connect(_part_input.bind(p, b))
 	else:

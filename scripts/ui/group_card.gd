@@ -48,6 +48,9 @@ func _build(list: Array) -> void:
 	own = pic != null
 	%Picture.texture = pic if own else icon(role, Color(form.def["color"]), main.pistol)
 	%Picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED if own else TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	%Picture.material = null
+	if own:
+		Look.dress(%Picture, pic, view.units.side_color(form.side))
 	for p in %Parts.get_children():
 		%Parts.remove_child(p)
 		p.queue_free()
@@ -57,8 +60,8 @@ func _build(list: Array) -> void:
 		var b = g.blocks[0] if not g.blocks.is_empty() else g.orig[0]
 		p.set_meta("f", g)
 		%Parts.add_child(p)
-		var t := Look.tex("cards/part_" + b.role)
-		p.get_node("%Picture").texture = t if t != null else icon("officer" if g.is_gen and b.role != "cav" else b.role, Color(g.def["color"]), b.pistol)
+		if not Look.dress_part(p.get_node("%Picture"), b.role, view.units.side_color(g.side)):
+			p.get_node("%Picture").texture = icon("officer" if g.is_gen and b.role != "cav" else b.role, Color(g.def["color"]), b.pistol)
 		p.get_node("%Marks").draw.connect(_small_marks.bind(p, g))
 		p.gui_input.connect(func(ev):
 			if _roll(ev): p.accept_event()

@@ -168,6 +168,7 @@ func _ready() -> void:
 	await _group(_reform_apart)
 	await _group(_melee_apart)
 	await _group(_own_models)
+	await _group(_card_figures)
 	await _group(_library)
 	await _group(_map_editor)
 	await _group(_walking)
@@ -2144,6 +2145,21 @@ func _depth() -> void:
 						bad.append("%s %s %s %s" % [md, deep, usual, thin])
 				ok(bad.is_empty(), "%s, %s%s: від глибокого до тонкого %s" % [key, f.name, " (сам)" if split else "", bad])
 			s.close()
+
+
+## Силует на картці: прозоре тло дає овал під фігурою, непрозоре — звичайна картинка.
+func _card_figures() -> void:
+	var Look = load("res://scripts/ui/skin.gd")
+	var res: Array = []
+	for w in [300, 900]:
+		var im := Image.create(1800, 1180, false, Image.FORMAT_RGBA8)
+		im.fill_rect(Rect2i(900 - w / 2, 60, w, 1120), Color.BLACK)
+		res.append(Look.figure(ImageTexture.create_from_image(im)))
+	ok(not res[0].is_empty() and absf(res[0]["c"].x - 0.5) < 0.02, "силует упізнано, овал посередині")
+	ok(res[1]["r"].x > res[0]["r"].x * 1.5, "ширша фігура — ширший овал (%.2f проти %.2f)" % [res[1]["r"].x, res[0]["r"].x])
+	var full := Image.create(208, 164, false, Image.FORMAT_RGBA8)
+	full.fill(Color.BROWN)
+	ok(Look.figure(ImageTexture.create_from_image(full)).is_empty(), "картинка без прозорого тла лишається картинкою")
 
 
 ## Модель із Nomad: GLB у теці — і вона в грі. Пурпур стає кольором загону, решта лишає свій колір, здалеку простішає.
