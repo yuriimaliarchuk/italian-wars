@@ -165,6 +165,7 @@ var j_rocks: bool = false
 var j_has_foe: bool = false    # з ким зчепились: туди завертають ті, проти кого нікого нема
 var j_foe := Vector2.ZERO
 var j_foe_pike: bool = false
+var j_foe_cav: bool = false
 var j_foe_face := Vector2(0, 1)
 var j_foe_half := Vector2.ONE   # пів ширини, пів глибини
 var j_fury: bool = false       # щойно врізались: коні ще несуть розгін

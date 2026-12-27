@@ -181,6 +181,7 @@ func _aim_strays(b) -> void:
 		b.j_has_foe = true
 		b.j_foe = best.c
 		b.j_foe_pike = best.role == "pike" and best.lowered > 0.5
+		b.j_foe_cav = best.role == "cav"
 		b.j_foe_face = best.face
 		b.j_foe_half = Vector2(best.hw, best.hd)
 

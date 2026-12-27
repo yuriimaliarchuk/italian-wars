@@ -7,7 +7,7 @@ const SCENES := ["poligon_piky", "poligon_mechi", "poligon_kin_piky", "poligon_k
 const MOVES := ["уперед 40", "убік 50, фронт той самий", "поворот 90°", "кругом", "ширше"]
 const FIGHT := 30.0             # скільки секунд розрахунку міряємо після зіткнення
 # міра → з якого значення це вже видно оком (моя оцінка). Частки — у відсотках, події — на бійця за екранну хвилину
-const BAD := {"стрибок": 0.1, "ривок": 6.0, "тремтить": 0.5, "дзиґа": 6.0, "метушня": 6.0, "боком": 4.0, "задом": 3.0, "злиплі зі своїми": 3.0, "крізь ворога": 2.0,
+const BAD := {"стрибок": 0.1, "ривок": 6.0, "тремтить": 0.5, "дзиґа": 3.0, "метушня": 6.0, "боком": 4.0, "задом": 3.0, "злиплі зі своїми": 3.0, "крізь ворога": 2.0,
 	"без діла біля ворога": 35.0, "спиною до ворога": 5.0, "пара мовчить": 15.0, "пара задалеко": 10.0}
 const SHARE := ["боком", "задом", "злиплі зі своїми", "крізь ворога", "без діла біля ворога", "спиною до ворога", "пара мовчить", "пара задалеко"]
 var res := {}                   # "сцена|дія|загін" → {міра: [подій, з чого]}
@@ -144,6 +144,27 @@ func add(key: String, m: String, hit: bool, out_of: float, p: Vector2, sec: Stri
 		w[1] += p
 
 
+## Розмах: крутнувся на 17° в один бік і назад. Правда — коли попередній розмах був щойно, менш як секунду тому.
+## У o["sg"] лишається, скільки розмахів зробив узагалі.
+static func swing(o: Dictionary, da: float, t: float) -> bool:
+	var a: float = o.get("acc", 0.0) + da
+	var ext: float = o.get("ext", 0.0)
+	var dir: int = o.get("dir", 0)
+	o["acc"] = a
+	if dir >= 0 and a < ext - 0.3 or dir <= 0 and a > ext + 0.3:
+		var quick: bool = dir != 0 and o.get("et", t) - o.get("pt", -9.0) < 1.0
+		if dir != 0: o["sg"] = o.get("sg", 0) + 1
+		o["pt"] = o.get("et", t)
+		o["dir"] = -1 if a < ext else 1
+		o["ext"] = a
+		o["et"] = t
+		return quick
+	if dir > 0 and a > ext or dir < 0 and a < ext:
+		o["ext"] = a
+		o["et"] = t
+	return false
+
+
 ## Один тик усіх бійців. mem — що було з кожним досі.
 func watch(s, k: String, act: String, sd: int, mem: Dictionary, melee: bool, t0: float) -> void:
 	var minute: float = s.TICK / float(s.B["PACE"]) / 60.0      # екранних хвилин за тик
@@ -173,7 +194,7 @@ func watch(s, k: String, act: String, sd: int, mem: Dictionary, melee: bool, t0:
 		var down: bool = pk in [7, 8, 11]
 		var o = mem.get(u)
 		if o == null:
-			mem[u] = {"v": v, "a": ang, "da": 0.0, "jit": 0, "go": v.length() > 0.6, "sw": -99.0, "swn": 0, "hit": s.t, "pair": s.t}
+			mem[u] = {"v": v, "a": ang, "jit": 0, "go": v.length() > 0.6, "sw": -99.0, "swn": 0, "hit": s.t, "pair": s.t}
 			o = mem[u]
 			continue
 		var mark := func(m: String, hit: bool, of := minute) -> void: add(key, m, hit, of, p, sec)
@@ -185,8 +206,7 @@ func watch(s, k: String, act: String, sd: int, mem: Dictionary, melee: bool, t0:
 		mark.call("тремтить", o["jit"] > 14)
 		if o["jit"] > 14: o["jit"] = 0
 		var da := wrapf(ang - o["a"], -PI, PI)
-		mark.call("дзиґа", absf(da) > 0.06 and absf(o["da"]) > 0.06 and signf(da) != signf(o["da"]))
-		if absf(da) > 0.06 or absf(o["da"]) < 0.01: o["da"] = da
+		mark.call("дзиґа", swing(o, da, s.t))
 		var go: bool = v.length() > (0.2 if o["go"] else 0.6)
 		var fuss := false
 		if go != o["go"]:

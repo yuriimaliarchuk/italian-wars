@@ -73,6 +73,7 @@ func _ready() -> void:
 		await _group(_run_apart)
 		await _group(_about)
 		await _group(_horses_apart)
+		await _group(_horses_calm)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit(1 if bad else 0)
 		return
@@ -152,6 +153,7 @@ func _ready() -> void:
 	await _group(_run_apart)
 	await _group(_about)
 	await _group(_horses_apart)
+	await _group(_horses_calm)
 	await _group(_own_models)
 	await _group(_library)
 	await _group(_map_editor)
@@ -3024,3 +3026,40 @@ func _horses_apart() -> void:
 				inside += int(absf(d.dot(pike.face)) < pike.hd - 1.0 and absf(d.cross(pike.face)) < pike.hw - 1.0)
 		s.close()
 	ok(all > 200 and inside < all * 0.2, "алебардники б'ються з кіннотою, а не стоять у своїх піках: %.0f%% із %d" % [100.0 * inside / maxf(1, all), all])
+
+
+## Кінна сутичка: кінь не стає як укопаний із розгону й не крутиться туди-сюди перед ворогом.
+func _horses_calm() -> void:
+	const Poly = preload("res://tests/polygon.gd")
+	var jerks := 0
+	var ticks := 0
+	var turns := 0
+	for g in 4:
+		seed(dice + g)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("poligon_kin_kin")
+		for f in s.forms: f.auto = false; f.alert = false
+		s.order_attack(s.forms[0], s.forms[1], true)
+		s.order_attack(s.forms[1], s.forms[0], true)
+		var mem := {}
+		while s.t < 40.0 and not s.done and s.forms.all(func(f): return f.active()):
+			s.tick()
+			s.events.clear()
+			if not s.forms[0].engaged: continue
+			for f in s.forms:
+				var b = f.blocks[0]
+				if b.role != "cav": continue
+				for i in b.n:
+					var v: Vector2 = (b.pos[i] - b.prev[i]) * 20.0
+					var o: Dictionary = mem.get_or_add(b.uid[i], {"v": v, "a": b.st[i].x})
+					ticks += 1
+					if not b.pk[i] in [7, 8, 11] and v.distance_to(o["v"]) > 4.0: jerks += 1
+					Poly.swing(o, wrapf(b.st[i].x - o["a"], -PI, PI), s.t)
+					o["v"] = v
+					o["a"] = b.st[i].x
+		for u in mem: turns += mem[u].get("sg", 0)
+		s.close()
+	var m := maxf(1.0, ticks * 0.1 / 60.0)       # екранних хвилин
+	ok(jerks / m < 9.0, "кінь у сутичці не стає як укопаний: ривків за хвилину %.1f" % (jerks / m))
+	ok(turns / m < 9.8, "кінь у сутичці не крутиться туди-сюди: розмахів за хвилину %.1f" % (turns / m))
