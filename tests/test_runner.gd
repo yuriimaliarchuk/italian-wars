@@ -104,6 +104,11 @@ func _ready() -> void:
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
+	if "--watched" in OS.get_cmdline_user_args():
+		await _group(_watched)
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit()
+		return
 	if "--evolve" in OS.get_cmdline_user_args():
 		await _group(_evolve)
 		print("ПОМИЛОК: %d" % bad)
@@ -125,6 +130,7 @@ func _ready() -> void:
 	await _group(_data)
 	await _group(_data_forms)
 	await _group(_side_colors)
+	await _group(_watched)
 	await _group(_budget)
 	await _group(_shape)
 	await _group(_rules)
@@ -3305,3 +3311,75 @@ func _rout_centre() -> void:
 		n += 1
 	s.close()
 	ok(n > 30 and worst < 2.5 and off / n < 4.0, "утеча: середина загону не скаче (крок до %.1f м, від юрби в середньому %.1f м)" % [worst, off / n])
+
+
+## Хиби, які знайшов сторож (tests/watch.gd): край поля, прапор і рукав відокремленої частини, метушня полководця й кінноти.
+func _watched() -> void:
+	# розсипані стрільці біля краю: коні ганяють їх довго, та не за поле
+	var s = duel({"type": "arquebus", "x": 0, "y": 235}, {"type": "gendarmes", "x": 0, "y": 100}, 0.2, func(q): q.forms[2].stance = "hold"; q.forms[2].order = "hold")
+	var b = s.forms[0].blocks[0]
+	s.steady._scatter_men(s.forms[0], b)
+	b.scat = 25.0
+	b.j_away = Vector2(0.1, 1.0).normalized()
+	var far := 0.0
+	for i in 600:
+		s.tick()
+		if b.scat > 0.0:
+			for k in b.n: far = maxf(far, maxf(absf(b.pos[k].x), absf(b.pos[k].y)))
+	ok(far > 200.0 and far < 305.0, "розсипані стрільці не вибігають за край поля (найдалі %.0f м)" % far)
+	# наказ за край: доходять до межі й стають
+	s = duel({"type": "reiters", "x": -270, "y": 0}, {"type": "battaglia", "x": 200, "y": 0}, 0.2)
+	s.ai._go(s.forms[0], Vector2(-331, 5), Vector2.RIGHT)
+	for i in 500: s.tick()
+	ok(s.forms[0].order != "move", "наказ за край поля виконано на межі, а не тупцюють вічно")
+	# прапор відокремленої частини
+	s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "battaglia", "x": 200, "y": 200}, 0.2)
+	var g = s.parts.split_part(s.forms[0].blocks[0])
+	for i in 5: s.tick()
+	var fl: Array = s.crew.staff.filter(func(x): return x.staff == "flag" and x.host == g.blocks[0])
+	if not fl.is_empty(): fl[0].n = 0
+	for i in 5: s.tick()
+	ok(not fl.is_empty() and is_finite(g.morale) and g.morale > 20.0, "прапор відокремлених пік упав, а дух лишився (%.0f)" % g.morale)
+	# рукав, відокремлений з рубежу вогню, іде за наказом разом із людьми
+	s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "battaglia", "x": 200, "y": 250}, 0.2)
+	b = s.forms[0].blocks.filter(func(x): return x.role == "shot")[0]
+	b.react = "post"
+	g = s.parts.split_part(b)
+	s.order_move(g, g.c + Vector2(0, -60))
+	for i in 700: s.tick()
+	ok(b.c.distance_to(g.c) < 6.0 and g.c.y < -30.0, "відокремлений рукав іде разом із людьми (люди за %.0f м від загону)" % b.c.distance_to(g.c))
+	# піки батальйону полягли: мушкетери йдуть із наказом самі, а не стоять осторонь порожнього місця
+	s = duel({"type": "dutch", "x": 0, "y": 60}, {"type": "battaglia", "x": 0, "y": -120}, 0.2, func(q): q.forms[2].stance = "hold"; q.forms[2].order = "hold")
+	var d = s.forms[0]
+	for x in d.blocks:
+		if x.role == "pike": x.n = 0
+	s.order_attack(d, s.forms[2], true)
+	d.close_in = true
+	var gap := 0.0
+	for i in 900:
+		s.tick()
+		if d.active() and not d.engaged and s.t > 5.0:
+			var near := INF
+			for x in d.blocks:
+				if x.n > 0: near = minf(near, x.c.distance_to(d.c))
+			gap = maxf(gap, near)
+	ok(gap < 35.0, "мушкетери без пік не лишають порожній центр загону самого (найдалі %.0f м)" % gap)
+	# полководець комп'ютера між піхотою й кіннотою не крутиться
+	for place in [["за своїми", 130], ["відрізаний", -130]]:
+		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""],
+			"army0": [{"type": "battaglia", "x": 0, "y": 0}],
+			"army1": [{"type": "tercio", "x": 120, "y": 15}, {"type": "tercio", "x": -120, "y": 15}, {"type": "general", "name": "Г", "x": 0, "y": place[1]}]}
+		s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("_t")
+		for x in s.forms:
+			x.stance = "hold"; x.order = "hold"; x.auto = false; x.alert = false; x.fire = false; x.skirmish = false
+		var gen = s.forms.filter(func(x): return x.is_gen)[0]
+		var turn := 0.0
+		var was: float = gen.face.angle()
+		for i in 2400:
+			if i % 12 == 0: s.land._ai_general(gen)
+			s.tick()
+			turn += absf(wrapf(gen.face.angle() - was, -PI, PI))
+			was = gen.face.angle()
+		ok(turn < 20.0 and gen.c.y < -40.0, "полководець комп'ютера, %s, не крутиться маятником і доїжджає за стрій (за дві хвилини %d°, y %.0f)" % [place[0], rad_to_deg(turn), gen.c.y])
