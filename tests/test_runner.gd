@@ -74,6 +74,7 @@ func _ready() -> void:
 		await _group(_about)
 		await _group(_horses_apart)
 		await _group(_horses_calm)
+		await _group(_reform_apart)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit(1 if bad else 0)
 		return
@@ -154,6 +155,7 @@ func _ready() -> void:
 	await _group(_about)
 	await _group(_horses_apart)
 	await _group(_horses_calm)
+	await _group(_reform_apart)
 	await _group(_own_models)
 	await _group(_library)
 	await _group(_map_editor)
@@ -3063,3 +3065,34 @@ func _horses_calm() -> void:
 	var m := maxf(1.0, ticks * 0.1 / 60.0)       # екранних хвилин
 	ok(jerks / m < 9.0, "кінь у сутичці не стає як укопаний: ривків за хвилину %.1f" % (jerks / m))
 	ok(turns / m < 9.8, "кінь у сутичці не крутиться туди-сюди: розмахів за хвилину %.1f" % (turns / m))
+
+
+## Перебудова й поворот на місці: люди одного загону йдуть одне повз одного, а не крізь.
+func _reform_apart() -> void:
+	for q in [["landsknecht", "ширше", 0.02], ["tercio", "ширше", 0.02], ["colunela", "чверть кола", 0.03], ["gendarmes", "чверть кола", 0.045]]:
+		var tight := 0
+		var men := 0
+		var s = duel({"type": q[0], "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}, 0.5)
+		var f = s.forms[0]
+		f.auto = false; f.alert = false; f.skirmish = false
+		if q[1] == "ширше": s.order_wide(f, f.wide * 1.5)
+		else: s.order_move(f, f.c, f.right())
+		var t0: float = s.t
+		while s.t < t0 + 9.0:
+			s.tick()
+			s.events.clear()
+			if s.ticks % 5: continue
+			var grid := {}
+			for b in f.blocks:
+				for i in b.n: grid.get_or_add(Vector2i(b.pos[i].floor()), []).append(b.pos[i])
+			for b in f.blocks:
+				var r := 0.85 if b.role == "cav" else 0.38
+				for i in b.n:
+					men += 1
+					var near := 0
+					for x in 3:
+						for y in 3:
+							for p: Vector2 in grid.get(Vector2i(b.pos[i].floor()) + Vector2i(x - 1, y - 1), []): near += int(p.distance_to(b.pos[i]) < r)
+					tight += int(near > 1)       # себе теж порахували
+		s.close()
+		ok(tight < men * q[2], "%s, %s: злиплих %.1f%%" % [q[0], q[1], 100.0 * tight / men])
