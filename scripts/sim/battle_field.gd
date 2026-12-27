@@ -164,8 +164,32 @@ func _ai_general(f) -> void:
 				tight = q
 				foe = o
 				danger = true
-	if danger:
-		to = mid + (mid - foe.c).normalized() * 42.0 if foe.is_cav() else f.c + (f.c - foe.c).normalized() * 55.0
+	var around := false
+	if danger and not foe.is_cav():
+		to = f.c + (f.c - foe.c).normalized() * 55.0
+	else:
+		if danger:
+			to = mid + (mid - foe.c).normalized() * 42.0
+		# не ставати там, звідки за мить доведеться тікати від піхоти: інакше їздить маятником і щоразу розвертається
+		for k in 3:
+			for o in war.forms:
+				if o.side != f.side and o.active() and not o.is_cav() and war.known(o):
+					var need: float = 70.0 + o.body
+					if o.c.distance_to(to) < need:
+						to = o.c + (to - o.c + back * 20.0).normalized() * need
+		# дорога повз ворожу піхоту — в обхід: навпростець він щоразу лякався б на півдорозі й вертався
+		if not danger:
+			for o in war.forms:
+				if around or o.side == f.side or not o.active() or o.is_cav() or not war.known(o):
+					continue
+				var safe: float = 60.0 + o.body
+				if o.c.distance_to(f.c) > safe and Geometry2D.get_closest_point_to_segment(o.c, f.c, to).distance_to(o.c) < safe:
+					var off: Vector2 = (to - f.c).normalized().orthogonal() * (safe + 12.0)
+					to = o.c + off if (o.c + off).distance_to(f.c) + (o.c + off).distance_to(to) < (o.c - off).distance_to(f.c) + (o.c - off).distance_to(to) else o.c - off
+					around = true
+	# тікає — то вже тікає: два вороги з різних боків не смикають його щомиті, хіба що котрийсь зовсім поруч
+	if danger and f.order == "move" and war.t - f.plan_t < 2.5 and tight > 0.5:
+		return
 	# вирішив — їде кілька секунд, хіба що дорога веде просто на ворога
 	if f.order == "move" and war.t - f.plan_t < 5.0 and (not danger or (f.dest - f.c).normalized().dot((foe.c - f.c).normalized()) < 0.4):
 		return
@@ -175,7 +199,7 @@ func _ai_general(f) -> void:
 	if danger:
 		f.auto_rest = 7.0
 	# з почтом — за строєм, а не всередині нього
-	for k in 3:
+	for k in 0 if around else 3:
 		for o in war.forms:
 			if o.side == f.side and o != f and o.active() and not o.is_guns() and o.c.distance_to(to) < o.body + f.body:
 				to += back * (o.body + f.body - o.c.distance_to(to) + 3.0)
