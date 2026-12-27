@@ -533,6 +533,8 @@ Pose lively(int id, int kind, Pose q, vec4 cd, vec4 gt, float now, float speed, 
 // чи є ця деталь у цього бійця
 bool wears(int va, float s, float rank) {
 	if (va == 0) return true;
+	// зліплені руками голови (60…) й тіла (160…): десятки — скільки їх, одиниці — котра
+	if (va >= 50) { int w = va >= 150 ? va - 150 : va - 50, all = w / 10; return int(floor(fract(s * (va >= 150 ? 67.3 : 91.7)) * float(all))) == w - all * 10; }
 	if (va < 20) { int k = int(floor(fract(s * 91.7) * 10.0)); int has = k < 4 ? 10 : (k < 7 ? 13 : (k < 9 ? 11 : 12)); return va == has; }
 	if (va == 20) return rank < 3.5 || fract(s * 53.0) < 0.35;
 	return fract(s * 71.0) < 0.6;

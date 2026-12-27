@@ -204,7 +204,7 @@ godot --headless --path . res://tests/balance.tscn -- --n=16
 
 Рендер Forward+ (на Mac — Metal). У меню є перемикач: повна (об'ємні бійці, тіні, трава) або проста (спрайти). Бійців ліпить код у `scripts/view/soldier_mesh.gd`, пози рахує `shaders/soldier_pose.gdshaderinc`. Якщо кадрів замало, гра спершу скорочує тіні, далі зменшує роздільність сцени (не нижче 70 %, згладжує FSR) і вертає її, щойно кадрів знову вистачає (`battle_nature._adapt`).
 
-**Свої моделі.** Убори й речі, зліплені в Nomad Sculpt, лежать у `models/` (правила — `models/ЧИТАЙ.md`). Читає `own_model.gd`, одягає `soldier_mesh._own`, ставить на поле `battle_village._props`.
+**Свої моделі.** Убори, голови, цілі фігури й речі, зліплені в Nomad Sculpt, лежать у `models/` (правила — `models/ЧИТАЙ.md`). Читає `own_model.gd`, одягає `soldier_mesh`: `_own` — убір, `_own_head` — голова, `_own_body` — фігура, яку `slice` ріже по суглобах (площини — `cuts`). Речі на поле ставить `battle_village._props`. Подивитись на бійцях: `tools/fitting.tscn` (F6).
 
 **Погода й година битви.** `"mood"` у файлі битви (`data/battles`): `overcast` (як не вказано), `morning`, `evening`, `dusk`, `clear`. Сонце, небо, серпанок і кольори кожної — у `MOODS` (`battle_nature.gd`). Тіні хмар пливуть полем однаково для землі, трави, пагорбів і лісу: `sunlit()` у `shaders/air.gdshaderinc`; для землі й пагорбів рахуються у вершинах, бо так дешевше. Після залпів над лінією лишається пелена диму (вид 5 у `puff.gdshader`).
 

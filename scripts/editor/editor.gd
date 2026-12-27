@@ -10,6 +10,7 @@ signal leave
 const Doc := preload("res://scripts/editor/map_doc.gd")
 const Marks := preload("res://scripts/editor/map_marks.gd")
 const Props := preload("res://scripts/editor/editor_props.gd")
+const Own := preload("res://scripts/view/own_model.gd")
 const Lib := preload("res://scripts/sim/library.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const Style := preload("res://scripts/ui/style.gd")
@@ -223,7 +224,7 @@ func _build_tools() -> void:
 	var things: Array = []
 	for f in DirAccess.get_files_at("res://models"):
 		var n := f.trim_suffix(".import").trim_suffix(".glb")
-		if ".glb" in f and n != "mannequin" and not n.begins_with("head") and not n in ["hat", "morion", "cabasset"] and not things.any(func(q): return q[1] == n):
+		if ".glb" in f and not Own.worn(n) and not things.any(func(q): return q[1] == n):
 			things.append(["prop:" + n, n])
 	if not things.is_empty():
 		groups.append(["Твої моделі", things])

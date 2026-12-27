@@ -2166,10 +2166,24 @@ func _own_models() -> void:
 	var near: int = Own.fit(m, 900).size() / 3
 	var far: int = Own.fit(m, 40).size() / 3
 	ok(near <= 900 and far < near / 3, "здалеку простіший: %d → %d трикутників" % [near, far])
+	# ціла фігура: гра ріже її на десять кісток, руки опускає, ліве лишає лівим
+	DirAccess.copy_absolute(ProjectSettings.globalize_path("res://models/mannequin.glb"), ProjectSettings.globalize_path("user://models_test/body_swordish.glb"))
+	Own.forget()
+	var body: Array = Sculpt.make("sword", 0, "swordish").surface_get_arrays(0)
+	var box := {}
+	for i in body[Mesh.ARRAY_VERTEX].size():
+		var bn := int(body[Mesh.ARRAY_TEX_UV][i].x)
+		if int(body[Mesh.ARRAY_TEX_UV2][i].x * 0.5 + 0.01) == 8:
+			box[bn] = (box[bn] as AABB).expand(body[Mesh.ARRAY_VERTEX][i]) if box.has(bn) else AABB(body[Mesh.ARRAY_VERTEX][i], Vector3.ZERO)
+	ok(box.size() == 9 and not box.has(Sculpt.HEAD), "фігуру розрізано: тулуб, чотири шматки ніг і чотири рук (є %s)" % [box.keys()])
+	for bn in [Sculpt.LUP, Sculpt.RUP, Sculpt.LFORE, Sculpt.RFORE]:
+		var a: AABB = box.get(bn, AABB())
+		ok(absf(a.get_center().x) < 0.04 and a.position.y < -0.25 and a.end.y < 0.12 and a.size.x < 0.26, "рука %d висить донизу від свого суглоба: %s" % [bn, a])
+	ok(box.has(Sculpt.LSHIN) and box[Sculpt.LSHIN].end.x < 0.05 and box[Sculpt.RSHIN].position.x > -0.05, "ліва нога лишилась ліворуч")
 	Own.dir = Own.DIR
 	Own.forget()
 	for k in Sculpt._cache.keys():
-		if k.ends_with("landsknecht"): Sculpt._cache.erase(k)
+		if k.ends_with("landsknecht") or k.ends_with("swordish"): Sculpt._cache.erase(k)
 
 
 ## Пробний берет: пурпурова сплющена куля й біле перо — таким його віддав би Nomad.

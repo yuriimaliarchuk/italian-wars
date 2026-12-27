@@ -1,12 +1,13 @@
 extends SceneTree
-## Манекен для Nomad Sculpt: голова й тулуб бійця без убору, у тих самих метрах, що й у грі.
+## Манекен для Nomad Sculpt: боєць без убору й зброї, руки відведені, у тих самих метрах, що й у грі.
+## У грі x дивиться праворуч від бійця, у glTF — ліворуч, тож тут усе віддзеркалено, а гра віддзеркалює назад.
 ## godot --headless --path . -s tools/mannequin.gd   → models/mannequin.glb
 
 func _init() -> void:
 	var S = load("res://scripts/view/soldier_mesh.gd")
 	var m = S.new()
 	m.who = "captain"              # без убору й зброї
-	m._man("shot")
+	m._man("sword")
 	var arr := []
 	arr.resize(Mesh.ARRAY_MAX)
 	var v := PackedVector3Array()
@@ -15,15 +16,17 @@ func _init() -> void:
 	var ix := PackedInt32Array()
 	var map := {}
 	for t in range(0, m.ix.size(), 3):
-		# лише голова, тулуб і ноги; руки в грі висять на своїх кістках. Борода й чуприна — не в кожного
-		if [0, 1, 2].any(func(k): return int(m.uv[m.ix[t + k]].x) > S.RSHIN or int(m.uv[m.ix[t + k]].y) != 0):
+		# борода й чуприна — не в кожного
+		if [0, 1, 2].any(func(k): return int(m.uv[m.ix[t + k]].x) > S.RFORE or int(m.uv[m.ix[t + k]].y) != 0):
 			continue
 		for k in 3:
 			var i: int = m.ix[t + k]
 			if not map.has(i):
 				map[i] = v.size()
-				v.append(m.v[i])
-				n.append(m.nn[i])
+				var b := int(m.uv[i].x)
+				var at: Transform3D = S.arm_at(b) if b >= S.LUP else Transform3D.IDENTITY
+				v.append(at * m.v[i] * Vector3(-1, 1, 1))
+				n.append(at.basis * m.nn[i] * Vector3(-1, 1, 1))
 				c.append(Color(m.cc[i].r, m.cc[i].g, m.cc[i].b).srgb_to_linear())
 			ix.append(map[i])
 	# обхід трикутників — назовні

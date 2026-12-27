@@ -18,6 +18,9 @@ float own_share(float s) { return fract(s * 7.7) < 0.46 ? 0.10 : 0.86; }
 vec3 muted(vec3 t) { return mix(vec3(dot(t, vec3(0.30, 0.55, 0.15))), t, 0.70) * 0.84; }
 vec3 look(out float rough, out float metal) {
 	int pat = int(v_pat + 0.5);
+	bool own_made = pat == 8;      // тіло зліплене руками: кольори автора лишаємо, додаємо тільки барви
+	// руки й зброя лічать висоту від плеча, а не від землі: багно й панчохи — не для них
+	float high = v_part > 5.5 && v_part < 11.5 ? 1.2 : v_obj.y;
 	vec3 c = pow(v_col.rgb, vec3(2.2));
 	// армії ще без одностроїв: кольори загону видно, але кожен убраний по-своєму
 	// половина вдягнена в барви полку, решта — у своє сукно; спільне в усіх — шарф через плече, як тоді й розрізняли своїх
@@ -25,7 +28,7 @@ vec3 look(out float rough, out float metal) {
 	vec3 team = muted(v_tint);
 	vec3 dye = mix(team, own, own_share(v_seed)) * (0.80 + 0.45 * fract(v_seed * 31.0));
 	// у пішого війська частина рукавів і штанів — теж у барві сторони: здалеку саме її й видно
-	if ((pat == 1 || pat == 3) && fract(v_seed * 23.0) < 0.55) dye = mix(dye, v_side * 0.72, 0.70);
+	if ((pat == 1 || pat == 3 || own_made) && fract(v_seed * 23.0) < 0.55) dye = mix(dye, v_side * 0.72, 0.70);
 	if (pat == 1) {
 		float st = smoothstep(0.35, 0.65, abs(fract((atan(v_obj.z, v_obj.x) * 1.9) + v_obj.y * 0.6) - 0.5) * 2.0);
 		dye = mix(dye, mix(vec3(0.52, 0.42, 0.24), dye * 0.30, step(0.5, fract(v_seed * 11.0))), st * 0.75);
@@ -42,6 +45,7 @@ vec3 look(out float rough, out float metal) {
 	if (pat < 4 && v_col.a > 0.3 && v_obj.y > 0.92 && v_obj.y < 1.52 && abs(v_obj.x) < 0.30) dye = mix(dye, v_side * 1.25, sash);
 	if (v_part > 0.5 && v_part < 1.5 && pat == 0 && v_col.a > 0.5 && v_obj.y > 1.70) dye = v_side * 1.25;      // перо
 	c = mix(c, dye * c * 2.6, v_col.a);
+	if (own_made && v_part < 0.5 && abs(v_obj.x) < 0.17 && v_obj.y > 0.92 && v_obj.y < 1.48) c = mix(c, v_side * 0.8, sash);
 	if (pat == 4 || pat == 7) {
 		// масть: гніді з чорними ногами, вороні, руді, буланий і сірі в яблуках; грива до масті
 		float k = fract(v_seed * 5.3), leg = 1.0 - smoothstep(0.42, 0.72, v_obj.y), w = fract(v_seed * 37.0);
@@ -64,14 +68,14 @@ vec3 look(out float rough, out float metal) {
 		float k = fract(v_seed * 61.0);
 		c = k < 0.5 ? vec3(0.045, 0.024, 0.012) : (k < 0.75 ? vec3(0.13, 0.065, 0.025) : (k < 0.9 ? vec3(0.012, 0.010, 0.009) : vec3(0.22, 0.20, 0.17)));
 	}
-	else if (pat < 4 && v_metal < 0.5 && v_obj.y < 0.62) {
+	else if (pat < 4 && v_metal < 0.5 && high < 0.62) {
 		// панчохи: небілена вовна, у кожного своя, внизу багно
 		float lum = dot(c, vec3(0.333)); vec3 hose = fract(v_seed * 13.0) < 0.4 ? vec3(0.20, 0.175, 0.135) : (fract(v_seed * 13.0) < 0.7 ? vec3(0.095, 0.075, 0.052) : own * 0.9);
 		c = mix(c, hose, smoothstep(0.22, 0.45, lum)); c = mix(c, vec3(0.080, 0.062, 0.040), 0.55 * (1.0 - smoothstep(0.05, 0.42, v_obj.y)));
 	}
 	float n = h31(floor(v_obj * 170.0)) * 0.5 + h31(floor(v_obj * 60.0)) * 0.5;
 	c *= 0.86 + 0.28 * n;
-	c *= mix(0.72, 1.0, smoothstep(0.0, 0.75, v_obj.y));       // пил і бруд знизу
+	c *= mix(0.72, 1.0, smoothstep(0.0, 0.75, high));       // пил і бруд знизу
 	rough = clamp(v_rough + (n - 0.5) * 0.25 * v_metal, 0.12, 1.0);
 	metal = v_metal * 0.38;          // повний метал без неба над собою чорніє
 	if (v_metal > 0.5) { c = mix(c, vec3(dot(c, vec3(0.333))) * vec3(1.03, 1.02, 1.00), 0.8);
