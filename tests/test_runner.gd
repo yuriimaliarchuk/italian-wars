@@ -74,6 +74,7 @@ func _ready() -> void:
 		await _group(_about)
 		await _group(_horses_apart)
 		await _group(_horses_calm)
+		await _group(_riders_strike)
 		await _group(_reform_apart)
 		await _group(_melee_apart)
 		print("ПОМИЛОК: %d" % bad)
@@ -156,6 +157,7 @@ func _ready() -> void:
 	await _group(_about)
 	await _group(_horses_apart)
 	await _group(_horses_calm)
+	await _group(_riders_strike)
 	await _group(_reform_apart)
 	await _group(_melee_apart)
 	await _group(_own_models)
@@ -3137,3 +3139,35 @@ func _melee_apart() -> void:
 						tight[f.unit] = tight.get(f.unit, 0) + int(near > 1)
 		s.close()
 		for u in men: ok(tight[u] < men[u] * 0.018, "рукопашна, %s: злиплих %.1f%%" % [u, 100.0 * tight[u] / men[u]])
+
+
+## Кінна сутичка: хто дістає до ворога, той рубає, а не стоїть поруч, бо ворог уже б'ється з іншим.
+func _riders_strike() -> void:
+	var idle := 0
+	var near := 0
+	for g in 4:
+		seed(dice + g)
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("poligon_kin_kin")
+		for f in s.forms: f.auto = false; f.alert = false
+		s.order_attack(s.forms[0], s.forms[1], true)
+		s.order_attack(s.forms[1], s.forms[0], true)
+		var hit := {}
+		var t0 := 0.0
+		while s.t < 45.0 and not s.done and s.forms.all(func(f): return f.active()):
+			s.tick()
+			s.events.clear()
+			if not s.forms[0].engaged and t0 == 0.0: continue
+			if t0 == 0.0: t0 = s.t
+			for f in s.forms:
+				var b = f.blocks[0]
+				var o = s.forms[1 - s.forms.find(f)].blocks[0]
+				for i in b.n:
+					if b.pk[i] in [3, 4] and b.pt[i] > b.DUR[3] - 0.051: hit[b.uid[i]] = s.t
+					if s.ticks % 5 or s.t < t0 + 3.0 or b.pk[i] in [7, 8, 9, 10, 11]: continue
+					if not Array(o.pos.slice(0, o.n)).any(func(p): return p.distance_squared_to(b.pos[i]) < 4.4): continue
+					near += 1
+					idle += int(s.t - float(hit.get(b.uid[i], t0)) > 3.0)
+		s.close()
+	ok(near > 500 and idle < near * 0.2, "кінна сутичка: стоять біля ворога й не б'ють %.0f%% (із %d)" % [100.0 * idle / maxf(1, near), near])
