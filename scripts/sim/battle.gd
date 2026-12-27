@@ -102,8 +102,7 @@ func tick() -> void:
 
 # ---------- Рух ----------
 
-## still — загін стоїть, а не йде: широка кінна лава тоді заходить уся разом, а не збирається поодинці на новому місці.
-func _turn(f, want: Vector2, dt: float, still := false) -> float:
+func _turn(f, want: Vector2, dt: float) -> float:
 	var ang: float = f.face.angle_to(want)
 	if f.is_guns():
 		f.face = f.face.rotated(clampf(ang, -0.12 * dt, 0.12 * dt)).normalized()      # цілу батарею котять руками
@@ -113,18 +112,15 @@ func _turn(f, want: Vector2, dt: float, still := false) -> float:
 	var thin := _thin(f)
 	if absf(ang) > 0.85 and f.face_t <= 0.0:
 		f.calm = not f.engaged and evolve.eta(f) >= CALM
-	var line: bool = still and f.is_cav() and not f.engaged and not _foe_close(f) and f.blocks[0].hw > f.blocks[0].hd * 2.5
-	if (thin or line) and absf(ang) >= 1.9 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
+	if thin and absf(ang) >= 1.9 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
 		f.face_t = 1.5
 		f.reface(-f.face)
 		return 0.0
-	if not thin and not line and absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and (not _foe_close(f) or _riding_off(f)):
+	if not thin and absf(ang) > 0.85 and f.face_t <= 0.0 and not f.engaged and (not _foe_close(f) or _riding_off(f)):
 		f.face_t = 3.0 / f.drill(1.2) / serry.turn(f)
 		f.reface(want)
 		return 0.0
 	var rate := _turn_rate(f)
-	if line:
-		rate = minf(rate, crowd.base_speed(f) * RIDE / f.half)      # крайній вершник має встигнути
 	# дрібне розходження не варте руху: інакше загін ходить туди-сюди за кожним кроком ворога
 	var want_v := 0.0 if absf(ang) < 0.03 else clampf(ang * 3.0, -rate, rate)
 	f.omega = move_toward(f.omega, want_v, maxf(rate * 5.0, 0.4) * dt)
@@ -370,7 +366,7 @@ func _move(f, dt: float) -> void:
 			if f.engaged or absf(f.face.angle_to(f.swing)) < 0.05:
 				f.swing = Vector2.ZERO
 		if look != Vector2.ZERO and not (f.engaged and f.order == "hold"):
-			_turn(f, look, dt, true)
+			_turn(f, look, dt)
 	if f.is_cav() and f.engaged and not charge and f.order != "move":
 		f.c = f.c.lerp(f.blocks[0].mean, 0.06)
 	f.c = f.c.clamp(Vector2(maxf(-HALF + 15, route.sea_x() + 8.0 + f.body * 0.5), -HALF + 15), Vector2(HALF - 15, HALF - 15))
@@ -451,7 +447,6 @@ func _move(f, dt: float) -> void:
 			b.carry = move_toward(b.carry, 1.0 if want == 0.0 and f.moved > 1.0 and not f.engaged else 0.0, dt * 0.8)
 
 
-const RIDE := 1.2          # наскільки швидше за звичайну рись їде крайній вершник, коли лава заходить
 const WHEEL := 3.4         # м/с: з якою швидкістю йде крайній, коли частина довертається плечем
 const CALM := 14.0         # стільки секунд до ворога — і рукави переходять строєм, а не бігом поодинці
 

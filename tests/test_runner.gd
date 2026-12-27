@@ -75,7 +75,6 @@ func _ready() -> void:
 		await _group(_horses_apart)
 		await _group(_horses_calm)
 		await _group(_reform_apart)
-		await _group(_line_wheel)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit(1 if bad else 0)
 		return
@@ -157,7 +156,6 @@ func _ready() -> void:
 	await _group(_horses_apart)
 	await _group(_horses_calm)
 	await _group(_reform_apart)
-	await _group(_line_wheel)
 	await _group(_own_models)
 	await _group(_library)
 	await _group(_map_editor)
@@ -3098,36 +3096,3 @@ func _reform_apart() -> void:
 					tight += int(near > 1)       # себе теж порахували
 		s.close()
 		ok(tight < men * q[2], "%s, %s: злиплих %.1f%%" % [q[0], q[1], 100.0 * tight / men])
-
-
-## Кінна лава повертається вся разом: лишається лінією, а не розсипається й збирається на новому місці.
-func _line_wheel() -> void:
-	for deg in [60, 90, 150, 180]:
-		var s = duel({"type": "gendarmes", "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}, 0.5)
-		var f = s.forms[0]
-		var b = f.blocks[0]
-		var want: Vector2 = f.face.rotated(deg_to_rad(deg))
-		s.order_move(f, f.c, want)
-		var t0: float = s.t
-		var worst := 0.0
-		var done := 0.0
-		while s.t < t0 + 12.0:
-			s.tick()
-			s.events.clear()
-			var m := Vector2.ZERO
-			var xx := 0.0
-			var yy := 0.0
-			var xy := 0.0
-			var off := 0.0
-			for i in b.n: m += b.pos[i] / b.n
-			for i in b.n:
-				var d: Vector2 = b.pos[i] - m
-				xx += d.x * d.x / b.n
-				yy += d.y * d.y / b.n
-				xy += d.x * d.y / b.n
-				off += absf(d.dot(want)) / b.n
-			worst = maxf(worst, sqrt(maxf(0.0, (xx + yy) / 2.0 - sqrt((xx - yy) * (xx - yy) / 4.0 + xy * xy))))
-			if off > 2.0 or f.face.dot(want) < 0.99: done = s.t - t0
-		s.close()
-		ok(worst < 2.6, "жандарми, поворот %d°: лава лишається лавою (розкид від лінії до %.1f м)" % [deg, worst])
-		ok(done < 9.0, "жандарми, поворот %d°: готово за %.1f с" % [deg, done])
