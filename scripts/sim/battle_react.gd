@@ -25,6 +25,10 @@ func _react_all(dt: float) -> void:
 			continue
 		f.think_t = THINK
 		if f.blocks.size() < 2:
+			# частину відокремили, коли вона стояла на рубежі: сама вона вже не «відійшла», а йде за своїм наказом
+			for b in f.blocks:
+				if b.react != "":
+					_calm(b)
 			continue
 		var old: Array = f.blocks.map(func(b): return [b.react, b.foe])
 		_think(f)
@@ -104,6 +108,9 @@ func _blades(b, dt: float) -> void:
 func _post_all(f) -> void:
 	var any := false
 	var go: bool = f.order == "attack" and f.close_in and f.fire and f.target != null and not f.is_cav() and not f.evading and not f.md().get("closed", false)
+	# піки полягли — стояти на рубежі нема за ким: інакше до ворога йде порожнє місце, і він рубається з порожнечею
+	if go and not f.blocks.any(func(b): return b.n > 0 and not b.role in ["shot", "musket", "lightgun"]):
+		go = false
 	for b in f.blocks:
 		if not b.role in ["shot", "musket", "lightgun"]:
 			continue
