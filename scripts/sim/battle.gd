@@ -194,6 +194,11 @@ func _keep_front(f, dir: Vector2, l: float) -> Vector2:
 	return f.leg_face
 
 
+## Найближче місце, де загін може стояти: поле має край, а з одного боку буває море.
+func inside(f, p: Vector2) -> Vector2:
+	return p.clamp(Vector2(maxf(-HALF + 15, route.sea_x() + 8.0 + f.body * 0.5), -HALF + 15), Vector2(HALF - 15, HALF - 15))
+
+
 func _move(f, dt: float) -> void:
 	if f.order != "move":
 		f.leg = Vector2.INF
@@ -204,6 +209,7 @@ func _move(f, dt: float) -> void:
 	var look := Vector2.ZERO
 	match f.order:
 		"move":
+			f.dest = inside(f, f.dest)       # наказ за край не виконати: стояли б на межі й тупцювали
 			goal = f.dest
 		"attack":
 			if f.target != null:
@@ -371,7 +377,7 @@ func _move(f, dt: float) -> void:
 			_turn(f, look, dt)
 	if f.is_cav() and f.engaged and not charge and f.order != "move":
 		f.c = f.c.lerp(f.blocks[0].mean, 0.06)
-	f.c = f.c.clamp(Vector2(maxf(-HALF + 15, route.sea_x() + 8.0 + f.body * 0.5), -HALF + 15), Vector2(HALF - 15, HALF - 15))
+	f.c = inside(f, f.c)
 	# частини йдуть на свої місця у формації: перешикування займає справжній час
 	var rt: Vector2 = f.right()
 	var bs: float = (crowd.base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
