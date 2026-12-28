@@ -115,7 +115,8 @@ func look(s, f, k: String, sd: int, mem: Dictionary) -> void:
 		sum += absf(wrapf(tr[i][1] - tr[i - 1][1], -PI, PI))
 		if tr[i][3] != tr[i - 1][3]: flips += 1
 	var net := absf(wrapf(tr[-1][1] - tr[0][1], -PI, PI))
-	if sum - net > PI * 1.5 and tr[0][2].distance_to(f.c) < 12.0:
+	# саме на місці: хто виїхав на сорок метрів, ударив і вернувся, той не крутиться
+	if sum - net > PI * 1.5 and tr.all(func(q): return q[2].distance_to(f.c) < 15.0):
 		once(mem, f, "крутиться на місці" + (" (полководець)" if f.is_gen else ""), WIN, s.t, k, tag + ", накрутив %d°" % rad_to_deg(sum))
 	if flips >= 6:
 		once(mem, f, "метається між наказами", WIN, s.t, k, tag + ", змін %d за %d с" % [flips, WIN])

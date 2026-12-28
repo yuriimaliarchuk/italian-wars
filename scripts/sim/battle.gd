@@ -201,6 +201,9 @@ func inside(f, p: Vector2) -> Vector2:
 
 
 func _move(f, dt: float) -> void:
+	var grip: Vector2 = _grip(f) if f.pull else Vector2.ZERO
+	if f.pull and (not f.order in ["move", "attack"] or grip == Vector2.ZERO or f.order == "move" and not f.engaged and f.c.distance_to(f.dest) < 25.0 or f.order == "attack" and (f.target == null or _touches(f, f.target))):
+		f.pull = false
 	if f.order != "move":
 		f.leg = Vector2.INF
 	if f.order == "give":
@@ -214,7 +217,7 @@ func _move(f, dt: float) -> void:
 			goal = f.dest
 		"attack":
 			if f.target != null:
-				goal = f.target.c if f.tpart == null else f.tpart.c
+				goal = _where(f, f.target) if f.tpart == null else f.tpart.c
 				var want: Vector2 = goal
 				look = (goal - f.c).normalized()
 				if f.close_in and f.blocks.size() > 1:
@@ -262,6 +265,8 @@ func _move(f, dt: float) -> void:
 	if l > maxf(stop, 40.0) and f.order in ["move", "attack"] and not charge and not f.engaged and not f.evading:
 		# обхід перешкод: ідемо до найближчого повороту, а спиняємось і гальмуємо лише біля цілі
 		d = route.route_step(f, goal) - f.c
+	if f.pull:
+		d = d.normalized() * (12.0 if f.break_t > 0.0 else 40.0) + grip * 60.0      # спершу геть від того, хто тримає, а тоді вже до нової цілі
 	var walking: bool = charge or (f.order in ["move", "attack"] and l > stop and not f.balk)
 	var spd := 0.0
 	if walking:
@@ -270,7 +275,7 @@ func _move(f, dt: float) -> void:
 		var front := _keep_front(f, dir, l)
 		# хто відбігає, той просто повертається спиною: загін не описує дуги
 		# зчеплені боєм не розвертаються й не біжать: задкують, тримаючи ворога на вістрі
-		f.breaking = f.order == "move" and f.break_t > 0.0 and not charge and not f.evading
+		f.breaking = (f.order == "move" or f.pull) and f.break_t > 0.0 and not charge and not f.evading
 		# центри майже збіглися: напрям «на ворога» стрибає щотика — коні тримають, куди скакали
 		var on_top: bool = f.is_cav() and f.order == "attack" and l < f.half * 0.45
 		var ang := 0.0 if f.evading or f.breaking or on_top else _turn(f, front if front != Vector2.ZERO else dir, dt)
@@ -557,6 +562,8 @@ func _sink(f, dir: Vector2) -> void:
 		var across: float = y.hw * absf(rt.cross(dir)) + y.hd * absf(y.face.cross(dir))
 		if absf(d.cross(dir)) > across + f.blocks[0].hw * 0.6 or d.dot(dir) < -ext:
 			continue             # повз них або вже геть від них
+		if f.pull or y.f in f.left and f.order == "move":
+			continue             # відриваються за наказом гравця: з тим самим ворогом удруге не зчіплюються
 		var stop: float = d.dot(dir) - maxf(0.0, ext - float(B["SINK"]))      # скільки ще можна проїхати
 		if stop < 0.0:
 			f.c += dir * maxf(stop, -minf(1.4, f.pace * TICK + 0.12))      # спиняє не слабше за хід, але й не жбурляє назад того, хто йшов кроком
@@ -635,15 +642,52 @@ func _facing_foe(f) -> Vector2:
 
 ## Чи пора спинитись: основа вже зчепилась. Якщо ворога торкнулись лише рукави, піки йдуть далі.
 func _locked(f) -> bool:
-	if not f.engaged:
+	if not f.engaged or f.pull:
 		return false
 	# гармати не тримають строю: обслуга розкидана довкола, і хто торкнувся їх самим кутом, мусить іти далі, а не стояти й дивитись
-	if f.close_in and f.target != null and f.target.is_guns() and not f.is_cav() and contacts.all(func(ct): return ct[0].f != f and ct[1].f != f or ct[0].f.is_guns() or ct[1].f.is_guns()):
+	if f.target != null and f.order == "attack" and f.target.is_guns() and not f.is_cav() and contacts.all(func(ct): return ct[0].f != f and ct[1].f != f or ct[0].f.is_guns() or ct[1].f.is_guns()):
+		f.close_in = true
 		return false
 	if not f.close_in or f.blocks.size() < 2:
 		return true
 	var r: String = f.core_role()
 	return r == "" or f.blocks.any(func(b): return b.role == r and b.contact and b.react == "")
+
+
+## Звідки тримає ворог, від якого відриваються: напрям геть від нього, або нуль, коли вже далеко.
+func _grip(f) -> Vector2:
+	var near := 18.0 if f.is_cav() else 9.0
+	var out := Vector2.ZERO
+	for o in forms:
+		if o.side == f.side or not o.active() or o == f.target:
+			continue
+		var gap := INF
+		for e in o.blocks:
+			if e.n > 0:
+				gap = minf(gap, ai._gap(e, f.c) - f.body * 0.7)
+		if gap < near:
+			near = gap
+			out = (f.c - o.c).normalized()
+	return out
+
+
+## Куди йти, щоб дістати ворога. Піки полягли, лишився рукав збоку — йдуть до людей, а не до порожнього місця посередині.
+func _where(f, foe) -> Vector2:
+	var best: Vector2 = foe.c
+	var bd := INF
+	for b in foe.blocks:
+		if b.n == 0:
+			continue
+		if b.c.distance_to(foe.c) < Vector2(b.hw, b.hd).length() + 4.0:
+			return foe.c
+		if b.c.distance_squared_to(f.c) < bd:
+			bd = b.c.distance_squared_to(f.c)
+			best = b.c
+	return best
+
+
+func _touches(f, foe) -> bool:
+	return contacts.any(func(ct): return ct[0].f == f and ct[1].f == foe or ct[1].f == f and ct[0].f == foe)
 
 
 ## Кіннота, що б'є в певну частину, спершу стає навпроти неї, а тоді скаче прямо: так не чіпляє сусідніх пік.
@@ -705,6 +749,16 @@ func _friends_apart() -> void:
 			# а двоє, що б'ють того самого ворога, стають поруч, а не один в одному
 			if ma != mb and not (a.order == "attack" and b.order == "attack"):
 				continue
+			# двоє йдуть назустріч: кожен бере праворуч і минає, а не впираються лобами навіки
+			var va: Vector2 = (a.dest - a.c).normalized() if a.order == "move" else Vector2.ZERO
+			var vb: Vector2 = (b.dest - b.c).normalized() if b.order == "move" else Vector2.ZERO
+			if ma and mb and va.dot(vb) < -0.3 and (b.c - a.c).dot(va) > 0.0:
+				if a.blocks.any(func(x): return b.blocks.any(func(y): return not overlap(x, y, 1.0).is_empty())):
+					a.c += va.orthogonal() * -0.05
+					b.c += vb.orthogonal() * -0.05
+				continue
+			if ma and mb and va.dot(vb) < -0.3:
+				continue          # уже розминулись: виштовхувати нема чого
 			for x in a.blocks:
 				for y in b.blocks:
 					var o := overlap(x, y, 1.0)
@@ -824,6 +878,9 @@ func order_move(f, to: Vector2, look := Vector2.ZERO, run := false) -> void:
 	f.again = []
 	f.dest = to.clamp(Vector2(-285, -285), Vector2(285, 285))
 	f.dest_face = look
+	# кінноті посеред рубанини кажуть «відійди»: спершу геть від ворога, а не навпростець крізь нього й знову в бій
+	f.pull = f.engaged and f.is_cav() and not ai_sides[f.side]
+	f.left = forms.filter(func(o): return o.side != f.side and _touches(f, o)) if f.pull else []
 	f.target = null
 	ai.widen_back(f)
 	f.run = run
@@ -845,6 +902,8 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 	f.path = []
 	f.want_range = 0.85
 	f.target = foe
+	# гравець у сутичці вказав на іншого: відриваються й ідуть туди, а не добивають цього, ніби не чули
+	f.pull = f.engaged and not ai_sides[f.side] and not f.is_cav() and not f.is_guns() and not _touches(f, foe)
 	f.evading = false
 	if f.is_guns():
 		f.close_in = false
@@ -968,6 +1027,12 @@ func _auto_cav(f) -> bool:
 		var d: Vector2 = (f.c - foe.c).normalized()
 		if d.dot(f.face) > -0.2:      # вгрузли до середини чи далі: назад тим самим боком, а не навиліт
 			d = -f.face
+		if not f.resume.is_empty():
+			# їхали за наказом, а ворог перекрив дорогу: розгону не беруть, а йдуть, куди послано
+			var way: Array = f.resume
+			order_move(f, way[0], way[1], way[2])
+			f.auto_rest = 5.0
+			return true
 		say(f.side, "%s: відходить на розгін" % f.name)
 		order_move(f, f.c + d * 70.0, -d, true)
 		f.again = [foe, part]
@@ -1100,6 +1165,8 @@ func close() -> void:
 					b.f = null
 				f.blocks = []
 				f.target = null
+				f.left = []
+				f.prey = null
 			else:
 				f.f = null
 	for k in SYSTEMS:

@@ -27,7 +27,8 @@ func _evade(f) -> void:
 			f.run = false
 		return
 	# наказ іти, бити врукопаш чи стояти на місці важливіший
-	if not f.skirmish or b.contact or (not f.evading and (f.order == "move" or (f.order == "attack" and f.close_in) or (f.order == "hold" and not war.ai_sides[f.side]))):
+	# щойно рубались — уже не відбігти: інакше щопівсекунди то тікають, то стають
+	if not f.skirmish or b.contact or (not f.evading and (f.break_t > 0.0 or f.order == "move" or (f.order == "attack" and f.close_in) or (f.order == "hold" and not war.ai_sides[f.side]))):
 		return
 	var k := 2.2 if f.evading else 1.0
 	var away := Vector2.ZERO
