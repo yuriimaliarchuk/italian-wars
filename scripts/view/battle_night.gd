@@ -81,6 +81,8 @@ func apply_style() -> void:
 
 # ---------- Ніч ----------
 
+const MOON := 0.55               # яка частка денного світла лишається від місяця
+
 ## Світло поставили наново (редактор карт): небо темнити від початку.
 func fresh_sky() -> void:
 	_sky_n = -1.0
@@ -94,9 +96,13 @@ func frame_weather() -> void:
 		scene.day["suncol"] = sn.light_color
 		scene.day["glow"] = scene.env.glow_enabled
 		scene.day["adj"] = scene.env.adjustment_enabled
-	sn.light_energy *= lerpf(1.0, 0.24, nt)
+	sn.light_energy *= lerpf(1.0, MOON, nt)
 	sn.light_color = (scene.day["suncol"] as Color).lerp(Color("#ff9a5c"), clampf(1.0 - absf(nt - 0.4) * 3.0, 0.0, 1.0) * 0.6).lerp(Color("#8fa6e6"), smoothstep(0.45, 0.9, nt))
 	scene.env.ambient_light_energy *= lerpf(1.0, 0.85, nt)
+	# нічне небо майже чорне й само нічого не освітить: частину світла дає місячна синь, щоб стрій було видно й здалеку
+	if Gfx.full:
+		scene.env.ambient_light_color = Color("#6d86c4")
+		scene.env.ambient_light_sky_contribution = lerpf(1.0, 0.45, smoothstep(0.35, 0.9, nt))
 	scene.env.fog_light_color = scene.env.fog_light_color.lerp(Color("#10162a"), nt * 0.95)
 	units.puff_mat.set_shader_parameter("lit", lerpf(1.0, 0.16, nt))
 	var dim: float = 1.2 / maxf(0.5, scene.env.tonemap_exposure) * lerpf(1.0, 0.32, nt) if Gfx.full else 1.0

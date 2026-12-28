@@ -12,9 +12,9 @@ void vertex() {
 	VERTEX.y += cos(x * 5.0 - TIME * 3.0 + phase) * x * 0.12 - x * x * 0.25;
 }
 void fragment() {
-	// просто перед камерою полотнище тане, щоб не затуляти бою
-	float near = smoothstep(9.0, 24.0, length(VERTEX));
-	if (0.12 + 0.88 * near < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
+	// ближче 18 м полотнища нема, далі за 22 — ціле: сіткою воно буває лише мить, щоб не затуляти бою
+	float near = smoothstep(18.0, 22.0, length(VERTEX));
+	if (near < 0.01 || near < fract(52.9829189 * fract(dot(FRAGCOORD.xy, vec2(0.06711056, 0.00583715))))) discard;
 	// бургундський хрест навскоси або прямий хрест
 	vec2 p = UV - 0.5;
 	float d = min(abs(p.x - p.y), abs(p.x + p.y));
