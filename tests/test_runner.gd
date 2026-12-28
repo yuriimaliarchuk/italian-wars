@@ -104,6 +104,11 @@ func _ready() -> void:
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
+	if "--orders" in OS.get_cmdline_user_args():
+		await _group(_orders)
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit()
+		return
 	if "--watched" in OS.get_cmdline_user_args():
 		await _group(_watched)
 		print("ПОМИЛОК: %d" % bad)
@@ -131,6 +136,7 @@ func _ready() -> void:
 	await _group(_data_forms)
 	await _group(_side_colors)
 	await _group(_watched)
+	await _group(_orders)
 	await _group(_budget)
 	await _group(_shape)
 	await _group(_rules)
@@ -3402,3 +3408,103 @@ func _watched() -> void:
 			turn += absf(wrapf(gen.face.angle() - was, -PI, PI))
 			was = gen.face.angle()
 		ok(turn < 20.0 and gen.c.y < -40.0, "полководець комп'ютера, %s, не крутиться маятником і доїжджає за стрій (за дві хвилини %d°, y %.0f)" % [place[0], rad_to_deg(turn), gen.c.y])
+
+
+## Накази гравця, яких загони не слухались (знайшов tests/orders.gd).
+func _orders() -> void:
+	# відступати з боєм — разом, а не піки назад, рукави вперед
+	var s
+	var f
+	var torn := 0.0
+	var mine := dice
+	for k in [1, 2, 3]:          # рукави кидались уперед не щоразу: досить одного з трьох
+		dice = k
+		s = duel({"type": "dutch", "x": 0, "y": 60}, {"type": "battaglia", "x": 250, "y": 250}, 0.1)
+		f = s.forms[0]
+		for p in [[f, Vector2(0, 60), Vector2(0, -1)], [s.forms[2], Vector2(0, 12), Vector2(0, 1)]]:
+			p[0].c = p[1]
+			p[0].dest = p[1]
+			p[0].face = p[2]
+			p[0].alert = true
+			for x in p[0].blocks: x.snap()
+		for i in 10: s.tick()
+		s.order_attack(s.forms[2], f, true)
+		for i in 900:
+			s.tick()
+			if f.engaged: break
+		for i in 60: s.tick()
+		s.cmd("order_give", [f])
+		for i in 500:
+			s.tick()
+			if f.active() and i > 400:
+				for b in f.blocks:
+					if b.n > 0: torn = maxf(torn, b.c.distance_to(f.c + f.right() * b.off.x + f.face * b.off.y))
+	dice = mine
+	ok(torn < 14.0, "відступаючи з боєм, рукави йдуть разом із піками (розрив %.0f м)" % torn)
+	# у сутичці вказали на іншого
+	s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "battaglia", "x": 0, "y": 40}, 0.2, func(q):
+		q.forms[2].stance = "hold"; q.forms[2].order = "hold"; q.order_attack(q.forms[0], q.forms[2], true))
+	f = s.forms[0]
+	for i in 1500:
+		s.tick()
+		if f.engaged: break
+	for i in 100: s.tick()
+	var o = s.forms[3]
+	o.c = f.c + Vector2(90, 30); o.dest = o.c; o.stance = "hold"; o.order = "hold"
+	for b in o.blocks: b.snap()
+	s.cmd("order_attack", [f, o, true])
+	var near := INF
+	for i in 2000:
+		s.tick()
+		near = minf(near, f.c.distance_to(o.c))
+	ok(near < 45.0, "терція лишає сутичку й іде на ту ціль, яку вказали (підійшла на %.0f м з 95)" % near)
+	# дві терції міняються місцями
+	s = duel({"type": "tercio", "x": -50, "y": 60}, {"type": "battaglia", "x": 250, "y": 250}, 0.2)
+	f = s.forms[0]
+	var g = s.forms[1]
+	Battle.BATTLES["_t"]["army0"] = [{"type": "tercio", "x": -50, "y": 60}, {"type": "tercio", "x": 50, "y": 60}]
+	s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("_t")
+	f = s.forms[0]
+	g = s.forms[1]
+	var a: Vector2 = f.c
+	var c: Vector2 = g.c
+	s.cmd("order_move", [f, c, f.face, false])
+	s.cmd("order_move", [g, a, g.face, false])
+	for i in 3600: s.tick()
+	ok(f.c.distance_to(c) < 8.0 and g.c.distance_to(a) < 8.0, "дві терції розминаються й міняються місцями (лишилось %.0f і %.0f м)" % [f.c.distance_to(c), g.c.distance_to(a)])
+	# кіннота в рубанині слухає «відійди»
+	s = duel({"type": "gendarmes", "x": 0, "y": 60}, {"type": "tercio", "x": 0, "y": 40}, 0.2, func(q):
+		q.forms[2].stance = "hold"; q.forms[2].order = "hold"; q.forms[2].fire = false; q.order_attack(q.forms[0], q.forms[2], true, q.forms[2].blocks[-1]))
+	f = s.forms[0]
+	for i in 900:
+		s.tick()
+		if f.engaged: break
+	for i in 60: s.tick()
+	var to: Vector2 = f.c + Vector2(0, 80)
+	s.cmd("order_move", [f, to, Vector2(0, 1), true])
+	var back := false
+	for i in 900:
+		s.tick()
+		if f.order == "attack": back = true
+	ok(not back and f.c.distance_to(to) < 15.0, "кіннота виходить із рубанини за наказом і не вертається до атаки сама (до місця %.0f м, вернулась: %s)" % [f.c.distance_to(to), back])
+	# зламана посеред чарджу кіннота тікає, а не летить швидше за чардж
+	s = duel({"type": "gendarmes", "x": 0, "y": 60}, {"type": "battaglia", "x": 0, "y": 60}, 0.2, func(q): q.order_attack(q.forms[0], q.forms[2], true))
+	f = s.forms[0]
+	for i in 400:
+		s.tick()
+		if f.gallop: break
+	for i in 6: s.tick()
+	var hot: bool = f.gallop
+	f.morale = -50.0
+	var top := 0.0
+	for i in 160:
+		var at: PackedVector2Array = f.blocks[0].pos.duplicate()
+		var n: int = f.blocks[0].n
+		s.tick()
+		if i > 50 and f.routed and f.blocks[0].n == n:
+			var l: Array = range(n).map(func(k): return at[k].distance_to(f.blocks[0].pos[k]) * 20.0)
+			l.sort()
+			top = maxf(top, l[n / 2])
+	ok(hot and f.routed and top < 20.0, "зламана в чарджі кіннота тікає зі швидкістю коня, а не ядра (%.0f м/с)" % top)
