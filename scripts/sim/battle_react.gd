@@ -38,7 +38,8 @@ func _react_all(dt: float) -> void:
 
 func _think(f) -> void:
 	_post_all(f)
-	if not (f.free or f.skirmish) or f.md().get("closed", false) or f.order == "move":
+	# наказано йти чи відступати з боєм — ідуть усі разом: інакше піки задкують, а рукави самі кидаються вперед, і загін рветься надвоє
+	if not (f.free or f.skirmish) or f.md().get("closed", false) or f.order in ["move", "give"] or f.pull:
 		for b in f.blocks:
 			if b.react != "post":
 				_calm(b)
@@ -107,7 +108,7 @@ func _blades(b, dt: float) -> void:
 ## Ціль утекла із зони чи її заступили — доганяють своїх і стають знову.
 func _post_all(f) -> void:
 	var any := false
-	var go: bool = f.order == "attack" and f.close_in and f.fire and f.target != null and not f.is_cav() and not f.evading and not f.md().get("closed", false)
+	var go: bool = f.order == "attack" and not f.pull and f.close_in and f.fire and f.target != null and not f.is_cav() and not f.evading and not f.md().get("closed", false)
 	# піки полягли — стояти на рубежі нема за ким: інакше до ворога йде порожнє місце, і він рубається з порожнечею
 	if go and not f.blocks.any(func(b): return b.n > 0 and not b.role in ["shot", "musket", "lightgun"]):
 		go = false
