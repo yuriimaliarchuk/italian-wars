@@ -636,6 +636,9 @@ func _facing_foe(f) -> Vector2:
 func _locked(f) -> bool:
 	if not f.engaged:
 		return false
+	# гармати не тримають строю: обслуга розкидана довкола, і хто торкнувся їх самим кутом, мусить іти далі, а не стояти й дивитись
+	if f.close_in and f.target != null and f.target.is_guns() and not f.is_cav() and contacts.all(func(ct): return ct[0].f != f and ct[1].f != f or ct[0].f.is_guns() or ct[1].f.is_guns()):
+		return false
 	if not f.close_in or f.blocks.size() < 2:
 		return true
 	var r: String = f.core_role()
