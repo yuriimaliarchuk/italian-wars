@@ -17,6 +17,8 @@ func _ai(f, dt: float) -> void:
 		return
 	if f.reform_t > war.t and _ai_reform(f, foe):
 		return
+	f.eyed = foe
+	f.eyed_t = war.t
 	if f.is_gen:
 		war.land._ai_general(f)
 	elif f.type == "part":
@@ -85,13 +87,15 @@ func nearest_foe(f, skip_guns := true):
 		if o.side == f.side or not o.active():
 			continue
 		var v: Vector2 = o.c - f.c
-		var d: float = v.length() * (2.0 if skip_guns and o.is_guns() or o.is_gen and not f.is_cav() else 1.0)
+		# пікам за верхівцями з почту не вгнатись: полководець — ціль лише тоді, коли поруч нема кого іншого
+		var d: float = v.length() * (3.5 if o.is_gen and not f.is_cav() else (2.0 if skip_guns and o.is_guns() else 1.0))
 		if not war.known(o):
 			d += 260.0
 		if war.ai_sides[f.side] and not f.is_cav() and f.type != "part":
 			# битися з тим, хто навпроти, не кидаючись на чужу ціль: так армія йде лінією
 			d += absf(v.x) * 0.7
-			if f.target == o:
+			# і поки стоїть без наказу, пам'ятає, з ким збирався битись: інакше щодумки новий ворог і нове шикування
+			if f.target == o or f.target == null and f.eyed == o and war.t - f.eyed_t < 12.0:
 				d -= 35.0
 			for a in war.forms:
 				if a != f and a.side == f.side and a.active() and a.type != "part" and not a.is_cav() and a.target == o:

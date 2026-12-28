@@ -8,8 +8,8 @@ func _ready() -> void:
 	for id in ids.split(","): print(run(id, 200.0))
 	get_tree().quit()
 
-static func run(id: String, till: float) -> Dictionary:
-	seed(4)
+static func run(id: String, till: float, sd := 4) -> Dictionary:
+	seed(sd)
 	var s = Battle.new(); s.ai_sides = [true, true]; s.setup(id)
 	var was := {}; var quick := 0; var arms := 0; var minds := 0; var mquick := 0; var why := {}
 	while s.t < till and not s.done:

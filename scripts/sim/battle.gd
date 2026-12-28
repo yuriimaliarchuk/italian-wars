@@ -128,24 +128,28 @@ func _turn(f, want: Vector2, dt: float) -> float:
 	return absf(ang)
 
 
-## Між нами й ворогом уже б'ються свої: не лізти їм у спини, а заходити поруч, з вільнішого боку.
+## Між нами й ворогом уже б'ються (чи стоять і стріляють) свої: не лізти їм у спини, а заходити поруч, з вільнішого боку.
 func _beside(f, goal: Vector2) -> Vector2:
 	var u: Vector2 = goal - f.c
 	var l := u.length()
 	# хто вже заходить поруч, той тримається цього трохи далі: інакше на самій межі обхід стрибає з боку на бік
-	if l > (150.0 if f.lane_of == null else 180.0) or l < 1.0:
+	if l < 1.0:
 		f.lane_of = null
 		return Vector2.INF
+	var far: bool = l > (150.0 if f.lane_of == null else 180.0)      # ціль далеко — зважаємо лише на тих, хто вже перед носом
 	u /= l
 	var r := Vector2(-u.y, u.x)
+	if f.lane_of == null:
+		f.sidle = false
 	for g in forms:
-		if g == f or g.side != f.side or not g.active() or not g.engaged or g.parent == f or f.parent == g:
+		var same: bool = g == f.lane_of       # уже заходимо поруч із ним: на мить перестав битись чи трохи збоку — ще не привід вертати
+		if g == f or g.side != f.side or not g.active() or not (g.engaged or g.in_place and g.order == "attack") and not (same and t - g.eng_last < 4.0) or g.parent == f or f.parent == g:
 			continue
 		var d: Vector2 = g.c - f.c
 		var al := d.dot(u)
 		var lat := d.dot(r)
 		var need: float = g.half + f.half
-		if al < 0.0 or al > l + 4.0 or absf(lat) > need * 0.8:
+		if al < (-0.4 * need if same else 0.0) or al > l + (20.0 if same else 4.0) or absf(lat) > need * (1.15 if same else 0.8) or far and al > need + (35.0 if same else 15.0):
 			continue
 		if f.lane_of != g:
 			f.lane_of = g
@@ -154,7 +158,22 @@ func _beside(f, goal: Vector2) -> Vector2:
 			var p: Vector2 = g.c + r * f.lane_s * (need + 3.0)
 			if forms.any(func(o): return o != f and o != g and o.side == f.side and o.active() and o.c.distance_to(p) < o.half + f.half * 0.7):
 				f.lane_s = -f.lane_s
-		return g.c + r * f.lane_s * (need + 3.0)
+			# обхід веде за край поля — тоді з іншого боку
+			var way: Vector2 = g.c + r * f.lane_s * (need + 3.0)
+			if inside(f, way).distance_to(way) > 1.0:
+				f.lane_s = -f.lane_s
+		# рукави зчепленої терції стирчать далі за її піки: обходять справжній край, а не пів ширини
+		var edge := 0.0
+		for b in g.blocks:
+			if b.n > 0:
+				edge = maxf(edge, (b.c - g.c).dot(r) * f.lane_s + b.hw * absf(b.face.dot(u)) + b.hd * absf(b.face.cross(u)))
+		var wide: float = maxf(need, edge + f.half) + 3.0
+		var out: Vector2 = g.c + r * f.lane_s * wide
+		# уже впритул за спинами — спершу вбік, а тоді вперед: навскоси знов упираєшся в тих самих
+		f.sidle = al > 0.0 and al < need * (1.2 if f.sidle else 1.0) and -lat * f.lane_s < wide * (0.95 if f.sidle else 0.7)
+		if f.sidle:
+			return out - u * al
+		return out + u * need * 0.6      # і не спинятись поруч, а йти повз
 	f.lane_of = null
 	return Vector2.INF
 
@@ -238,10 +257,14 @@ func _move(f, dt: float) -> void:
 					var q = f.tpart if f.tpart != null else f.target.blocks[0]
 					var u: Vector2 = (f.c - q.c).normalized()
 					stop = float(B["STOP_PISTOL"]) + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
-				if f.close_in and f.tpart == null and not f.engaged and not f.evading:
+				# і хто йде лише на постріл, теж обходить своїх, що б'ються попереду: інакше впирається їм у спини назавжди
+				var to_shoot: bool = not f.close_in and f.has_shot() and not f.is_cav() and not f.in_place
+				if (f.close_in or to_shoot) and f.tpart == null and not f.engaged and not f.evading:
 					var by := _beside(f, goal)
 					if by != Vector2.INF:
 						goal = by
+						if to_shoot:
+							stop = 0.6
 						look = (goal - f.c).normalized()
 				if _locked(f) and not (f.is_cav() and f.tpart != null and not f.on_part and f.moved > 0.5):
 					stop = INF
@@ -274,6 +297,8 @@ func _move(f, dt: float) -> void:
 		var dir := d.normalized()
 		# недалеко назад чи вбік — не розвертаючи всієї формації: кожен повертається за ходом сам
 		var front := _keep_front(f, dir, l)
+		if f.sidle and f.lane_of != null and f.order == "attack" and not f.is_cav():
+			front = f.face          # кілька десятків кроків убік — приставним кроком, а не розвертаючи весь квадрат туди й назад
 		# хто відбігає, той просто повертається спиною: загін не описує дуги
 		# зчеплені боєм не розвертаються й не біжать: задкують, тримаючи ворога на вістрі
 		f.breaking = (f.order == "move" or f.pull) and f.break_t > 0.0 and not charge and not f.evading
