@@ -11,7 +11,13 @@ var view: BattleView
 var _spots: Array = []          # [Rect2, загін] — щоб вибирати кліком по прапорцю
 
 
-func _process(_d: float) -> void:
+var _spot := {}                 # id загону → де зараз стоїть його прапор
+var _lift := {}                 # id загону → на скільки точок піднятий, щоб не лізти на сусідній
+var _dt := 0.0
+
+
+func _process(d: float) -> void:
+	_dt = d
 	queue_redraw()
 	if view != null and not is_visible_in_tree():
 		view.signs.sweep()      # інтерфейс сховано — прапори теж
@@ -200,7 +206,7 @@ func _banners(font: Font) -> void:
 		var runs: bool = f.routed and not f.gone and not f.merged and f.men() > 5
 		if not (f.active() or runs) or f.men() == 0 or not view.shown(f):
 			continue
-		var c: Vector2 = f.blocks[0].c
+		var c := _glide(f)
 		var foot: Vector2 = view.lens.on_screen(c, 0.4)
 		var top: Vector2 = view.lens.on_screen(c, 9.0)
 		if foot.x < -5000 or top.x < -5000 or foot.x < 0 or foot.x > size.x or foot.y < 40 or top.y > size.y - 130:
@@ -226,6 +232,11 @@ func _banners(font: Font) -> void:
 			if not hit:
 				break
 		used.append(r.grow_individual(0, 0, 0, 13 * k))
+		# розступаються плавно, а не перескакують одне через одного
+		var up: float = r.position.y - (q[3] as Rect2).position.y
+		var was: float = _lift.get(q[1].id, up)
+		_lift[q[1].id] = lerpf(was, up, 1.0 - exp(-9.0 * _dt))
+		r.position.y += _lift[q[1].id] - up
 		q[3] = r
 	for i in range(list.size() - 1, -1, -1):
 		var q: Array = list[i]
@@ -243,6 +254,15 @@ func _banners(font: Font) -> void:
 			_spots.append([r.grow_individual(4, 3, 4, 15 * q[4]), f])
 	_spots.reverse()          # під курсором — ближчий
 	view.signs.sweep()
+
+
+## Де стоїть прапор: бій рахується десять разів на секунду, а кадрів більше, тож місце доганяє загін плавно.
+func _glide(f) -> Vector2:
+	var to: Vector2 = f.blocks[0].c
+	var at: Vector2 = _spot.get(f.id, to)
+	at = to if at.distance_to(to) > 30.0 else at.lerp(to, 1.0 - exp(-10.0 * _dt))
+	_spot[f.id] = at
+	return at
 
 
 ## Табличка під полотнищем: рід військ, сила крапками, смужка духу, наказ.
@@ -279,7 +299,7 @@ func _pennants(font: Font) -> void:
 	for f in view.sim.forms:
 		if not f.active() or f.men() == 0 or not view.shown(f):
 			continue
-		var s: Vector2 = view.lens.on_screen(f.blocks[0].c, 9.5)
+		var s: Vector2 = view.lens.on_screen(_glide(f), 9.5)
 		if s.x < -5000 or s.x < -30 or s.x > size.x + 30 or s.y < 40 or s.y > size.y - 130:
 			continue
 		list.append([s, f, view.lens.cam.position.distance_to(view.relief.to3(f.c))])

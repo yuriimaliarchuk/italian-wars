@@ -111,6 +111,8 @@ func _turn(f, want: Vector2, dt: float) -> float:
 	# великий поворот — не дугою: усі повертаються на місці й змикаються. Впритул до ворога так не можна.
 	# широка тонка лінія на місці не перешиковується: заходить плечем, а назад — усі кругом
 	var thin := _thin(f)
+	if absf(ang) > 0.85 and f.face_t <= 0.0:
+		f.calm = not f.engaged and evolve.eta(f) >= CALM
 	if thin and absf(ang) >= 1.9 and f.face_t <= 0.0 and not f.engaged and not _foe_close(f):
 		f.face_t = 1.5
 		f.reface(-f.face)
@@ -193,6 +195,11 @@ func _keep_front(f, dir: Vector2, l: float) -> Vector2:
 	return f.leg_face
 
 
+## Найближче місце, де загін може стояти: поле має край, а з одного боку буває море.
+func inside(f, p: Vector2) -> Vector2:
+	return p.clamp(Vector2(maxf(-HALF + 15, route.sea_x() + 8.0 + f.body * 0.5), -HALF + 15), Vector2(HALF - 15, HALF - 15))
+
+
 func _move(f, dt: float) -> void:
 	if f.order != "move":
 		f.leg = Vector2.INF
@@ -203,6 +210,7 @@ func _move(f, dt: float) -> void:
 	var look := Vector2.ZERO
 	match f.order:
 		"move":
+			f.dest = inside(f, f.dest)       # наказ за край не виконати: стояли б на межі й тупцювали
 			goal = f.dest
 		"attack":
 			if f.target != null:
@@ -353,6 +361,8 @@ func _move(f, dt: float) -> void:
 		f.moved = maxf(0.0, f.moved - dt * 2.0)
 		if f.order == "move" and not battery._hauls(f) and not f.balk:
 			f.order = "idle"
+			if f.is_gen or not f.is_cav():
+				f.stir_t = t          # доїхав — теж «став»: сторож у _decide має це знати
 			if not f.path.is_empty():
 				var nx: Array = f.path.pop_front()
 				order_move(f, nx[0], nx[1], nx[2])
@@ -368,7 +378,7 @@ func _move(f, dt: float) -> void:
 			_turn(f, look, dt)
 	if f.is_cav() and f.engaged and not charge and f.order != "move":
 		f.c = f.c.lerp(f.blocks[0].mean, 0.06)
-	f.c = f.c.clamp(Vector2(maxf(-HALF + 15, route.sea_x() + 8.0 + f.body * 0.5), -HALF + 15), Vector2(HALF - 15, HALF - 15))
+	f.c = inside(f, f.c)
 	# частини йдуть на свої місця у формації: перешикування займає справжній час
 	var rt: Vector2 = f.right()
 	var bs: float = (crowd.base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
@@ -559,6 +569,7 @@ func _sink(f, dir: Vector2) -> void:
 			order_attack(f, foe, true)
 			f.resume = way
 			f.run = false
+			f.turn_t = t
 			say(f.side, "%s: зчепились із ворогом на дорозі" % f.name)
 			return
 
@@ -625,6 +636,9 @@ func _facing_foe(f) -> Vector2:
 ## Чи пора спинитись: основа вже зчепилась. Якщо ворога торкнулись лише рукави, піки йдуть далі.
 func _locked(f) -> bool:
 	if not f.engaged:
+		return false
+	# гармати не тримають строю: обслуга розкидана довкола, і хто торкнувся їх самим кутом, мусить іти далі, а не стояти й дивитись
+	if f.close_in and f.target != null and f.target.is_guns() and not f.is_cav() and contacts.all(func(ct): return ct[0].f != f and ct[1].f != f or ct[0].f.is_guns() or ct[1].f.is_guns()):
 		return false
 	if not f.close_in or f.blocks.size() < 2:
 		return true
@@ -720,10 +734,11 @@ func _hunt(dt: float) -> void:
 		for b in f.blocks:
 			if b.n == 0:
 				continue
+			# середина юрби, а не кількох навмання: за нею йдуть білий прапор, погоня й напрям утечі
 			var m := Vector2.ZERO
-			for k in 4:
-				m += b.pos[Dice.r.randi() % int(b.n)]
-			b.c = m / 4.0
+			for i in b.n:
+				m += b.pos[i]
+			b.c = b.c.lerp(m / b.n, 0.3)
 			for h in hunters:
 				if b.n > 0 and h.c.distance_to(b.c) < 40.0 and Dice.r.randf() < dt * 7.0:
 					if land.quarter(f, h):
@@ -849,23 +864,47 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 			f.tpart = part
 
 
+const STAND := 8.0         # с: стільки стоять, перш ніж знову рушити, коли ворог далеко
+const NEAR := 4.5          # те саме, коли ворог поруч
+
 ## Полководець не смикає загін: щойно рушили чи стали — кілька секунд так і буде, хіба що ворог під носом.
 func _decide(f) -> void:
-	var was := [f.order, f.dest, f.dest_face, f.run, f.target, f.tpart, f.close_in]
+	var was := [f.order, f.dest, f.dest_face, f.run, f.target, f.tpart, f.close_in, f.ai_state, f.prey]
 	plan._ai(f, TICK)
 	var go: bool = f.order in ["move", "attack"]
 	if go == (was[0] in ["move", "attack"]):
+		# іти чи атакувати — теж не передумують щопівсекунди, коли дві цілі однаково ласі
+		if go and f.order != was[0]:
+			if t - f.turn_t < 3.0 and not f.engaged and not f.routed and not (f.order == "attack" and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
+				_as_was(f, was)
+			else:
+				f.turn_t = t
 		return
-	if t - f.stir_t < (1.8 if plan._foe_near(f, 45.0) else 3.5) and f.order != "give" and not f.engaged and not f.routed and not (go and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
-		f.order = was[0]
-		f.dest = was[1]
-		f.dest_face = was[2]
-		f.run = was[3]
-		f.target = was[4]
-		f.tpart = was[5]
-		f.close_in = was[6]
+	# квадрат піхоти й полководець передумують повільніше за кінноту: інакше стають від кожного вершника вдалині й тут-таки йдуть далі
+	var heavy: bool = f.is_gen or not f.is_cav()
+	var calm_for := 3.5
+	if plan._foe_near(f, 80.0 if f.is_gen else 45.0):
+		calm_for = 1.8 if not heavy or f.is_gen else NEAR
+	elif heavy:
+		calm_for = STAND if go else 5.0
+	if not go and heavy and ai._cav_threat(f) != null:
+		calm_for = 1.8          # мчить кіннота: стати й наїжитись — негайно
+	if t - f.stir_t < calm_for and f.order != "give" and not f.engaged and not f.routed and not (go and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
+		_as_was(f, was)
 	else:
 		f.stir_t = t
+
+
+func _as_was(f, was: Array) -> void:
+	f.order = was[0]
+	f.dest = was[1]
+	f.dest_face = was[2]
+	f.run = was[3]
+	f.target = was[4]
+	f.tpart = was[5]
+	f.close_in = was[6]
+	f.ai_state = was[7]         # і задум той самий: інакше вершник скаче в атаку, а гадає, що об'їжджає
+	f.prey = was[8]
 
 
 ## Поволі відступати, не перестаючи битись: лицем до ворога, крок за кроком. Удруге — стати.

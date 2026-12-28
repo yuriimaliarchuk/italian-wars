@@ -138,13 +138,24 @@ func _scattered(f, b, dt: float) -> void:
 	b.scat -= dt
 	b.order = minf(b.order, 0.1)
 	# де люди, там і загін; розсипаних коні доганяють і топчуть далі
-	if b.n > 0 and f.blocks.size() == 1 and war.crowd.sh.tick % 4 == 0:
-		var m := Vector2.ZERO
+	var mid: Vector2 = b.c
+	if b.n > 0:
+		mid = Vector2.ZERO
 		var q := 0
 		for i in range(0, b.n, 4):
-			m += b.pos[i]
+			mid += b.pos[i]
 			q += 1
-		f.c = f.c.lerp(m / q, 0.35)
+		mid /= q
+		if f.blocks.size() == 1 and war.crowd.sh.tick % 4 == 0:
+			f.c = f.c.lerp(mid, 0.35)
+	# край поля — не вихід: завертають навскіс назад, бо кожен біжить трохи вбік від гурту
+	var h: float = war.HALF - 40.0
+	for ax in 2:
+		if absf(mid[ax]) > h and mid[ax] * b.j_away[ax] > 0.0:
+			var w: Vector2 = b.j_away
+			w[ax] = -signf(mid[ax])
+			w[1 - ax] = 1.0 if w[1 - ax] > 0.0 else -1.0
+			b.j_away = w.normalized()
 	for o in war.forms:
 		if f.blocks.size() == 1 and o.side != f.side and o.is_cav() and o.active() and (o.target == f or o.charge_t > 0.0) and o.c.distance_to(b.c) < 45.0 and o.fatigue < 90.0:
 			o.clash_t = war.t
@@ -154,6 +165,8 @@ func _scattered(f, b, dt: float) -> void:
 		return
 	if _horse_threat(f, b) > 0.3 and b.scat_n < 4:
 		b.scat = 2.0
+		b.scat_n += 1        # коні поряд — ще трохи, та не без кінця: інакше загін добігає аж за край поля
+		b.j_away = (mid - war.mood._nearest_to(b)).normalized()
 		return
 	for i in b.n:
 		if b.pk[i] == 10:

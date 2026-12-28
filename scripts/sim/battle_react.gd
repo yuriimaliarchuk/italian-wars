@@ -25,6 +25,10 @@ func _react_all(dt: float) -> void:
 			continue
 		f.think_t = THINK
 		if f.blocks.size() < 2:
+			# частину відокремили, коли вона стояла на рубежі: сама вона вже не «відійшла», а йде за своїм наказом
+			for b in f.blocks:
+				if b.react != "":
+					_calm(b)
 			continue
 		var old: Array = f.blocks.map(func(b): return [b.react, b.foe])
 		_think(f)
@@ -104,6 +108,9 @@ func _blades(b, dt: float) -> void:
 func _post_all(f) -> void:
 	var any := false
 	var go: bool = f.order == "attack" and f.close_in and f.fire and f.target != null and not f.is_cav() and not f.evading and not f.md().get("closed", false)
+	# піки полягли — стояти на рубежі нема за ким: інакше до ворога йде порожнє місце, і він рубається з порожнечею
+	if go and not f.blocks.any(func(b): return b.n > 0 and not b.role in ["shot", "musket", "lightgun"]):
+		go = false
 	for b in f.blocks:
 		if not b.role in ["shot", "musket", "lightgun"]:
 			continue
@@ -360,7 +367,32 @@ func react_goal(b) -> Array:
 		var p := _rider(b, e)
 		if p.distance_to(f.c) < f.radius + 22.0:
 			var w: Vector2 = (b.c - p).normalized()
-			return [p + w * (b.hd * 0.5 + 0.8), -w]
+			return [_clear_of_pikes(b, p + w * (b.hd * 0.5 + 0.8), -w), -w]
 	var u: Vector2 = (b.c - e.c).normalized()
 	var ext: float = e.hw * absf(u.dot(Vector2(-e.face.y, e.face.x))) + e.hd * absf(u.dot(e.face))
 	return [e.c + u * (minf(ext, e.hw + e.hd) + b.hd + 0.8), -u]
+
+
+## Місце для бою не може бути посеред власних пік: тоді стають під найближчим їхнім боком, а до ворога дотягуються ті, кому зручно.
+func _clear_of_pikes(b, at: Vector2, look: Vector2) -> Vector2:
+	var rt := Vector2(-look.y, look.x)
+	for x in b.f.blocks:
+		if x == b or x.role != "pike" or x.n == 0:
+			continue
+		var xr := Vector2(-x.face.y, x.face.x)
+		# півширини нашої частини, якщо дивитись уздовж пік
+		var ex: float = x.hw + b.hw * absf(rt.dot(xr)) + b.hd * absf(look.dot(xr)) + 0.4
+		var ey: float = x.hd + b.hw * absf(rt.dot(x.face)) + b.hd * absf(look.dot(x.face)) + 0.4
+		var d := Vector2((at - x.c).dot(xr), (at - x.c).dot(x.face))
+		if absf(d.x) >= ex or absf(d.y) >= ey:
+			continue
+		var me := Vector2((b.c - x.c).dot(xr), (b.c - x.c).dot(x.face))
+		var best := d
+		var least := INF
+		for q: Vector2 in [Vector2(ex, d.y), Vector2(-ex, d.y), Vector2(d.x, ey), Vector2(d.x, -ey)]:
+			var l := q.distance_to(d) + q.distance_to(me) * 0.7
+			if l < least:
+				least = l
+				best = q
+		at = x.c + xr * best.x + x.face * best.y
+	return at

@@ -83,6 +83,12 @@ func _crowds(jobs: Array) -> void:
 						y.j_crowd = true
 						if f.routed and not o.routed and o.side == f.side:
 							_run_over(x, y)
+	# перебудова, поворот і рукопашна: люди одного загону теж ідуть одне повз одного
+	for f in war.forms:
+		if f.gone or f.routed or not (f.engaged and not f.is_cav() or f.blocks.any(func(b): return b.ev_left > 0 or b.role == "cav" and b.order < 0.93) or absf(f.face.angle_to(f.dest_face)) > 0.05):
+			continue
+		for b in f.blocks:
+			b.j_crowd = b.j_crowd or b.n > 0
 	for s in war.crew.staff:
 		s.j_crowd = s.host.j_crowd
 
@@ -181,6 +187,7 @@ func _aim_strays(b) -> void:
 		b.j_has_foe = true
 		b.j_foe = best.c
 		b.j_foe_pike = best.role == "pike" and best.lowered > 0.5
+		b.j_foe_cav = best.role == "cav"
 		b.j_foe_face = best.face
 		b.j_foe_half = Vector2(best.hw, best.hd)
 

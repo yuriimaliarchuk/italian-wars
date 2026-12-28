@@ -123,6 +123,7 @@ var loose_t: float = 0.0
 var loose_dir := Vector2.ZERO      # і в який бік (у місцях строю): передні рушають першими
 var ev := PackedFloat32Array()     # перебудова: хто коли й куди (evolution.gd); веде модуль
 var ev_left := 0                   # скільки ще в дорозі
+var ev_far := false                # переходять на інший бік строю: далеко, тож підтюпцем
 var ev_n := 0                      # а скільки рушило
 var ev_t := 0.0
 var ev_v := 4.0
@@ -167,6 +168,7 @@ var j_rocks: bool = false
 var j_has_foe: bool = false    # з ким зчепились: туди завертають ті, проти кого нікого нема
 var j_foe := Vector2.ZERO
 var j_foe_pike: bool = false
+var j_foe_cav: bool = false
 var j_foe_face := Vector2(0, 1)
 var j_foe_half := Vector2.ONE   # пів ширини, пів глибини
 var j_fury: bool = false       # щойно врізались: коні ще несуть розгін
@@ -399,6 +401,23 @@ func snap_here() -> void:
 		pp[i] = pos[i]
 		st[i] = Vector4(face.angle(), 0.0, 0.0, 0.0)
 	placed = true
+
+
+## Боєць з'явився посеред тику, коли рушій уже всіх намалював: показати його одразу на місці,
+## а не там, де лишився рядок попереднього полеглого чи порожній — у середині поля.
+func show_at(i: int, act := 0.0) -> void:
+	var o := i * STRIDE
+	if buf.size() < o + STRIDE:
+		return
+	for k in STRIDE:
+		buf[o + k] = 0.0
+	for k in [0, 1, 3]:
+		buf[o + k] = pos[i].x
+		buf[o + 8 + k] = pos[i].y
+	buf[o + 4] = st[i].x
+	buf[o + 12] = st[i].x
+	buf[o + 13] = act
+	buf[o + 15] = seeds[i]
 
 
 func depth() -> float:

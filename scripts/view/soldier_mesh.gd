@@ -13,6 +13,13 @@ const WOOD := Color("#7a5636")
 
 const Own := preload("res://scripts/view/own_model.gd")
 const OWN_TRIS := [900, 400, 120, 40]      # скільки трикутників лишаємо чужій моделі на кожній докладності
+const BODY_TRIS := [3000, 1100, 420, 220]  # те саме для цілої фігури
+const HEADS := 4                           # скільки різних голів і тіл може бути в одному строю
+const BODIES := 3
+# Манекен стоїть, відвівши руки: звідси плече дивиться вниз і вбік. Плече й лікоть — як у soldier_pose.gdshaderinc (arm).
+const ARM_OUT := 0.6
+const SHOULDER := Vector3(0.205, 1.41, 0.0)
+const ELBOW := 0.285
 
 static var _cache := {}
 var v := PackedVector3Array()
@@ -148,7 +155,7 @@ func commit() -> ArrayMesh:
 
 ## kind: pike, shot, sword, halberd, gun, gendarme, reiter. lod: 0…3.
 static func make(kind: String, lod: int, type := "") -> ArrayMesh:
-	if type != "" and not ["head", "hat", "morion", "cabasset"].any(func(s): return Own.has("%s_%s" % [s, type])):
+	if not Own.for_folk(type):
 		type = ""
 	var key := kind + str(lod) + type
 	if not _cache.has(key):
@@ -173,8 +180,9 @@ static func make(kind: String, lod: int, type := "") -> ArrayMesh:
 func _man(kind: String) -> void:
 	var rider := kind in ["gendarme", "reiter"]
 	var plate := kind == "gendarme"
+	var mine := not rider and _own_body(kind)      # тіло зліплено руками: свого вбрання не малюємо, лише спорядження
 	# --- ноги: пишні штани до коліна, панчохи, черевики ---
-	for s in [-1.0, 1.0]:
+	for s in ([] if mine else [-1.0, 1.0]):
 		var up := LTHIGH if s < 0 else RTHIGH
 		var lo := LSHIN if s < 0 else RSHIN
 		var x: float = 0.105 * s
@@ -199,7 +207,7 @@ func _man(kind: String) -> void:
 		lathe(Vector3(0, 0.90, 0), Vector3(0, 1.50, 0), [[0, 0.0], [0, 0.23], [0.12, 0.21], [0.25, 0.165], [0.55, 0.205], [0.85, 0.20], [0.97, 0.10], [1, 0.0]], 12, 1.0, 0.80)
 		brush(BODY, Color(0.75, 0.75, 0.75), 1.0, 0.0, 0.95, 1)     # спідничка в кольорах роти
 		lathe(Vector3(0, 0.70, 0), Vector3(0, 0.98, 0), [[0, 0.27], [0.6, 0.22], [1, 0.17]], 12, 1.0, 0.95, 0.7)
-	else:
+	elif not mine:
 		brush(BODY, Color(0.66, 0.66, 0.66), 1.0, 0.0, 0.95, 3)
 		lathe(Vector3(0, 0.86, 0), Vector3(0, 1.50, 0), [[0, 0.0], [0, 0.195], [0.14, 0.165], [0.28, 0.155], [0.62, 0.195], [0.85, 0.185], [0.96, 0.09], [1, 0.0]], 12, 1.0, 0.74, 0.8)
 		brush(BODY, LEATHER.darkened(0.3), 0.0, 0.0, 0.6)
@@ -209,7 +217,7 @@ func _man(kind: String) -> void:
 			brush(BODY, STEEL if kind != "reiter" else Color("#4a4d52"), 0.0, 0.85, 0.38, 0, 20 if kind != "reiter" else 0)
 			lathe(Vector3(0, 1.02, 0.012), Vector3(0, 1.48, 0.0), [[0, 0.18], [0.12, 0.172], [0.55, 0.215], [0.86, 0.19], [1.0, 0.09]], 12, 1.0, 0.80)
 			lathe(Vector3(0, 0.84, 0.0), Vector3(0, 1.04, 0.0), [[0, 0.235], [0.5, 0.21], [1, 0.17]], 12, 1.0, 0.82)
-	if q < 2:
+	if q < 2 and not mine:
 		# комір: ряса або гофрований «млинець»
 		brush(BODY, LINEN, 0.0, 0.0, 1.0)
 		lathe(Vector3(0, 1.485, 0.01), Vector3(0, 1.54, 0.01), [[0, 0.07], [0.5, 0.115], [1, 0.08]], 10)
@@ -230,6 +238,9 @@ func _man(kind: String) -> void:
 		brush(BODY, STEEL, 0.0, 0.9, 0.35)
 		tube(Vector3(-0.19, 0.98, 0.04), Vector3(-0.165, 1.11, 0.12), 0.012, 0.018, 5)
 	# --- голова ---
+	if not plate and _own_head(kind):
+		_arms(kind, plate, mine)
+		return
 	brush(HEAD, SKIN, 0.0, 0.0, 0.75)
 	tube(Vector3(0, 1.46, 0), Vector3(0, 1.60, 0.01), 0.055, 0.052, 7)
 	ball(Vector3(0, 1.655, 0.012), Vector3(0.083, 0.115, 0.098), 10, 7)
@@ -247,8 +258,12 @@ func _man(kind: String) -> void:
 		brush(HEAD, Color("#4a3220"), 0.0, 0.0, 1.0, 6, 12)
 		ball(Vector3(0, 1.69, -0.018), Vector3(0.094, 0.10, 0.10), 8, 5)
 	_headgear(kind)
-	# --- руки ---
-	for s in [-1.0, 1.0]:
+	_arms(kind, plate, mine)
+
+
+## Руки й те, що в них.
+func _arms(kind: String, plate: bool, mine: bool) -> void:
+	for s in ([] if mine else [-1.0, 1.0]):
 		var up := LUP if s < 0 else RUP
 		var lo := LFORE if s < 0 else RFORE
 		if plate:
@@ -338,7 +353,7 @@ func _headgear(kind: String) -> void:
 			brush(HEAD, Color(0.9, 0.9, 0.9), 0.75, 0.0, 1.0)
 			lathe(Vector3(0, 1.79, -0.04), Vector3(0, 1.84, -0.42), [[0, 0.02], [0.25, 0.065], [0.7, 0.06], [1, 0.0]], 7, 1.0, 1.7)
 		return
-	if _own("head", 0):          # зліплено один убір для всіх
+	if _own("head", 0):          # зліплено один убір для всіх (обличчя в ньому нема)
 		return
 	# 10: моріон, 11: капелюх із пером, 12: сама чуприна (вище), 13: кабасет
 	var hel := STEEL if kind != "reiter" else Color("#55585e")
@@ -357,29 +372,156 @@ func _headgear(kind: String) -> void:
 		lathe(Vector3(0.10, 1.79, 0.02), Vector3(0.10, 1.94, -0.26), [[0, 0.012], [0.35, 0.05], [0.8, 0.045], [1, 0.0]], 6, 0.5, 1.4)
 
 
-## Убір, зліплений руками: спершу для цієї формації, далі — спільний. Метал і шорсткість — від «пензля». Повертає, чи знайшовся.
+## Убір, зліплений руками: спершу для цієї формації, далі — спільний. Повертає, чи знайшовся.
 func _own(slot: String, va: int) -> bool:
-	var m: Dictionary = Own.points("%s_%s" % [slot, folk]) if folk != "" else {}
-	if m.is_empty():
-		m = Own.points(slot)
-	if m.is_empty():
+	var all := Own.variants(slot, folk, "", 1)
+	if all.is_empty():
 		return false
 	variant = va
 	pat = 0
-	bone = HEAD
 	if slot in ["hat", "head"]:
 		metal = 0.0
 		rough = 0.95
-	var map := {}
-	for i in Own.fit(m, OWN_TRIS[q]):
-		if not map.has(i):
-			map[i] = v.size()
-			var k: Color = m["c"][i]
-			col = k
-			tint = k.a
-			_put(m["v"][i], m["n"][i])
-		ix.append(map[i])
+	_wear(all[0], OWN_TRIS[q], {HEAD: []})
 	return true
+
+
+## Цілі голови: ті, де зліплено й обличчя (модель сягає підборіддя). Кілька різних — діляться між бійцями порівну.
+func _own_head(kind: String) -> bool:
+	if who != "":          # у старшин і музики свої капелюхи
+		return false
+	var all := Own.variants("head", folk, kind, HEADS).filter(func(m): return Array(m["v"]).any(func(p): return p.y < 1.58))
+	for i in all.size():
+		variant = 0 if all.size() == 1 else 50 + all.size() * 10 + i
+		pat = 0
+		metal = 0.0
+		rough = 0.85
+		# тіло, яке лишилось у файлі голови, відкидаємо: воно — окремий файл
+		_wear(all[i], OWN_TRIS[q] * 2, {HEAD: [[Vector3.UP, 1.47]]})
+	return not all.is_empty()
+
+
+## Ціла фігура: гра сама ріже її по суглобах. Біля суглоба шматки заходять один на один, щоб на згині не світилась діра.
+func _own_body(kind: String) -> bool:
+	var all := Own.variants("body", folk, kind, BODIES)
+	for i in all.size():
+		variant = 0 if all.size() == 1 else 150 + all.size() * 10 + i
+		pat = 8
+		metal = 0.0
+		rough = 0.95
+		_wear(all[i], BODY_TRIS[q], cuts())
+	return not all.is_empty()
+
+
+## Де проходять розрізи: для кожної кістки — площини (нормаль, зсув), по той бік яких вона живе. Сусідні шматки трохи заходять один на один.
+## Голову (вище коміра) відкидаємо: вона — окремий файл.
+static func cuts() -> Dictionary:
+	var out := {BODY: [[Vector3.UP, 0.86], [Vector3.DOWN, -1.55]]}
+	for s: float in [-1.0, 1.0]:
+		var rt := s > 0.0
+		# шов рукава: від плеча вниз і трохи вбік
+		var seam := Vector3(s, 0.25, 0.0)
+		var at := 0.17 + 0.25 * 1.42
+		out[BODY].append([-seam, -(at + 0.015)])
+		var collar := [Vector3(s, 0, 0), 0.135]      # комір лишається тулубові
+		var down := Vector3(sin(ARM_OUT) * s, -cos(ARM_OUT), 0.0)
+		var elbow := down.dot(Vector3(SHOULDER.x * s, SHOULDER.y, 0.0)) + ELBOW
+		out[RUP if rt else LUP] = [[seam, at - 0.04], [Vector3.UP, 0.75], [Vector3.DOWN, -1.50], collar, [-down, -(elbow + 0.03)]]
+		out[RFORE if rt else LFORE] = [[seam, at - 0.04], [Vector3.UP, 0.75], [Vector3.DOWN, -1.50], collar, [down, elbow - 0.03]]
+		out[RTHIGH if rt else LTHIGH] = [[Vector3(s, 0, 0), -0.02], [Vector3.UP, 0.49], [Vector3.DOWN, -0.92], [-seam, -(at + 0.015)]]
+		out[RSHIN if rt else LSHIN] = [[Vector3(s, 0, 0), -0.02], [Vector3.DOWN, -0.55]]
+	return out
+
+
+## Де стоїть кістка руки на манекені: у грі рука висить від початку координат донизу.
+static func arm_at(b: int) -> Transform3D:
+	var s := 1.0 if b in [RUP, RFORE] else -1.0
+	var down := Vector3(sin(ARM_OUT) * s, -cos(ARM_OUT), 0.0)
+	var y := -down
+	var x := y.cross(Vector3.BACK).normalized()
+	var at := Vector3(SHOULDER.x * s, SHOULDER.y, 0.0)
+	return Transform3D(Basis(x, y, x.cross(y)), at + (down * ELBOW if b in [LFORE, RFORE] else Vector3.ZERO))
+
+
+static var _sliced := {}
+
+## Модель, порізана на кістки: [кістка, точки, нормалі, кольори, індекси]. У файлі x дивиться ліворуч (так у glTF), у нас — праворуч, тож віддзеркалюємо.
+static func slice(m: Dictionary, most: int, by: Dictionary) -> Array:
+	const FLIP := Vector3(-1, 1, 1)
+	var tris: PackedInt32Array = Own.fit(m, most)
+	var out: Array = []
+	for b: int in by:
+		var back := arm_at(b).affine_inverse() if b >= LUP and b <= RFORE else Transform3D.IDENTITY
+		var ov := PackedVector3Array()
+		var on := PackedVector3Array()
+		var oc := PackedColorArray()
+		var oi := PackedInt32Array()
+		var map := {}
+		for t in range(0, tris.size(), 3):
+			var poly: Array = []
+			var whole := true
+			for k in 3:
+				var i := tris[t + k]
+				poly.append([(m["v"][i] as Vector3) * FLIP, (m["n"][i] as Vector3) * FLIP, m["c"][i], i])
+			for pl in by[b]:
+				var d: Array = poly.map(func(e): return (pl[0] as Vector3).dot(e[0]) - float(pl[1]))
+				if d.min() >= 0.0:
+					continue
+				whole = false
+				var kept: Array = []
+				for k in poly.size():
+					var a: Array = poly[k]
+					var z: Array = poly[(k + 1) % poly.size()]
+					var da: float = d[k]
+					var dz: float = d[(k + 1) % poly.size()]
+					if da >= 0.0:
+						kept.append(a)
+					if (da >= 0.0) != (dz >= 0.0):
+						var u := da / (da - dz)
+						kept.append([a[0].lerp(z[0], u), a[1].lerp(z[1], u), a[2] if u < 0.5 else z[2], -1])
+				poly = kept
+				if poly.size() < 3:
+					break
+			if poly.size() < 3:
+				continue
+			var ids: Array = []
+			for e in poly:
+				if e[3] < 0 or not map.has(e[3]):
+					if e[3] >= 0:
+						map[e[3]] = ov.size()
+					ids.append(ov.size())
+					ov.append(back * (e[0] as Vector3))
+					on.append(back.basis * (e[1] as Vector3))
+					oc.append(e[2])
+				else:
+					ids.append(map[e[3]])
+			for k in range(1, ids.size() - 1):
+				oi.append_array([ids[0], ids[k], ids[k + 1]])
+		if not oi.is_empty():
+			out.append([b, ov, on, oc, oi])
+	return out
+
+
+## Одягти модель. by — які кістки й де розрізи.
+func _wear(m: Dictionary, most: int, by: Dictionary) -> void:
+	var key := [m["v"].size(), hash(m["v"]), hash(m["c"]), most, by.keys()]
+	if not _sliced.has(key):
+		_sliced[key] = slice(m, most, by)
+	var cloth := [metal, rough, pat]
+	for part in _sliced[key]:
+		bone = part[0]
+		var base := v.size()
+		for i in part[1].size():
+			var c: Color = part[3][i]
+			var hard := c.a < 0.0      # блакить: сталь
+			col = c
+			tint = maxf(0.0, c.a)
+			metal = 0.9 if hard else float(cloth[0])
+			rough = 0.36 if hard else float(cloth[1])
+			pat = 0 if hard else int(cloth[2])
+			_put(part[1][i], part[2][i])
+		for i in part[4]:
+			ix.append(base + i)
 
 
 func _morion() -> void:

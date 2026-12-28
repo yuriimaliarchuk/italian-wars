@@ -30,7 +30,7 @@ void fragment() {
 	ALBEDO = mix(dc, gc, edge);
 	float bl = smoothstep(0.14, 0.80, wr.g * (0.35 + a.g * 1.0 + (b.r - 0.5) * 0.9));
 	ALBEDO = mix(ALBEDO, vec3(0.060, 0.010, 0.008) * (0.6 + d * 0.8), bl * 0.68);
-	ALBEDO *= sunny;
+	ALBEDO = lit_field(ALBEDO) * sunny;
 	vec4 n1 = texture(detail_n, wp.xz / 2.6);
 	vec2 nn = mix(n1.ba, n1.rg, edge) - 0.5;
 	vec3 wn = normalize(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;

@@ -134,7 +134,9 @@ void pike_line(vec4 cd, float now, float mo, out vec3 b, out vec3 d, out vec3 rh
 	// вгору: стоять — тильник біля ноги, у поході — на плечі
 	float up = mix(1.52 + (s - 0.5) * 0.10, pike_mo.w + (s - 0.5) * 0.12, carry) + sway;
 	vec3 du = vec3(0.0, sin(up), cos(up));
-	vec3 bu = mix(vec3(0.13, 0.05, 0.30), vec3(0.17, 0.62, 0.42), carry);
+	// на плечі древко лежить згори, а не йде крізь груди: точка опори — над плечем, а в майже сторчової піки — перед ним
+	vec3 rest = vec3(0.24, 1.55, mix(0.19, 0.0, smoothstep(1.62, 1.95, up)));
+	vec3 bu = mix(vec3(0.13, 0.05, 0.30), rest - du * 1.02, carry);
 	// опущена: перші ряди б'ють, задні тримають дедалі вище понад їхніми головами
 	float low = pike_st.z + z * pike_st.w + (s - 0.5) * 0.06;
 	if (z >= pike_mo.x) low = min(1.30, 0.62 + (z - pike_mo.x) * 0.16) + (s - 0.5) * 0.08;
@@ -153,13 +155,14 @@ void pike_line(vec4 cd, float now, float mo, out vec3 b, out vec3 d, out vec3 rh
 	low += pike_mo.z * 0.10 * clamp(-jab, 0.0, 0.4);
 	if (ck == 13.0) bu.y += (0.22 + 0.22 * sin(now * (7.0 + s * 3.0) + s * 40.0)) * smoothstep(0.0, 0.12, cf) * (1.0 - smoothstep(0.82, 0.97, cf));      // трясуть піками
 	vec3 dl = vec3(0.0, sin(low), cos(low));
-	vec3 rl = vec3(0.13, pike_st.x + min(z, 3.0) * 0.05 + hy, -0.02) + dl * jab;
+	// низький хват (ландскнехти) — під правою рукою, збоку від тулуба; високий — біля щоки
+	vec3 rl = vec3(mix(0.30, 0.15, smoothstep(1.15, 1.45, pike_st.x)), pike_st.x + min(z, 3.0) * 0.05 + hy, -0.02) + dl * jab;
 	// уперта в землю
 	float bp = 0.72 + z * 0.13 + (s - 0.5) * 0.05, br = pike_brace(cd);
 	vec3 db = vec3(0.0, sin(bp), cos(bp)), bb = vec3(0.12, 0.02, -0.34);
 	dl = normalize(mix(dl, db, br)); vec3 bd = mix(rl - vec3(0.0, sin(low), cos(low)) * pike_st.y, bb, br);
 	d = normalize(mix(du, dl, k)); b = mix(bu, bd, k);
-	rh = mix(b + d * mix(0.98, 0.50, carry), b + d * pike_st.y, k); lh = mix(b + d * mix(1.28, 0.95, carry), b + d * (pike_st.y + 0.62 - 0.16 * lunge), k);
+	rh = mix(b + d * mix(0.98, 0.22, carry), b + d * pike_st.y, k); lh = mix(b + d * mix(1.28, 0.55, carry), b + d * (pike_st.y + 0.62 - 0.16 * lunge), k);
 	// проти кінноти піку тримає ліва, права — на руків'ї меча
 	rh = mix(rh, vec3(0.16, 0.92, 0.20), br); lh = mix(lh, bb + db * 1.32, br);
 }
@@ -530,6 +533,8 @@ Pose lively(int id, int kind, Pose q, vec4 cd, vec4 gt, float now, float speed, 
 // чи є ця деталь у цього бійця
 bool wears(int va, float s, float rank) {
 	if (va == 0) return true;
+	// зліплені руками голови (60…) й тіла (160…): десятки — скільки їх, одиниці — котра
+	if (va >= 50) { int w = va >= 150 ? va - 150 : va - 50, all = w / 10; return int(floor(fract(s * (va >= 150 ? 67.3 : 91.7)) * float(all))) == w - all * 10; }
 	if (va < 20) { int k = int(floor(fract(s * 91.7) * 10.0)); int has = k < 4 ? 10 : (k < 7 ? 13 : (k < 9 ? 11 : 12)); return va == has; }
 	if (va == 20) return rank < 3.5 || fract(s * 53.0) < 0.35;
 	return fract(s * 71.0) < 0.6;

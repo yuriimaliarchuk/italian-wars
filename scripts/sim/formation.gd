@@ -44,6 +44,7 @@ var leg := Vector2.INF           # для якого місця вирішено
 var leg_face := Vector2.ZERO    # фронт, який загін тримає всю дорогу; нуль — розвертається за ходом
 var turning := false           # довертається до цілі
 var in_place := false          # уже стали на постріл
+var calm := false                # ворог далеко: можна переходити з боку на бік, як на муштрі
 var face_t := 0.0              # коли знову можна повернути всю формацію одразу
 var alert := true               # без наказу б'є того, хто підійшов упритул, і стрільці повертаються до ворога
 var auto := false               # самостійність понад найпотрібніше (battle_auto.gd); вмикає гравець кнопкою U
@@ -81,6 +82,8 @@ var nudge_v := Vector2.ZERO  # і як загін справді посуває�
 var way := Vector2.ZERO     # куди йшли востаннє: спиняються не вкопані, а за крок-два
 var cav_t := -99.0         # коли востаннє стали проти кінноти й проти якої
 var cav_who = null
+var tend                      # полководець: кого поїхав підбадьорити (battle_field._ai_general)
+var turn_t := -99.0        # коли востаннє передумав «іти» на «атакувати» чи навпаки
 var stir_t := -99.0        # коли розум востаннє змінив «стояти» на «йти» чи навпаки
 var swing := Vector2.ZERO   # куди заходить плечем, стоячи
 var wheel := 0.0           # заходить плечем: кут за секунду
@@ -98,6 +101,7 @@ var gun_note := ""
 var body := 8.0            # як radius, але без стрільців, що лишились на рубежі
 var spread := false        # стрільці лишились на рубежі, піки пішли вперед
 var breaking := false          # відриваються від ворога
+var evade_t := -99.0           # коли почали відходити
 var evading := false           # саме відходять
 var was_target                 # по кому стріляли до відходу
 
@@ -127,6 +131,8 @@ var radius := 20.0
 var ai_t := 0.0
 var ai_mode_t := 0.0
 var ai_state := ""
+var prey = null               # кого кіннота комп'ютера об'їжджає, щоб ударити збоку
+var prey_t := -99.0
 var ai_side := 1.0
 var ai_wait := 0.0             # скільки вже перестрілюємось
 var salvos := 0
@@ -275,6 +281,13 @@ func set_mode(m: String, lock := false, turned := false) -> void:
 		if not turned:
 			b.c += face * (float(deep[b]) - b.hd)
 		elif b.react == "" and not engaged and not is_cav():
+			var to: Vector2 = c + right() * b.off.x + face * b.off.y
+			if calm and b != core() and b.role in ["shot", "musket", "sword", "halberd"] and not b.loose and b.c.distance_to(to) > 6.0 and Evolution.straight(b, core(), to):
+				b.face = face
+				b.c = to
+				b.go = to
+				Evolution.cross(b, core())
+				continue
 			_quarter(b)
 		Evolution.plan(b)
 	refresh_radius()

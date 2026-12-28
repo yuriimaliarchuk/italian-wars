@@ -183,7 +183,7 @@ func _flag_step(s, dt: float) -> void:
 		s.set_meta("back", FLAG_BACK)
 		s.set_meta("grab", 0.0)
 		if f.active():
-			f.morale -= FLAG_FALL / f.colors.size()
+			f.morale -= FLAG_FALL / _flags(s)
 			war.say(f.side, "%s: прапор упав!" % f.name)
 		return
 	# лежить: хто добереться першим
@@ -221,14 +221,20 @@ func _flag_step(s, dt: float) -> void:
 		s.vel[0] = Vector2.ZERO
 		_station(s)
 		s.snap_here()
-		f.morale = minf(f.morale0, f.morale + FLAG_FALL * 0.5 / f.colors.size())
+		f.morale = minf(f.morale0, f.morale + FLAG_FALL * 0.5 / _flags(s))
 		war.say(f.side, "%s: прапор підхопили" % f.name)
+
+
+## Скільки прапорів при цій частині. Не f.colors: відокремлена частина бере прапор із собою, а список лишається у формації,
+## і ділення на нуль забирало в неї весь дух, щойно прапор падав.
+func _flags(s) -> int:
+	return maxi(1, s.host.crew.values().filter(func(x): return x.staff == "flag").size())
 
 
 func _flag_lost(s, foe) -> void:
 	var f = s.f
 	s.flag_s = 2
-	f.morale -= FLAG_LOST / f.colors.size()
+	f.morale -= FLAG_LOST / _flags(s)
 	foe.colors_won += 1
 	foe.morale = minf(foe.morale0, foe.morale + FLAG_WON)
 	war.say(f.side, "%s: ворог забрав %s!" % [f.name, "наш прапор" if f.colors_left() > 0 or f.colors.size() == 1 else "останній прапор"])

@@ -11,6 +11,30 @@ static func has(what: String) -> bool:
 	return not points(what).is_empty()
 
 
+## Усі варіанти речі: спершу зліплене для формації, далі для роду зброї, далі спільне. «head», «head_2», «head_3» — різні люди в одному строю.
+static func variants(slot: String, folk: String, kind: String, most: int) -> Array:
+	for tail: String in [folk, kind, ""]:
+		var base := slot + ("_" + tail if tail != "" else "")
+		if not has(base):
+			continue
+		var out: Array = [points(base)]
+		for i in range(2, most + 1):
+			if has("%s_%d" % [base, i]):
+				out.append(points("%s_%d" % [base, i]))
+		return out
+	return []
+
+
+## Чи є для цієї формації хоч щось своє (тоді їй потрібні окремі сітки).
+static func for_folk(folk: String) -> bool:
+	return folk != "" and ["head", "hat", "morion", "cabasset", "body"].any(func(q): return has("%s_%s" % [q, folk]))
+
+
+## Файл — убір чи тіло бійця, а не річ на полі.
+static func worn(what: String) -> bool:
+	return what in ["mannequin", "hat", "morion", "cabasset"] or ["head", "body", "hat_", "morion_", "cabasset_"].any(func(q): return what.begins_with(q))
+
+
 ## {v, n, c, lods: [індекси, …]} — точки, нормалі, кольори (альфа — частка кольору загону) і чотири докладності. Нема файлу — порожньо.
 static func points(what: String) -> Dictionary:
 	if not _kept.has(what):
@@ -87,8 +111,11 @@ static func _read(what: String) -> Dictionary:
 	return {"v": v, "n": n, "c": c, "all": lods}
 
 
-## Пурпур → сіре з часткою кольору загону: що світліший пурпур, то світліше сукно.
+## Пурпур → сіре з часткою кольору загону: що світліший пурпур, то світліше сукно. Блакить (#00FFFF) → сталь: частка −1.
 static func _dye(q: Color) -> Color:
+	var top := maxf(q.g, q.b)
+	if top > 0.15 and q.r < top * 0.25 and absf(q.g - q.b) < top * 0.25:
+		return Color(top * 0.70, top * 0.72, top * 0.75, -1.0)
 	var t := clampf((minf(q.r, q.b) - q.g) * 1.6 - 0.1, 0.0, 1.0)
 	if t < 0.35:
 		return Color(q.r, q.g, q.b, 0.0)

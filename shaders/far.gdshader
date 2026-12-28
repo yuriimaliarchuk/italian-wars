@@ -13,6 +13,7 @@ uniform float aim = 0.0;
 uniform float couch = 0.0;
 uniform vec3 aim_rank = vec3(0.0, 0.0, 1.0);
 uniform float gain = 1.0;
+uniform vec3 side_c : source_color = vec3(0.6, 0.15, 0.12);          // барва війська
 varying flat vec3 dye;
 vec3 own_cloth(float s) {
 	float k = fract(s * 19.0);
@@ -32,6 +33,7 @@ void vertex() {
 	else if (aim > 0.5 && (kind == 6 || abs(cd.z - aim_rank.y) < 0.5)) f = 7.0;
 	cell = vec2(f, high * 8.0 + side);
 	dye = mix(mix(vec3(dot(tint, vec3(0.30, 0.55, 0.15))), tint, 0.68) * 0.78, mix(own_cloth(cd.w), tint, 0.16), fract(cd.w * 7.7) < 0.46 ? 0.10 : 0.86);
+	dye = mix(dye, side_c * 1.2, kind == 5 ? 0.72 : 0.62);
 	shade = 0.86 + 0.30 * fract(cd.w * 31.0);
 	float tl = kind < 5 ? 0.94 + 0.17 * fract(cd.w * 41.3) : 1.0;
 	// лежачий чи збитий із ніг — картинка хилиться
@@ -49,5 +51,5 @@ void fragment() {
 	vec4 t = texture(atlas, at, -0.5); float m = texture(atlas, at + vec2(0.5, 0.0), -0.5).r;
 	// на віддалі дрібне зникає з мипмап: поріг трохи нижчий, щоб бійці не худнули
 	if (t.a < 0.36) discard;
-	ALBEDO = (t.rgb * 0.50 + dye * m * 0.58) * shade * gain; ROUGHNESS = 1.0;
+	ALBEDO = (t.rgb * 0.60 + dye * m * 0.80) * shade * gain; ROUGHNESS = 1.0;
 }

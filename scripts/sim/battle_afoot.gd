@@ -62,6 +62,7 @@ func _unhorse(b, i: int, cause: String, push: Vector3) -> bool:
 	s.get_meta("prey")[k] = null
 	s.get_meta("calm")[k] = 0.0
 	s.n += 1
+	s.show_at(k, 7.0)
 	return true
 
 
