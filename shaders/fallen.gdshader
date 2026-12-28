@@ -7,6 +7,7 @@ uniform vec3 side_a : source_color = vec3(0.6, 0.15, 0.12);
 uniform vec3 side_b : source_color = vec3(0.17, 0.33, 0.66);
 uniform int kind = 0;
 varying float v_age;
+varying float v_dust;       // скільки пилу: лежачі в поросі, а кінь, що скаче без вершника, чистий
 global uniform float war_now;
 #define now war_now
 uniform sampler2D hmap : filter_linear, repeat_disable;
@@ -103,6 +104,7 @@ void vertex() {
 		float w = exp(-(since - T) / 11.0) * smoothstep(0.0, 1.5, since - T);
 		limp -= 0.35 * w * (0.5 + 0.5 * sin(now * 1.9 + s * 60.0)); lay = lay * rz(0.10 * w * sin(now * 1.3 + s * 40.0));
 	}
+	v_dust = cav && (way == 6 || way == 8) && horse ? 0.0 : 0.10 * smoothstep(0.6, 1.0, u) + 0.30 * v_age;
 	Pose q = bone_pose(id, kind, cd, gt, up || horse ? now : 0.0, speed, 0.0, 0.0, limp, 0.0, 0.0, kn, clutch, 0.0);
 	// записані смерті: чотири різні, після останнього кадру так і лишається
 	if (mocap && kind < 5 && !up && fly < 0.5) {
@@ -121,5 +123,6 @@ void vertex() {
 	NORMAL = normalize((VIEW_MATRIX * vec4(r * n.x + vec3(0.0, n.y, 0.0) + f * n.z, 0.0)).xyz);
 }
 void fragment() {
-	float ro, me; ALBEDO = mix(look(ro, me) * 0.85, vec3(0.135, 0.112, 0.078), 0.22 + 0.34 * v_age); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.3;
+	float ro, me; // порох темний: світлий вибілював червону попону до рожевої
+	vec3 c = look(ro, me); ALBEDO = mix(c * mix(1.0, 0.80, min(1.0, v_dust * 5.0)), vec3(0.075, 0.060, 0.040), v_dust); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.3;
 }

@@ -339,11 +339,11 @@ func _frame_graves(eye: Vector3) -> void:
 		var c: Vector2 = g["at"]
 		var d := Vector2(maxf(0.0, absf(eye.x - c.x) - CELL / 2.0), maxf(0.0, absf(eye.z - c.y) - CELL / 2.0)).length()
 		d = Vector2(d, eye.y).length()
-		var l := 1 if d < 12.0 else (2 if d < 42.0 else 3)
+		var l := 1 if d < 12.0 else (2 if d < (75.0 if g["k"] in [5, 6] else 42.0) else 3)      # на коні здалеку видно сідло
 		if l != g["lod"]:
 			g["lod"] = l
 			g["mm"].mesh = Sculpt.make(FALLEN[g["k"]], l)
-		g["node"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < 20.0 else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g["node"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < (75.0 if g["k"] in [5, 6] else 20.0) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := false) -> void:

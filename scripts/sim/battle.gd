@@ -140,13 +140,14 @@ func _beside(f, goal: Vector2) -> Vector2:
 	u /= l
 	var r := Vector2(-u.y, u.x)
 	for g in forms:
-		if g == f or g.side != f.side or not g.active() or not g.engaged or g.parent == f or f.parent == g:
+		var same: bool = g == f.lane_of       # уже заходимо поруч із ним: на мить перестав битись чи трохи збоку — ще не привід вертати
+		if g == f or g.side != f.side or not g.active() or not g.engaged and not (same and t - g.eng_last < 4.0) or g.parent == f or f.parent == g:
 			continue
 		var d: Vector2 = g.c - f.c
 		var al := d.dot(u)
 		var lat := d.dot(r)
 		var need: float = g.half + f.half
-		if al < 0.0 or al > l + 4.0 or absf(lat) > need * 0.8:
+		if al < (-0.4 * need if same else 0.0) or al > l + (20.0 if same else 4.0) or absf(lat) > need * (1.15 if same else 0.8):
 			continue
 		if f.lane_of != g:
 			f.lane_of = g

@@ -2870,8 +2870,16 @@ func _tape() -> void:
 
 
 func _jitter() -> void:
-	var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0)
-	ok(dz["змін зброї"] > 0 and dz["з них скоріше 3 с"] <= 2 and dz["скоріше 2 с"] <= 6, "стрільці не смикаються між мечем і аркебузою: %s" % dz)
+	# три бої, а не один: у кожному трапляється своє, судимо за сумою (на 12 боях виходить пів швидкої зміни на бій)
+	var arms := 0
+	var fast := 0
+	var minds := 0
+	for sd in [4, 5, 6]:
+		var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0, sd)
+		arms += int(dz["змін зброї"])
+		fast += int(dz["з них скоріше 3 с"])
+		minds += int(dz["скоріше 2 с"])
+	ok(arms > 0 and fast <= 5 and minds <= 18, "стрільці не смикаються між мечем і аркебузою: за три бої змін зброї %d, скоріше 3 с %d, рішень скоріше 2 с %d" % [arms, fast, minds])
 
 
 ## Наказ гравця понад усе: поки загін іде чи атакує, ніщо саме не міняє ні наказу, ні місця, ні цілі, ні шикування.
@@ -3782,3 +3790,39 @@ func _orders() -> void:
 			turns += 1
 		was_o = f.order
 	ok(turns == 0 and was_o == "attack", "захід у фланг не вагається на межі (%d разів, %s)" % [turns, was_o])
+	# стоїть між двома ворогами: пам'ятає, з ким збирався битись, а не вибирає щодумки іншого
+	s = duel({"type": "landsknecht", "x": 0, "y": 200}, {"type": "battaglia", "x": -60, "y": 0}, 0.1)
+	s.ai_sides = [true, true]
+	f = s.forms[0]
+	g = s.forms[2]
+	var g2 = s.forms[3]
+	f.c = Vector2(0, 100)
+	g.c = Vector2(-60, 0)
+	g2.c = Vector2(60, 0)
+	for i in 30: s.tick()          # обох видно
+	turns = 0
+	var was_f = null
+	for i in 20:
+		f.c = Vector2(0, 100)
+		g.c = Vector2(-60, 0)
+		g2.c = Vector2(60, 0.6 if i % 2 == 0 else -0.6)
+		f.ai_t = 0.0
+		f.target = null
+		f.order = "idle"
+		s.ai._ai(f, 0.05)
+		if i > 0 and f.eyed != was_f:
+			turns += 1
+		was_f = f.eyed
+		f.target = null
+	ok(turns == 0, "між двома ворогами не вагається (%d разів)" % turns)
+	# обхід своїх: сусід на мить перестав битись — дорогу не міняють
+	s = duel({"type": "gendarmes", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 0}, 0.1)
+	f = s.forms[0]
+	g = s.forms[1]
+	g.c = f.c + Vector2(4, -50)
+	g.engaged = true
+	g.eng_last = s.t
+	var to1: Vector2 = s._beside(f, f.c + Vector2(0, -90))
+	g.engaged = false
+	var to2: Vector2 = s._beside(f, f.c + Vector2(0, -90))
+	ok(to1 != Vector2.INF and to1.distance_to(to2) < 1.0, "сусід на мить вийшов із бою — обхід лишається")

@@ -215,7 +215,8 @@ func _ai_general(f) -> void:
 	var off: Vector2 = to - f.c
 	if f.order != "move" and not danger and weak == null and absf(off.dot(back)) < 25.0 and absf(off.x) < 45.0:
 		return
-	if f.c.distance_to(to) > (3.0 if f.order == "move" else 20.0):
+	# двадцять метрів туди й назад — це два розвороти почту ні за чим: рушає, коли є куди
+	if f.c.distance_to(to) > (3.0 if f.order == "move" else 34.0):
 		f.plan_t = war.t
 		war.ai._go(f, to, -back, foe != null and foe.c.distance_to(f.c) < 60.0)
 	elif f.order != "idle":

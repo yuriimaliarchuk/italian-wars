@@ -1,5 +1,6 @@
-[gd_scene load_steps=11 format=3]
+[gd_scene load_steps=12 format=3]
 
+[ext_resource type="Script" path="res://scripts/ui/frame.gd" id="frame_gd"]
 [ext_resource type="PackedScene" path="res://scenes/debug.tscn" id="dbg"]
 [ext_resource type="Theme" path="res://scenes/theme.tres" id="theme"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="hud"]
@@ -227,6 +228,7 @@ text = "До бою!"
 
 [node name="Paper" type="PanelContainer" parent="."]
 unique_name_in_owner = true
+script = ExtResource("frame_gd")
 layout_mode = 1
 anchors_preset = -1
 anchor_left = 1
