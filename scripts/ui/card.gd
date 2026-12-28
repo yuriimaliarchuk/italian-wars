@@ -39,7 +39,9 @@ func setup(f, n: int, v) -> void:
 	if own:
 		%Picture.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		Look.dress(%Picture, pic, view.units.side_color(f.side))
-	%Title.text = "%d %s" % [n, f.def.get("card", f.name) if f.name == f.def["name"] else f.name]
+	var called: String = f.def.get("card", f.name) if f.name == f.def["name"] else f.name
+	# вузька картка з однієї частини: номер — кружком на картинці, щоб назва влізла вся
+	%Title.text = called if f.orig.size() == 1 else "%d %s" % [n, called]
 	%Tab.gui_input.connect(func(ev):
 		if _roll(ev): %Tab.accept_event()
 		elif Look.left(ev):
@@ -153,7 +155,7 @@ func refresh() -> void:
 	%Title.add_theme_color_override("font_color", Color.WHITE if on else Style.INK)
 	%All.add_theme_color_override("font_color", Style.PAPER if on else Style.INK)
 	%All.text = str(men) if form.orig.size() > 1 else ""
-	%Title.offset_right = -32.0 if form.orig.size() > 1 else -4.0
+	_fit()
 	_bar(%TabSpirit, spirit, Style.bar_color(spirit))
 	%TabBond.visible = not Gfx.simple
 	_bar(%TabBond, bond, Color("#4a6f9c") if bond > 0.35 else Style.RED)
@@ -168,7 +170,7 @@ func refresh() -> void:
 	%Picture.modulate.a = 0.3 if dead else 1.0
 	%Men.text = str(main.n)
 	%State.text = ("у групі %d" % view.hand.squad_of(g) if view.hand.squad_of(g) > 0 else "нема") if gone else g.state_label()
-	%State.modulate = Style.RED if g.engaged or dead else Color(Style.INK, 0.75)
+	_state(g.engaged or dead)
 	var v: float = 0.0 if dead else (g.resolve_share() if Gfx.simple else g.spirit_share())
 	_bar(%Spirit, v, Style.bar_color(v))
 	%Bond.visible = not Gfx.simple
@@ -180,6 +182,36 @@ func refresh() -> void:
 	queue_redraw()
 	for p in %Parts.get_children():
 		_part(p, p.get_meta("b"))
+
+
+## Назва на вкладці: влазить — разом із числом людей, ні — без нього (воно в підказці), тоді дрібніше, а далі у два рядки.
+func _fit() -> void:
+	var font: Font = %Title.get_theme_font("font")
+	var room: float = %Tab.size.x - 6.0
+	var num: float = font.get_string_size(%All.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x + 5.0 if %All.text != "" else 0.0
+	var wide := func(px: int) -> float: return font.get_string_size(%Title.text, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 1.0
+	%All.visible = num > 0.0 and wide.call(11) <= room - num
+	if %All.visible:
+		room -= num
+	var px := 12
+	while px > 10 and wide.call(px) > room:
+		px -= 1
+	var two: bool = wide.call(px) > room and " " in %Title.text
+	%Title.autowrap_mode = TextServer.AUTOWRAP_WORD if two else TextServer.AUTOWRAP_OFF
+	%Title.max_lines_visible = 2 if two else 1
+	%Title.add_theme_constant_override("line_spacing", -4)
+	if two:         # найдовше слово має влізти цілим
+		while px > 8 and Array(%Title.text.split(" ")).any(func(q): return font.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 1.0 > room):
+			px -= 1
+	%Title.add_theme_font_size_override("font_size", px)
+	%Title.offset_left = 3.0
+	%Title.offset_right = -3.0 - (num if %All.visible else 0.0)
+
+
+## Стан понизу картинки. «Чекають» і «стоять» не пишемо: тоді видно картинку.
+func _state(red: bool) -> void:
+	%StateBack.visible = not %State.text in ["чекають", "стоять"]
+	%State.modulate = Style.RED if red else Color(Style.INK, 0.9)
 
 
 ## Вибрана вся формація — золота рамка довкола всього.
@@ -243,7 +275,7 @@ func _marks() -> void:
 	for i in (2 if not form.culture.is_empty() else 0):
 		var who: String = ["captain", "music"][i]
 		var ok: bool = form.orig[0].crew.has(who) and form.orig[0].crew[who].n > 0
-		var q := Vector2(12, 14 + i * 15)
+		var q := Vector2(10, 12 + i * 15)
 		var cc := Color(Style.INK, 0.95) if ok else Color(Style.RED, 0.8)
 		var t := Look.tex("icons/" + who)
 		if own:
@@ -262,12 +294,12 @@ func _marks() -> void:
 			m.draw_line(q + Vector2(-7, 6), q + Vector2(7, -6), Style.RED, 2.0, true)
 	# нашивки: досвід
 	for i in form.xp - 1:
-		var q := Vector2(w - 14, 55 - i * 6)
+		var q := Vector2(w - 10, 73 - i * 5)
 		m.draw_polyline(PackedVector2Array([q + Vector2(-6, -3), q, q + Vector2(6, -3)]), Color("#8a5a12"), 2.5, true)
 	# прапори: несуть, лежить (блимає), забрали
 	for i in form.colors.size():
 		var s = form.colors[i]
-		var q := Vector2(w - 10 - i * 12, 8)
+		var q := Vector2(w - 11, 5 + i * 14)
 		if form.colors.size() < 2 and s.flag_s == 0 or s.flag_s == 1 and int(Time.get_ticks_msec() / 300) % 2 == 0:
 			continue
 		var pc := Color(Style.INK, 0.9) if s.flag_s == 0 else Style.RED
@@ -279,15 +311,18 @@ func _marks() -> void:
 			m.draw_colored_polygon(PackedVector2Array([q, q + Vector2(8, 3.5), q + Vector2(0, 7)]), Color(form.def["flag"][0]))
 			m.draw_polyline(PackedVector2Array([q, q + Vector2(8, 3.5), q + Vector2(0, 7)]), pc, 1.2, true)
 	if form.xp == 0:
-		m.draw_string(f, Vector2(w - 44, 58), "рекрути", HORIZONTAL_ALIGNMENT_RIGHT, 40, 9, Style.RED)
+		m.draw_string(f, Vector2(w - 34, 71), "рекр.", HORIZONTAL_ALIGNMENT_RIGHT, 31, 9, Style.RED)
 	if form.led:
-		m.draw_string(f, Vector2(6, 58), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 14, Color("#a8741a"))
+		m.draw_string(f, Vector2(3, 48), "★", HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color("#a8741a"))
 	var g: int = view.hand.group_of(form)
-	if g > 0:
-		m.draw_circle(Vector2(w - 13, 31), 8.0, Style.INK)
-		m.draw_string(f, Vector2(w - 22, 35), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
+	if form.orig.size() == 1 and num > 0:
+		m.draw_circle(Vector2(w - 9, 38), 7.5, Style.INK)
+		m.draw_string(f, Vector2(w - 18, 42), str(num), HORIZONTAL_ALIGNMENT_CENTER, 18, 11, Style.PAPER)
+	if g > 0 and view.hand.squad_of(form) == 0:      # на картці групи номер уже стоїть у вкладці
+		m.draw_circle(Vector2(10, 42), 7.5, Style.INK)
+		m.draw_string(f, Vector2(1, 46), str(g), HORIZONTAL_ALIGNMENT_CENTER, 18, 12, Style.GOLD)
 	if main.is_shooter() or main.pistol:
-		_ammo(m, Vector2(w - 9, 26) if own else Vector2(6, 26), form.orig[0])
+		_ammo(m, Vector2(w - 6, 5) if form.colors.size() < 2 else Vector2(19, 5), form.orig[0], 22.0)
 
 
 func _part_marks(p: Control, b) -> void:
