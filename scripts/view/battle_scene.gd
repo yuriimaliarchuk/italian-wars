@@ -225,20 +225,15 @@ func draw_works() -> void:
 	dirt.radial_segments = 10
 	dirt.rings = 4
 	dirt.material = _mat("#5d452b")
-	var leaf := SphereMesh.new()
-	leaf.radius = 0.75
-	leaf.height = 1.35
-	leaf.radial_segments = 8
-	leaf.rings = 5
-	leaf.material = _mat("#3f5228")
-	for q in [[box, stones], [pole, posts], [tub, tubs], [dirt, fill], [leaf, bush]]:
+	for q in [[box, stones], [pole, posts], [tub, tubs], [dirt, fill], [_hedge_mesh(), bush]]:
 		if q[1].is_empty():
 			continue
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.use_colors = true
 		mm.mesh = q[0]
-		q[0].material.vertex_color_use_as_albedo = true
+		if q[0] is PrimitiveMesh:
+			q[0].material.vertex_color_use_as_albedo = true
 		mm.instance_count = q[1].size()
 		for i in q[1].size():
 			mm.set_instance_transform(i, q[1][i])
@@ -246,6 +241,42 @@ func draw_works() -> void:
 		var n := MultiMeshInstance3D.new()
 		n.multimesh = mm
 		_works.add_child(n)
+
+
+## Клапоть живоплоту: темна середина й листя картками довкола, як у дерев. Гладкі кулі зблизька скидались на пластик.
+func _hedge_mesh() -> ArrayMesh:
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5
+	var core := SphereMesh.new()
+	core.radius = 0.5
+	core.height = 0.95
+	core.radial_segments = 7
+	core.rings = 4
+	var me := ArrayMesh.new()
+	me.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, core.get_mesh_arrays())
+	me.surface_set_material(0, _mat("#232b18"))
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 16:
+		var a := i * 2.4
+		var up := 1.0 - 1.5 * (i + 0.5) / 16.0
+		var out := Vector3(cos(a) * sqrt(1.0 - up * up), up, sin(a) * sqrt(1.0 - up * up))
+		var b := Basis.looking_at((out + Vector3(rng.randfn(), rng.randfn(), rng.randfn()) * 0.45).normalized(), Vector3(0.1, 1, 0.1).normalized())
+		var sz := rng.randf_range(0.34, 0.48)
+		var lit := clampf(0.75 + up * 0.35, 0.4, 1.1)
+		for t in [0, 1, 2, 0, 2, 3]:
+			var q: Vector2 = [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)][t]
+			st.set_normal((out + Vector3.UP * 0.4).normalized())
+			st.set_uv(Vector2((q.x * 0.5 + 0.5 + i % 2) * 0.5, 0.5 - q.y * 0.5))
+			st.set_color(Color(lit, lit, lit))
+			st.add_vertex(out * Vector3(0.52, 0.50, 0.52) + b * Vector3(q.x, q.y, 0) * sz)
+	st.commit(me)
+	var m := ShaderMaterial.new()
+	m.shader = load("res://shaders/leaves.gdshader")
+	m.set_shader_parameter("tex", load("res://assets/battle/leaves.png"))
+	m.set_shader_parameter("tone", Color("#46552f"))
+	me.surface_set_material(1, m)
+	return me
 
 
 ## Плетені боки тури.

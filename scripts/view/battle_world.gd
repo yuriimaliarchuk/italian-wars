@@ -92,8 +92,8 @@ func terrain_arrays() -> Array:
 			col = col.darkened(clampf(fine.get_noise_2d(p.x, p.y) * 0.22, 0.0, 0.2))
 			st.set_color(col)
 			st.set_uv(p / 26.0)
-			# під ровом рельєф притоплено: там своя, детальніша смуга
-			st.add_vertex(Vector3(p.x, ground(p) - (1.6 if sim.over_ditch(p, 4.5) else 0.0), p.y))
+			# під ровом і валом рельєф притоплено аж до підошви валу: там своя, детальніша смуга, і крізь неї не має стирчати трава
+			st.add_vertex(Vector3(p.x, ground(p) - (1.6 if sim.over_ditch(p, 7.5) else 0.0), p.y))
 	for j in n:
 		for i in n:
 			var a := j * hn + i
@@ -141,12 +141,12 @@ func ditch_strip() -> MeshInstance3D:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 3
-	var nx := int(a.distance_to(b) / 2.0) + 12
+	var nx := int(a.distance_to(b) / 2.0) + 18
 	var ny := 44
 	for i in nx + 1:
 		for j in ny + 1:
 			var v := (float(j) / ny * 2.0 - 1.0) * (w + 11.0)
-			var p := a - dir * 12.0 + dir * (i * 2.0) + nr * v
+			var p := a - dir * 18.0 + dir * (i * 2.0) + nr * v
 			var z: float = sim.height_exact(p)
 			var edge := smoothstep(w + 11.0, w + 9.0, absf(v)) * smoothstep(0.0, 4.0, float(mini(i, nx - i)))
 			var d: float = sim.seg_dist(p, a, b) / w
