@@ -3573,3 +3573,41 @@ func _orders() -> void:
 		spun += absf(was.angle_to(f.face))
 	ok(aim != null and aim.f == tg[0] and spun < 2.5 and s.t - f.blocks[0].last_fire < 8.0,
 		"пістольники б'ють указаних, а не ближчих за спиною (накрутили %.0f°)" % rad_to_deg(spun))
+	# кіннота заходить на рукав з діагоналі: шлях не перестрибує з боку на бік від кроку коня
+	s = duel({"type": "gendarmes", "x": 0, "y": 120}, {"type": "tercio", "x": 0, "y": 0}, 0.1)
+	f = s.forms[0]
+	f.tpart = s.forms[2].blocks[1]
+	var pf: Vector2 = f.tpart.face
+	var pr := Vector2(-pf.y, pf.x)
+	var jump := 0.0
+	var last := Vector2.INF
+	for i in 40:
+		f.c = f.tpart.c + pf * 70.0 + pr * (91.0 + (0.4 if i % 2 == 0 else -0.4))
+		var ln: Vector2 = s._lane(f)
+		if last != Vector2.INF:
+			jump = maxf(jump, last.distance_to(ln))
+		last = ln
+	ok(jump < 5.0, "заїзд кінноти на рукав не перестрибує з боку на бік (%.0f м)" % jump)
+	# останній мечник чужого рукава не спиняє цілої баталії, а справжня частина — спиняє
+	s = duel({"type": "battaglia", "x": 0, "y": 30}, {"type": "colunela", "x": 0, "y": 30}, 0.1)
+	f = s.forms[0]
+	g = s.forms[2]
+	s.order_attack(f, g, true)
+	f.engaged = true
+	var sw = g.blocks.filter(func(b): return b.role == "sword")[0]
+	var many: int = sw.n
+	f.core().contact = true
+	f.core().react = ""
+	s.contacts = [[f.core(), sw, Vector2(0, 1), 2.0]]
+	var held: bool = s._locked(f)
+	sw.n = 1
+	ok(held and not s._locked(f), "один уцілілий не тримає баталії, а цілий загін мечників тримає")
+	sw.n = many
+	# комп'ютер не відвертає стрільців від того, в кого вони цілять
+	s = duel({"type": "arquebus", "x": 0, "y": 30}, {"type": "battaglia", "x": 0, "y": 200}, 0.1)
+	f = s.forms[0]
+	s.order_hold(f)
+	f.dest_face = Vector2(1, 0)
+	f.blocks[0].aim = Vector2(1, 0)
+	s.ai._halt(f, Vector2(-1, 0))
+	ok(f.dest_face == Vector2(1, 0), "комп'ютер не крутить стрільців між ціллю й найближчим ворогом")

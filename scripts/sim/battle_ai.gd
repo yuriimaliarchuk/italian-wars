@@ -146,6 +146,10 @@ func _hit(f, foe, run := false, close := true) -> void:
 
 func _halt(f, look: Vector2) -> void:
 	# хто вже стоїть, той не ворушить цілим загоном за кожним кроком ворога: довертаються, коли справді треба
+	# самі стрільці повертаються до того, в кого цілять: інакше комп'ютер крутить їх в один бік, а вогонь — в інший
+	var b = f.blocks[0]
+	if f.blocks.size() == 1 and b.is_shooter() and b.aim != Vector2.ZERO and not f.cav_on and f.order in ["hold", "idle"]:
+		look = f.dest_face if f.dest_face != Vector2.ZERO else f.face
 	if not f.order in ["hold", "idle"] or absf(f.face.angle_to(look)) > 0.3 or f.dest_face == Vector2.ZERO:
 		f.dest_face = look
 	f.order = "hold" if f.stance == "hold" else "idle"
