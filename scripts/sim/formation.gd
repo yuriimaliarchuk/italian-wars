@@ -86,6 +86,7 @@ var blow_n := 0
 var scare = null            # полководець: від кого тікає (battle_field._ai_general)
 var eyed = null             # з ким збирався битись, поки стоїть (battle_ai.nearest_foe)
 var eyed_t := -99.0
+var sidle := false          # обходить своїх: іде вбік приставним кроком (battle._beside)
 var lane_part = null        # на яку частину ворога заходить кіннота і чи збоку від неї (battle._lane)
 var lane_ax := false
 var cav_on := false         # коні ще загрожують: їжака не розпускають

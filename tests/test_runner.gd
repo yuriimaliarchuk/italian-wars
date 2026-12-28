@@ -3714,3 +3714,11 @@ func _orders() -> void:
 		s.tick()
 		for q in s.forms: q.morale = 900.0
 	ok(f.c.y < 40.0, "дорогу заступили свої в бою — обходить, а не впирається в спини (пройшла %.0f м)" % (y0 - f.c.y))
+	# своя терція попереду стоїть і стріляє — її теж обходять
+	s = duel({"type": "tercio", "x": 0, "y": 150}, {"type": "arquebus", "x": 0, "y": 60}, 0.1)
+	f = s.forms[0]
+	g = s.forms[1]
+	g.c = f.c + Vector2(2, -40)
+	g.order = "attack"
+	g.in_place = true
+	ok(s._beside(f, f.c + Vector2(0, -130)) != Vector2.INF, "своїх, що стоять і стріляють, обходять")
