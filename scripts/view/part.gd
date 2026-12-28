@@ -117,6 +117,16 @@ func _strip(im: ImmediateMesh, a: Vector2, b: Vector2, w: float, col: Color, col
 	for i in n:
 		var p := a.lerp(b, float(i) / n)
 		var q := a.lerp(b, float(i + 1) / n)
-		for v in [[p, col], [q, col], [q + nrm, col2], [p, col], [q + nrm, col2], [p + nrm, col2]]:
-			im.surface_set_color(v[1])
-			im.surface_add_vertex(to3(v[0], 0.16))
+		# чотири висоти на клапоть, а не шість: кожна — окремий розрахунок рельєфу
+		var a3 := to3(p, 0.16)
+		var c3 := to3(q + nrm, 0.16)
+		im.surface_set_color(col)
+		im.surface_add_vertex(a3)
+		im.surface_add_vertex(to3(q, 0.16))
+		im.surface_set_color(col2)
+		im.surface_add_vertex(c3)
+		im.surface_set_color(col)
+		im.surface_add_vertex(a3)
+		im.surface_set_color(col2)
+		im.surface_add_vertex(c3)
+		im.surface_add_vertex(to3(p + nrm, 0.16))

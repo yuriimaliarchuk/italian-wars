@@ -10,6 +10,7 @@ var env: Environment
 var day := {}
 var _goal: MeshInstance3D
 var _goal_mesh := ImmediateMesh.new()
+var _goal_key: Array = []        # що вже намальовано
 var _goal_t := 0.0
 
 
@@ -307,11 +308,18 @@ func frame_goal(delta: float) -> void:
 	if _goal_t > 0.0:
 		return
 	_goal_t = 0.15
-	_goal_mesh.clear_surfaces()
 	var gens: Array = []
 	for f in hand.selected:
 		if f.is_gen and f.active():
 			gens.append(f)
+	# коло лежить на рельєфі, тож будувати його дорого (4–7 мс): лише коли щось змінилось
+	var key: Array = [sim.get_instance_id(), player_side] + gens.map(func(f): return (f.c as Vector2).snapped(Vector2(0.5, 0.5)))
+	if not sim.goal.is_empty():
+		key += [sim.goal["x"], sim.goal["y"], sim.goal["r"], int(sim.goal["now"]), int(sim.goal["by"]), int(float(sim.goal["p"]) * 72.0)]
+	if key == _goal_key:
+		return
+	_goal_key = key
+	_goal_mesh.clear_surfaces()
 	if sim.goal.is_empty() and gens.is_empty():
 		return
 	_goal_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)

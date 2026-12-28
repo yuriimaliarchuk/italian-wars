@@ -124,6 +124,11 @@ func _ready() -> void:
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
+	if "--seen" in OS.get_cmdline_user_args():
+		await _group(_field_look)
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit()
+		return
 	if "--mouse" in OS.get_cmdline_user_args():
 		_mark_part()
 		await _mouse()
@@ -134,6 +139,7 @@ func _ready() -> void:
 		return
 	await _group(_data)
 	await _group(_data_forms)
+	await _group(_field_look)
 	await _group(_side_colors)
 	await _group(_watched)
 	await _group(_orders)
@@ -1802,6 +1808,47 @@ func _btn(v, b: MouseButton, p: Vector2, down: bool, dbl := false) -> void:
 	e.pressed = down
 	e.double_click = dbl
 	v.hand._unhandled_input(e)
+
+
+## Те, що видно на полі: коло мети й папір перемальовуються, коли є чого, а трава не стирчить крізь вал.
+func _field_look() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("cerignola", 0)
+	var v = m.view
+	v.begin()
+	v.set_process(false)
+	var hud = m.get_node("%Hud")
+	v.hand.select([v.sim.forms[0]])
+	hud._process(0.05)
+	var had: bool = hud.get_node("%Paper").visible
+	v.hand.select([])
+	hud._process(0.05)
+	ok(had and not hud.get_node("%Paper").visible, "нікого не вибрано — паперу під наказами нема")
+	var hue := func() -> Color:
+		v.scene._goal_t = 0.0
+		v.scene.frame_goal(0.0)
+		return v.scene._goal_mesh.surface_get_arrays(0)[Mesh.ARRAY_COLOR][0]
+	v.sim.goal["now"] = 0
+	var mine: Color = hue.call()
+	v.sim.goal["now"] = 1
+	ok(mine != hue.call(), "мету захопили — коло міняє колір")
+	# рельєф під смугою рову всюди нижчий за неї: беремо стовпчик сітки посеред валу
+	var w = v.nature.relief
+	var pts: PackedVector3Array = w.terrain_arrays()[Mesh.ARRAY_VERTEX]
+	var col: int = w.hn / 2
+	var above := 0
+	for j in w.hn - 1:
+		var a: Vector3 = pts[j * w.hn + col]
+		var b: Vector3 = pts[(j + 1) * w.hn + col]
+		for k in 8:
+			var q := a.lerp(b, k / 8.0)
+			var g := Vector2(q.x, q.z)
+			if v.sim.over_ditch(g, 8.5) and q.y > w.ground(g) + 0.05:
+				above += 1
+	ok(above == 0, "трава не стирчить крізь вал (місць: %d)" % above)
+	m.queue_free()
 
 
 func _view() -> void:

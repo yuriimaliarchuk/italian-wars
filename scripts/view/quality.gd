@@ -58,6 +58,8 @@ func apply() -> void:
 	var m := DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if s[2] == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
 	if sun.directional_shadow_mode != m:
 		sun.directional_shadow_mode = m
+	# тінь одним шаром груба, і розмиття лягає на людей сіткою: там край лишаємо різким
+	sun.shadow_blur = 0.8 if s[2] == 2 else 0.0
 	_shade(_ao)
 
 

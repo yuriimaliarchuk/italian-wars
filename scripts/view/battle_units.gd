@@ -188,6 +188,7 @@ func build_units() -> void:
 	_ghost_mat.set_shader_parameter("dot_size", 0.5)
 	_ghost = _mm(QuadMesh.new(), _ghost_mat, GHOSTS, false, -10)
 	_ghost.visible_instance_count = 0
+	_ghost_key = [null]
 	var pl := PlaneMesh.new()
 	pl.size = Vector2.ONE
 	if Gfx.full:
@@ -647,9 +648,15 @@ func cam_at() -> Vector3:
 	return _eye
 
 
+var _ghost_key: Array = [null]     # що вже намальовано: наказ стоїть — крапки не перемальовуємо
+
 ## Крапки на землі там, де стануть бійці. plan: [[формація, центр, обличчя, ширина], …]; a — наскільки яскраві.
 func show_ghosts(plan: Array, a := 0.8) -> void:
 	_ghost_mat.set_shader_parameter("sel", Color(0.86, 0.95, 0.70, a))
+	var key: Array = plan.map(func(p): return [p[0].id, p[0].men(), p[0].mode, p[1], p[2].snapped(Vector2(0.01, 0.01)), p[3]])
+	if key == _ghost_key:
+		return
+	_ghost_key = key
 	var buf := PackedFloat32Array()
 	buf.resize(GHOSTS * 16)
 	var k := 0
