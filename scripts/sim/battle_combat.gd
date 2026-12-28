@@ -19,6 +19,23 @@ var bodies := PackedByteArray()       # де лежать полеглі, клі
 var _pairs := {}         # пара формацій → коли востаннє торкались
 
 
+## Скільки секунд зчеплений загін і ті, хто його тримає, не втрачають жодної людини.
+func idle_for(f) -> float:
+	if war.t - f.blow_at < 0.5:
+		return war.t - f.blow_t
+	var n: int = f.men()
+	for ct in war.contacts:
+		if ct[0].f == f:
+			n += ct[1].n
+		elif ct[1].f == f:
+			n += ct[0].n
+	if n != f.blow_n or war.t - f.blow_at > 1.0:        # падають або щойно зчепились
+		f.blow_t = war.t
+	f.blow_n = n
+	f.blow_at = war.t
+	return war.t - f.blow_t
+
+
 func _find_contacts() -> void:
 	war.contacts = []
 	for f in war.forms:

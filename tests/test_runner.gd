@@ -2753,6 +2753,12 @@ func _mouse() -> void:
 	hud.card_click(hud._cards[0], false, false)
 	hud.card_click(hud._cards[1], false, true)
 	ok(v.hand.selected.size() == 2, "Shift по картках вибирає від і до")
+	# ручна група зветься за складом, а сам загін — своєю історичною назвою
+	var title := func(list: Array) -> String: return hud.GroupCard.title_of(list.map(func(q): return {"type": q[0], "is_gen": q[0] == "general", "orig": q[1].map(func(x): return {"role": x})}))
+	var kinds := []
+	for q in [[["part", ["musket"]], ["part", ["musket"]]], [["part", ["pike"]], ["part", ["pike"]]], [["part", ["pike"]], ["part", ["musket"]]], [["tercio", ["pike", "shot"]], ["tercio", ["pike", "shot"]]], [["tercio", ["pike", "shot"]], ["arquebus", ["shot"]]]]:
+		kinds.append(title.call(q))
+	ok(kinds == ["Мушкетери", "Пікінери", "Піхотний полк", "Терції", "Піхотний полк"], "назва групи за складом: %s" % [kinds])
 	var gap: Vector2 = b.c - a.c
 	_click(v, pa, 1, {"alt_pressed": true}, pa + Vector2(60, -40))
 	ok(a.order == "move" and b.order == "move" and (b.dest - a.dest).distance_to(gap) < 0.5 and a.dest.distance_to(a.c) > 3.0, "Alt: стрій перенесли, відстані ті самі")
@@ -3705,3 +3711,74 @@ func _orders() -> void:
 		spun += absf(was.angle_to(f.face))
 	ok(aim != null and aim.f == tg[0] and spun < 2.5 and s.t - f.blocks[0].last_fire < 8.0,
 		"пістольники б'ють указаних, а не ближчих за спиною (накрутили %.0f°)" % rad_to_deg(spun))
+	# кіннота заходить на рукав з діагоналі: шлях не перестрибує з боку на бік від кроку коня
+	s = duel({"type": "gendarmes", "x": 0, "y": 120}, {"type": "tercio", "x": 0, "y": 0}, 0.1)
+	f = s.forms[0]
+	f.tpart = s.forms[2].blocks[1]
+	var pf: Vector2 = f.tpart.face
+	var pr := Vector2(-pf.y, pf.x)
+	var jump := 0.0
+	var last := Vector2.INF
+	for i in 40:
+		f.c = f.tpart.c + pf * 70.0 + pr * (91.0 + (0.4 if i % 2 == 0 else -0.4))
+		var ln: Vector2 = s._lane(f)
+		if last != Vector2.INF:
+			jump = maxf(jump, last.distance_to(ln))
+		last = ln
+	ok(jump < 5.0, "заїзд кінноти на рукав не перестрибує з боку на бік (%.0f м)" % jump)
+	# останній мечник чужого рукава не спиняє цілої баталії, а справжня частина — спиняє
+	s = duel({"type": "battaglia", "x": 0, "y": 30}, {"type": "colunela", "x": 0, "y": 30}, 0.1)
+	f = s.forms[0]
+	g = s.forms[2]
+	s.order_attack(f, g, true)
+	f.engaged = true
+	var sw = g.blocks.filter(func(b): return b.role == "sword")[0]
+	var many: int = sw.n
+	f.core().contact = true
+	f.core().react = ""
+	s.contacts = [[f.core(), sw, Vector2(0, 1), 2.0]]
+	var held: bool = s._locked(f)
+	sw.n = 1
+	ok(held and not s._locked(f), "один уцілілий не тримає баталії, а цілий загін мечників тримає")
+	sw.n = many
+	# комп'ютер не відвертає стрільців від того, в кого вони цілять
+	s = duel({"type": "arquebus", "x": 0, "y": 30}, {"type": "battaglia", "x": 0, "y": 200}, 0.1)
+	f = s.forms[0]
+	s.order_hold(f)
+	f.dest_face = Vector2(1, 0)
+	f.blocks[0].aim = Vector2(1, 0)
+	s.ai._halt(f, Vector2(-1, 0))
+	ok(f.dest_face == Vector2(1, 0), "комп'ютер не крутить стрільців між ціллю й найближчим ворогом")
+	# свій загін б'ється між нами й ціллю за півтораста метрів: обхід не вмикається й не вимикається від кроку
+	s = duel({"type": "gendarmes", "x": 0, "y": 150}, {"type": "battaglia", "x": 0, "y": 0}, 0.1)
+	f = s.forms[0]
+	g = s.forms[1]
+	g.c = Vector2(0, 60)
+	g.engaged = true
+	var turns := 0
+	var side := true
+	for i in 40:
+		var by: bool = s._beside(f, f.c + Vector2(0, -1) * (150.0 + (0.5 if i % 2 == 0 else -0.5))) != Vector2.INF
+		if i > 1 and by != side:
+			turns += 1
+		side = by
+	ok(turns == 0 and side, "обхід своїх не блимає на межі (%d разів)" % turns)
+	# заходить у фланг: на межі «вже збоку» не вагається між атакою й обходом
+	s = duel({"type": "battaglia", "x": 0, "y": 200}, {"type": "tercio", "x": 0, "y": 0}, 0.1)
+	f = s.forms[0]
+	g = s.forms[2]
+	g.engaged = true
+	f.duty = "flank"
+	f.duty_foe = g
+	f.duty_t = s.t
+	turns = 0
+	var was_o := ""
+	for i in 30:
+		f.c = g.c + g.face.rotated(acos(0.55) + (0.02 if i % 2 == 0 else -0.02)) * 110.0
+		f.ai_t = 0.0
+		f.cav_t = -99.0
+		s.plan._ai(f, 0.05)
+		if i > 1 and f.order != was_o:
+			turns += 1
+		was_o = f.order
+	ok(turns == 0 and was_o == "attack", "захід у фланг не вагається на межі (%d разів, %s)" % [turns, was_o])

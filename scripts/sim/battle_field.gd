@@ -162,10 +162,13 @@ func _ai_general(f) -> void:
 		# тікає від найближчої загрози, а не від першої-ліпшої; від кінноти — за свої піки, заздалегідь
 		if o.side != f.side and o.active() and war.known(o):
 			var q: float = o.c.distance_to(f.c) / ((120.0 if o.is_cav() else 55.0) + o.body)
-			if q < tight:
-				tight = q
+			# від кого вже тікає, той і головний, доки інший не стане помітно ближчим: інакше між двома їздить туди-сюди
+			var qq: float = q * (0.65 if o == f.scare else 1.0)
+			if q < 1.0 and qq < tight:
+				tight = qq
 				foe = o
 				danger = true
+	f.scare = foe if danger else null
 	var around := false
 	if danger and not foe.is_cav():
 		to = f.c + (f.c - foe.c).normalized() * 55.0

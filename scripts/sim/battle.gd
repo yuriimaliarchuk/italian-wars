@@ -133,7 +133,9 @@ func _turn(f, want: Vector2, dt: float) -> float:
 func _beside(f, goal: Vector2) -> Vector2:
 	var u: Vector2 = goal - f.c
 	var l := u.length()
-	if l > 150.0 or l < 1.0:
+	# хто вже заходить поруч, той тримається цього трохи далі: інакше на самій межі обхід стрибає з боку на бік
+	if l > (150.0 if f.lane_of == null else 180.0) or l < 1.0:
+		f.lane_of = null
 		return Vector2.INF
 	u /= l
 	var r := Vector2(-u.y, u.x)
@@ -642,6 +644,9 @@ func _facing_foe(f) -> Vector2:
 	return v.normalized() if v.length() > 0.2 else f.face
 
 
+const FEW := 8             # стільки людей ще мають за частину строю
+const STALE := 8.0         # с: стільки зчеплені стоять без жодної втрати, перш ніж рушити далі
+
 ## Чи пора спинитись: основа вже зчепилась. Якщо ворога торкнулись лише рукави, піки йдуть далі.
 func _locked(f) -> bool:
 	if not f.engaged or f.pull:
@@ -650,10 +655,23 @@ func _locked(f) -> bool:
 	if f.target != null and f.order == "attack" and f.target.is_guns() and not f.is_cav() and contacts.all(func(ct): return ct[0].f != f and ct[1].f != f or ct[0].f.is_guns() or ct[1].f.is_guns()):
 		f.close_in = true
 		return false
+	# зчепились, а ніхто не падає: торкнулись порожнім краєм строю чи жменькою, що лишилась від рукава. Не стояти, а йти далі
+	if f.order == "attack" and f.close_in and combat.idle_for(f) > STALE:
+		return false
 	if not f.close_in or f.blocks.size() < 2:
 		return true
 	var r: String = f.core_role()
-	return r == "" or f.blocks.any(func(b): return b.role == r and b.contact and b.react == "")
+	if r == "":
+		return true
+	# кілька вцілілих із чужого рукава не спинять цілої баталії, доки основа їхнього загону стоїть за два кроки
+	for ct in contacts:
+		var b = ct[0] if ct[0].f == f else (ct[1] if ct[1].f == f else null)
+		if b == null or b.role != r or b.react != "":
+			continue
+		var e = ct[1] if b == ct[0] else ct[0]
+		if f.order != "attack" or e.n >= FEW or e.n * 3 >= e.f.men():
+			return true
+	return false
 
 
 ## Звідки тримає ворог, від якого відриваються: напрям геть від нього, або нуль, коли вже далеко.
@@ -698,7 +716,11 @@ func _lane(f) -> Vector2:
 	var d: Vector2 = f.c - p.c
 	var ax: Vector2 = p.face
 	var rt := Vector2(-ax.y, ax.x)
-	if absf(d.dot(rt)) > absf(d.dot(ax)) * 1.3:
+	# вибрали, з якого боку заходити, — на межі двох шляхів не передумують щотика, бо кінь тоді крутиться на місці
+	var firm := 1.3 if f.lane_part != p else (0.7 if f.lane_ax else 2.2)
+	f.lane_part = p
+	f.lane_ax = absf(d.dot(rt)) > absf(d.dot(ax)) * firm
+	if f.lane_ax:
 		ax = rt
 	if d.dot(ax) < 0.0:
 		ax = -ax

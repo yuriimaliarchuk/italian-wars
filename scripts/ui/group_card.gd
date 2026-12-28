@@ -6,6 +6,35 @@ extends "res://scripts/ui/card.gd"
 var k := 0                       # номер групи
 var _now: Array = []             # склад, за яким картку складено
 
+## Як звуться кілька однакових: за частиною, коли загін з одних пік чи мушкетів, або за формацією.
+const MANY := {"pike": "Пікінери", "shot": "Аркебузири", "musket": "Мушкетери", "sword": "Мечники", "halberd": "Алебардники", "lightgun": "Легкі гармати",
+	"tercio": "Терції", "colunela": "Колунели", "battaglia": "Баталії", "landsknecht": "Ландскнехти", "brigade": "Бригади", "dutch": "Батальйони",
+	"gendarmes": "Жандарми", "reiters": "Рейтари"}
+
+
+## Назва групи за складом. Полководець на назву не впливає.
+static func title_of(list: Array) -> String:
+	var cav := func(f) -> bool: return f.orig[0].role == "cav"
+	var guns := func(f) -> bool: return f.orig[0].role in ["gun", "lightgun"]
+	var l: Array = list.filter(func(f): return not f.is_gen)
+	if l.is_empty():
+		return "Почет"
+	if l.all(guns):
+		return "Артилерія"
+	var kinds := {}
+	for f in l:
+		var roles := {}
+		for b in f.orig:
+			roles[b.role] = true
+		kinds[roles.keys()[0] if roles.size() == 1 and not cav.call(f) else f.type] = true
+	if kinds.size() == 1 and MANY.has(kinds.keys()[0]):
+		return MANY[kinds.keys()[0]]
+	if l.all(cav):
+		return "Кіннота"
+	if l.any(func(f): return cav.call(f) or guns.call(f)):
+		return "Змішаний загін"
+	return "Стрільці" if kinds.keys().all(func(q): return q in ["shot", "musket"]) else "Піхотний полк"
+
 
 func setup_group(n: int, v) -> void:
 	k = n
@@ -101,22 +130,23 @@ func refresh() -> void:  # override
 	spirit /= maxf(1.0, men)
 	bond /= maxf(1.0, men)
 	%TabBack.color = Style.INK if on else Style.PAPER_D.lerp(Style.GOLD, 0.55)
-	%Title.text = "%d Група" % k
+	%Title.text = "%d %s" % [k, title_of(list)]
 	%Title.modulate = Color(Style.PAPER) if on else Color.WHITE
 	%Title.add_theme_color_override("font_color", Color.WHITE if on else Style.INK)
 	%All.add_theme_color_override("font_color", Style.PAPER if on else Style.INK)
 	%All.text = str(men)
+	_fit()
 	_bar(%TabSpirit, spirit, Style.bar_color(spirit))
 	%TabBond.visible = not Gfx.simple
 	_bar(%TabBond, bond, Color("#4a6f9c") if bond > 0.35 else Style.RED)
-	%Tab.tooltip_text = "Група %d: %s.\nКлавіша %d — вибрати всю, G — розпустити.\nПрава кнопка на малій картці — зробити той загін головним." % [k, ", ".join(list.map(func(f): return "%s (%d)" % [f.name, f.men()])), k]
+	%Tab.tooltip_text = "%s, %d людей.\nГрупа %d: %s.\nКлавіша %d — вибрати всю, G — розпустити.\nПрава кнопка на малій картці — зробити той загін головним." % [title_of(list), men, k, ", ".join(list.map(func(f): return "%s (%d)" % [f.name, f.men()])), k]
 	var dead: bool = not form.active()
 	%Back.color = Color("#a89c84") if dead else Style.PAPER_D.lerp(Color(form.def["color"]), 0.28)
 	%Apart.visible = false
 	%Picture.modulate.a = 0.3 if dead else 1.0
 	%Men.text = str(form.men())
 	%State.text = form.state_label()
-	%State.modulate = Style.RED if form.engaged or dead else Color(Style.INK, 0.75)
+	_state(form.engaged or dead)
 	var v: float = 0.0 if dead else (form.resolve_share() if Gfx.simple else form.spirit_share())
 	_bar(%Spirit, v, Style.bar_color(v))
 	%Bond.visible = not Gfx.simple

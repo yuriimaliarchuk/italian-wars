@@ -161,6 +161,15 @@ func card_click(c, ctrl: bool, shift: bool, dbl := false) -> void:
 	_from = c
 
 
+## Вибрано кілька: ціла група — її назва, інакше лише кількість.
+func _many() -> String:
+	var l: Array = view.hand.selected
+	var k: int = view.hand.squad_of(l[0])
+	if k > 0 and l.size() == view.hand.squad(k).filter(func(f): return f.active()).size() and l.all(func(f): return view.hand.squad_of(f) == k):
+		return "%s, загонів: %d" % [GroupCard.title_of(view.hand.squad(k)), l.size()]
+	return "Вибрано формацій: %d" % l.size()
+
+
 func _each(fn: Callable) -> void:
 	view.hand.commit()
 	for f in view.hand.selected:
@@ -195,7 +204,7 @@ func refresh() -> void:
 	diagram.form = f
 	var root = f.parent if f.parent != null else f
 	var one: bool = view.hand.selected.size() == 1 or view.hand.selected.all(func(g): return g == root or g.parent == root)      # розділена, але та сама формація
-	fname.text = (f.name if view.hand.selected.size() == 1 else root.name + ", усі загони") if one else "Вибрано формацій: %d" % view.hand.selected.size()
+	fname.text = (f.name if view.hand.selected.size() == 1 else root.name + ", усі загони") if one else _many()
 	for c in modes.get_children():
 		modes.remove_child(c)
 		c.queue_free()
