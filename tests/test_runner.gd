@@ -3508,3 +3508,32 @@ func _orders() -> void:
 			l.sort()
 			top = maxf(top, l[n / 2])
 	ok(hot and f.routed and top < 20.0, "зламана в чарджі кіннота тікає зі швидкістю коня, а не ядра (%.0f м/с)" % top)
+	# піки женуться за ворогом — рукави переносять рубіж ближче, а не лишаються за півтораста метрів
+	s = duel({"type": "dutch", "x": 0, "y": 200}, {"type": "battaglia", "x": 0, "y": -120}, 0.2)
+	f = s.forms[0]
+	g = s.forms[2]
+	g.free = false
+	s.cmd("order_attack", [f, g, true])
+	s.order_move(g, Vector2(g.c.x, -150), Vector2(0, 1), false)
+	var lag := 0.0
+	var posted := false
+	for i in 1800:
+		s.tick()
+		for b in f.blocks:
+			if b.role == "musket" and b.n > 0:
+				posted = posted or b.react == "post"
+				lag = maxf(lag, b.c.distance_to(f.c + f.right() * b.off.x + f.face * b.off.y))
+	ok(posted and lag < 85.0, "рукави на рубежі підтягуються за піками (найдалі %.0f м)" % lag)
+	# комп'ютер не ганяє людей між двома шикуваннями
+	s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "battaglia", "x": 250, "y": 250}, 0.2)
+	f = s.forms[0]
+	var seen: Array = []
+	for m in ["front", "battle", "front"]:
+		f.ai_mode_t = 0.0
+		s.ai._ai_mode(f, m)
+		seen.append(f.mode)
+		for i in 40: s.tick()
+	for i in 320: s.tick()
+	f.ai_mode_t = 0.0
+	s.ai._ai_mode(f, "front")
+	ok(seen == ["front", "battle", "battle"] and f.mode == "front", "комп'ютер не вертається до шикування, яке щойно покинув, а згодом може (%s, %s)" % [seen, f.mode])
