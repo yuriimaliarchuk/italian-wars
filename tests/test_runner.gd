@@ -2732,8 +2732,16 @@ func _tape() -> void:
 
 
 func _jitter() -> void:
-	var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0)
-	ok(dz["змін зброї"] > 0 and dz["з них скоріше 3 с"] <= 2 and dz["скоріше 2 с"] <= 6, "стрільці не смикаються між мечем і аркебузою: %s" % dz)
+	# три бої, а не один: у кожному трапляється своє, судимо за сумою (на 12 боях виходить пів швидкої зміни на бій)
+	var arms := 0
+	var fast := 0
+	var minds := 0
+	for sd in [4, 5, 6]:
+		var dz: Dictionary = preload("res://tests/dither.gd").run("cerignola", 160.0, sd)
+		arms += int(dz["змін зброї"])
+		fast += int(dz["з них скоріше 3 с"])
+		minds += int(dz["скоріше 2 с"])
+	ok(arms > 0 and fast <= 5 and minds <= 18, "стрільці не смикаються між мечем і аркебузою: за три бої змін зброї %d, скоріше 3 с %d, рішень скоріше 2 с %d" % [arms, fast, minds])
 
 
 ## Наказ гравця понад усе: поки загін іде чи атакує, ніщо саме не міняє ні наказу, ні місця, ні цілі, ні шикування.
