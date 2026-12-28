@@ -10,7 +10,7 @@ static func tex(what: String) -> Texture2D:
 	if _kept.has(what):
 		return _kept[what]
 	var t: Texture2D = null
-	for ext in ["png", "webp", "svg", "jpg"]:
+	for ext in ["png", "PNG", "webp", "svg", "jpg"]:      # iPad зберігає .PNG, а в збірці великі й малі літери — різні назви
 		var p := "res://ui/%s.%s" % [what, ext]
 		if ResourceLoader.exists(p):
 			t = load(p)
