@@ -195,10 +195,10 @@ func _mark(b) -> Color:
 	if b.f in selected:
 		return Color(0.36, 0.92, 0.30, 0.85)
 	if b == hover:
-		return Color(1.0, 0.35, 0.22, 0.6)
+		return Color(1.0, 0.35, 0.22, 0.13)
 	for f in selected:
 		if f.order == "attack" and not f.engaged and (f.tpart == b or (f.tpart == null and f.target == b.f)):
-			return Color(0.9, 0.25, 0.18, 0.4)
+			return Color(0.9, 0.25, 0.18, 0.11)
 	return Color(0, 0, 0, 0)
 
 
