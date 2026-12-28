@@ -3688,3 +3688,29 @@ func _orders() -> void:
 	g.engaged = false
 	var to2: Vector2 = s._beside(f, f.c + Vector2(0, -90))
 	ok(to1 != Vector2.INF and to1.distance_to(to2) < 1.0, "сусід на мить вийшов із бою — обхід лишається")
+	# іде на постріл, а дорогу заступила своя терція в бою: обходить, а не впирається їй у спину
+	seed(dice)
+	s = Battle.new()
+	s.ai_sides = [false, false]
+	Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": "tercio", "x": 0, "y": 150}, {"type": "tercio", "x": 0, "y": 84}],
+		"army1": [{"type": "battaglia", "x": 0, "y": -50}, {"type": "arquebus", "x": 0, "y": 60}]}
+	s.setup("_t")
+	for q in s.forms:
+		q.auto = false
+		q.alert = false
+		q.free = false
+		q.morale = 900.0
+		if q.side == 1:
+			q.fire = false
+			s.order_hold(q)
+	f = s.forms[0]
+	s.order_attack(s.forms[1], s.forms[2], true)
+	for i in 200: s.tick()
+	s.order_attack(f, s.forms[3], false)
+	var y0: float = f.c.y
+	for i in 3000:
+		if f.c.y < 40.0:
+			break
+		s.tick()
+		for q in s.forms: q.morale = 900.0
+	ok(f.c.y < 40.0, "дорогу заступили свої в бою — обходить, а не впирається в спини (пройшла %.0f м)" % (y0 - f.c.y))

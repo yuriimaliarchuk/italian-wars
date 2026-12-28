@@ -133,9 +133,10 @@ func _beside(f, goal: Vector2) -> Vector2:
 	var u: Vector2 = goal - f.c
 	var l := u.length()
 	# хто вже заходить поруч, той тримається цього трохи далі: інакше на самій межі обхід стрибає з боку на бік
-	if l > (150.0 if f.lane_of == null else 180.0) or l < 1.0:
+	if l < 1.0:
 		f.lane_of = null
 		return Vector2.INF
+	var far: bool = l > (150.0 if f.lane_of == null else 180.0)      # ціль далеко — зважаємо лише на тих, хто вже перед носом
 	u /= l
 	var r := Vector2(-u.y, u.x)
 	for g in forms:
@@ -146,7 +147,7 @@ func _beside(f, goal: Vector2) -> Vector2:
 		var al := d.dot(u)
 		var lat := d.dot(r)
 		var need: float = g.half + f.half
-		if al < (-0.4 * need if same else 0.0) or al > l + (20.0 if same else 4.0) or absf(lat) > need * (1.15 if same else 0.8):
+		if al < (-0.4 * need if same else 0.0) or al > l + (20.0 if same else 4.0) or absf(lat) > need * (1.15 if same else 0.8) or far and al > need + (35.0 if same else 15.0):
 			continue
 		if f.lane_of != g:
 			f.lane_of = g
@@ -155,7 +156,17 @@ func _beside(f, goal: Vector2) -> Vector2:
 			var p: Vector2 = g.c + r * f.lane_s * (need + 3.0)
 			if forms.any(func(o): return o != f and o != g and o.side == f.side and o.active() and o.c.distance_to(p) < o.half + f.half * 0.7):
 				f.lane_s = -f.lane_s
-		return g.c + r * f.lane_s * (need + 3.0)
+		# рукави зчепленої терції стирчать далі за її піки: обходять справжній край, а не пів ширини
+		var edge := 0.0
+		for b in g.blocks:
+			if b.n > 0:
+				edge = maxf(edge, (b.c - g.c).dot(r) * f.lane_s + b.hw * absf(b.face.dot(u)) + b.hd * absf(b.face.cross(u)))
+		var wide: float = maxf(need, edge + f.half) + 3.0
+		var out: Vector2 = g.c + r * f.lane_s * wide
+		# уже впритул за спинами — спершу вбік, а тоді вперед: навскоси знов упираєшся в тих самих
+		if al > 0.0 and al < need and -lat * f.lane_s < wide * 0.9:
+			return out - u * al
+		return out + u * need * 0.6      # і не спинятись поруч, а йти повз
 	f.lane_of = null
 	return Vector2.INF
 
@@ -239,10 +250,14 @@ func _move(f, dt: float) -> void:
 					var q = f.tpart if f.tpart != null else f.target.blocks[0]
 					var u: Vector2 = (f.c - q.c).normalized()
 					stop = float(B["STOP_PISTOL"]) + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
-				if f.close_in and f.tpart == null and not f.engaged and not f.evading:
+				# і хто йде лише на постріл, теж обходить своїх, що б'ються попереду: інакше впирається їм у спини назавжди
+				var to_shoot: bool = not f.close_in and f.has_shot() and not f.is_cav() and not f.in_place
+				if (f.close_in or to_shoot) and f.tpart == null and not f.engaged and not f.evading:
 					var by := _beside(f, goal)
 					if by != Vector2.INF:
 						goal = by
+						if to_shoot:
+							stop = 0.6
 						look = (goal - f.c).normalized()
 				if _locked(f) and not (f.is_cav() and f.tpart != null and not f.on_part and f.moved > 0.5):
 					stop = INF
