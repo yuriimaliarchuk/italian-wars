@@ -278,7 +278,7 @@ func _marks() -> void:
 		var q := Vector2(10, 12 + i * 15)
 		var cc := Color(Style.INK, 0.95) if ok else Color(Style.RED, 0.8)
 		var t := Look.tex("icons/" + who)
-		if own:
+		if own and %Picture.material == null:      # на силуеті тло те саме, що й без картинки: світлий кружок під значком лише муляє
 			m.draw_circle(q, 8.0, Color(Style.PAPER, 0.85))
 		if t != null:
 			m.draw_texture_rect(t, Look.fit(t, Rect2(q - Vector2(7, 7), Vector2(14, 14))), false, Color.WHITE if ok else Color(1, 0.4, 0.35, 0.8))

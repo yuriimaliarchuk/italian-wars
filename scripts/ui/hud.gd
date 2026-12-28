@@ -332,7 +332,7 @@ func _process(_d: float) -> void:
 	%Deploy.visible = s.phase.deploying
 	%Replay.visible = view.film.replaying
 	$Bottom.visible = not view.film.replaying
-	%Paper.visible = not view.film.replaying
+	%Paper.visible = panel.visible and not view.film.replaying      # нікого не вибрано — і паперу нема
 	%Paper.offset_left = -panel.size.x - 22.0      # папір лише під кнопками, решта — поле
 	if view.film.replaying:
 		var last: int = view.film.rec.frames.size() * 2

@@ -6,6 +6,7 @@ var _zone: MeshInstance3D
 var _arcs: MeshInstance3D
 var _arc_mesh := ImmediateMesh.new()
 var _arc_t := 0.0
+var _arc_key: Array = []        # що вже намальовано: загін стоїть — сектор не перебудовуємо
 
 
 func show_zone(z: Rect2) -> void:
@@ -38,8 +39,8 @@ func show_arcs(list: Array) -> void:
 		_arcs.mesh = _arc_mesh
 		_arcs.material_override = _flat_mat()
 		add_child(_arcs)
-	_arc_mesh.clear_surfaces()
-	var any := false
+	var ready: Array = []
+	var key: Array = []
 	for f in list:
 		if not f.active() or not f.fire or str(f.md()["fire"]) == "hold":
 			continue
@@ -49,9 +50,18 @@ func show_arcs(list: Array) -> void:
 				rng = maxf(rng, sim.fire._range(b) * (0.68 if f.md()["fire"] == "salvo" else 1.0))
 		if rng <= 0.0:
 			continue
-		if not any:
-			_arc_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-			any = true
+		ready.append([f, rng])
+		key.append([f.id, (f.c as Vector2).snapped(Vector2(0.25, 0.25)), snappedf(f.face.angle(), 0.01), snappedf(rng, 0.5), snappedf(f.width(f.shape()), 0.5)])
+	if key == _arc_key:
+		return
+	_arc_key = key
+	_arc_mesh.clear_surfaces()
+	if ready.is_empty():
+		return
+	_arc_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
+	for e2 in ready:
+		var f = e2[0]
+		var rng: float = e2[1]
 		var round: bool = f.is_cav() or f.is_guns()
 		var half := PI if round else 0.873
 		var w: float = 0.0 if round else f.width(f.shape()) / 2.0
@@ -79,8 +89,7 @@ func show_arcs(list: Array) -> void:
 				var from: Vector2 = (e[0] as Vector2).lerp(e[1], 0.45)
 				_strip(_arc_mesh, from, e[1], 1.0, col, pale)
 				_strip(_arc_mesh, from, e[1], -1.0, col, pale)
-	if any:
-		_arc_mesh.surface_end()
+	_arc_mesh.surface_end()
 
 
 ## Стрічка наказу на траві: зелена — іти, руда — бити. Щойно наказали — видно добре, далі ледь-ледь.
