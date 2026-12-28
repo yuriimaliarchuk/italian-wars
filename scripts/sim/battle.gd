@@ -410,7 +410,9 @@ func _move(f, dt: float) -> void:
 					# окремий загін тримає шеренгу, доки ціль у секторі; людина цілиться сама (block)
 					look2 = b.face
 					if absf(b.face.angle_to(b.aim)) > 0.6:
-						if f.face_t <= 0.0 and not f.engaged:
+						# наказано бити одного, а цілиться в іншого — не крутитись між ними: лице лишається до того, кого наказано
+						var torn: bool = f.order == "attack" and f.target != null and b.target != null and b.target.f != f.target
+						if f.face_t <= 0.0 and not f.engaged and not torn:
 							f.face_t = 3.0
 							f.dest_face = b.aim
 							if _thin(f) and absf(b.face.angle_to(b.aim)) < 1.9:

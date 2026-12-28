@@ -3541,3 +3541,29 @@ func _orders() -> void:
 	f.ai_mode_t = 0.0
 	s.ai._ai_mode(f, "front")
 	ok(seen == ["front", "battle", "battle"] and f.mode == "front", "комп'ютер не вертається до шикування, яке щойно покинув, а згодом може (%s, %s)" % [seen, f.mode])
+	# пістольникам указано терцію, а ближче за спиною стоїть інша: стріляють у вказану й не крутяться між ними
+	seed(dice)
+	s = Battle.new()
+	s.ai_sides = [false, false]
+	Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": "reiters", "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}],
+		"army1": [{"type": "tercio", "x": 0, "y": 52}, {"type": "tercio", "x": 0, "y": -42}, {"type": "gendarmes", "x": 280, "y": 280}]}
+	s.setup("_t")
+	for q in s.forms:
+		q.auto = false
+		q.alert = false
+		q.free = false
+		q.fire = q.side == 0
+	f = s.forms[0]
+	var tg: Array = s.forms.filter(func(q): return q.type == "tercio")
+	for q in tg: s.order_hold(q)
+	f.set_mode("caracole", true)
+	s.order_attack(f, tg[0], false)
+	for i in 12: s.tick()          # щоб роздивились поле
+	var aim = s.fire.find_target(f.blocks[0])
+	var spun := 0.0
+	for i in 600:
+		var was: Vector2 = f.face
+		s.tick()
+		spun += absf(was.angle_to(f.face))
+	ok(aim != null and aim.f == tg[0] and spun < 2.5 and s.t - f.blocks[0].last_fire < 8.0,
+		"пістольники б'ють указаних, а не ближчих за спиною (накрутили %.0f°)" % rad_to_deg(spun))

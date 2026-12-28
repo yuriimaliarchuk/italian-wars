@@ -449,6 +449,11 @@ func _ai_cav(f) -> void:
 		if f.mode != "caracole":
 			f.set_mode("caracole")
 		f.ai_state = "caracole"
+		# дістали б, та заступили свої — не стояти мовчки, а бити того, кого видно
+		var p = f.blocks[0]
+		if p.target != null and p.target.f != best and p.target.f.active() and p.target.f.role() == "pike" \
+				and war.fire._edge(p, best.blocks[0]) < war.fire._stand_range(p) and not war.fire._clear(p, best.blocks[0]):
+			best = p.target.f
 		_hit(f, best, f.c.distance_to(best.c) > 110.0, false)
 		return
 	# зайти збоку: точка на фланзі, звідти удар

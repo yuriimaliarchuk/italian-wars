@@ -46,6 +46,8 @@ func find_target(b):
 			var d: Vector2 = e.c - b.c
 			var l := d.length()
 			var edge: float = maxf(1.0, l - minf(e.hw, e.hd))
+			if b.role == "cav":
+				edge = maxf(1.0, _edge(b, e))      # тією ж міркою, якою спиняються на постріл: інакше стоять і мовчать
 			if edge > rng or d.dot(fw) < l * arc:
 				continue
 			if edge < near:
@@ -54,7 +56,7 @@ func find_target(b):
 			if b.role == "gun":
 				s = l * 0.4 - minf(20.0, e.depth()) * 8.0
 			if b.f.target == o:
-				s -= 25.0
+				s -= 25.0 if b.f.close_in else 70.0      # наказано стріляти саме в нього: ближчий сусід не перебиває
 			if b.target == e:
 				s -= 18.0            # не кидатись щоразу на іншого
 			if b.f.tpart == e:
