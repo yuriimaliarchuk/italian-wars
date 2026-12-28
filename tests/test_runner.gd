@@ -3364,6 +3364,25 @@ func _watched() -> void:
 				if x.n > 0: near = minf(near, x.c.distance_to(d.c))
 			gap = maxf(gap, near)
 	ok(gap < 35.0, "мушкетери без пік не лишають порожній центр загону самого (найдалі %.0f м)" % gap)
+	# збитий із сідла вершник видно одразу там, де він упав, а не посеред поля
+	s = duel({"type": "gendarmes", "x": 100, "y": 60}, {"type": "battaglia", "x": 100, "y": -60}, 0.2)
+	b = s.forms[0].blocks[0]
+	var up: Array = []
+	for k in 200:
+		if s.afoot._unhorse(b, k % b.n, "blade", Vector3(0, 0, 0)):
+			var w = s.forms[0].get_meta("afoot")
+			up.append(Vector2(w.buf[(w.n - 1) * 16 + 3], w.buf[(w.n - 1) * 16 + 11]).distance_to(w.pos[w.n - 1]))
+	ok(up.size() > 3 and up.max() < 0.01, "збитий вершник з'являється там, де впав (спішених %d, похибка %.1f м)" % [up.size(), up.max() if not up.is_empty() else -1.0])
+	# піхота, що зачепила батарею самим кутом, доходить до обслуги
+	s = duel({"type": "battery", "x": 0, "y": 0}, {"type": "battaglia", "x": 100, "y": 100}, 0.2, func(q): q.forms[0].stance = "hold"; q.forms[0].order = "hold"; q.forms[0].fire = false; q.order_attack(q.forms[2], q.forms[0], true))
+	s.forms[2].c = s.forms[0].c + Vector2(17.5, -16.5)
+	s.forms[2].face = Vector2(-0.725, 0.688)
+	for x in s.forms[2].blocks: x.snap()
+	var close := INF
+	for i in 1200:
+		s.tick()
+		if s.forms[0].active(): close = minf(close, s.forms[2].c.distance_to(s.forms[0].c))
+	ok(close < 18.0, "баталія, що торкнулась батареї кутом, доходить до обслуги (підійшла на %.0f м)" % close)
 	# полководець комп'ютера між піхотою й кіннотою не крутиться
 	for place in [["за своїми", 130], ["відрізаний", -130]]:
 		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""],
