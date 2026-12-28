@@ -155,11 +155,15 @@ func look(s, f, k: String, sd: int, mem: Dictionary) -> void:
 		if b.n > 0 and b.scat <= 0.0 and (b.react != "post" or f.blocks.size() < 2) and b.c.distance_to(f.c) > f.half + f.body + 40.0:
 			once(mem, f, "частина відстала від загону", 60.0, s.t, k, tag + ", %s за %d м (%s)" % [b.role, b.c.distance_to(f.c), b.react])
 	# бійці, що відбились далеко
+	if f.rallies > o.get("rallies", 0) or f.blocks.any(func(b): return b.scat > 0.0):
+		o["rallies"] = f.rallies
+		o["calm"] = s.t + 45.0
 	if s.ticks % 100 == 0:
 		var lost := 0
 		for b in f.blocks:
 			for i in b.n:
-				if b.pos[i].distance_to(b.c) > 45.0 + b.hw + b.hd: lost += 1
+				# утікачі (10), розсипані кіннотою і ті, що збираються до прапора після втечі, — не загублені
+				if b.pos[i].distance_to(b.c) > 45.0 + b.hw + b.hd and b.pk[i] != 10 and b.scat <= 0.0 and s.t > o.get("calm", -99.0): lost += 1
 		if lost > 2:
 			once(mem, f, "люди далеко від загону", 60.0, s.t, k, tag + ", %d людей" % lost)
 

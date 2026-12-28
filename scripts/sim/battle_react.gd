@@ -104,6 +104,14 @@ func _blades(b, dt: float) -> void:
 		b.blade_t = 0.0
 
 
+const TOW := 50.0          # м: далі від свого місця біля пік рукав на рубежі не лишається
+const TOW_END := 25.0      # підтягнувшись настільки, стає й стріляє знову
+
+## Наскільки рукав відстав від свого місця у строю.
+func _behind(f, b) -> float:
+	return b.c.distance_to(f.c + f.right() * b.off.x + f.face * b.off.y)
+
+
 ## Наказано атакувати: піки йдуть, доки не впруться у ворога, а стрільці стають на рубежі вогню.
 ## Ціль утекла із зони чи її заступили — доганяють своїх і стають знову.
 func _post_all(f) -> void:
@@ -115,6 +123,7 @@ func _post_all(f) -> void:
 	for b in f.blocks:
 		if not b.role in ["shot", "musket", "lightgun"]:
 			continue
+		b.tow = b.tow and go
 		war.fire.keep_mark(b)
 		if b.mark != null:
 			if b.ammo <= 0:
@@ -134,9 +143,14 @@ func _post_all(f) -> void:
 			any = any or b.react == "post"
 			continue
 		if b.react == "post":
-			if not go or b.n == 0 or b.ammo <= 0 or b.contact or (war.t - b.last_fire > 9.0 and war.t - b.post_t > 9.0 and war.fire.find_target(b) == null):
+			# піки зайшли далеко — рубіж переносять ближче: інакше здається, що загін розгубив людей
+			b.tow = go and _behind(f, b) > TOW
+			if b.tow or not go or b.n == 0 or b.ammo <= 0 or b.contact or (war.t - b.last_fire > 9.0 and war.t - b.post_t > 9.0 and war.fire.find_target(b) == null):
 				_calm(b)
-		elif go and b.react == "" and b.n > 0 and b.ammo > 0 and not b.contact and not f.engaged:
+		elif go and b.react == "" and b.n > 0 and b.ammo > 0 and not b.contact and (b.tow or not f.engaged):
+			if b.tow and _behind(f, b) > TOW_END:
+				continue
+			b.tow = false
 			var tg = war.fire.find_target(b)
 			if tg != null and war.fire._edge(b, tg) < war.fire._stand_range(b) * float(war.B["POST_RANGE"]):
 				b.react = "post"

@@ -80,6 +80,7 @@ var pace := 0.0            # теперішня швидкість: розгін
 var nudge := Vector2.ZERO    # куди штовхають усі сутички цього тику разом
 var nudge_v := Vector2.ZERO  # і як загін справді посувається
 var way := Vector2.ZERO     # куди йшли востаннє: спиняються не вкопані, а за крок-два
+var cav_on := false         # коні ще загрожують: їжака не розпускають
 var cav_t := -99.0         # коли востаннє стали проти кінноти й проти якої
 var cav_who = null
 var tend                      # полководець: кого поїхав підбадьорити (battle_field._ai_general)
@@ -132,6 +133,7 @@ var radius := 20.0
 
 var ai_t := 0.0
 var ai_mode_t := 0.0
+var ai_left := {}               # шикування → коли комп'ютер його покинув
 var ai_state := ""
 var prey = null               # кого кіннота комп'ютера об'їжджає, щоб ударити збоку
 var prey_t := -99.0
@@ -370,7 +372,7 @@ func wheeling() -> bool:
 func lag() -> float:
 	var m := 0.0
 	for b in blocks:
-		if b.n > 0 and b.react == "":
+		if b.n > 0 and b.react == "" and not b.tow:      # рукави, що наздоганяють піки, атаки не гальмують
 			m = maxf(m, b.c.distance_to(c + right() * b.off.x + face * b.off.y))
 	return m
 
