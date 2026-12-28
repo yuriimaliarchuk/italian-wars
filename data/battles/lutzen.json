@@ -27,7 +27,7 @@
 		{"type": "reiters", "x": 145, "y": 120, "name": "Кіннота Бернгарда", "mode": "battle", "stance": "advance", "xp": 1},
 		{"type": "general", "x": -60, "y": 170, "name": "Густав II Адольф", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "hold", "xp": 2}
 	],
-	"goal": {"x": -100, "y": 88, "r": 26, "name": "Млинова батарея", "owner": 0, "limit": 460},
+	"goal": {"x": -100, "y": 88, "r": 26, "name": "Млинова батарея", "owner": 0, "limit": 600},
 	"works0": 1,
 	"works1": 0
 }
