@@ -296,7 +296,8 @@ func _ai(f, dt: float) -> void:
 				return
 			war.ai._ai_mode(f, "battle")
 			var pt := _flank_point(f, foe)
-			var side_on: bool = absf((f.c - foe.c).normalized().dot(foe.face)) < 0.55
+			# уже б'є збоку — не відвертає назад до точки заходу за кожним кроком туди-сюди
+			var side_on: bool = absf((f.c - foe.c).normalized().dot(foe.face)) < (0.8 if f.order == "attack" and f.target == foe else 0.55)
 			if side_on or f.c.distance_to(pt) < 14.0:
 				war.ai._hit(f, foe, f.c.distance_to(foe.c) - foe.body - f.body < 40.0 and f.fatigue < 70.0)
 			else:

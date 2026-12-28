@@ -132,7 +132,9 @@ func _turn(f, want: Vector2, dt: float) -> float:
 func _beside(f, goal: Vector2) -> Vector2:
 	var u: Vector2 = goal - f.c
 	var l := u.length()
-	if l > 150.0 or l < 1.0:
+	# хто вже заходить поруч, той тримається цього трохи далі: інакше на самій межі обхід стрибає з боку на бік
+	if l > (150.0 if f.lane_of == null else 180.0) or l < 1.0:
+		f.lane_of = null
 		return Vector2.INF
 	u /= l
 	var r := Vector2(-u.y, u.x)

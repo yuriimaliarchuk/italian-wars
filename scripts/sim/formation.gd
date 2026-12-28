@@ -83,6 +83,7 @@ var way := Vector2.ZERO     # куди йшли востаннє: спиняют
 var blow_t := -99.0         # коли в сутичці востаннє хтось упав (battle_combat.idle_for)
 var blow_at := -99.0
 var blow_n := 0
+var scare = null            # полководець: від кого тікає (battle_field._ai_general)
 var lane_part = null        # на яку частину ворога заходить кіннота і чи збоку від неї (battle._lane)
 var lane_ax := false
 var cav_on := false         # коні ще загрожують: їжака не розпускають

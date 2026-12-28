@@ -3611,3 +3611,36 @@ func _orders() -> void:
 	f.blocks[0].aim = Vector2(1, 0)
 	s.ai._halt(f, Vector2(-1, 0))
 	ok(f.dest_face == Vector2(1, 0), "комп'ютер не крутить стрільців між ціллю й найближчим ворогом")
+	# свій загін б'ється між нами й ціллю за півтораста метрів: обхід не вмикається й не вимикається від кроку
+	s = duel({"type": "gendarmes", "x": 0, "y": 150}, {"type": "battaglia", "x": 0, "y": 0}, 0.1)
+	f = s.forms[0]
+	g = s.forms[1]
+	g.c = Vector2(0, 60)
+	g.engaged = true
+	var turns := 0
+	var side := true
+	for i in 40:
+		var by: bool = s._beside(f, f.c + Vector2(0, -1) * (150.0 + (0.5 if i % 2 == 0 else -0.5))) != Vector2.INF
+		if i > 1 and by != side:
+			turns += 1
+		side = by
+	ok(turns == 0 and side, "обхід своїх не блимає на межі (%d разів)" % turns)
+	# заходить у фланг: на межі «вже збоку» не вагається між атакою й обходом
+	s = duel({"type": "battaglia", "x": 0, "y": 200}, {"type": "tercio", "x": 0, "y": 0}, 0.1)
+	f = s.forms[0]
+	g = s.forms[2]
+	g.engaged = true
+	f.duty = "flank"
+	f.duty_foe = g
+	f.duty_t = s.t
+	turns = 0
+	var was_o := ""
+	for i in 30:
+		f.c = g.c + g.face.rotated(acos(0.55) + (0.02 if i % 2 == 0 else -0.02)) * 110.0
+		f.ai_t = 0.0
+		f.cav_t = -99.0
+		s.plan._ai(f, 0.05)
+		if i > 1 and f.order != was_o:
+			turns += 1
+		was_o = f.order
+	ok(turns == 0 and was_o == "attack", "захід у фланг не вагається на межі (%d разів, %s)" % [turns, was_o])
