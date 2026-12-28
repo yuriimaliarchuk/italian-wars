@@ -132,6 +132,7 @@ var radius := 20.0
 
 var ai_t := 0.0
 var ai_mode_t := 0.0
+var ai_left := {}               # шикування → коли комп'ютер його покинув
 var ai_state := ""
 var prey = null               # кого кіннота комп'ютера об'їжджає, щоб ударити збоку
 var prey_t := -99.0
