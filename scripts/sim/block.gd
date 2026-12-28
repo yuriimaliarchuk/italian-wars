@@ -400,6 +400,23 @@ func snap_here() -> void:
 	placed = true
 
 
+## Боєць з'явився посеред тику, коли рушій уже всіх намалював: показати його одразу на місці,
+## а не там, де лишився рядок попереднього полеглого чи порожній — у середині поля.
+func show_at(i: int, act := 0.0) -> void:
+	var o := i * STRIDE
+	if buf.size() < o + STRIDE:
+		return
+	for k in STRIDE:
+		buf[o + k] = 0.0
+	for k in [0, 1, 3]:
+		buf[o + k] = pos[i].x
+		buf[o + 8 + k] = pos[i].y
+	buf[o + 4] = st[i].x
+	buf[o + 12] = st[i].x
+	buf[o + 13] = act
+	buf[o + 15] = seeds[i]
+
+
 func depth() -> float:
 	return float(n) / maxf(1.0, cols)
 
