@@ -123,6 +123,7 @@ func _post_all(f) -> void:
 	for b in f.blocks:
 		if not b.role in ["shot", "musket", "lightgun"]:
 			continue
+		b.tow = b.tow and go
 		war.fire.keep_mark(b)
 		if b.mark != null:
 			if b.ammo <= 0:

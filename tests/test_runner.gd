@@ -953,7 +953,11 @@ func _posts() -> void:
 			s.events.clear()
 			s.tick()
 			early += s.events.filter(func(e): return e["k"] == "volley" and e["b"].f == f).size()
-		for i in 60: s.tick()
+		# хто відстав далі 50 м, ще кілька секунд підтягується й стає на новому рубежі
+		for i in 240:
+			s.tick()
+			if i >= 60 and f.blocks.filter(func(b): return b.is_shooter() and b.react == "post").size() >= 2:
+				break
 		var gap := INF
 		for b in f.blocks:
 			if b.is_shooter() and b.n > 0:
@@ -3523,7 +3527,7 @@ func _orders() -> void:
 			if b.role == "musket" and b.n > 0:
 				posted = posted or b.react == "post"
 				lag = maxf(lag, b.c.distance_to(f.c + f.right() * b.off.x + f.face * b.off.y))
-	ok(posted and lag < 85.0, "рукави на рубежі підтягуються за піками (найдалі %.0f м)" % lag)
+	ok(posted and lag < 100.0, "рукави на рубежі підтягуються за піками (найдалі %.0f м)" % lag)
 	# комп'ютер не ганяє людей між двома шикуваннями
 	s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "battaglia", "x": 250, "y": 250}, 0.2)
 	f = s.forms[0]

@@ -112,7 +112,7 @@ func _ai_mode(f, m: String, wait := 7.0) -> void:
 		return
 	if not m in ["battle", "hedgehog", "wall"] and war.t - float(f.ai_left.get(m, -99.0)) < AGAIN:
 		return
-	if f.mode in ["hedgehog", "wall"] and not f.engaged and war.t - f.cav_t < PRICKLY:
+	if f.mode in ["hedgehog", "wall"] and not f.engaged and f.cav_on:
 		return
 	if f.engaged and f.def["modes"][m].get("closed", false):
 		return
@@ -160,9 +160,11 @@ func _ai_guns(f, _foe) -> void:
 		_halt(f, f.face)
 
 
-## Ворожа кіннота, що мчить сюди.
+## Ворожа кіннота, що мчить сюди. Полководець з почтом, що їздить полем у своїх справах, — не загроза.
 func _cav_threat(f):
 	for o in war.forms:
+		if o.is_gen and o.target != f:
+			continue
 		if o.side != f.side and o.active() and o.is_cav():
 			var d: Vector2 = f.c - o.c
 			if d.length() < 115.0 + f.body and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.body) and o.order != "idle" and o.order != "hold" and not o.engaged:
@@ -177,8 +179,9 @@ func _ai_foot(f, foe) -> void:
 	if cav != null:
 		f.cav_t = war.t
 		f.cav_who = cav
-	elif war.t - f.cav_t < 5.0 and f.cav_who.active() and f.c.distance_to(f.cav_who.c) < 100.0 + f.body and d > 14.0:
+	elif war.t - f.cav_t < PRICKLY and f.cav_who.active() and f.c.distance_to(f.cav_who.c) < 150.0 + f.body and d > 14.0:
 		cav = f.cav_who          # відвернули коней — ще не знак, що минулося
+	f.cav_on = cav != null
 	if cav != null and not f.engaged:
 		if f.type in ["tercio", "battaglia", "landsknecht"]:
 			if f.type == "tercio" or not cav.target == null and cav.target == f:
@@ -274,7 +277,7 @@ func _ai_foot(f, foe) -> void:
 			if f.engaged:
 				_ai_mode(f, "battle", 5.0)
 				_hit(f, foe)
-			elif d > 76.0:
+			elif d > (92.0 if f.order in ["idle", "hold"] else 76.0):      # став — стоїть, а не рушає від кожного кроку ворога
 				_ai_mode(f, "battle")
 				if f.stance == "hold":
 					_halt(f, look)
