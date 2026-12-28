@@ -3644,3 +3644,39 @@ func _orders() -> void:
 			turns += 1
 		was_o = f.order
 	ok(turns == 0 and was_o == "attack", "захід у фланг не вагається на межі (%d разів, %s)" % [turns, was_o])
+	# стоїть між двома ворогами: пам'ятає, з ким збирався битись, а не вибирає щодумки іншого
+	s = duel({"type": "landsknecht", "x": 0, "y": 200}, {"type": "battaglia", "x": -60, "y": 0}, 0.1)
+	s.ai_sides = [true, true]
+	f = s.forms[0]
+	g = s.forms[2]
+	var g2 = s.forms[3]
+	f.c = Vector2(0, 100)
+	g.c = Vector2(-60, 0)
+	g2.c = Vector2(60, 0)
+	for i in 30: s.tick()          # обох видно
+	turns = 0
+	var was_f = null
+	for i in 20:
+		f.c = Vector2(0, 100)
+		g.c = Vector2(-60, 0)
+		g2.c = Vector2(60, 0.6 if i % 2 == 0 else -0.6)
+		f.ai_t = 0.0
+		f.target = null
+		f.order = "idle"
+		s.ai._ai(f, 0.05)
+		if i > 0 and f.eyed != was_f:
+			turns += 1
+		was_f = f.eyed
+		f.target = null
+	ok(turns == 0, "між двома ворогами не вагається (%d разів)" % turns)
+	# обхід своїх: сусід на мить перестав битись — дорогу не міняють
+	s = duel({"type": "gendarmes", "x": 0, "y": 100}, {"type": "battaglia", "x": 0, "y": 0}, 0.1)
+	f = s.forms[0]
+	g = s.forms[1]
+	g.c = f.c + Vector2(4, -50)
+	g.engaged = true
+	g.eng_last = s.t
+	var to1: Vector2 = s._beside(f, f.c + Vector2(0, -90))
+	g.engaged = false
+	var to2: Vector2 = s._beside(f, f.c + Vector2(0, -90))
+	ok(to1 != Vector2.INF and to1.distance_to(to2) < 1.0, "сусід на мить вийшов із бою — обхід лишається")
