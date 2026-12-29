@@ -179,7 +179,7 @@ func _each(fn: Callable) -> void:
 	refresh()
 
 
-## У журналі — лише останні вісім записів.
+## У журналі — лише останні чотири записи.
 func _say(text: String, color: String) -> void:
 	_lines.append("[color=%s]%s[/color]" % [color, text])
 	if _lines.size() > 4:
@@ -204,6 +204,11 @@ static func can(f, what: String) -> bool:
 		"Serry": return f.orig.any(func(b): return b.role == "pike")
 		"Give", "Auto": return not f.is_guns() and not f.is_cav()          # самостійність нічого не міняє ні кінноті, ні гарматам
 	return not f.is_guns()
+
+
+## Чи скінчились набої в усіх, хто це вміє.
+static func _dry(list: Array, what: String) -> bool:
+	return list.all(func(f): return not can(f, what) or f.blocks.all(func(b): return b.n == 0 or b.ammo <= 0 or not (b.is_shooter() or b.pistol) or what == "Shell" and not b.role in ["gun", "lightgun"]))
 
 
 func refresh() -> void:
@@ -267,9 +272,11 @@ func refresh() -> void:
 			who[k] = able[0]
 	if who.has("Fire"):
 		%Fire.off = not who["Fire"].fire
+		%Fire.disabled = _dry(all, "Fire")
 		%Fire.tooltip_text = "Вогонь за готовністю: %s  [Y]" % ("так" if who["Fire"].fire else "ні")
 	if who.has("Shell"):
 		%Shell.shell = who["Shell"].shell
+		%Shell.disabled = _dry(all, "Shell")
 		%Shell.tooltip_text = "Чим б'ють гармати: %s  [\\]\nСамі: зблизька картеч, далі ядра. Лише картеч — далі {n} м мовчать, поки ворог не підійде." % ["самі вирішують", "лише ядра", "лише картеч"][who["Shell"].shell]
 		%Shell.tooltip_text = %Shell.tooltip_text.replace("{n}", str(int(view.sim.B["CANISTER" if who["Shell"].is_guns() else "CANISTER_LIGHT"])))
 	if who.has("Skirm"):
@@ -332,8 +339,15 @@ func _abilities(f) -> void:
 func _abil_state(f) -> String:
 	return "" if f == null else str(view.sim.doctrine.abilities(f).map(func(a): return [a["id"], a["on"], a["can"]]))
 
+const ECHO := 25.0         # с бою: те саме про того самого не частіше
+var _told := {}
 
 func _log_line(l: Dictionary) -> void:
+	# у вікні лише чотири рядки: повтори витісняли втечі й прапори
+	var k := "%s %s" % [l.get("who", -1), l["text"]]
+	if float(l["t"]) >= float(_told.get(k, -99.0)) and float(l["t"]) - float(_told.get(k, -99.0)) < ECHO and _told.has(k) and not view.film.replaying:
+		return
+	_told[k] = l["t"]
 	_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, _named(l)], "#ffffff" if l["side"] < 0 else "#c4eba2" if l["side"] == view.player_side else "#ffb8a4")
 
 
@@ -377,8 +391,9 @@ func _process(_d: float) -> void:
 	if view == null or view.sim == null:
 		return
 	var s = view.sim
-	info.text = "FPS %d   ·   бійців %d   ·   %d:%02d%s" % [Engine.get_frames_per_second(), s.forms.reduce(func(a, f): return a + f.men(), 0),
-		int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""] + _field_note(s)
+	# місця мало, зайве обрізається з кінця: спершу те, від чого залежить бій
+	info.text = "%d:%02d%s" % [int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""] + _field_note(s) \
+		+ "   ·   бійців %d   ·   FPS %d" % [s.forms.reduce(func(a, f): return a + f.men(), 0), Engine.get_frames_per_second()]
 	%Deploy.visible = s.phase.deploying
 	%Replay.visible = view.film.replaying
 	$Bottom.visible = not view.film.replaying

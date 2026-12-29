@@ -153,7 +153,7 @@ func _fallen_staff(s, dt: float) -> void:
 				if main:
 					war.tell(f, "%s: %s упав! Керує лейтенант" % [f.name, f.culture["captain"]])
 			elif main:
-				war.tell(f, "%s: %s замовк" % [f.name, f.culture["music"]])
+				war.tell(f, "%s: %s %s" % [f.name, f.culture["music"], "замовкла" if str(f.culture["music"]).ends_with("а") else "замовк"])
 	left -= dt
 	if left <= 0.0 and f.active() and s.host.n > 12:
 		s.n = 1

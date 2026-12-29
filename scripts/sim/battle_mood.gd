@@ -151,7 +151,6 @@ func _give_chase(f, foe) -> void:
 				b.pt[i] = b.DUR[14] * Dice.r.randf_range(0.6, 1.0)
 				k += 1
 		b.chasers = k
-	war.tell(f, "%s: найзапальніші погнались за втікачами" % f.name)
 
 
 func _chase(f, b) -> void:

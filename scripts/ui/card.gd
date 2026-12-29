@@ -150,6 +150,8 @@ func refresh() -> void:
 		bond += k * f.bond_share()
 	spirit /= maxf(1.0, men)
 	bond /= maxf(1.0, men)
+	if men == 0:
+		men = form.men()          # усі тікають: людей однаково видно, а не «0»
 	%TabBack.color = Style.INK if on else Style.PAPER_D.lerp(col, 0.40)
 	%Title.modulate = Color(Style.PAPER) if on else Color.WHITE
 	%Title.add_theme_color_override("font_color", Color.WHITE if on else Style.INK)
