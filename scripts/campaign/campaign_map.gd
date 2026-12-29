@@ -41,6 +41,7 @@ var _t := 0.0
 var _tick := 0.0
 var _eye := {}                   # місто → радіус, яким його видно зараз (росте й тане)
 var _go: Tween
+var frozen := false              # відкрито вікно: клавіші карти мовчать
 var flash := {}                  # місто → [що, скільки ще світити]
 var _font: Font = preload("res://scenes/theme.tres").default_font
 var _bold := FontVariation.new()
@@ -127,6 +128,7 @@ func moving() -> bool:
 func _process(dt: float) -> void:
 	_t += dt
 	_tick += dt
+	_keys(dt)
 	var stir := _tick > 0.05 and _alive()
 	for k in flash.keys():
 		flash[k][1] -= dt
@@ -303,6 +305,46 @@ func back() -> void:
 		_go.tween_callback(func():             # дім забуваємо, аж коли долетіли: полетить знову з півдороги — вернеться туди ж
 			_home = []
 			_backing = false)
+
+
+## Для радара: матеріал землі, що видно у вікні, прапорці видимих армій, стрибок.
+func land_material() -> Material:
+	return _land.material
+
+
+func window() -> Rect2:
+	var m := lens().affine_inverse()
+	return Rect2(m * Vector2.ZERO, Vector2(size.x, size.y - pad.w) / scale_now())
+
+
+func marks() -> Array:
+	return _show.keys().filter(func(id): return _show[id].get("see", false) and not war.army(id).is_empty()).map(func(id): return [_show[id]["pos"], war.army(id)["side"]])
+
+
+func center(to: Vector2, now := false) -> void:
+	_home = []
+	if now:
+		if _go != null: _go.kill()
+		_zoom = maxf(_zoom, 1.5)
+		_mid = to
+		_place()
+	else:
+		_slide(to, maxf(1.5, _zoom))
+
+
+## W A S D і стрілки — рухати карту.
+func _keys(dt: float) -> void:
+	if not frozen and is_visible_in_tree():
+		var d := Vector2.ZERO
+		for q in [[KEY_W, 0, -1], [KEY_UP, 0, -1], [KEY_S, 0, 1], [KEY_DOWN, 0, 1], [KEY_A, -1, 0], [KEY_LEFT, -1, 0], [KEY_D, 1, 0], [KEY_RIGHT, 1, 0]]:
+			if Input.is_physical_key_pressed(q[0]):
+				d += Vector2(q[1], q[2])
+		if d != Vector2.ZERO:
+			if _go != null: _go.kill()
+			_backing = false
+			_home = []
+			_mid += d.limit_length(1.0) * 620.0 * dt / scale_now()
+			_place()
 
 
 ## Показати місце з наказу гравця: сюди й лишаємось.

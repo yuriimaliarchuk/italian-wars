@@ -45,6 +45,19 @@ func _ready() -> void:
 			if v.my_turn(): break
 		for i in 40: await get_tree().process_frame
 		await snap("news%d" % turn)
+		if turn == 1:
+			v._read(v._events[0])
+			for i in 60: await get_tree().process_frame
+			await snap("event")
+			await key(KEY_L)
+			await snap("lists")
+			await key(KEY_R)
+			await snap("report")
+			await key(KEY_ESCAPE)
+			v.map.whole()
+			await key(KEY_G)
+			await snap("goal")
+			await key(KEY_ESCAPE)
 	print("підказки прочитано: ", w.s["tips"])
 	m.to_menu()
 	m.campaign(1)

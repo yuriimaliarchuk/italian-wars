@@ -10,7 +10,7 @@ func _ready() -> void:
 	m.campaign(0)
 	var v = m.map
 	var w = v.war
-	await snap("start")
+	await snap("start"); v.click("milan"); v._tab = "town"; v.refresh(); await snap("town"); v._tab = "army"; v._chosen = w.army(2)["squads"][0]["id"]; v.refresh(); await snap("card"); v.click("")
 	v.click("milan")
 	v.map.over = "kremona"
 	await snap("army")
@@ -52,7 +52,13 @@ func _ready() -> void:
 	await snap("fall")
 	w.s["ask"] = []; w.s["turn"] = 9; v.refresh(); v._end()
 	await snap("pay")
-	v._ask.hide(); v._end_now()
+	v._ask.hide()
+	get_window().size = Vector2i(1440, 932)
+	for i in 3: w.army(2)["squads"].append(w.squad("lands"))
+	v.picked = 2; v._tab = "army"; w.s["hold"][0] = 3; v.refresh()
+	await snap("full")
+	w.s["hold"][0] = 0
+	v._end_now()
 	for i in 400:
 		await get_tree().process_frame
 		if v.my_turn() or not w.s["fight"].is_empty(): break
