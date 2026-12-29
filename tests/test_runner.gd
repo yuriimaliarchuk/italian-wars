@@ -1937,6 +1937,24 @@ func _panel() -> void:
 	ok(said == ["sv_foot_select", "", "sv_foot_move", ""], "гукає найчисельніший; двічі поспіль мовчать, наказ перебиває, без запису тиша (%s)" % str(said))
 	Snd._voices.clear()
 	Voices.hush()
+	# Tab веде по загонах без діла, End — камера за загоном
+	for f in s.side_forms(0):
+		s.cmd("order_halt", [f])
+	r.engaged = true
+	v.hand.select([])
+	var met := []
+	for i in 2:
+		v.hand.next_idle()
+		met.append(v.hand.selected[0])
+	ok(met[0] != met[1] and not r in v.hand.idle_forms() and v.lens.target.distance_to(met[1].c) < 1.0, "Tab: наступний загін без діла, а хто б'ється — ні")
+	r.engaged = false
+	v.lens.follow = met[1]
+	v.lens.target = Vector2(200, 200)
+	for i in 200:
+		v.lens.glide(Vector2.ZERO, 0.0, 0.05)
+	var near: bool = v.lens.target.distance_to(met[1].c) < 2.0
+	v.lens.glide(Vector2(1, 0), 0.0, 0.05)
+	ok(near and v.lens.follow == null, "End: камера йде за загоном, доки гравець не рушить її сам")
 	# порожня батарея: «вогонь» і «картеч» сірі, але на місці
 	v.hand.select([b])
 	hud.refresh()
@@ -1958,6 +1976,60 @@ func _panel() -> void:
 	await get_tree().process_frame
 	_shells()
 	_riders()
+	_yields()
+	_retakes()
+
+
+## Ворог тримає село, а навпроти стоїть інший: комп'ютер мусить когось послати відбити.
+func _retakes() -> void:
+	seed(3)
+	Battle.BATTLES["_q"] = {"name": "", "sides": ["А", "Б"], "hints": ["", ""], "hills": [], "goal": {"x": 150, "y": 0, "r": 28, "name": "Село", "owner": -1, "limit": 900},
+		"army0": [{"type": "battaglia", "x": 150, "y": 10}, {"type": "battaglia", "x": -120, "y": 60}],
+		"army1": [{"type": "tercio", "x": -150, "y": 140}, {"type": "tercio", "x": -80, "y": 140}, {"type": "tercio", "x": -40, "y": 200}]}
+	var s = Battle.new()
+	s.ai_sides = [false, true]
+	s.setup("_q")
+	s.order_hold(s.forms[0])
+	s.order_hold(s.forms[1])
+	s.goal["now"] = 0
+	s.goal["score"] = 70.0
+	var sent := false
+	while s.t < 100.0 and not s.done:
+		s.tick()
+		s.events.clear()
+		sent = sent or s.forms.any(func(f): return f.side == 1 and f.active() and f.target == s.forms[0])
+	ok(sent, "комп'ютер іде відбивати мету, яку тримає ворог")
+
+
+## Безнадійний бій кінчається сам; рівний — ні; хто ще рубається, дограє.
+func _yields() -> void:
+	var got := []
+	for q in [[0.3, false], [0.3, true], [1.0, false]]:
+		seed(3)
+		Battle.BATTLES["_q"] = {"name": "", "sides": ["А", "Б"], "hints": ["", ""], "hills": [],
+			"army0": [{"type": "battaglia", "x": -100, "y": 200}, {"type": "battaglia", "x": 0, "y": 200}, {"type": "battaglia", "x": 100, "y": 200}],
+			"army1": [{"type": "tercio", "x": -100, "y": 200}, {"type": "tercio", "x": 0, "y": 200}, {"type": "tercio", "x": 100, "y": 200}]}
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("_q")
+		if q[0] < 1.0:
+			for f in s.forms.slice(0, 2):
+				s.combat.rout(f)
+				f.gone = true
+			s.forms[2].morale = 20.0
+		if q[1]:
+			s.forms[2].engaged = true
+			for i in 40:
+				s._hopeless()
+		while not q[1] and s.t < 40.0 and not s.done:
+			s.tick()
+			s.events.clear()
+			if not s.forms[2].routed and q[0] < 1.0:
+				s.forms[2].morale = 20.0
+		got.append([s.done, s.why_end, s.winner, snappedf(s.t, 1.0)])
+	ok(got[0].slice(0, 3) == [true, "yield", 1] and got[0][3] < 25.0, "розбите військо поступається саме (%s)" % str(got[0]))
+	ok(not got[2][0], "рівні війська не спиняються (%s)" % str(got[2]))
+	ok(got[1][1] != "yield", "хто рубається, дограє (%s)" % str(got[1]))
 
 
 ## Картеч на вибір: лише картеч — далеко мовчать; лише ядра — і впритул ядром.

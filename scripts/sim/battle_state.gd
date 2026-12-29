@@ -74,6 +74,7 @@ var works: Array = []           # {kind: wall|hedge|stakes|gabions, a, b, side}
 var goal := {}                  # {x, y, r, name, owner, now, p, score, limit}
 var ransom := [0, 0]
 var why_end := ""
+var lost_t := [0.0, 0.0]        # скільки секунд сторона безнадійно слабша (battle._hopeless)
 static var weather_pick := ""   # меню: "" — як у битві, clear, rain, fog, change, dusk, night
 const WEATHERS := {"clear": [[0, 0, 0]], "rain": [[0, 0.9, 0.25]], "fog": [[0, 0, 1], [150, 0, 0.9], [230, 0, 0.15]], "change": [[0, 0, 0], [50, 0, 0.1], [75, 1, 0.3], [150, 0.9, 0.3], [190, 0, 0.1], [260, 0, 0]], "dusk": [[0, 0, 0, 0.1], [70, 0, 0.05, 0.4], [150, 0, 0.1, 1]], "night": [[0, 0, 0.05, 1]]}
 
