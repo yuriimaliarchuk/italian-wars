@@ -19,6 +19,7 @@ D={
 '1_nomad':(rd('models/ЧИТАЙ.md').replace('Поклади сюди файл','Поклади в теку `models/` проєкту файл').replace('# Моделі, зліплені руками','# Nomad: як ліпити моделі для гри',1),'models/ЧИТАЙ.md'),
 '2_ui':(rd('ІНТЕРФЕЙС.md').replace('# Як самому правити інтерфейс бою','# Інтерфейс: картинки, іконки, курсори, редактор карт',1),'ІНТЕРФЕЙС.md'),
 '3_sound':(snd,'assets/sounds/СПИСОК.md і АВТОРИ.md'),
+'9_voices':(rd('assets/voices/ЧИТАЙ.md').replace('Поклади файл у цю теку','Поклади файл у теку `assets/voices/` проєкту').replace('# Голоси загонів','# Голоси загонів: що записати',1),'assets/voices/ЧИТАЙ.md'),
 '4_data':(rd('data/ЧИТАЙ.md'),'data/ЧИТАЙ.md'),
 '5_tech':(rd('README.md'),'README.md'),
 '6_rules':(rd('CLAUDE.md'),'CLAUDE.md'),

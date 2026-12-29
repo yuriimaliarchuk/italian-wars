@@ -10,8 +10,8 @@ const U := preload("res://scripts/data_util.gd")
 # ключі, які гра розуміє: решта — майже завжди одрук. Ключі з «_» попереду — нотатки для людей
 static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather", "spirit", "name", "desc", "sides", "hints", "army0", "army1", "goal", "works0", "works1", "deploy0", "deploy1", "powder_blast", "balance"] + Lib.FIELD
 static var KNOW_MAP: Array = ["base", "name", "desc", "goal"] + Lib.FIELD
-const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "set"]
-const KNOW_UNIT := ["base", "kin", "staff", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "eras", "card", "counter", "file"]
+const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "tongue", "set"]
+const KNOW_UNIT := ["base", "kin", "staff", "tongue", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "eras", "card", "counter", "file"]
 
 static var bad: Array[String] = []
 

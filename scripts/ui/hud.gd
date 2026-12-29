@@ -52,6 +52,7 @@ func _ready() -> void:
 	%Group.pressed.connect(func(): view.hand.toggle_group())
 	%Window.pressed.connect(func(): Gfx.toggle_window())
 	%Split.pressed.connect(func(): view.hand.do_split())
+	%Shell.pressed.connect(func(): view.hand.toggle_shell())
 	%Fire.pressed.connect(func(): view.hand.toggle_fire())
 	%Merge.pressed.connect(func(): view.hand.do_merge())
 	%ResReplay.pressed.connect(func():
@@ -185,6 +186,24 @@ func _say(text: String, color: String) -> void:
 	log_box.visible = true
 
 
+const SKIRM := "Перестрілка: %s  [T]\nТак — стрільці не чекають ворога впритул: рукави ховаються за піки, окремі загони відбігають і стріляють знову.\nНаказ «стояти» [H] для окремого загону важливіший."
+
+## Кнопки, що є не в кожного загону.
+const CAN := ["Fire", "Shell", "Skirm", "Auto", "Free", "Serry", "Charge", "Give"]
+
+
+## Чи вміє загін таке взагалі. Дивимось на склад на початок бою (orig).
+static func can(f, what: String) -> bool:
+	match what:
+		"Fire": return f.orig.any(func(b): return b.is_shooter() or b.pistol)
+		"Shell": return f.orig.any(func(b): return b.role in ["gun", "lightgun"])
+		"Skirm": return f.orig.any(func(b): return b.role in ["shot", "musket"] or b.pistol)
+		"Free": return f.orig.size() > 1
+		"Serry": return f.orig.any(func(b): return b.role == "pike")
+		"Give", "Auto": return not f.is_guns() and not f.is_cav()          # самостійність нічого не міняє ні кінноті, ні гарматам
+	return not f.is_guns()
+
+
 func refresh() -> void:
 	_group_cards()
 	for c in _cards:
@@ -198,6 +217,7 @@ func refresh() -> void:
 	var f = view.hand.parts[0].f if piece else view.hand.selected[0]
 	var act: String = view.hand.split_action()
 	%Split.disabled = act == ""
+	%Split.visible = act != "" or (view.hand.selected + view.hand.parts.map(func(b): return b.f)).any(func(g): return g.orig.size() > 1 or g.parent != null)
 	%Split.kind = "join" if act in ["join", "gather"] else "split"
 	%Split.tooltip_text = {"split": "Відокремити вибрані частини", "join": "Повернути загін у стрій", "gather": "Зібрати всі загони назад", "all": "Роз'єднати формацію на загони", "": "Роз'єднати нічого"}[act] + "  [B]\nОдну частину вибирай малою карткою ліворуч чи Alt+клік на полі."
 	diagram.form = f
@@ -233,39 +253,56 @@ func refresh() -> void:
 	if not piece:
 		fname.text += "  ·  " + str(f.md()["name"])
 	fname.tooltip_text = f.md()["desc"] if not piece else "Стрільцям покажи ворога правою: близького битимуть зі строю, до далекого підуть самі. Наказ іти відокремлює частину. Shift — додати ще."
-	%Fire.off = not f.fire
-	%Fire.tooltip_text = "Вогонь за готовністю: %s  [Y]" % ("так" if f.fire else "ні")
-	%Fire.disabled = not f.blocks.any(func(b): return b.is_shooter() or b.pistol)
-	%Skirm.off = not f.skirmish
-	%Skirm.tooltip_text = "Перестрілка: %s  [T]\nТак — стрільці не чекають ворога впритул: рукави ховаються за піки, окремі загони відбігають і стріляють знову.\nНаказ «стояти» [H] для окремого загону важливіший." % ("так" if f.skirmish else "ні")
-	%Skirm.disabled = not f.blocks.any(func(b): return b.role in ["shot", "musket"])
-	%Run.off = not f.hurry
-	%Run.tooltip_text = "Біг: %s  [R]\nБігом швидше, але загін втомлюється, а піки розладнуються." % ("так" if f.hurry else "ні")
-	%Auto.off = not f.auto
-	%Auto.tooltip_text = "Самостійність: %s  [U]\nТвій наказ понад усе: поки загін іде чи атакує, він нічого не міняє сам.\nБез наказу: Так — від кінноти стає їжаком, прибирає стрільців на крила, повертається до ворога збоку, помагає сусідам.\nНі — лише б'є того, хто підійшов упритул, і вертається на місце." % ("так" if f.auto else "ні")
-	%Free.off = not f.free
-	%Free.tooltip_text = "Ініціатива: %s  [I]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну на поміч." % ("так" if f.free else "ні")
-	%Free.disabled = f.blocks.size() < 2
-	%Serry.disabled = view.sim.serry.share(f) < 0.0
-	%Serry.off = f.serry < 0
-	%Serry.toggle_mode = true
-	%Serry.set_pressed_no_signal(f.serry > 0)
-	%Serry.tooltip_text = "Зімкнений стрій: %s  [.]\nЗімкнені піки тиснуть сильніше й спиняють кінноту, але повзуть, втомлюються, не біжать, і ядра беруть більше людей.\nСамі змикаються, коли ворог уже близько, і можуть не встигнути. Натискай по колу: самі → зімкнутись зараз → не змикатись." % {0: "самі вирішують", 1: "зімкнутись зараз", -1: "не змикатись"}[f.serry]
+	# кнопка є, коли хоч один із вибраних узагалі це вміє (склад на початок бою, тож посеред бою кнопки не стрибають);
+	# сіра — коли вміє, та не зараз. Стан — першого, хто вміє.
+	var all: Array = view.hand.selected + view.hand.parts.map(func(b): return b.f)
+	var who := {}
+	for k in CAN:
+		var able: Array = all.filter(func(g): return can(g, k))
+		get_node("%" + k).visible = not able.is_empty()
+		if not able.is_empty():
+			who[k] = able[0]
+	if who.has("Fire"):
+		%Fire.off = not who["Fire"].fire
+		%Fire.tooltip_text = "Вогонь за готовністю: %s  [Y]" % ("так" if who["Fire"].fire else "ні")
+	if who.has("Shell"):
+		%Shell.shell = who["Shell"].shell
+		%Shell.tooltip_text = "Чим б'ють гармати: %s  [\\]\nСамі: зблизька картеч, далі ядра. Лише картеч — далі {n} м мовчать, поки ворог не підійде." % ["самі вирішують", "лише ядра", "лише картеч"][who["Shell"].shell]
+		%Shell.tooltip_text = %Shell.tooltip_text.replace("{n}", str(int(view.sim.B["CANISTER" if who["Shell"].is_guns() else "CANISTER_LIGHT"])))
+	if who.has("Skirm"):
+		var sk = who["Skirm"]
+		%Skirm.off = not sk.skirmish
+		%Skirm.tooltip_text = ("Перестрілка: %s  [T]\nТак — вершники стріляють і відскакують, коли на них ідуть. Караколь вмикає її сама, лава вимикає.\nНаказ «стояти» [H] чи «в атаку» [F] важливіший." if sk.is_cav() else SKIRM) % ("так" if sk.skirmish else "ні")
+	%Run.horse = f.is_cav()
+	%Run.busy = view.hand.running(f)
+	%Run.tooltip_text = "Біг: %s  [R]\nБігом швидше, але загін втомлюється, а піки розладнуються." % ("так" if %Run.busy else "ні")
+	%Auto.off = not (who["Auto"].auto if who.has("Auto") else f.auto)
+	%Auto.tooltip_text = "Самостійність: %s  [U]\nТвій наказ понад усе: поки загін іде чи атакує, він нічого не міняє сам.\nБез наказу: Так — від кінноти стає їжаком, прибирає стрільців на крила, повертається до ворога збоку, помагає сусідам.\nНі — лише б'є того, хто підійшов упритул, і вертається на місце." % ("так" if not %Auto.off else "ні")
+	if who.has("Free"):
+		%Free.off = not who["Free"].free
+		%Free.tooltip_text = "Ініціатива: %s  [I]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну на поміч." % ("так" if who["Free"].free else "ні")
+		%Free.disabled = who["Free"].blocks.size() < 2
+	if who.has("Serry"):
+		var se = who["Serry"]
+		%Serry.disabled = view.sim.serry.share(se) < 0.0
+		%Serry.off = se.serry < 0
+		%Serry.toggle_mode = true
+		%Serry.set_pressed_no_signal(se.serry > 0)
+		%Serry.tooltip_text = "Зімкнений стрій: %s  [.]\nЗімкнені піки тиснуть сильніше й спиняють кінноту, але повзуть, втомлюються, не біжать, і ядра беруть більше людей.\nСамі змикаються, коли ворог уже близько, і можуть не встигнути. Натискай по колу: самі → зімкнутись зараз → не змикатись." % {0: "самі вирішують", 1: "зімкнутись зараз", -1: "не змикатись"}[se.serry]
 	var gr: int = view.hand.squad_of(f)
 	var full: bool = gr > 0 and view.hand.squad(gr).filter(func(g): return g.active()).all(func(g): return g in view.hand.selected)
 	%Group.disabled = not full and view.hand.selected.size() + view.hand.parts.size() < 2
 	%Group.off = full
 	%Group.tooltip_text = "Розпустити групу %d  [G]" % gr if full else "Зібрати вибраних у групу  [G]\nСпільна картка: головний — найчисельніший загін, а за рівної сили досвідченіший. Правою кнопкою на малій картці можна обрати іншого.\nЦифра на картці — її клавіша."
-	%Charge.disabled = f.is_guns()
 	%Merge.disabled = view.hand.merge_list().size() < 2
 	var set_up: bool = view.sim.phase.deploying
 	%Work.visible = set_up and view.sim.spec.has("works%d" % view.player_side)
-	%Give.visible = not set_up
-	%Give.disabled = f.is_guns() or f.is_cav()
+	if set_up:
+		%Give.hide()
 	%Give.tooltip_text = "Поволі відступати  [J]\nКрок за кроком назад, лицем до ворога, не перестаючи битись. Натисни вдруге, щоб стати."
 	%Work.disabled = view.sim.land.work_kinds(f).is_empty()
 	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.land.works_left(view.player_side)]
-	for b in [%Split, %Serry, %Skirm, %Fire, %Free, %Group, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
+	for b in [%Shell, %Split, %Serry, %Skirm, %Fire, %Free, %Group, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
 		b.queue_redraw()
 
 

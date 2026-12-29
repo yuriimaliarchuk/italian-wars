@@ -20,8 +20,8 @@ func _range_flat(b) -> float:
 		"shot": return float(war.B["RANGE_SHOT"])
 		"cav": return float(war.B["RANGE_PISTOL"])
 		"musket": return float(war.B["RANGE_MUSKET"])
-		"gun": return float(war.B["RANGE_GUN"])
-		"lightgun": return float(war.B["RANGE_LIGHT"])
+		"gun": return float(war.B["CANISTER" if b.f.shell == 2 else "RANGE_GUN"])
+		"lightgun": return float(war.B["CANISTER_LIGHT" if b.f.shell == 2 else "RANGE_LIGHT"])
 	return 0.0
 
 

@@ -10,7 +10,7 @@
 	"hints": ["Тримай гребінь, поки ландскнехти не полізуть угору. Тоді бий згори піками, а жандармами — в бік.", "Праве крило сильніше: зімни його швидко й заходь у тил, поки центр тримається."],
 	"army0": [
 		{"type": "battaglia", "x": 0, "y": 95, "name": "Старі швейцарці", "stance": "advance", "xp": 2},
-		{"type": "landsknecht", "x": -75, "y": 100, "name": "Гасконські ветерани", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 2},
+		{"type": "landsknecht", "x": -75, "y": 100, "name": "Гасконські ветерани", "tongue": "fr", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 2},
 		{"type": "battaglia", "x": 80, "y": 110, "name": "Загін Грюєра", "morale": 88, "stance": "advance", "xp": 0},
 		{"type": "battery", "x": -35, "y": 80, "stance": "hold", "xp": 1},
 		{"type": "gendarmes", "x": -150, "y": 115, "name": "Жандарми Енгієна", "stance": "advance", "xp": 2},

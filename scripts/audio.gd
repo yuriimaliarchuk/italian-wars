@@ -5,6 +5,8 @@ extends Node
 
 const DIR := "res://assets/sounds/"
 const OLD := "res://assets/audio/"
+const VOICES := "res://assets/voices/"      # відгуки загонів: scripts/view/voices.gd
+const VOICE := -2.0                         # їхня гучність, дБ
 ## назва → [гучність у дБ, запасний звук: інша назва зі списку або старий файл "audio:…"]
 const SFX := {
 	"shot": [-9.0, "audio:shot"], "salvo": [1.0, "shot"], "cannon": [-2.0, "audio:cannon"], "clash": [-11.0, "audio:clash"],
@@ -24,6 +26,8 @@ var _streams := {}          # назва → варіанти
 var _was := {}
 var _pool: Array = []
 var _last := {}
+var _voices := {}           # відгуки: назва → варіанти, читаються з диска при першій потребі
+var _mouth: AudioStreamPlayer      # гукає лише один загін: новий голос перебиває старий
 var _loops := {}            # фонові звуки: назва → плеєр
 
 
@@ -54,6 +58,8 @@ func _ready() -> void:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_pool.append(p)
+	_mouth = AudioStreamPlayer.new()
+	add_child(_mouth)
 	for n in LOOPS:
 		var v := _find(n)
 		if v.is_empty() and n == "trot":
@@ -76,11 +82,11 @@ func _ready() -> void:
 		_loops[n] = l
 
 
-func _find(n: String) -> Array:
+func _find(n: String, dir := DIR) -> Array:
 	var out: Array = []
 	for i in 13:
 		for e in ["ogg", "wav", "mp3"]:
-			var p: String = DIR + (n if i == 0 else "%s_%d" % [n, i]) + "." + e
+			var p: String = dir + (n if i == 0 else "%s_%d" % [n, i]) + "." + e
 			if ResourceLoader.exists(p):
 				out.append(load(p))
 	return out
@@ -115,6 +121,27 @@ func _start(p: AudioStreamPlayer, s: AudioStream, db: float, pitch: float, bus: 
 	p.volume_db = db + float(EVEN.get(s.resource_path.get_file().get_basename(), 0.0))
 	p.pitch_scale = pitch * randf_range(0.94, 1.06)
 	p.play()
+
+
+## Відгук загону: перша назва зі списку, для якої є запис. Повертає її або "", коли нема жодного.
+func say(names: Array) -> String:
+	if not on or _mouth == null:
+		return ""
+	for n: String in names:
+		if not _voices.has(n):
+			_voices[n] = _find(n, VOICES)
+		var v: Array = _voices[n]
+		if v.is_empty():
+			continue
+		var k := randi() % v.size()
+		if v.size() > 1 and k == int(_was.get(n, -1)):
+			k = (k + 1) % v.size()
+		_was[n] = k
+		_mouth.stream = v[k]
+		_mouth.volume_db = VOICE
+		_mouth.play()
+		return n
+	return ""
 
 
 ## gain — поправка гучності в дБ (далекі звуки тихіші).

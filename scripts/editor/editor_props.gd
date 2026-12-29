@@ -228,7 +228,7 @@ func _unit(o: Dictionary) -> void:
 		else: o["name"] = x)
 	_pick("Рід війська", ts.map(func(k): return Battle.FORMS[k]["name"]), ts, o["type"], MapField.ARMY, func(x):
 		o["type"] = x
-		for k in ["mode", "morale", "disc", "pikes", "pic", "set"]: o.erase(k))
+		for k in ["mode", "morale", "disc", "pikes", "pic", "tongue", "set"]: o.erase(k))
 	var ns: Array = Doc.NATIONS.keys()
 	var mine = null if o.has("flag") or o.has("color") else ""
 	for n in ns:

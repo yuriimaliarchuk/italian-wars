@@ -16,10 +16,18 @@ func lone_shooters(f) -> bool:
 	return f.blocks.size() == 1 and f.blocks[0].role in ["shot", "musket"]
 
 
+## Кіннота гравця, що стріляє з пістолів: теж не чекає, доки до неї добіжать. Комп'ютер відводить свою сам (battle_ai).
+func riders(f) -> bool:
+	return f.blocks.size() == 1 and f.blocks[0].pistol and not war.ai_sides[f.side]
+
+
 func _evade(f) -> void:
-	if not lone_shooters(f):
+	var ride := riders(f)
+	if not ride and not lone_shooters(f):
 		return
 	var b = f.blocks[0]
+	if ride and not f.evading and not f.caracoles():
+		return          # лава йде рубати, а без набоїв відбігати нема чого
 	if f.evading and (b.contact or not f.skirmish or f.order != "move"):
 		f.evading = false        # наздогнали або прийшов новий наказ
 		if b.contact and f.order == "move":
@@ -47,6 +55,9 @@ func _evade(f) -> void:
 			if e.n > 0 and (not e.is_shooter() or o.close_in):
 				g = minf(g, war.ai._gap(e, b.c))
 		var u: Vector2 = (b.c - o.c).normalized()
+		# караколь сама під'їжджає впритул: відскакує не від тих, хто стоїть, а від тих, хто йде на неї
+		if ride and not f.evading and (o.moved < 0.3 or o.face.dot(u) < 0.4):
+			continue
 		g -= b.hw * absf(u.cross(b.face)) + b.hd * absf(u.dot(b.face))
 		if g > lim or (not f.evading and g > 10.0 and (o.moved < 0.3 or o.face.dot(u) < 0.4)):
 			continue
@@ -59,11 +70,11 @@ func _evade(f) -> void:
 			_resume(f)
 		return
 	away = away.normalized()
-	var to: Vector2 = b.c + away * 45.0
+	var to: Vector2 = b.c + away * (60.0 if ride else 45.0)
 	# свої піки поруч — за них
 	var best := 130.0
 	for o in war.forms:
-		if o.side != f.side or o == f or not o.active() or not o.blocks.any(func(x): return x.role == "pike" and x.n > 0):
+		if ride or o.side != f.side or o == f or not o.active() or not o.blocks.any(func(x): return x.role == "pike" and x.n > 0):
 			continue
 		var back: Vector2 = o.c + (o.c - foe.c).normalized() * (o.radius + b.hd + 8.0)
 		var d: float = back.distance_to(b.c)

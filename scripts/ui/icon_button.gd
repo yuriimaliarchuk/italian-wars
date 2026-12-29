@@ -10,6 +10,9 @@ const Look := preload("res://scripts/ui/skin.gd")
 @export var off := false          # режим вимкнено: піктограма перекреслена
 var form                          # для kind = "mode"
 var mode := ""
+var horse := false                # для "run": кінь замість людини
+var busy := false                 # для "run": біжать
+var shell := 0                    # для "shell": 0 — самі вирішують, 1 — ядра, 2 — картеч
 var fill := -1.0                  # смужка внизу: скільки вже зроблено, 0…1
 
 
@@ -19,10 +22,24 @@ func _init() -> void:
 	custom_minimum_size = Vector2(40, 34)
 
 
+## Назва своєї картинки: біг і картеч мають по кілька малюнків. Нема окремого — береться спільний (run.png).
+func _own() -> Texture2D:
+	var names := [kind]
+	match kind:
+		"mode": names = ["mode_" + mode]
+		"run": names = [("horse_" if horse else "man_") + ("run" if busy else "stand"), "run"]
+		"shell": names = ["shell_" + ["auto", "ball", "canister"][shell]]
+	for n in names:
+		var t := Look.tex("icons/" + n)
+		if t != null:
+			return t
+	return null
+
+
 func _draw() -> void:
 	var ink := Color(Style.INK, 0.3 if disabled else 1.0)
 	var c := size / 2.0 + Vector2(-3, 1)
-	var own := Look.tex("icons/" + (kind if kind != "mode" else "mode_" + mode))
+	var own := _own()
 	if own != null:
 		draw_texture_rect(own, Look.fit(own, Rect2(Vector2(4, 3), size - Vector2(8, 6))), false, Color(1, 1, 1, 0.35 if disabled else 1.0))
 	match kind if own == null else "":
@@ -31,10 +48,20 @@ func _draw() -> void:
 			draw_colored_polygon(_pts(c, [-9, -9, 9, -9, 9, 1, 0, 11, -9, 1]), ink)
 			draw_line(c + Vector2(0, -6), c + Vector2(0, 7), Style.PAPER, 2.0)
 			draw_line(c + Vector2(-6, -2), c + Vector2(6, -2), Style.PAPER, 2.0)
-		"run":        # дві стрілки вперед
-			for y in [2.0, -6.0]:
-				draw_line(c + Vector2(-8, y + 6), c + Vector2(0, y - 1), ink, 3.0, true)
-				draw_line(c + Vector2(8, y + 6), c + Vector2(0, y - 1), ink, 3.0, true)
+		"run":        # кінь чи людина: біжить або стоїть
+			if horse:
+				_horse(c, ink)
+			else:
+				_man(c, ink)
+		"shell":      # ядро, картеч або обидва: вирішують самі
+			if shell == 1:
+				draw_circle(c, 7.5, ink)
+			else:
+				var at := Vector2(0, 0) if shell == 2 else Vector2(6, 0)
+				if shell == 0:
+					draw_circle(c + Vector2(-7, 0), 5.5, ink)
+				for p in [Vector2(0, 0), Vector2(5, -5), Vector2(5, 5), Vector2(-4, -6), Vector2(-4, 6), Vector2(9, 0), Vector2(-7, 0)].slice(0, 7 if shell == 2 else 5):
+					draw_circle(c + at + p * (1.0 if shell == 2 else 0.8), 2.4 if shell == 2 else 1.9, Style.RED if not disabled else ink)
 		"charge":     # схрещені мечі
 			for s in [-1.0, 1.0]:
 				draw_line(c + Vector2(-9 * s, 9), c + Vector2(9 * s, -9), ink, 2.6, true)
@@ -105,6 +132,44 @@ func _pts(c: Vector2, a: Array) -> PackedVector2Array:
 	for i in range(0, a.size(), 2):
 		out.append(c + Vector2(a[i], a[i + 1]))
 	return out
+
+
+func _limb(c: Vector2, a: Array, ink: Color, w: float) -> void:
+	draw_polyline(_pts(c, a), ink, w, true)
+	draw_circle(c + Vector2(a[0], a[1]), w * 0.5, ink)
+
+
+func _horse(c: Vector2, ink: Color) -> void:
+	c += Vector2(0, 1)
+	if busy:
+		c += Vector2(0, -1)
+		draw_colored_polygon(_pts(c, [-9, -2.5, -4, -4, 2, -5, 5.5, -9.5, 8.5, -12.5, 9.5, -10.5, 13.5, -8, 12.5, -6, 9, -7, 7.5, -2, 5, 0.5, -2, 0, -7, 2, -10, 0]), ink)
+		_limb(c, [-9, -2, -12, -4.5, -14.5, -3.5], ink, 1.8)              # хвіст за вітром
+		_limb(c, [5, -1, 10, 1, 13, 5.5], ink, 1.9)
+		_limb(c, [4, -1, 5.5, 4, 1.5, 7], ink, 1.9)
+		_limb(c, [-6.5, 0, -5, 5, -8.5, 9], ink, 1.9)
+		_limb(c, [-8, 0, -10.5, 4, -14, 6], ink, 1.9)
+	else:
+		draw_colored_polygon(_pts(c, [-9, -4, -4, -4, 3, -4, 6, -9, 8, -12.5, 10, -11.5, 13, -7, 11.5, -5.5, 9, -7.5, 8, -2, 6, 1.5, -2, 1, -7, 1.5, -10, -1]), ink)
+		_limb(c, [-9, -3, -11.5, 0, -11, 6], ink, 1.8)
+		for x in [-8.0, -5.0, 4.0, 6.5]:
+			_limb(c, [x, 0, x, 9], ink, 1.9)
+
+
+func _man(c: Vector2, ink: Color) -> void:
+	if busy:
+		draw_circle(c + Vector2(4.5, -9), 2.9, ink)
+		_limb(c, [3, -5, -1, 2], ink, 4.6)
+		_limb(c, [3, -5, 7, -1.5, 10.5, -4], ink, 2.2)
+		_limb(c, [2, -5, -4, -5.5, -6, -1], ink, 2.2)
+		_limb(c, [-0.5, 2, 5, 3.5, 4.5, 10], ink, 2.6)
+		_limb(c, [-1, 2, -4, 6.5, -10.5, 6], ink, 2.6)
+	else:
+		draw_circle(c + Vector2(0, -9), 2.9, ink)
+		_limb(c, [0, -4.5, 0, 2], ink, 5.4)
+		for s in [-1.0, 1.0]:
+			_limb(c, [2.6 * s, -5, 4.2 * s, 2], ink, 2.0)
+			_limb(c, [1.4 * s, 2, 1.8 * s, 10], ink, 2.6)
 
 
 func _arrow(a: Vector2, b: Vector2, col: Color) -> void:
