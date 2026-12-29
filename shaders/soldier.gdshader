@@ -28,14 +28,17 @@ void vertex() {
 	// крок: фаза від пройденої відстані, стійка, скільки руху вперед і вбік
 	vec4 gt = vec4(m_gait(MODEL_MATRIX, alpha), m_guard(MODEL_MATRIX, alpha), dot(mv, hd) / max(length(mv), 1e-4), dot(mv, vec2(-hd.y, hd.x)) / max(length(mv), 1e-4));
 	if (kind >= 5) {
-		// кінь, що крутиться на місці, переступає
-		float go = smoothstep(0.0, 0.4, speed); gt.zw *= go; speed = max(speed, min(1.1, abs(m_step(MODEL_MATRIX)) * 4.0));
+		// Алюр — за згладженою швидкістю: з галопу в крок не за одну мить. gt.zw — куди й яку частку повного кроку, h_spin — на скільки радіан завертає за крок.
+		// Доки копито стоїть, воно відступає під тулубом і назад, і вбік, тож лишається на місці й тоді, коли кінь крутиться.
+		float da = INSTANCE_CUSTOM.x - MODEL_MATRIX[0].y, back = m_step(MODEL_MATRIX) < 0.0 ? -1.0 : 1.0; speed = m_go(MODEL_MATRIX, alpha) * 8.0;
+		vec2 was = horse_pace(length(m_vel(MODEL_MATRIX, 0.0)), m_go(MODEL_MATRIX, 0.0) * 8.0, da), is = horse_pace(length(m_vel(MODEL_MATRIX, 1.0)), m_go(MODEL_MATRIX, 1.0) * 8.0, da), pace = mix(was, is, alpha);
+		gt.zw *= back * pace.y; h_spin = clamp(da / max(pace.x, 0.003) * back, -2.2, 2.2);
 	} else { float go = m_go(MODEL_MATRIX, alpha); speed = go > 0.99 ? max(speed, 1.0) : go; }      // хода набирається й згасає за кілька тиків
 	// кожен іде своєю ногою: у ногу зі строєм не ходять, лише вишколені під барабан — трохи разом
 	if (kind < 4) gt.x += (fract(cd.w * 61.7) - 0.5) * 6.2832 * loose;
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	cd = smooth_act(cd, alpha);
-	vec4 pc = cd; float raw = MODEL_MATRIX[1].y, mo = mo_now(raw), fade = kind < 5 ? mo_fade(raw, alpha) : 0.0;
+	vec4 pc = cd; float raw = MODEL_MATRIX[1].y, mo = mo_now(raw), fade = mo_fade(raw, alpha);
 	if (kind == 1) pc.z = 1.0 - mix(in_rank(cd.z, aim_rank.x), in_rank(cd.z, aim_rank.y), aim_rank.z);      // 0 — цілиться, 1 — заряджає
 	float low = 0.0;      // наскільки на коліні, щоб задні били понад головою
 	if (kind == 1 && drill.x > 0.5) {

@@ -1,7 +1,13 @@
 // Кінь: алюри, ноги, шия, хвіст. Кістки: 20 тулуб, 21 шия, 31 голова, 30 і 36 хвіст; ноги 22…29 (верх і п'ясток), 32…35 копита.
 // Копито спершу знає, де стоїть на землі, а вже нога дотягується до нього, — тому воно не ковзає.
 // Скільки метрів за один повний крок коня (те саме в emit у men.cpp і block.gd).
-float horse_step(float speed) { return 1.2 + 0.35 * speed; }
+float horse_step(float speed) { return 1.2 + 0.35 * max(1.0, speed); }
+// Скільки повних кроків за тик (men.cpp рахує так само) і яку частку найдовшого кроку робить нога: d — метрів за тик, sp — згладжена швидкість, da — поворот.
+vec2 horse_pace(float d, float sp, float da) {
+	float r = max(d / (sp < 1.0 ? 1.55 * max(0.3, sp) : horse_step(sp)), min(0.7, abs(da) * 4.0) / 6.2832);
+	return vec2(r, min(1.0, d / max(r, 0.0005) / horse_step(sp)));
+}
+varying flat float h_spin;      // на скільки радіан кінь завертає за повний крок
 float horse_phase(vec4 cd, vec4 gt) { return (gt.x + cd.w * 40.0) / 6.2832; }
 #include "horse_clips.gdshaderinc"
 uniform sampler2D horse_anim : filter_nearest, repeat_disable;
@@ -53,12 +59,12 @@ Pose horse_pose(int id, vec4 cd, vec4 gt, float now, float speed, float fear, fl
 	// що робить, коли стоїть: опускає голову, мотає нею, озирається, б'є копитом
 	float T = 7.0 + s * 7.0, x = now / T + s * 17.0, u = fract(x), r = fract(sin((floor(x) + s * 78.2) * 12.9898) * 43758.5453);
 	float ev = smoothstep(0.0, 0.10, u) * (1.0 - smoothstep(0.42, 0.55, u)) * (1.0 - mv) * alive * (1.0 - t.w), calm = (1.0 - gt.y) * (1.0 - fear);
-	if (calm < 0.5 && r < 0.30) r += 0.32;          // у бою не пасеться, а мотає головою
+	float graze = smoothstep(0.3, 0.8, calm);          // у бою не пасеться, а мотає головою
 	if (id == 21 || id == 31) {
 		float ka = floor(cd.y + 0.004); vec3 rn = mv > 0.0 ? horse_loop(1, horse_gait(speed), c) * mv : vec3(0.0); if (ka == 8.0 || ka == 16.0) rn += horse_once(1, ka, cd.y - ka) * alive;
 		float n = 0.05 * trot * (1.0 - gal) + rn.x - 0.10 * gt.y * (1.0 - gal) - 0.12 * fear + (s - 0.5) * 0.14 + 0.02 * sin(now * 0.9 + s * 40.0) * (1.0 - mv);
 		float side = 0.0, h = -0.55 * (n - rn.x) + rn.y * 0.6 + 0.10 * gt.y * (1.0 - gal), shake = 0.0;
-		if (r < 0.30) { n += 0.95 * ev; h += 0.25 * ev; }
+		if (r < 0.30) { n += 0.95 * ev * graze; h += 0.25 * ev * graze; shake = 0.22 * sin(now * 19.0) * ev * (1.0 - graze); }
 		else if (r < 0.62) { float q = sin(now * 7.0 + s * 9.0); n += (0.10 * q - 0.05) * ev; h += 0.24 * q * ev; }
 		else if (r < 0.80) side = (s < 0.5 ? -1.0 : 1.0) * 0.50 * ev;
 		else if (r < 0.88) shake = 0.22 * sin(now * 19.0) * ev;
@@ -92,8 +98,9 @@ Pose horse_pose(int id, vec4 cd, vec4 gt, float now, float speed, float fear, fl
 	vec3 gw = horse_gait(speed); vec3 hf = vec3(z, up, pa) * trot * (1.0 - gal);
 	if (mv > 0.0) for (int g = 0; g < 3; g++) if (gw[g] > 0.0) hf += gw[g] * horse_hoof(g, leg, c + (s - 0.5) * 0.04, hs);
 	z = hf.x; up = hf.y; pa = hf.z;
-	float back = gt.z < -0.35 ? -1.0 : 1.0;
-	vec3 F = F0 + vec3(z * gt.w * back * 0.7, up, z * gt.z * back) * mv; pa *= mv;
+	float lift = min(1.0, speed * 2.5) * (1.0 - limp);          // і дрібний крок — із піднятим копитом
+	vec3 F = F0 + vec3(z * gt.w * 0.9 * mv, up * lift, z * gt.z * mv); pa *= mv;
+	float tw = h_spin * mv * clamp(-z / hs, -0.3, 0.3); F.xz += vec2(F0.x * cos(tw) - F0.z * sin(tw), F0.x * sin(tw) + F0.z * cos(tw)) - F0.xz;
 	if (mv < 1.0 && alive > 0.0) {
 		// відпочиває на трьох ногах
 		float rest = sin(now * 0.11 + s * 40.0); rest = smoothstep(0.35, 0.6, abs(rest)) * (rest * sd > 0.0 ? 1.0 : 0.0) * (1.0 - mv) * calm * (1.0 - t.w);

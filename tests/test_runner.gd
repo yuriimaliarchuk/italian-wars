@@ -127,6 +127,7 @@ func _ready() -> void:
 	if "--seen" in OS.get_cmdline_user_args():
 		await _group(_field_look)
 		await _group(_bodies)
+		await _group(_hooves)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -142,6 +143,7 @@ func _ready() -> void:
 	await _group(_data_forms)
 	await _group(_field_look)
 	await _group(_bodies)
+	await _group(_hooves)
 	await _group(_side_colors)
 	await _group(_watched)
 	await _group(_orders)
@@ -1876,6 +1878,50 @@ func _bodies() -> void:
 	s.close()
 	s = null
 	ok(weak.all(func(w): return w.get_ref() == null), "після бою пам'ять звільняється вся (лишилось: %d)" % weak.filter(func(w): return w.get_ref() != null).size())
+
+
+## Ноги йдуть рівно стільки, скільки проїхав чи пройшов, а кінь, що завертає на місці, переступає.
+func _hooves() -> void:
+	seed(5)
+	var s = Battle.new()
+	s.ai_sides = [true, true]
+	s.setup("pavia")
+	var men = load("res://scripts/sim/battle_men.gd")
+	var foot := [0, 0]
+	var spin := [0, 0]
+	var gait := [0, 0]
+	while s.t < 34.0:
+		s.tick()
+		s.events.clear()
+		if s.t < 22.0:
+			continue
+		for f in s.forms:
+			for b in f.blocks:
+				if b.role == "gun":
+					continue
+				var bf: PackedFloat32Array = b.buf
+				for i in b.n:
+					var o: int = i * 16
+					var go := Vector2(bf[o + 3] - bf[o], bf[o + 11] - bf[o + 8])
+					var code := floorf(bf[o + 7] / 8.0 + 0.5)
+					var step: float = bf[o + 7] - 8.0 * code
+					var sp := go.length() * 20.0
+					if b.role != "cav":
+						if sp > 1.5 and go.normalized().dot(Vector2.from_angle(bf[o + 12])) > 0.9:
+							foot[1] += 1
+							foot[0] += int(absf(step - PI * go.length() / men.step_of(sp)) > 0.1)
+						continue
+					if sp < 1.0 and absf(bf[o + 12] - bf[o + 4]) > 0.05:
+						spin[1] += 1
+						spin[0] += int(absf(step) < 0.15)
+					var now := fposmod(code, 64.0) / 4.0
+					gait[1] += 1
+					gait[0] += int(absf(now - floorf(code / 64.0) / 4.0) > 1.3 or sp > 9.0 and now < 4.0 and floorf(code / 64.0) / 4.0 > 6.0)
+	ok(foot[1] > 1000 and foot[0] * 100 < foot[1], "крок піхоти рівно такий, скільки пройшов (не так — %d з %d)" % foot)
+	ok(spin[1] > 20 and spin[0] * 20 < spin[1], "кінь на повороті переступає, а не крутиться на прикутих ногах (не так — %d з %d)" % spin)
+	ok(gait[1] > 1000 and gait[0] == 0, "алюр міняється поступово (стрибків %d з %d)" % gait)
+	ok(float(Snd.SFX["salvo"][0]) > float(Snd.SFX["shot"][0]) + 7.0 and AudioServer.get_bus_effect_count(0) > 0, "залп гучніший за один постріл, а на виході стоїть обмежувач")
+	s.close()
 
 
 ## Те, що видно на полі: коло мети й папір перемальовуються, коли є чого, а трава не стирчить крізь вал.
