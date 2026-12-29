@@ -150,6 +150,9 @@ func from_battle() -> void:
 	if view != null and view.sim.done:
 		Bridge.take(map.war, view.sim)
 		map.war.save()
+	elif view != null and view.sim.t > 1.0:      # пішов серед бою — доб'ються без нього
+		map.war.s["fight"]["left"] = true
+		map.war.save()
 	_clear()
 	%Hud.hide()
 	map.process_mode = PROCESS_MODE_INHERIT

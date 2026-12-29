@@ -69,6 +69,8 @@ var again: Array = []          # кіннота відійшла на розгі
 var fled := 0              # скільки вже втекло поодинці
 var is_gen := false          # загін полководця
 var gen_lost := false
+var late := false               # підмога: починає з краю поля, розстановка її не чіпає
+var late_at := Vector2.ZERO
 var led := false             # полководець поруч
 var xp := 1                  # 0 рекрути, 1 звичайні, 2 досвідчені, 3 ветерани
 var xp_up := 0
@@ -215,6 +217,8 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 	stance = spec.get("stance", "advance")
 	c = Vector2(float(spec["x"]), float(spec["y"]) * (1.0 if s == 0 else -1.0))
 	face = Vector2(0, -1.0 if s == 0 else 1.0)
+	late = spec.get("late", false)
+	late_at = c
 	dest = c
 	morale0 = float(spec.get("morale", d["morale"]))
 	xp = int(spec.get("xp", 1))

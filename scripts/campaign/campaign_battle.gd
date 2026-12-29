@@ -3,6 +3,7 @@ extends RefCounted
 ## Той, на кого йдуть, завжди army0: рови й вали на полях стоять на його боці.
 
 const Lib := preload("res://scripts/sim/library.gd")
+const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const KEY := "_campaign"
 const FRONT := 88.0              # лінія пік від середини поля
@@ -21,11 +22,14 @@ static func spec(c) -> Dictionary:
 	var a: Dictionary = c.army(f["att"])
 	var m: int = c.month()
 	var out := {"name": "%s, %d" % [c.title(f["at"]), c.year()], "year": c.year(), "tab": "campaign", "map": c.towns[f["at"]]["map"],
-		"desc": "", "hints": ["", ""], "spirit": [0, 0], "mood": "overcast" if m >= 11 or m <= 2 else ["clear", "morning", "overcast"][(c.s["turn"] + m) % 3],
+		"desc": "Засідка! Хто йшов — розгублений, його дух нижчий." if f["ambush"] else "", "hints": ["", ""], "spirit": [0, 0], "mood": "morning" if f["ambush"] else "overcast" if m >= 11 or m <= 2 else ["clear", "morning", "overcast"][(c.s["turn"] + m) % 3],
 		"sides": [c.d["sides"][b["side"]]["name"], c.d["sides"][a["side"]]["name"]],
-		"army0": _line(c, b, "hold"), "army1": _line(c, a, "advance"),
+		"army0": _line(c, b, "hold") + _late(c, b["side"], 1), "army1": _line(c, a, "advance") + _late(c, a["side"], 0),
 		"goal": {"x": 0, "y": FRONT + 25.0, "r": 26, "name": "Табір", "owner": 0, "limit": LIMIT},
-		"works0": 2 if b["still"] > 0 and not f["sortie"] else 0, "works1": 0}
+		"works0": (3 if b["mode"] == "camp" else 2) if b["still"] > 0 and not f["ambush"] and not f["sortie"] else 0, "works1": 0}
+	if f["ambush"]:
+		out["spirit"] = [0, -Deeds.num(c, "ambush_spirit")]
+		out["weather"] = [[0, 0, 0.6], [90, 0, 0.35], [200, 0, 0.0]]
 	return Lib.field(out["map"]).merged(out, true)
 
 
@@ -51,6 +55,20 @@ static func _line(c, a: Dictionary, stance: String) -> Array:
 	return out
 
 
+## Підмога із сусіднього міста: на початку бою вона щойно на краю поля.
+static func _late(c, side: int, i: int) -> Array:
+	var l := Deeds.aid_squads(c, i)
+	if l.is_empty():
+		return []
+	var a: Dictionary = c.army(c.s["fight"]["aid"][i]["army"])
+	var out: Array = []
+	for j in l.size():
+		var q := _squad(c, a, l[j], Vector2((float(j) - (l.size() - 1) / 2.0) * 95.0, 262.0), "advance")
+		q["late"] = true
+		out.append(q)
+	return out
+
+
 static func _squad(c, a: Dictionary, q: Dictionary, p: Vector2, stance: String) -> Dictionary:
 	var t: Dictionary = c.troop(q)
 	var out := {"type": t["type"], "id": str(q["id"]), "name": q["name"], "x": p.x, "y": p.y, "stance": stance, "xp": q["xp"]}
@@ -60,8 +78,9 @@ static func _squad(c, a: Dictionary, q: Dictionary, p: Vector2, stance: String) 
 	if t.has("tongue"):
 		out["tongue"] = t["tongue"]
 	var u: Dictionary = Battle.era(t["type"], c.year())
-	if q["owed"] > 0:
-		out["morale"] = float(u["morale"]) - c.DEBT_SPIRIT * int(q["owed"])
+	var mood: float = Deeds.spirit(c, a) - c.DEBT_SPIRIT * int(q["owed"])
+	if mood != 0.0:
+		out["morale"] = float(u["morale"]) + mood
 	if float(q["part"]) < 0.99:
 		out["set"] = {"blocks": u["blocks"].map(func(b): return {"id": b["id"], "n": maxi(4, roundi(int(b["n"]) * float(q["part"])))})}
 	return out
@@ -90,7 +109,7 @@ static func take(c, sim) -> void:
 				if root.gen_lost:
 					lost.append(a["id"])
 				continue
-			var q: Dictionary = a["squads"].filter(func(x): return str(x["id"]) == rows[i]["id"])[0]
+			var q: Dictionary = (a["squads"] + Deeds.aid_squads(c, 1 - side)).filter(func(x): return str(x["id"]) == rows[i]["id"])[0]
 			var n0 := 0
 			var left := 0.0
 			for x in sim.forms:                 # разом із частинами, що їх гравець відокремив
@@ -103,7 +122,7 @@ static func take(c, sim) -> void:
 				left += x.men() + fled * BACK + fell * HEAL[1 if sim.winner == side else 0]
 				n0 += x.men() + fled + fell + int(x.losses.get("taken", 0))
 			parts[q["id"]] = float(q["part"]) * left / maxf(1.0, n0)
-	c.finish_fight(-1 if sim.winner < 0 else sim.winner, parts, lost)
+	c.finish_fight(-1 if sim.winner < 0 else sim.winner, parts, lost, minf(12.0, float(sim.ransom[maxi(0, sim.winner)]) / 25.0))
 
 
 static func _root(x):
@@ -116,21 +135,22 @@ static func _root(x):
 static func odds(c) -> float:
 	var f: Dictionary = c.s["fight"]
 	var b: Dictionary = c.army(f["def"])
-	var r: float = c.power(c.army(f["att"])) / maxf(0.1, c.power(b) * (1.15 if b["still"] > 0 and not f["sortie"] else 1.0))
+	var help := func(i: int) -> float: return c.sum(Deeds.aid_squads(c, i)) * Deeds.num(c, "aid_worth")
+	var r: float = (c.power(c.army(f["att"])) * (0.85 if f["ambush"] else 1.0) + help.call(0)) / maxf(0.1, c.power(b) * ((1.25 if b["mode"] == "camp" else 1.15) if b["still"] > 0 and not f["sortie"] else 1.0) + help.call(1))
 	return 1.0 / (1.0 + pow(r, -3.0))
 
 
 ## Без бою на полі: кості за шансами.
-static func auto(c) -> void:
+static func auto(c, forced := -1) -> void:
 	var f: Dictionary = c.s["fight"]
 	var p := odds(c)
-	var win := 1 if c.rng.randf() < p else 0
+	var win := (1 if c.rng.randf() < p else 0) if forced < 0 else forced
 	var close := 1.0 - absf(p - 0.5) * 2.0          # рівний бій — кривавіший
 	var parts := {}
 	var lost: Array = []
 	for x in [c.army(f["att"]), c.army(f["def"])]:
 		var won: bool = (x["id"] == f["att"]) == (win == 1)
-		for q in x["squads"]:
+		for q in x["squads"] + Deeds.aid_squads(c, 0 if x["id"] == f["att"] else 1):
 			var cut: float = c.rng.randf_range(0.14, 0.26) + 0.10 * close if won else c.rng.randf_range(0.36, 0.56)
 			parts[q["id"]] = float(q["part"]) * (1.0 - cut)
 		if not won and c.rng.randf() < 0.2:

@@ -1,6 +1,7 @@
 extends RefCounted
-## Комп'ютер на стратегічній карті. Не обманює: ті самі гроші, ті самі дороги, ті самі вимоги найманців.
+## Комп'ютер на стратегічній карті. Не обманює: ті самі гроші, ті самі дороги, ті самі вимоги найманців, і бачить він лише те, що видно його військам.
 
+const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
 const BOLD := 1.12               # на стільки треба бути сильнішим, щоб шукати бою
 const ITCH := 0.07               # за кожен хід без діла поріг нижчий: війна коштує грошей, а літо минає
 const RASH := 0.65               # але не нижче цього
@@ -12,7 +13,8 @@ static func _holds(c, a: Dictionary) -> float:
 
 
 static func declines(c, a: Dictionary, b: Dictionary) -> bool:
-	return _holds(c, b) < c.power(a) * (0.72 if c.fits(b, b["at"]) else 0.8)
+	var k: String = b["at"]
+	return _holds(c, b) + Deeds.aid_power(c, b["side"], k, b["id"]) < (c.power(a) + Deeds.aid_power(c, a["side"], k, a["id"])) * (0.72 if c.fits(b, b["at"]) else 0.8)
 
 
 ## Платня вже пішла сама; тут борги тим, хто от-от піде, і найм.
@@ -54,12 +56,35 @@ static func act(c, a: Dictionary) -> void:
 		if w > top:
 			top = w
 			best = k
+	var threat: Array = c.armies(1 - side).filter(func(b): return not b["shut"] and c.sees(side, b) and c.hops(b["at"], a["at"]) <= 2)
 	if best == "":
+		_raid(c, a)
+		if threat.any(func(b): return c.power(b) > mine * 0.8):
+			if c.rng.randf() < 0.3 and Deeds.may_mode(c, a, "ambush"):
+				Deeds.set_mode(c, a, "ambush")
+			elif Deeds.may_mode(c, a, "camp"):
+				Deeds.set_mode(c, a, "camp")
 		return
+	if not now.has(best) and threat.is_empty() and Deeds.set_mode(c, a, "march"):
+		now = c.reach(a)          # далеко й спокійно — марш-кидок
 	while best != "" and not now.has(best):
 		best = far[best]["from"] if far[best]["from"] != a["at"] else ""
 	if best != "" and not now[best].has("full"):
 		c.go(a, best)
+	if c.idle() and a in c.s["armies"]:
+		_raid(c, a)
+
+
+## Спустошити сусіднє вороже місто, якщо лишились кроки, а скарбниця не повна.
+static func _raid(c, a: Dictionary) -> void:
+	if c.s["gold"][a["side"]] > c.pay_of(a["side"]) * 1.2:
+		return
+	var best := ""
+	for w in c.ways[a["at"]]:
+		if Deeds.why_not_raid(c, a, w[0]) == "" and (best == "" or c.towns[w[0]]["gold"] > c.towns[best]["gold"]):
+			best = w[0]
+	if best != "" and int(c.towns[best]["gold"]) >= 3:
+		Deeds.raid(c, a, best)
 
 
 static func _bold(a: Dictionary) -> float:
@@ -69,9 +94,9 @@ static func _bold(a: Dictionary) -> float:
 static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge: bool) -> float:
 	var side: int = a["side"]
 	var w := -1.3 * turns
-	var foe: Dictionary = c.field_foe(k, side)
+	var foe: Dictionary = c.known_foe(k, side)
 	if not foe.is_empty():
-		var r: float = mine / maxf(0.1, _holds(c, foe))
+		var r: float = (mine + Deeds.aid_power(c, side, k, a["id"])) / maxf(0.1, _holds(c, foe) + Deeds.aid_power(c, 1 - side, k, foe["id"]))
 		if urge and turns <= 1.0:
 			w += 9.0                                # платити нема чим: бій або підуть
 		elif r < _bold(a):
@@ -94,12 +119,12 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 	w -= 0.4 * front
 	# не ставати там, де назавтра дістане хтось дужчий
 	for b in c.armies(1 - side):
-		if b != foe and not b["shut"] and c.power(b) > mine * 1.25 * BOLD / _bold(a) and c.reach(b, int(c.d["points"])).has(k):
+		if b != foe and not b["shut"] and c.sees(side, b) and c.power(b) > mine * 1.25 * BOLD / _bold(a) and c.reach(b, int(c.d["points"])).has(k):
 			w -= 1.0 if c.owner(k) == side else 2.5
 	# прикрити важливе місто, до якого ворог дійде
 	if c.owner(k) == side and k in c.d["goal"]["towns"] and c.at(k, side).all(func(b): return b == a):
 		for b in c.armies(1 - side):
-			if not b["shut"] and c.power(b) < mine * 1.2 and c.reach(b, int(c.d["points"]) * 2).has(k):
+			if not b["shut"] and c.sees(side, b) and c.power(b) < mine * 1.2 and c.reach(b, int(c.d["points"]) * 2).has(k):
 				w += 2.5
 				break
 	return w

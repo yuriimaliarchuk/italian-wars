@@ -2,9 +2,11 @@
 """Малює стратегічну карту з data/campaigns/milan.json: python3 tools/campaign_map.py
 assets/campaign/land.webp    — рельєф, поля, гаї, річки, озера, море (папір і акварель)
 assets/campaign/zones.png    — червоний: чия земля (номер міста × 8), зелений: висота (для зимового снігу), синій: суходіл
-assets/campaign/pieces.png   — міста чотирьох розмірів, табір облоги, корабель, роза вітрів; клітинка 256
+assets/campaign/pieces.png   — міста чотирьох розмірів, табір облоги, корабель, роза вітрів; клітинка 256; далі клуб диму, схрещені мечі, полум'я
+assets/campaign/scene_*.webp — картинки до подій: бій, взяте місто, полонені, пожежа, платня. Солдати попереду — силуети з ui/cards
+Лише картинки до подій: python3 tools/campaign_map.py scenes
 Гори, узбережжя й озера — справжні обриси за широтою й довготою, дрібниця — шум з одного зерна, тож малюнок щоразу той самий."""
-import json, math, os
+import json, math, os, sys
 import numpy as np
 from PIL import Image, ImageDraw, ImageFilter
 from scipy import ndimage as nd
@@ -20,6 +22,100 @@ rng = np.random.default_rng(7)
 def ll(la, lo): return ((lo - 5.55) * .71 * 255 + 26, (46.42 - la) * 255 + 20)
 def px(p): return ((p[0] - X0) * S, (p[1] - Y0) * S)
 def geo(l): return [px(ll(*p)) for p in l]
+
+
+def scenes():
+    """Картинки до подій: повітряна далечінь, місто, ліс пік, а попереду силуети Юрія."""
+    w, h = 1000, 360
+    r = np.random.default_rng(11)
+    sheet = Image.open(OUT + "pieces.png")
+    piece = lambda i, k: sheet.crop((i * 256, 0, i * 256 + 256, 256)).resize((int(256 * k),) * 2, Image.LANCZOS)
+    def card(name, k):
+        im = Image.open(R + "/ui/cards/" + name + ".PNG").convert("RGBA"); im = im.crop(im.getbbox())
+        return im.resize((int(im.width * k * 330 / im.height), int(k * 330)), Image.LANCZOS)
+    def hexa(s): return np.array([int(s[i:i + 2], 16) for i in (1, 3, 5)], float)
+    def fbm(cell, hh=h, ww=w):
+        o = 0
+        for q in range(4):
+            c = max(2, cell / 2 ** q); g = r.random((int(hh / c) + 3, int(ww / c) + 3)); yy, xx = np.mgrid[0:hh, 0:ww]
+            o = o + nd.map_coordinates(g, [yy / c, xx / c], order=1) / 2 ** q
+        return o / 1.875
+    def sky(top, low, sun=None, glow="#fff0c0"):
+        y = np.linspace(0, 1, h)[:, None, None]; c = hexa(top) + (hexa(low) - hexa(top)) * np.clip(y * 1.5, 0, 1) * np.ones((h, w, 3))
+        band = np.clip((fbm(44) - .46) * 4, 0, 1)[..., None] * (1 - y) * .55
+        c = c + (hexa("#f3e2bd") - c) * band
+        if sun:
+            yy, xx = np.mgrid[0:h, 0:w]; d = np.hypot(xx - sun[0], yy - sun[1]); c = c + (hexa(glow) - c) * (np.exp(-(d / 150) ** 1.3) * .85 + (d < 23) * .5).clip(0, 1)[..., None]
+        return Image.fromarray(c.clip(0, 255).astype("uint8")).convert("RGBA")
+    def hill(im, y, amp, col, seed, rough=2.0):
+        q = np.random.default_rng(seed); x = np.arange(w); f = sum(np.sin(x / (170 / (k + 1)) + q.random() * 9) * amp / (k + 1) ** 1.3 for k in range(6)) + nd.gaussian_filter1d(q.standard_normal(w), 2) * rough
+        m = Image.new("L", (w, h)); ImageDraw.Draw(m).polygon([(0, h)] + [(int(a), float(y + b)) for a, b in zip(x, f)] + [(w, h)], fill=255)
+        c = hexa(col) * (0.86 + 0.22 * fbm(26))[..., None] * np.linspace(1.10, .80, h)[:, None, None]
+        im.paste(Image.fromarray(c.clip(0, 255).astype("uint8")), (0, 0), m); return y + f
+    def pikes(im, x0, x1, y, n, tall, col, lean=0.0, flags=()):
+        big = Image.new("RGBA", (w * 2, h * 2)); d = ImageDraw.Draw(big)
+        for i, x in enumerate(np.sort(r.uniform(x0, x1, n))):
+            t = tall * r.uniform(.84, 1.08); l = lean * t + r.normal(0, 2.4); b = y + r.uniform(-3, 5)
+            d.line([(x * 2, b * 2), ((x + l) * 2, (b - t) * 2)], fill=col, width=3); d.polygon([((x + l) * 2 - 3, (b - t) * 2), ((x + l * 1.03) * 2, (b - t - 7) * 2), ((x + l) * 2 + 3, (b - t) * 2)], fill=(208, 206, 196, 255))
+        for x in np.linspace(x0, x1, max(4, int((x1 - x0) / 7))):
+            z = y + r.uniform(-3, 6); k = r.uniform(.9, 1.15)
+            d.rounded_rectangle([(x - 5 * k) * 2, (z - 20 * k) * 2, (x + 5 * k) * 2, (z + 16) * 2], 7, fill=col); d.ellipse([(x - 4 * k) * 2, (z - 28 * k) * 2, (x + 4 * k) * 2, (z - 19 * k) * 2], fill=col); d.ellipse([(x - 7 * k) * 2, (z - 28 * k) * 2, (x + 7 * k) * 2, (z - 24 * k) * 2], fill=col)
+        for x, cloth, mark, saltire in flags:
+            T = y - tall * 1.12; d.line([(x * 2, y * 2), (x * 2, T * 2)], fill=(40, 28, 18, 255), width=6)
+            g = lambda u, v: ((x + u * 74) * 2, (T + v * 46 + math.sin(u * 5) * 4) * 2)
+            e = [g(u, 0) for u in np.linspace(0, 1, 12)] + [g(u, 1) for u in np.linspace(1, 0, 12)]; d.polygon(e, fill=cloth)
+            for a, b in ([((0, 0), (1, 1)), ((0, 1), (1, 0))] if saltire else [((0, .5), (1, .5)), ((.42, 0), (.42, 1))]):
+                d.line([g(a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t) for t in np.linspace(0, 1, 12)], fill=mark, width=17)
+            d.line(e + [e[0]], fill=(40, 28, 18, 255), width=3)
+        im.alpha_composite(big.resize((w, h), Image.LANCZOS))
+    def smoke(im, x, y, s, col, n=7, drift=.5, a=150):
+        p = np.asarray(piece(7, 1)).copy(); p[..., :3] = col; p[..., 3] = (p[..., 3] * (a / 255)).astype("uint8"); base = Image.fromarray(p)
+        for i in range(n):
+            k = s * (.45 + i * .16); q = base.resize((int(256 * k),) * 2).rotate(r.uniform(0, 360)); X = x + i * s * 34 * drift + r.normal(0, 9) - 128 * k; Y = y - i * s * 26 - 128 * k
+            paste(im, q, X, Y)
+    def paste(im, q, X, Y):
+        lay = Image.new("RGBA", im.size); lay.paste(q, (int(X), int(Y))); im.alpha_composite(lay)
+    def put(im, q, x, foot, dark=None):
+        if dark is not None:
+            a = np.asarray(q).copy(); a[..., :3] = (a[..., :3] * dark[1] + np.array(dark[0]) * (1 - dark[1])).astype("uint8"); q = Image.fromarray(a)
+        paste(im, q, x - q.width / 2, foot - q.height)
+    def done(im, name):
+        c = np.asarray(im.convert("RGB"), float); g = fbm(3); yy, xx = np.mgrid[0:h, 0:w]
+        l = c.mean(-1, keepdims=True); c = c * .84 + l * hexa("#ffe9c4") / 255 * .20                # спільна тепла барва
+        c *= (.95 + g * .10)[..., None]; v = ((xx / w - .5) ** 2 * 1.1 + (yy / h - .5) ** 2 * .9); c *= (1 - v * .75)[..., None]
+        Image.fromarray(c.clip(0, 255).astype("uint8")).save(OUT + "scene_%s.webp" % name, quality=88, method=6)
+    B, F1, E1 = (22, 17, 14, 255), ("#33489a", "#f4ecd8", False), ("#efe2c0", "#a8262c", True)
+    # бій
+    im = sky("#7c94a6", "#e9c78e", (520, 170)); hill(im, 190, 16, "#a7a58d", 1); hill(im, 222, 10, "#8c8a5c", 2)
+    pikes(im, 40, 400, 244, 90, 96, (52, 40, 32, 255), .10, [(110, *F1), (290, *F1)]); pikes(im, 600, 960, 244, 90, 96, (56, 42, 30, 255), -.10, [(700, *E1), (880, *E1)])
+    smoke(im, 420, 262, 1.0, (236, 226, 206), 6, .55, 190); smoke(im, 560, 256, .9, (226, 214, 192), 6, -.3, 180); hill(im, 292, 7, "#6b6a3c", 3); smoke(im, 300, 300, .7, (232, 222, 202), 4, .8, 120)
+    put(im, card("pike", .82), 150, 352); put(im, card("shot", .80), 845, 354); done(im, "fight")
+    # взяте місто
+    im = sky("#86a3b4", "#f0dcae", (760, 120)); hill(im, 176, 24, "#9fa7a0", 4); hill(im, 214, 12, "#a5a468", 5); put(im, piece(3, 1.55), 560, 330)
+    hill(im, 288, 8, "#77783f", 6); pikes(im, 40, 390, 304, 70, 78, (46, 34, 26, 255), .05); smoke(im, 640, 150, .55, (90, 80, 72), 5, .7, 120); put(im, card("general", .86), 850, 356); done(im, "town")
+    # полонені
+    im = sky("#8f8f9c", "#d9b58a", (250, 150)); hill(im, 188, 18, "#8f8a7c", 7); hill(im, 226, 9, "#83804f", 8); smoke(im, 700, 214, .8, (120, 108, 96), 6, .5, 140)
+    pikes(im, 270, 740, 268, 0, 60, (62, 50, 42, 255)); hill(im, 286, 6, "#6d6838", 9)
+    big = Image.new("RGBA", (w * 2, h * 2)); d = ImageDraw.Draw(big)
+    for i, x in enumerate(np.linspace(300, 700, 13)):
+        z = 300 + r.uniform(-5, 7); k = 1.6 * r.uniform(.94, 1.06); c0 = (44 + i % 3 * 8, 34 + i % 3 * 6, 28, 255)
+        d.rounded_rectangle([(x - 6 * k) * 2, (z - 24 * k) * 2, (x + 6 * k) * 2, z * 2], 9, fill=c0); d.ellipse([(x - 4 * k) * 2, (z - 32 * k) * 2, (x + 4 * k) * 2, (z - 23 * k) * 2], fill=(150, 112, 82, 255)); d.polygon([((x - 6 * k) * 2, z * 2), ((x - 5 * k) * 2, (z + 16 * k) * 2), (x * 2, z * 2), ((x + 5 * k) * 2, (z + 16 * k) * 2), ((x + 6 * k) * 2, z * 2)], fill=c0)
+    d.line([(300 * 2, 284 * 2)] + [(x * 2, (289 + (i % 2) * 5) * 2) for i, x in enumerate(np.linspace(330, 670, 11))] + [(700 * 2, 284 * 2)], fill=(196, 168, 112, 255), width=5)
+    im.alpha_composite(big.resize((w, h), Image.LANCZOS)); put(im, card("musket", .88), 150, 356); put(im, card("pike", .88), 850, 356); done(im, "spoils")
+    # пожежа
+    im = sky("#33303c", "#b9552c", (520, 230), "#ffb45a"); hill(im, 196, 18, "#3d3436", 10); put(im, piece(2, 1.35), 500, 322, ((60, 30, 20), .45))
+    for x, k, y in ((420, .34, 254), (486, .5, 240), (560, .42, 250), (610, .28, 262), (520, .3, 212)): put(im, piece(9, k), x, y + 30 * k)
+    smoke(im, 470, 170, 1.1, (52, 42, 42), 7, .6, 190); smoke(im, 570, 190, .9, (70, 52, 46), 6, .8, 170); hill(im, 296, 7, "#2b2420", 11); pikes(im, 30, 260, 312, 34, 70, (16, 12, 10, 255), .04); put(im, card("gendarmes", .84), 850, 356); done(im, "fire")
+    # платня або додому
+    im = sky("#9fb0b2", "#ecd9ab", (300, 130)); hill(im, 190, 20, "#a2a68c", 12); hill(im, 228, 8, "#96935a", 13)
+    for x, k in ((330, .62), (450, .5), (610, .56), (720, .66)): put(im, piece(4, k), x, 268 + k * 40)
+    pikes(im, 250, 790, 300, 60, 92, (54, 40, 32, 255), .02, [(520, "#a8262c", "#f4ecd8", False)]); hill(im, 306, 5, "#6f6c3a", 14)
+    put(im, card("pike", .92), 130, 358); put(im, card("pike", .84), 262, 356); put(im, card("general", .88), 850, 356); done(im, "pay")
+    print("сцени готові")
+
+
+if sys.argv[1:] == ["scenes"]:
+    scenes(); sys.exit()
 
 
 def noise(cell, oct=4, ridge=False):
@@ -202,7 +298,7 @@ Image.fromarray(zones).save(OUT + "zones.png", optimize=True)
 # ================= фігурки =================
 C, K = 256, 4
 INK = (46, 32, 21, 255)
-sheet = Image.new("RGBA", (C * 7, C))
+sheet = Image.new("RGBA", (C * 10, C))
 class Pen:
     def __init__(s): s.im = Image.new("RGBA", (C * K, C * K)); s.d = ImageDraw.Draw(s.im)
     def poly(s, p, f, w=2.2):
@@ -300,5 +396,28 @@ for ring in (1, 2, 0):
         r = {0: 110, 2: 82, 1: 56}[kind]; a = k * math.pi / 8 - math.pi / 2; g = {0: 22, 2: 17, 1: 11}[kind]
         p.poly([(m, m), t(a - math.pi / 8 * (1 if kind == 0 else .8), g), t(a, r)], (240, 226, 190, 255), 1.6); p.poly([(m, m), t(a + math.pi / 8 * (1 if kind == 0 else .8), g), t(a, r)], (150, 44, 34, 255) if kind == 0 else (120, 88, 52, 255), 1.6)
 p.oval(m, m, 7, 7, (200, 147, 43, 255), 2); p.put(6)
+# 7 — клуб диму (біле, барву дає гра)
+a = np.hypot(*(np.mgrid[0:C, 0:C] - C / 2)) / (C / 2); r8 = np.random.default_rng(8)
+wob = nd.gaussian_filter(r8.standard_normal((C, C)), 14); wob /= np.abs(wob).max()
+al = np.clip(1.05 - a * (1.25 + wob * .5), 0, 1) ** 1.5 * 235 * np.clip((1 - a) * 5, 0, 1)
+sheet.paste(Image.fromarray(np.dstack([np.full((C, C, 3), 255), al]).astype("uint8"), "RGBA"), (C * 7, 0))
+# 8 — схрещені мечі
+p = Pen(); shadow(p, 128, 196, 70, 14)
+for sx in (-1, 1):
+    f = lambda u, v: (128 + sx * (u * .72 - v * .69), 190 - (u * .69 + v * .72) + 0)      # u — уздовж клинка, v — поперек
+    g = lambda u, v: f(u - 82, v)
+    p.poly([g(40, -6), g(190, -5), g(208, 0), g(190, 5), g(40, 6)], (222, 224, 226, 255), 3); p.line([g(46, 0), g(190, 0)], 2, (150, 155, 162, 255))
+    p.poly([g(36, -24), g(42, -24), g(42, 24), g(36, 24)], (200, 147, 43, 255), 2.6); p.poly([g(8, -4), g(36, -4), g(36, 4), g(8, 4)], (110, 66, 38, 255), 2.4); p.oval(*g(4, 0), 7, 7, (200, 147, 43, 255), 2.4)
+p.put(8)
+# 9 — полум'я
+p = Pen()
+def fire(x, y, k):
+    for r, col in ((1, (196, 62, 26, 255)), (.7, (236, 134, 34, 255)), (.4, (252, 216, 104, 255))):
+        q = [(0, 0), (-26, -14), (-30, -44), (-14, -70), (-12, -96), (2, -124), (10, -90), (24, -72), (32, -40), (26, -12)]
+        from scipy.interpolate import splprep, splev
+        w = np.array(q + [q[0]], float).T; tck, _ = splprep(w, s=0, per=True); m = np.array(splev(np.linspace(0, 1, 60), tck)).T
+        p.poly([(x + a * k * r, y + b * k * r) for a, b in m], col, 2 if r == 1 else 0)
+fire(94, 200, .8); fire(166, 204, .7); fire(130, 214, 1.15); p.put(9)
 sheet.save(OUT + "pieces.png", optimize=True)
 print("land %dx%d" % (W, H))
+scenes()

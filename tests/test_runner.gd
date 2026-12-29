@@ -4187,6 +4187,7 @@ func _campaign() -> void:
 	b["at"] = "lodi"
 	a["squads"][0]["part"] = 0.5
 	a["squads"][1]["owed"] = 2
+	c.look()
 	ok(c.go(a, "lodi") and c.s["fight"]["def"] == b["id"], "кампанія: прийшли до ворожої армії — бій")
 	c.call_off()
 	ok(c.s["fight"].is_empty() and a["moves"] == 3 and a["at"] == "milan", "кампанія: передумав — наче й не рушав")
@@ -4206,6 +4207,7 @@ func _campaign() -> void:
 	ok(absf(float(was[1]["part"]) - (432.0 + 100.0 * 0.2) / 532.0) < 0.01, "кампанія: втрати вертаються на карту, частина поранених одужує (%.3f)" % was[1]["part"])
 	ok(a["at"] == "milan" and b["at"] == "lodi" and c.s["fight"].is_empty(), "кампанія: відбитий вертається, звідки прийшов")
 	ok(was[1]["owed"] == 1, "кампанія: після бою найманці тихішають")
+	c.s["ask"] = []
 	# облога
 	b["squads"] = b["squads"].filter(func(q): return q["troop"] != "puhy")
 	var need: int = c.walls("lodi")
@@ -4227,3 +4229,89 @@ func _campaign() -> void:
 			else: Bridge.auto(c)
 			fine = fine and c.s["gold"].min() >= 0 and c.s["armies"].all(func(x): return not x["squads"].is_empty() and x["squads"].size() <= c.d["most_squads"])
 		ok(c.s["over"] != -2 and fine, "кампанія: війна комп'ютера проти комп'ютера доходить кінця (%d кроків)" % steps)
+	_campaign_deeds()
+
+
+func _campaign_deeds() -> void:
+	const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
+	const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
+	var fresh := func() -> Campaign:
+		var q := Campaign.new()
+		q.start("milan", 0, dice)
+		return q
+	var c: Campaign = fresh.call()
+	var a: Dictionary = c.at("milan", 0)[0]
+	var les: Dictionary = c.at("parma", 0)[0]
+	var col: Dictionary = c.at("bolonia", 1)[0]
+	# туман і засідка
+	ok(c.sees(0, col) and not c.sees_town(0, "trento"), "вчинки: видно на дві дороги, далі туман")
+	col["at"] = "bresha"; col["mode"] = "ambush"; c.look()
+	ok(not c.sees(0, col) and c.known_foe("bresha", 0).is_empty(), "вчинки: засідки не видно")
+	a["moves"] = 5
+	ok(c.go(a, "bresha") and c.s["fight"].get("ambush", false) and not c.s["fight"].has("was") and not c.can_decline(), "вчинки: наступив на засідку — бій, і вже не передумаєш")
+	var sp := Bridge.spec(c)
+	ok(sp["spirit"][1] < 0 and preload("res://scripts/sim/data_check.gd").map(sp, Battle.FORMS).is_empty(), "вчинки: засідка б'є по духу того, хто йшов")
+	# режими
+	c = fresh.call(); a = c.at("milan", 0)[0]
+	ok(not c.reach(a).has("mantuia") and Deeds.set_mode(c, a, "march") and a["moves"] == 5 and not Deeds.may_mode(c, a, "camp"), "вчинки: марш-кидок — п'ять кроків, і другого режиму вже не візьмеш")
+	ok(Deeds.spirit(c, a) < 0.0, "вчинки: на марші люди втомлені")
+	# плюндрування
+	c = fresh.call(); les = c.at("parma", 0)[0]
+	col = c.at("bolonia", 1)[0]
+	ok(Deeds.why_not_raid(c, les, "bolonia") != "", "вчинки: під носом у війська не пограбуєш")
+	col["at"] = "trento"; c.look()
+	var g: int = c.s["gold"][0]
+	var was_income := c.income(1)
+	ok(Deeds.raid(c, les, "bolonia") and c.s["gold"][0] > g and c.income(1) < was_income and les["moves"] == 0 and les["at"] == "parma", "вчинки: спустошив околиці — здобич нам, їм ходи без доходу")
+	# підмога
+	c = fresh.call(); a = c.at("milan", 0)[0]; les = c.at("parma", 0)[0]; col = c.at("bolonia", 1)[0]
+	col["at"] = "piachentsa"; c.look()
+	a["at"] = "lodi"; a["moves"] = 3
+	ok(c.go(a, "piachentsa") and c.s["fight"]["aid"][0]["army"] == les["id"], "вчинки: армія із сусіднього міста йде на поміч")
+	Battle.BATTLES[Bridge.KEY] = Bridge.spec(c)
+	var sim = Battle.new()
+	sim.setup(Bridge.KEY, dice)
+	var late: Array = sim.forms.filter(func(f): return f.late)
+	sim.deploy(1)
+	sim.phase.settle(1)
+	ok(late.size() == 3 and late.all(func(f): return absf(f.c.y) > 250.0), "вчинки: підмога на краю поля, розстановка її не рухає (%d)" % late.size())
+	sim.winner = 1
+	late[0].blocks[0].kill_at(0); late[0].losses["shot"] = 60
+	for i in 59: late[0].blocks[0].kill_at(0)
+	Bridge.take(c, sim)
+	ok(float(les["squads"][0]["part"]) < 1.0, "вчинки: втрати підмоги лягають на її армію")
+	# полонені
+	c = fresh.call(); a = c.at("milan", 0)[0]; col = c.at("bolonia", 1)[0]
+	Deeds.captives(c, a, col["id"], 0, 25.0)
+	ok(c.s["ask"].size() == 1 and not c.idle() and not c.go(a, "paviia"), "вчинки: доки не вирішив долю полонених, наказів нема")
+	g = c.s["gold"][0]
+	var foe_gold: int = c.s["gold"][1]
+	Deeds.choose(c, c.s["ask"][0], "ransom")
+	ok(c.idle() and c.s["gold"][0] == g + 20 and c.s["gold"][1] == foe_gold - 10, "вчинки: викуп нам, половину його платить ворог")
+	a["squads"][0]["part"] = 0.5
+	Deeds.captives(c, a, col["id"], 0, 25.0)
+	Deeds.choose(c, c.s["ask"][0], "recruit")
+	ok(float(a["squads"][0]["part"]) > 0.6, "вчинки: переманені поповнюють пошарпаних")
+	Deeds.captives(c, a, col["id"], 0, 25.0)
+	Deeds.choose(c, c.s["ask"][0], "kill")
+	ok(c.s["grim"][1] and Deeds.spirit(c, col) < 0.0, "вчинки: за страту помстяться, а поки бояться")
+	# взяте місто
+	c = fresh.call(); a = c.at("milan", 0)[0]
+	c.s["towns"]["mantuia"]["owner"] = 0
+	a["squads"][0]["owed"] = 2
+	Deeds.captured(c, a, "mantuia")
+	g = c.s["gold"][0]
+	Deeds.choose(c, c.s["ask"][0], "sack")
+	ok(c.s["gold"][0] == g + 20 and a["squads"][0]["owed"] == 0 and c.s["towns"]["mantuia"]["looted"] == 6, "вчинки: грабунок дає гроші й прощає борги, та місто порожнє")
+	var w0 := c.walls("mantuia")
+	Deeds.captured(c, a, "mantuia")
+	Deeds.choose(c, c.s["ask"][0], "spare")
+	ok(c.walls("mantuia") == w0 + 2, "вчинки: помилувані боронять мури")
+	# вдача
+	for i in 12: Deeds.paid(c, a)
+	ok(Deeds.has(c, a, "payer"), "вчинки: хто пів року платить, той щедрий")
+	a["squads"][0]["owed"] = 1
+	c._grumble(a, a["squads"][0])
+	ok(not a["squads"][0]["ask"], "вчинки: щедрому швейцарці вірять на хід довше")
+	for i in 4: Deeds.paid(c, a)
+	ok(Deeds.has(c, a, "miser") and not Deeds.has(c, a, "payer"), "вчинки: слава минає, як перестав платити")

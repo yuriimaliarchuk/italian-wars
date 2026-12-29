@@ -16,6 +16,9 @@ const VIEW := Rect2(10, 24, 1190, 726)           # що видно, коли н�
 const TENT := 4
 const SHIP := 5
 const ROSE := 6
+const PUFF := 7
+const SWORDS := 8
+const FLAME := 9
 const SPEED := 230.0             # точок світу за секунду
 const REGIONS := [["А Л Ь П И", 330, 210, 27, -0.42], ["А П Е Н Н І Н И", 800, 560, 19, 0.30], ["П Р О В А Н С", 130, 640, 18, 0.1], ["Т О С К А Н А", 985, 760, 18, 0.0],
 	["В Е Н Е Ц І Я", 1130, 235, 18, 0.0], ["С А В О Й Я", 235, 285, 16, -0.2]]
@@ -33,6 +36,12 @@ var _drag := false
 var _far := 0.0                  # скільки протягли: клік це чи зсув
 var _show := {}                  # армія → {at, line, k, pos}: де її видно зараз
 var _winter := 0.0
+var _fall := 0.0
+var _t := 0.0
+var _tick := 0.0
+var _eye := {}                   # місто → радіус, яким його видно зараз (росте й тане)
+var _go: Tween
+var flash := {}                  # місто → [що, скільки ще світити]
 var _font: Font = preload("res://scenes/theme.tres").default_font
 var _bold := FontVariation.new()
 
@@ -65,7 +74,12 @@ func _ready() -> void:
 	add_child(_ink)
 	resized.connect(_place)
 	_winter = _cold()
+	_fall = _dry()
 	refresh()
+
+
+func _dry() -> float:
+	return {9: 0.25, 10: 0.7, 11: 1.0, 12: 0.7, 1: 0.5, 2: 0.4, 3: 0.15}.get(war.month(), 0.0)
 
 
 func _cold() -> float:
@@ -93,6 +107,13 @@ func refresh() -> void:
 			_show[id]["line"] = route(_show[id]["at"], a["at"], _show[id]["pos"])
 			_show[id]["k"] = 0.0
 			_show[id]["at"] = a["at"]
+	for id in live:                          # виринув із туману — одразу на місці, а не через пів карти
+		var a := war.army(id)
+		var see := war.sees(war.s["human"], a)
+		if see and not _show[id].get("see", false):
+			_show[id]["line"] = PackedVector2Array()
+			_show[id]["pos"] = town_at(a["at"])
+		_show[id]["see"] = see
 	for id in _show.keys():
 		if not live.has(id):
 			_show.erase(id)
@@ -100,11 +121,18 @@ func refresh() -> void:
 
 
 func moving() -> bool:
-	return _show.values().any(func(q): return not q["line"].is_empty())
+	return _go != null and _go.is_running() or _show.values().any(func(q): return q.get("see", false) and not q["line"].is_empty())
 
 
 func _process(dt: float) -> void:
-	var stir := false
+	_t += dt
+	_tick += dt
+	var stir := _tick > 0.05 and _alive()
+	for k in flash.keys():
+		flash[k][1] -= dt
+		stir = true
+		if flash[k][1] <= 0.0: flash.erase(k)
+	_see(dt)
 	for q in _show.values():
 		if q["line"].is_empty():
 			continue
@@ -124,11 +152,38 @@ func _process(dt: float) -> void:
 			q["pos"] = l[-1]
 			q["line"] = PackedVector2Array()
 	var w := move_toward(_winter, _cold(), dt * 0.6)
+	_fall = move_toward(_fall, _dry(), dt * 0.6)
+	_land.material.set_shader_parameter("autumn", _fall)
 	if w != _winter:
 		_winter = w
 		_land.material.set_shader_parameter("winter", w)
 	if stir:
+		_tick = 0.0
 		_ink.queue_redraw()
+
+
+## Чи є що ворушитись: дим, вогонь.
+func _alive() -> bool:
+	return war.s["towns"].values().any(func(t): return t["siege"] > 0 or t["looted"] > 0)
+
+
+## Обрій: видно коло за кожним містом, яке бачать наші. Розходиться й тане поволі.
+func _see(dt: float) -> void:
+	var moved := false
+	for k in war.towns:
+		var want := 104.0 if war.sees_town(war.s["human"], k) else 0.0
+		var now: float = _eye.get(k, want)
+		var next := move_toward(now, want, dt * 170.0)
+		if next != now or not _eye.has(k):
+			moved = true
+		_eye[k] = next
+	if moved:
+		var l := PackedVector3Array()
+		for k in war.towns:
+			l.append(Vector3(war.towns[k]["x"], war.towns[k]["y"], _eye[k] if _eye[k] > 2.0 else 0.0))
+		while l.size() < 40:
+			l.append(Vector3.ZERO)
+		_land.material.set_shader_parameter("eyes", l)
 
 
 # ---------- Дороги ----------
@@ -231,6 +286,37 @@ func zoom_at(p: Vector2, by: float) -> void:
 	_place()
 
 
+## Перелетіти до міста. keep — запам'ятати, звідки, щоб back() вернув.
+func fly(k: String, zoom := 1.7) -> void:
+	if _home.is_empty():
+		_home = [_mid, _zoom]
+	_slide(town_at(k) + Vector2(0, -20), maxf(zoom, _zoom))
+
+
+var _home := []
+var _backing := false
+
+func back() -> void:
+	if not _home.is_empty() and not _backing:
+		_slide(_home[0], _home[1])
+		_backing = true
+		_go.tween_callback(func():             # дім забуваємо, аж коли долетіли: полетить знову з півдороги — вернеться туди ж
+			_home = []
+			_backing = false)
+
+
+func _slide(to: Vector2, z: float) -> void:
+	if _go != null:
+		_go.kill()
+	_backing = false
+	var from := [_mid, _zoom]
+	_go = create_tween()
+	_go.tween_method(func(q: float):
+		_mid = from[0].lerp(to, q)
+		_zoom = lerpf(from[1], z, q)
+		_place(), 0.0, 1.0, 0.55).set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+
+
 func spot(k: String) -> Vector2:
 	return lens() * town_at(k)
 
@@ -238,6 +324,8 @@ func spot(k: String) -> Vector2:
 func _hit(p: Vector2) -> String:
 	var k := scale_now()
 	for id in _show:                          # фігурка стоїть вище за місто: спершу вона
+		if not _show[id].get("see", false):
+			continue
 		var f := _foot(id)
 		if Rect2(f + Vector2(-19, -58) * k, Vector2(38, 60) * k).has_point(p):
 			return _show[id]["at"]
@@ -252,6 +340,9 @@ func _gui_input(ev: InputEvent) -> void:
 		if _drag:
 			_far += ev.relative.length()
 			if _far > 6.0:
+				if _go != null: _go.kill()
+				_backing = false
+				_home = []                   # узяв карту в руки — далі вона твоя
 				_mid -= ev.relative / scale_now()
 				_place()
 		var k := _hit(ev.position)
@@ -287,6 +378,7 @@ func _draw_all() -> void:
 		_ink.draw_string_outline(_bold, Vector2(-w / 2.0, 0), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, r[3], 5, Color(0.13, 0.08, 0.04, 0.55))
 		_ink.draw_string(_bold, Vector2(-w / 2.0, 0), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, r[3], Color(0.98, 0.93, 0.80, 0.80))
 	_ink.draw_set_transform(Vector2.ZERO)
+	_sites(m, k)
 	_sea_name(m * Vector2(610, 700), "Лігурійське море", 21 * k)
 	_sea_name(m * Vector2(1330, 420), "Адріатика", 18 * k)
 	_piece(SHIP, m * Vector2(742, 640), 50 * k)
@@ -299,11 +391,51 @@ func _draw_all() -> void:
 	for t in order:
 		_town(t, k)
 	for t in order:
+		_smoke(t, k)
+	for t in order:
 		_name(t, k)
 	var ids: Array = _show.keys()
 	ids.sort_custom(func(a, b): return _show[a]["pos"].y < _show[b]["pos"].y)
 	for id in ids:
-		_army(id, k)
+		if _show[id].get("see", false):
+			_army(id, k)
+	for t in flash:
+		var q: float = flash[t][1]
+		var c := spot(t)
+		if flash[t][0] == "fight":
+			_piece(SWORDS, c + Vector2(0, -30 * k), (74 + 10 * sin(q * 9.0)) * k, Color(1, 1, 1, minf(1.0, q * 2.0)))
+		var wide := fposmod(1.0 - q, 1.0)
+		_ink.draw_arc(c, (24 + 44 * wide) * k, 0, TAU, 48, Color(S.RED if flash[t][0] != "fall" else S.GOLD, (1.0 - wide) * minf(1.0, q)), 4.0 * k, true)
+
+
+## Де недавно бились: схрещені мечі коло міста, за рік вицвітають.
+func _sites(m: Transform2D, k: float) -> void:
+	for q in war.s["sites"]:
+		var age: int = war.s["turn"] - q["turn"]
+		if age < 24:
+			_piece(SWORDS, m * (town_at(q["at"]) + Vector2(-46, -4)), 26 * k, Color(1, 1, 1, 0.85 * (1.0 - age / 24.0)))
+
+
+## Дим облоги білий і рідкий, над спаленим — темний і густий; перший час видно й вогонь.
+func _smoke(t: String, k: float) -> void:
+	var q: Dictionary = war.s["towns"][t]
+	if q["siege"] <= 0 and q["looted"] <= 0:
+		return
+	var burnt: bool = q["looted"] > 0
+	if burnt and not war.sees_town(war.s["human"], t):
+		return
+	var c := spot(t)
+	var seed_t := float(war.towns[t]["x"])
+	if burnt:
+		for i in 3:
+			var h := (9.0 + 3.0 * sin(_t * (7.0 + i) + seed_t + i * 2.0)) * k * (1.5 if q["looted"] > 2 else 1.0)
+			_piece(FLAME, c + Vector2((i - 1) * 15 + 3, 4 + (i % 2) * 5) * k, h * 1.7)
+	for i in 9:
+		var life := fposmod(_t * (0.13 if burnt else 0.22) + i / 9.0 + seed_t, 1.0)
+		var x := (-18.0 + 9.0 * (i % 5)) if burnt else (-34.0 if i % 2 == 0 else 30.0)
+		var p := c + Vector2(x + life * 26.0 + 4.0 * sin(life * 6.0 + i), (0.0 if burnt else 8.0) - life * (72.0 if burnt else 30.0)) * k
+		var col := Color(0.20, 0.16, 0.14) if burnt else Color(0.95, 0.92, 0.86)
+		_piece(PUFF, p, (34.0 + life * 62.0) * k * (1.0 if burnt else 0.62), Color(col, (0.85 if burnt else 0.9) * sin(life * PI)))
 
 
 func _sea_name(p: Vector2, t: String, h: float) -> void:
@@ -360,7 +492,7 @@ func _plan(m: Transform2D, k: float) -> void:
 	var l := m * plan(over)
 	if l.size() < 2:
 		return
-	var red: bool = war.owner(over) == 1 - war.s["human"] or not war.field_foe(over, war.s["human"]).is_empty()
+	var red: bool = war.owner(over) == 1 - war.s["human"] or not war.known_foe(over, war.s["human"]).is_empty()
 	_dots(l, 11.0 * k, 4.2 * k, S.INK, 26.0 * k)
 	_dots(l, 11.0 * k, 3.0 * k, S.RED.lightened(0.15) if red else S.GOLD.lightened(0.25), 26.0 * k)
 
@@ -374,7 +506,7 @@ func _town(t: String, k: float) -> void:
 	var q := look_of(t)
 	var w: float = [54.0, 62.0, 74.0, 92.0][q] * k
 	if way.has(t) and not way[t].has("full"):
-		var red: bool = war.owner(t) == 1 - war.s["human"] or not war.field_foe(t, war.s["human"]).is_empty()
+		var red: bool = war.owner(t) == 1 - war.s["human"] or not war.known_foe(t, war.s["human"]).is_empty()
 		var col := S.RED.lightened(0.1) if red else S.GOLD.lightened(0.2)
 		var r := Vector2(w * 0.52, w * 0.27)
 		var ring := PackedVector2Array()
@@ -384,7 +516,12 @@ func _town(t: String, k: float) -> void:
 		_ink.draw_polyline(ring, S.INK, 4.6 * k, true)
 		_ink.draw_polyline(ring, col, 2.8 * k, true)
 	var town: Dictionary = war.s["towns"][t]
-	_piece(q, c + Vector2(-w * 0.02, -w * 0.10), w, Color(0.62, 0.55, 0.5) if town["looted"] > 0 else Color.WHITE)
+	var clear := war.sees_town(war.s["human"], t)
+	_piece(q, c + Vector2(-w * 0.02, -w * 0.10), w, Color(0.80, 0.70, 0.55, 0.62) if not clear else (Color(0.62, 0.55, 0.5) if town["looted"] > 0 else Color.WHITE))
+	if war.owner(t) >= 0 and clear:           # чий прапор над вежею
+		var top := c + Vector2([-0.09, 0.0, 0.0, -0.13][q], [-0.25, -0.24, -0.30, -0.36][q]) * w
+		_ink.draw_line(top + Vector2(0, 7) * k, top - Vector2(0, 13) * k, S.INK, 1.4 * k, true)
+		flag(_ink, Rect2(top + Vector2(0, -13) * k, Vector2(13, 8.5) * k), war.d["sides"][war.owner(t)]["flag"])
 	if town["siege"] > 0:
 		for p in [Vector2(-0.55, 0.12), Vector2(0.5, 0.2)]:
 			_piece(TENT, c + p * w, 40 * k)
@@ -418,7 +555,7 @@ func _name(t: String, k: float) -> void:
 ## Де стоять ноги фігурки. Кілька армій в одному місті — поруч.
 func _foot(id: int) -> Vector2:
 	var q: Dictionary = _show[id]
-	var here: Array = war.at(q["at"]).map(func(a): return a["id"])
+	var here: Array = war.at(q["at"]).filter(func(a): return war.sees(war.s["human"], a)).map(func(a): return a["id"])
 	var i := here.find(id)
 	var side := 0.0 if q["line"].size() > 0 else 34.0 - i * 40.0 + (here.size() - 1) * 12.0
 	return lens() * (q["pos"] + Vector2(side, 6.0 if side == 0.0 else 8.0))
@@ -452,10 +589,19 @@ func _army(id: int, k: float) -> void:
 	_oval(p, Vector2(21, 8.5) * k, Color(0.10, 0.06, 0.02, 0.45))
 	_oval(p - Vector2(0, 1.5 * k), Vector2(18, 7.4) * k, S.GOLD.lightened(0.2) if on else S.INK)
 	_oval(p - Vector2(0, 2.5 * k), Vector2(16, 6.2) * k, col.darkened(0.25))
+	# ліс пік за щитом: що більше загонів, то густіший
+	var n: int = a["squads"].size()
+	for i in n:
+		var x := (i - (n - 1) / 2.0) * 5.2
+		var top := p + Vector2(x * 1.35, -68.0 - 6.0 * cos(x * 0.16) + 3.0 * ((i * 7) % 3 - 1)) * k
+		_ink.draw_line(p + Vector2(x * 0.7, -18) * k, top, Color("#4a2f1a"), 2.0 * k, true)
+		_ink.draw_line(top + Vector2(0, 1) * k, top + Vector2(x * 0.03, -5) * k, Color("#e8e8e0"), 1.7 * k, true)
 	# щит барви війська, на ньому силует із карток
 	var c := p + Vector2(0, -28) * k
 	_oval(c, Vector2(15.5, 24.5) * k, S.GOLD.lightened(0.25) if on else S.INK)
 	_oval(c, Vector2(13.8, 22.8) * k, col.lightened(0.1) * Color(ghost, ghost, ghost))
+	if a["mode"] != "":                      # режим — значком на щиті
+		_mode(p + Vector2(19, -10) * k, a["mode"], k)
 	_oval(c + Vector2(0, -6) * k, Vector2(10.5, 14.0) * k, Color(1, 1, 1, 0.13))
 	var f := Look.figure(Look.tex("cards/" + figure_of(a)))
 	if not f.is_empty():
@@ -474,6 +620,19 @@ func _army(id: int, k: float) -> void:
 	if a["side"] == war.s["human"] and a["squads"].any(func(q): return q["owed"] > 0):
 		var ask: bool = a["squads"].any(func(q): return q["ask"])
 		coin(_ink, p + Vector2(17, -47) * k, 7.5 * k, ask)
+
+
+func _mode(c: Vector2, m: String, k: float) -> void:
+	_ink.draw_circle(c, 9.0 * k, S.INK, true, -1.0, true)
+	_ink.draw_circle(c, 7.8 * k, S.PAPER, true, -1.0, true)
+	if m == "camp":
+		_piece(TENT, c + Vector2(0, -1.5) * k, 21 * k)
+	elif m == "march":
+		for i in 2:
+			_ink.draw_polyline(PackedVector2Array([c + Vector2(-4 + i * 4, -4) * k, c + Vector2(i * 4, 0) * k, c + Vector2(-4 + i * 4, 4) * k]), S.RED, 2.0 * k, true)
+	else:                                    # око, що примружилось
+		_ink.draw_arc(c + Vector2(0, -3) * k, 6.0 * k, 0.35, PI - 0.35, 12, S.INK, 1.8 * k, true)
+		_ink.draw_circle(c + Vector2(0, 1) * k, 1.9 * k, S.RED, true, -1.0, true)
 
 
 func _oval(c: Vector2, r: Vector2, col: Color) -> void:

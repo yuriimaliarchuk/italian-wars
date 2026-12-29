@@ -17,7 +17,10 @@ func deploy_zone(side: int) -> Rect2:
 func settle(side: int) -> void:
 	var z := deploy_zone(side)
 	for f in war.side_forms(side):
-		if f.order == "move":
+		if f.late:                     # підмога ще тільки підходить: її місце — край поля
+			f.c = f.late_at
+			f.face = Vector2(0, -1.0 if side == 0 else 1.0)
+		elif f.order == "move":
 			f.c = f.dest
 			if f.dest_face != Vector2.ZERO:
 				f.face = f.dest_face.normalized()
@@ -32,7 +35,8 @@ func settle(side: int) -> void:
 			var o: Vector2 = f.right() * (b.off.x + b.tuck) + f.face * (b.off.y + b.tuck_y)
 			m = m.max(o.abs() + Vector2(absf(f.face.y) * b.hw + absf(f.face.x) * b.hd, absf(f.face.y) * b.hd + absf(f.face.x) * b.hw))
 		m = m.min(z.size / 2.0 - Vector2.ONE)
-		f.c = f.c.clamp(z.position + m, z.end - m)
+		if not f.late:
+			f.c = f.c.clamp(z.position + m, z.end - m)
 		f.order = "hold" if f.order == "hold" or f.stance == "hold" else "idle"
 		f.dest = f.c
 		f.dest_face = f.face

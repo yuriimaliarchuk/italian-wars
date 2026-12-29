@@ -7,59 +7,66 @@ func snap(n: String) -> void:
 func _ready() -> void:
 	var m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
-	await snap("menu")
 	m.campaign(0)
 	var v = m.map
+	var w = v.war
 	await snap("start")
-	v.war.rng.seed = 3
 	v.click("milan")
-	v.map.over = "paviia"
+	v.map.over = "kremona"
 	await snap("army")
-	v.war.s["gold"][0] = 0
-	v._end()
-	for i in 900:
-		await get_tree().process_frame
-		if v.my_turn() or not v.war.s["fight"].is_empty(): break
-	v.click("milan")
-	await snap("turn2")
-	# битва під Міланом: імперці стоять у Лоді
-	v.war.s["fight"] = {}
-	v.war.s["side"] = 0
-	var foe = v.war.armies(1)[0]
-	for x in v.war.armies(1).slice(1): x["at"] = "trento"
-	foe["at"] = "lodi"; foe["shut"] = false
-	v.war.army(2)["at"] = "milan"; v.war.army(2)["moves"] = 3
-	v.war._sweep()
-	v.refresh(); v.click("milan")
-	await snap("reach")
-	v.map._zoom = 1.9; v.map._mid = Vector2(720, 330); v.war.s["turn"] = 8; v.refresh(); v.map._winter = 1.0; v.map._place()
-	await snap("winter")
-	v.map._zoom = 1.0; v.war.s["turn"] = 0; v.map._winter = 0.0
-	v.click("lodi", true)
+	# серед війни: облога, пожежа, старі поля битв, вдача, режими
+	var me: Dictionary = w.army(2)
+	var foe: Dictionary = w.armies(1)[0]
+	foe["at"] = "piachentsa"; w.s["towns"]["piachentsa"]["siege"] = 4
+	w.s["towns"]["bolonia"]["looted"] = 3; w.s["towns"]["lodi"]["looted"] = 2
+	w.s["sites"] = [{"at": "kremona", "turn": 0}, {"at": "paviia", "turn": 0}]
+	w.s["lead"] = {"Лотрек": {"got": ["payer", "victor"]}, "Лескен": {"got": []}, "Просперо Колонна": {"got": []}, "Маркіз Пескара": {"got": []}}
+	w.armies(0)[1]["mode"] = "camp"
+	me["squads"][1]["part"] = 0.45; me["squads"][0]["owed"] = 1; me["squads"][0]["ask"] = true
+	w.s["turn"] = 4
+	w.look(); v.refresh()
+	for i in 90: await get_tree().process_frame
+	await snap("war")
+	v.map._zoom = 1.9; v.map._mid = Vector2(745, 370); v.map._place()
+	await snap("near")
+	v.map._zoom = 1.0; v.map._mid = CampaignMap.VIEW.get_center(); v.map._place()
+	me["at"] = "lodi"; me["moves"] = 3; w.look(); v.refresh(); v.click("lodi"); v.click("piachentsa", true)
 	await snap("ask")
-	print("бій: ", v.war.s["fight"])
-	if not v.war.s["fight"].is_empty():
+	print("бій: ", w.s["fight"])
+	if "--field" in OS.get_cmdline_user_args():
 		v.fight.emit()
-		if "--map" in OS.get_cmdline_user_args(): get_tree().quit(); return
 		await snap("field")
 		var sim = m.view.sim
-		m.view.begin()
-		m.view.set_process(false)
+		m.view.begin(); m.view.set_process(false)
 		sim.ai_sides = [true, true]
 		while not sim.done: sim.tick(); sim.events.clear()
 		m.view.set_process(true)
-		for i in 5: await get_tree().process_frame
-		m.view.ended.emit()
-		await snap("result")
 		m.from_battle()
-		await snap("back")
-		v.war.s["fight"] = {}; v.war.army(2)["moves"] = 3; v.war.army(2)["at"] = "milan"; v.war.s["towns"]["paviia"]["siege"] = 3
-		foe["at"] = "paviia"; v.refresh(); v.map._mid = CampaignMap.VIEW.get_center(); v.map._place(); v.click("milan"); v.click("novara")
-		for i in 30:
-			if not v.map.moving(): break
-			await get_tree().process_frame
-			if i == 1: await snap("march")
-		print("доїхав: ", not v.map.moving(), " ", v.war.army(2)["at"])
-		await snap("town")
-		print(v.war.s["log"].slice(-3), v.war.s["armies"])
+	else:
+		w.finish_fight(1, {}, [])
+	w.s["ask"] = [{"kind": "spoils", "side": 0, "army": 2, "foe": foe["id"], "worth": 17, "at": "piachentsa"}]
+	v.refresh()
+	await snap("spoils")
+	w.s["ask"] = [{"kind": "town", "side": 0, "army": 2, "at": "bolonia"}]
+	v.refresh()
+	await snap("fall")
+	w.s["ask"] = []; w.s["turn"] = 9; v.refresh(); v._end()
+	await snap("pay")
+	v._ask.hide(); v._end_now()
+	for i in 400:
+		await get_tree().process_frame
+		if v.my_turn() or not w.s["fight"].is_empty(): break
+	w.s["fight"] = {}; w.s["side"] = 1; w.news = [{"at": "bresha", "kind": "fight"}]
+	print("камера летить: ", v._watch())
+	for i in 300:
+		await get_tree().process_frame
+		if not v.map.moving(): break
+	await snap("fly")
+	w.s["side"] = 0; v._process(0.0)
+	for i in 300:
+		await get_tree().process_frame
+		if not v.map.moving(): break
+	print("камера вернулась: ", v.map._zoom)
+	v.map._winter = 0.9
+	await snap("winter")
 	get_tree().quit()

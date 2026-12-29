@@ -14,7 +14,7 @@ func _ready() -> void:
 	var real := int(arg.get("real", "0"))
 	var n := int(arg.get("n", "40" if real == 0 else "99"))
 	var win := {0: 0, 1: 0, -1: 0}
-	var stat := {"fights": 0, "att": 0, "asks": 0, "home": 0, "loot": 0, "declined": 0, "falls": 0}
+	var stat := {"fights": 0, "att": 0, "asks": 0, "home": 0, "loot": 0, "declined": 0, "falls": 0, "raids": 0, "sacks": 0, "ransom": 0, "recruit": 0, "kills": 0, "surprise": 0, "traits": 0, "aid": 0, "march": 0, "camp": 0, "trap": 0}
 	var turns: Array = []
 	var shown := 0
 	var sums := {"p": 0.0, "won": 0, "draw": 0, "keep_w": 0.0, "keep_l": 0.0, "t": 0.0}
@@ -29,18 +29,23 @@ func _ready() -> void:
 				print("FAIL застрягли: ", c.s["turn"], c.s["fight"]); get_tree().quit(1); return
 			if not c.s["fight"].is_empty():
 				stat["fights"] += 1
+				if c.s["fight"]["ambush"]: stat["trap"] += 1
+				for q in c.s["fight"]["aid"]: if not q.is_empty(): stat["aid"] += 1
 				if shown < real:
 					shown += 1
 					_real(c, sums, shown)
 				else:
 					Bridge.auto(c)
 			else:
+				var was: Array = c.s["armies"].map(func(a): return a["mode"])
 				c.step()
+				var now: Array = c.s["armies"].map(func(a): return a["mode"])
+				for m in ["march", "camp"]: stat[m] += maxi(0, now.count(m) - was.count(m))
 			for l in c.s["log"].slice(-12):
 				if l.has("read"): continue
 				l["read"] = true
 				var t: String = l["text"]
-				for w in [["вимагають", "asks"], ["пішли додому", "home"], ["грабують", "loot"], ["зачиняється", "declined"], ["ухиляється", "declined"], ["здалося", "falls"]]:
+				for w in [["вимагають", "asks"], ["пішли додому", "home"], ["грабують", "loot"], ["зачиняється", "declined"], ["ухиляється", "declined"], ["здалося", "falls"], ["спустошує", "raids"], ["на грабунок", "sacks"], ["за викуп", "ransom"], ["на службу", "recruit"], ["страчено", "kills"], ["не чекали", "surprise"], ["тепер «", "traits"]]:
 					if w[0] in t: stat[w[1]] += 1
 				if arg.has("log") and r == 0:
 					print("%-28s %s   [скарб %s, сила %d:%d]" % [c.date(), t, c.s["gold"], _all(c, 0), _all(c, 1)])
