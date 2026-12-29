@@ -1,6 +1,6 @@
 class_name CampaignView
 extends Control
-## Стратегічна карта на екрані: проста мапа, картка армії чи міста праворуч, журнал унизу. Правил тут нема — лише campaign.gd.
+## Екран кампанії: карта (campaign_map.gd), картка армії чи міста праворуч, журнал унизу. Правил тут нема — лише campaign.gd.
 
 signal fight                     # іти на поле бою
 signal leave
@@ -8,26 +8,26 @@ signal leave
 const S := preload("res://scripts/ui/style.gd")
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
 const THEME := preload("res://scenes/theme.tres")
-const SEA := Color("#8fa9ab")
-const LAND := Color("#e2d3a6")
-const HILL := Color("#b09c6d")
-const RIVER := Color("#6f949c")
+const Look := preload("res://scripts/ui/skin.gd")
+const Frame := preload("res://scripts/ui/frame.gd")
+const DIM := Color("#6a5236")
 const SIDE_W := 372.0
-const LOG_H := 104.0
+const LOG_H := 92.0
 
 var war: Campaign
 var picked := -1                 # вибрана армія
 var town := ""                   # вибране місто
-var over := ""                   # місто під мишею
+var map: CampaignMap
 var _way := {}
 var _wait := 0.0
 var _side: VBoxContainer
-var _top: Label
+var _date: Label
+var _gold: Label
+var _flow: Label
 var _goal: Label
 var _log: RichTextLabel
 var _next: Button
 var _ask: PanelContainer
-var _font: Font
 
 
 func _init(w: Campaign) -> void:
@@ -37,7 +37,11 @@ func _init(w: Campaign) -> void:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 	theme = THEME
-	_font = THEME.default_font
+	map = CampaignMap.new(war)
+	map.pad = Vector4(0, 46, SIDE_W, LOG_H)
+	map.pressed.connect(func(k, send): if not _ask.visible: click(k, send))
+	map.hovered.connect(_hover)
+	add_child(map)
 	var bar := PanelContainer.new()
 	bar.set_anchors_and_offsets_preset(PRESET_TOP_WIDE)
 	bar.custom_minimum_size.y = 46
@@ -45,16 +49,24 @@ func _ready() -> void:
 	var h := HBoxContainer.new()
 	h.add_theme_constant_override("separation", 18)
 	bar.add_child(h)
-	_top = _text(h, "", 18)
+	var crest := Control.new()
+	crest.custom_minimum_size = Vector2(40, 26)
+	crest.draw.connect(func(): CampaignMap.flag(crest, Rect2(3, 4, 34, 22), war.d["sides"][me()]["flag"]))
+	h.add_child(crest)
+	_date = _text(h, "", 19)
+	_coin(h)
+	_gold = _text(h, "", 19)
+	_flow = _text(h, "", 15, DIM)
 	_goal = _text(h, "", 15)
 	_goal.size_flags_horizontal = SIZE_EXPAND_FILL
 	_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_goal.mouse_filter = MOUSE_FILTER_PASS
 	_button(h, "Меню", func(): leave.emit())
 	var p := PanelContainer.new()
+	p.set_script(Frame)
 	p.set_anchors_and_offsets_preset(PRESET_RIGHT_WIDE)
 	p.offset_left = -SIDE_W
-	p.offset_top = 48
+	p.offset_top = 46
 	add_child(p)
 	var v := VBoxContainer.new()
 	p.add_child(v)
@@ -81,7 +93,6 @@ func _ready() -> void:
 	_ask = PanelContainer.new()
 	_ask.hide()
 	add_child(_ask)
-	resized.connect(queue_redraw)
 	refresh()
 
 
@@ -112,6 +123,74 @@ func _button(to: Node, t: String, do: Callable, tip := "", off := false) -> Butt
 	return b
 
 
+func _coin(to: Node, r := 9.0, angry := false) -> void:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(r * 2 + 2, r * 2 + 2)
+	c.size_flags_vertical = SIZE_SHRINK_CENTER
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.draw.connect(func(): CampaignMap.coin(c, Vector2(r + 1, r + 1), r, angry))
+	to.add_child(c)
+
+
+## Силует роду війська на овалі барви сторони — той самий, що на картках у бою.
+func _face(to: Node, type: String, side: int, big := Vector2(46, 60)) -> TextureRect:
+	var t := TextureRect.new()
+	t.custom_minimum_size = big
+	t.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	t.mouse_filter = MOUSE_FILTER_IGNORE
+	Look.dress(t, Look.tex("cards/" + CampaignMap.role(type)), Color(war.d["sides"][side]["color"]).lightened(0.12))
+	to.add_child(t)
+	return t
+
+
+func _bar(to: Node, share: float) -> void:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(0, 7)
+	c.mouse_filter = MOUSE_FILTER_IGNORE
+	c.draw.connect(func():
+		c.draw_rect(Rect2(0, 1, c.size.x, 5), Color(S.INK, 0.35))
+		c.draw_rect(Rect2(0, 1, c.size.x * clampf(share, 0.0, 1.0), 5), S.bar_color(share))
+		c.draw_rect(Rect2(0, 1, c.size.x, 5), S.INK, false, 1.0))
+	to.add_child(c)
+
+
+## Заголовок картки: рамка сама малює під ним золоту риску.
+func _title(t: String) -> void:
+	var l := _text(_side, t, 17)
+	l.custom_minimum_size.y = 30
+	l.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+
+
+## Прапор і кілька слів поруч.
+func _head(side: int, lines: Array) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 10)
+	_side.add_child(h)
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(62, 46)
+	c.draw.connect(func(): CampaignMap.flag(c, Rect2(4, 5, 54, 36), war.d["sides"][side]["flag"] if side >= 0 else ["#8d8672", "#cfc6a8", "cross"]))
+	h.add_child(c)
+	var v := VBoxContainer.new()
+	v.add_theme_constant_override("separation", 0)
+	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	h.add_child(v)
+	for l in lines:
+		_para(v, l, 14).custom_minimum_size.x = 0
+
+
+func _hover(k: String) -> void:
+	map.tooltip_text = ""
+	if k == "":
+		return
+	var l: Array = [war.title(k)]
+	if war.towns[k]["gold"] > 0: l.append("Дохід %d, мури %d" % [war.towns[k]["gold"], war.walls(k)])
+	for a in war.at(k):
+		l.append("%s: загонів %d, сила %d%s" % [war.called(a), a["squads"].size(), roundi(war.power(a)), ", за мурами" if a["shut"] else ""])
+	if _way.has(k):
+		l.append("Своїх там забагато, стати ніде" if _way[k].has("full") else "Кроків: %d із %d" % [_way[k]["cost"], war.army(picked)["moves"]])
+	map.tooltip_text = "\n".join(l)
+
+
 func me() -> int:
 	return war.s["human"]
 
@@ -129,8 +208,10 @@ func refresh() -> void:
 	_way = war.reach(a) if picked >= 0 and a["side"] == me() and my_turn() else {}
 	var got := war.income(me())
 	var pay := war.pay_of(me())
-	_top.text = "%s     Скарбниця %d     за хід +%d − %d платні" % [war.date(), war.s["gold"][me()], got, pay]
-	_top.add_theme_color_override("font_color", S.RED if war.s["gold"][me()] + got < pay else S.INK)
+	_date.text = war.date()
+	_gold.text = str(war.s["gold"][me()])
+	_flow.text = "+%d прийде,  −%d платні" % [got, pay]
+	_flow.add_theme_color_override("font_color", S.RED if war.s["gold"][me()] + got < pay else DIM)
 	var g: Dictionary = war.d["goal"]
 	_goal.text = "Мета: " + ", ".join(g["towns"].map(func(k): return war.title(k) + (" ✓" if war.owner(k) == me() else "")))
 	for side in 2:
@@ -152,57 +233,98 @@ func refresh() -> void:
 	elif town != "":
 		_show_town(town)
 	else:
-		_text(_side, war.d["name"], 22)
+		_title(war.d["name"])
 		_para(_side, war.d["desc"])
-		_para(_side, "Клацни свою армію, тоді місто з жовтим кільцем — вона піде туди. Дійшла до ворожого міста — почалась облога. Наступила на ворожу армію — бій.")
+		_para(_side, "Клацни свою армію, тоді місто із золотим колом — вона піде туди. Дійшла до ворожого міста — почалась облога. Наступила на ворожу армію — бій.\n\nКоліщатко наближає, тягни — карта зсунеться.")
 		for t in war.d["temper"]:
-			_para(_side, war.d["temper"][t]["text"], 13, Color("#6a5236"))
-	queue_redraw()
+			_para(_side, "•  " + war.d["temper"][t]["text"], 13, DIM)
+	map.picked = picked
+	map.way = _way
+	map.refresh()
 	_offer()
 
 
 func _show_army(a: Dictionary) -> void:
 	var mine: bool = a["side"] == me()
-	_text(_side, war.called(a), 22, Color(war.d["sides"][a["side"]]["color"]).darkened(0.25))
+	_title(war.called(a))
 	var n: int = a["squads"].reduce(func(x, q): return x + Bridge.men(war, q), 0)
-	_para(_side, "%s, %d вояків, сила %d" % [war.title(a["at"]), n, roundi(war.power(a))] + (", за мурами" if a["shut"] else (", окопалась" if a["still"] > 0 else "")) + (". Кроків: %d" % a["moves"] if mine else ""))
+	_head(a["side"], ["%s%s" % [war.title(a["at"]), ", за мурами" if a["shut"] else (", окопалась" if a["still"] > 0 else "")],
+		"%d вояків, сила %d" % [n, roundi(war.power(a))]] + (["Кроків лишилось: %d" % a["moves"]] if mine else []))
 	for q in a["squads"]:
-		var t := war.troop(q)
-		var box := PanelContainer.new()
-		box.tooltip_text = war.temper(q)["text"]
-		_side.add_child(box)
-		var v := VBoxContainer.new()
-		v.mouse_filter = MOUSE_FILTER_IGNORE
-		box.add_child(v)
-		var top := HBoxContainer.new()
-		top.mouse_filter = MOUSE_FILTER_IGNORE
-		v.add_child(top)
-		var named := _text(top, "%s %s" % [q["name"], "★".repeat(int(q["xp"]))], 15, S.RED if q["ask"] else S.INK)
-		named.size_flags_horizontal = SIZE_EXPAND_FILL
-		if mine and my_turn() and a["squads"].size() > 1:
-			var no := _button(top, "×", func(): _sure("Розпустити загін «%s»? Назад не вернеться." % q["name"], func(): war.dismiss(a, q); refresh()), "Розпустити загін: менше платні. Борг пропадає разом із ним.")
-			no.flat = true
-		var l := "%d із %d" % [Bridge.men(war, q), Bridge.men(war, q, 1.0)]
-		if mine:
-			l += ", платня %d" % int(t["pay"])
-		if q["owed"] > 0:
-			l += ", борг за %d %s" % [q["owed"], "хід" if q["owed"] == 1 else "ходи"]
-		_text(v, l, 13, Color("#6a5236"))
-		if q["ask"]:
-			_text(v, "Платня, бій або додому!", 14, S.RED)
-		if mine and my_turn():
-			if q["owed"] > 0:
-				_button(v, "Сплатити борг %d" % war.debt(q), func(): war.settle(me(), q); refresh(), "", war.s["gold"][me()] < war.debt(q))
+		_squad_card(a, q, mine)
 	if mine and a["shut"] and my_turn():
 		_button(_side, "Вийти в поле й дати бій", func(): war.sortie(a); refresh(), "", a["moves"] <= 0)
 
 
+func _squad_card(a: Dictionary, q: Dictionary, mine: bool) -> void:
+	var t := war.troop(q)
+	var box := PanelContainer.new()
+	box.tooltip_text = war.temper(q)["text"]
+	var st := StyleBoxFlat.new()
+	st.bg_color = Color("#f3dfc0") if q["ask"] else Color(S.PAPER, 0.9)
+	st.border_color = S.RED if q["ask"] else Color(S.INK, 0.7)
+	st.set_border_width_all(2 if q["ask"] else 1)
+	st.set_corner_radius_all(3)
+	st.set_content_margin_all(5)
+	box.add_theme_stylebox_override("panel", st)
+	_side.add_child(box)
+	var row := HBoxContainer.new()
+	row.mouse_filter = MOUSE_FILTER_IGNORE
+	row.add_theme_constant_override("separation", 9)
+	box.add_child(row)
+	_face(row, t["type"], a["side"])
+	var v := VBoxContainer.new()
+	v.mouse_filter = MOUSE_FILTER_IGNORE
+	v.size_flags_horizontal = SIZE_EXPAND_FILL
+	v.add_theme_constant_override("separation", 2)
+	row.add_child(v)
+	var top := HBoxContainer.new()
+	top.mouse_filter = MOUSE_FILTER_IGNORE
+	v.add_child(top)
+	_text(top, q["name"], 15, S.RED if q["ask"] else S.INK)
+	var stars := _text(top, "★".repeat(int(q["xp"])), 14, S.GOLD.darkened(0.2))
+	stars.size_flags_horizontal = SIZE_EXPAND_FILL
+	if mine and my_turn() and a["squads"].size() > 1:
+		var no := _button(top, "×", func(): _sure("Розпустити загін «%s»? Назад не вернеться." % q["name"], func(): war.dismiss(a, q); refresh()), "Розпустити загін: менше платні. Борг пропадає разом із ним.")
+		no.flat = true
+		no.add_theme_stylebox_override("normal", StyleBoxEmpty.new())
+	_bar(v, float(q["part"]))
+	var low := HBoxContainer.new()
+	low.mouse_filter = MOUSE_FILTER_IGNORE
+	v.add_child(low)
+	_text(low, "%d із %d" % [Bridge.men(war, q), Bridge.men(war, q, 1.0)], 13, DIM).size_flags_horizontal = SIZE_EXPAND_FILL
+	if mine:
+		if q["owed"] > 0:
+			_text(low, "борг за %d %s" % [q["owed"], "хід" if q["owed"] == 1 else "ходи"], 13, S.RED)
+		_coin(low, 6.5, q["owed"] > 0)
+		_text(low, str(int(t["pay"])), 13, DIM)
+	if q["ask"]:
+		_text(v, "Платня, бій або додому!", 14, S.RED)
+	if mine and my_turn() and q["owed"] > 0:
+		_button(v, "Сплатити борг %d" % war.debt(q), func(): war.settle(me(), q); refresh(), "", war.s["gold"][me()] < war.debt(q))
+
+
 func _show_town(k: String) -> void:
 	var o := war.owner(k)
-	_side.add_child(HSeparator.new())
-	_text(_side, war.title(k), 20)
 	var t: Dictionary = war.s["towns"][k]
-	_para(_side, "%s. Дохід %d%s. Мури: %d" % [war.d["sides"][o]["name"] if o >= 0 else "Нейтральне", int(war.towns[k]["gold"]), " (пограбоване)" if t["looted"] > 0 else "", war.walls(k)])
+	if picked >= 0:
+		_side.add_child(HSeparator.new())
+		var l := _text(_side, war.title(k), 17)
+		l.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	else:
+		_title(war.title(k))
+	var pic := TextureRect.new()
+	var at := AtlasTexture.new()
+	at.atlas = CampaignMap.PIECES
+	at.region = Rect2(map.look_of(k) * 256, 50, 256, 172)
+	pic.texture = at
+	pic.custom_minimum_size = Vector2(0, 96)
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	pic.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	if picked < 0:
+		_side.add_child(pic)
+	_head(o, [war.d["sides"][o]["name"] if o >= 0 else "Нейтральне", "Дохід %d%s, мури %d" % [int(war.towns[k]["gold"]), " (пограбоване)" if t["looted"] > 0 else "", war.walls(k)]])
 	if t["siege"] > 0:
 		_para(_side, "Облога: %d із %d" % [t["siege"], war.walls(k)], 15, S.RED)
 	var hl: Array = war.towns[k].get("hire", [])
@@ -211,18 +333,37 @@ func _show_town(k: String) -> void:
 	for i in hl.size():
 		var tr: Dictionary = war.d["troops"][hl[i]["troop"]]
 		var why := war.why_not_hire(me(), k, i)
-		_button(_side, "Найняти: %s — %d, платня %d (є %d)" % [tr["name"], int(tr["cost"]), int(tr["pay"]), t["stock"][i]],
-			func(): war.hire(me(), k, i); refresh(), why if why != "" else war.d["temper"][tr["temper"]]["text"], why != "" or not my_turn())
+		var b := _button(_side, "", func(): war.hire(me(), k, i); refresh(), why if why != "" else war.d["temper"][tr["temper"]]["text"], why != "" or not my_turn())
+		b.custom_minimum_size.y = 56
+		var h := HBoxContainer.new()
+		h.set_anchors_and_offsets_preset(PRESET_FULL_RECT, PRESET_MODE_MINSIZE, 4)
+		h.mouse_filter = MOUSE_FILTER_IGNORE
+		h.add_theme_constant_override("separation", 8)
+		b.add_child(h)
+		_face(h, tr["type"], me(), Vector2(38, 48))
+		var v := VBoxContainer.new()
+		v.mouse_filter = MOUSE_FILTER_IGNORE
+		v.size_flags_horizontal = SIZE_EXPAND_FILL
+		v.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_theme_constant_override("separation", 0)
+		h.add_child(v)
+		_text(v, "Найняти: " + tr["name"], 15)
+		_text(v, "платня %d, чекає загонів: %d" % [int(tr["pay"]), t["stock"][i]], 13, DIM)
+		_coin(h, 8.0)
+		_text(h, str(int(tr["cost"])) + " ", 17)
+		if b.disabled: h.modulate.a = 0.5
 
 
-func _dialog(title: String, body: String, l: Array) -> void:
+func _dialog(title: String, body: String, l: Array, foes: Array = []) -> void:
 	for c in _ask.get_children():
 		_ask.remove_child(c)
 		c.queue_free()
 	var v := VBoxContainer.new()
 	v.add_theme_constant_override("separation", 9)
 	_ask.add_child(v)
-	_text(v, title, 24)
+	_text(v, title, 24).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	if not foes.is_empty():
+		_versus(v, foes)
 	var p := _para(v, body, 16)
 	p.custom_minimum_size.x = 460
 	for q in l:
@@ -232,6 +373,31 @@ func _dialog(title: String, body: String, l: Array) -> void:
 	await get_tree().process_frame                # поки рядки не перенеслись, висоти не знаємо
 	_ask.reset_size()
 	_ask.position = ((size - Vector2(SIDE_W, 0) - _ask.size) / 2.0).max(Vector2(10, 60))
+
+
+## Хто проти кого: прапори, полководці, сила.
+func _versus(to: Node, l: Array) -> void:
+	var h := HBoxContainer.new()
+	h.alignment = BoxContainer.ALIGNMENT_CENTER
+	h.add_theme_constant_override("separation", 16)
+	to.add_child(h)
+	for i in 2:
+		var a: Dictionary = l[i]
+		var v := VBoxContainer.new()
+		v.custom_minimum_size.x = 190
+		h.add_child(v)
+		var row := HBoxContainer.new()
+		row.alignment = BoxContainer.ALIGNMENT_CENTER
+		v.add_child(row)
+		var c := Control.new()
+		c.custom_minimum_size = Vector2(66, 60)
+		c.draw.connect(func(): CampaignMap.flag(c, Rect2(4, 12, 58, 38), war.d["sides"][a["side"]]["flag"]))
+		row.add_child(c)
+		_face(row, {"shot": "arquebus", "gun": "battery"}.get(map.figure_of(a), map.figure_of(a)), a["side"], Vector2(52, 72))
+		for t in [[war.called(a), 17, S.INK], ["%d вояків, сила %d" % [a["squads"].reduce(func(x, q): return x + Bridge.men(war, q), 0), roundi(war.power(a))], 14, DIM]]:
+			_text(v, t[0], t[1], t[2]).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		if i == 0:
+			_text(h, "проти", 16, DIM)
 
 
 func _sure(what: String, yes: Callable) -> void:
@@ -258,7 +424,7 @@ func _offer() -> void:
 		l.append(["Зачинитись у місті" if war.fits(b, f["at"]) else "Відійти (загубимо обоз і відсталих)", func(): war.decline(); _done()])
 	if mine and not f["sortie"]:
 		l.append(["Передумати", func(): war.call_off(); refresh()])
-	_dialog("Бій: %s" % war.title(f["at"]), "%s і %s стоять одне проти одного. На око: %s.%s" % [war.called(a), war.called(b), said, "\nТой, хто обороняється, окопався." if b["still"] > 0 and not f["sortie"] else ""], l)
+	_dialog("Бій: %s" % war.title(f["at"]), "На око: %s.%s" % [said, "\nТой, хто обороняється, окопався." if b["still"] > 0 and not f["sortie"] else ""], l, [a, b])
 
 
 ## Бій розв'язано (на полі чи без нього).
@@ -288,6 +454,9 @@ func _end_now() -> void:
 func _process(dt: float) -> void:
 	if war.s["side"] == me() or war.s["over"] != -2 or not war.s["fight"].is_empty():
 		return
+	if map.moving():
+		_wait = 0.15
+		return
 	_wait -= dt
 	if _wait > 0.0:
 		return
@@ -299,34 +468,6 @@ func _process(dt: float) -> void:
 
 
 # ---------- Миша ----------
-
-func _lens() -> Transform2D:
-	var room := Rect2(0, 48, size.x - SIDE_W, size.y - 48 - LOG_H)
-	var k := minf(room.size.x / 1190.0, room.size.y / 780.0)
-	return Transform2D(0.0, Vector2(k, k), 0.0, room.position + (room.size - Vector2(1190, 780) * k) / 2.0)
-
-
-func spot(k: String) -> Vector2:
-	return _lens() * Vector2(war.towns[k]["x"], war.towns[k]["y"])
-
-
-func _near(p: Vector2) -> String:
-	for k in war.towns:
-		var c := spot(k)
-		if c.distance_to(p) < 17.0 or not war.at(k).is_empty() and Rect2(c + Vector2(-26, -50), Vector2(24 + 24 * war.at(k).size(), 40)).has_point(p):
-			return k
-	return ""
-
-
-func _gui_input(ev: InputEvent) -> void:
-	if ev is InputEventMouseMotion:
-		var k := _near(ev.position)
-		if k != over:
-			over = k
-			queue_redraw()
-	elif ev is InputEventMouseButton and ev.pressed and ev.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT] and not _ask.visible:
-		click(_near(ev.position), ev.button_index == MOUSE_BUTTON_RIGHT)
-
 
 func click(k: String, send := false) -> void:
 	if k != "" and _way.has(k) and (send or war.at(k, me()).is_empty()):
@@ -349,86 +490,3 @@ func click(k: String, send := false) -> void:
 func _unhandled_key_input(ev: InputEvent) -> void:
 	if visible and ev.is_pressed() and not ev.is_echo() and ev.keycode in [KEY_ENTER, KEY_KP_ENTER] and not ev.alt_pressed and not _ask.visible:
 		_end()
-
-
-# ---------- Малюнок ----------
-
-func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), LAND)
-	var m := _lens()
-	var k := m.get_scale().x
-	var line := func(l: Array) -> PackedVector2Array:
-		return PackedVector2Array(l.map(func(p): return m * Vector2(p[0], p[1])))
-	var shore: PackedVector2Array = line.call(war.d["sea"])
-	var deep := size.y + 200.0
-	draw_colored_polygon(PackedVector2Array([Vector2(-200, deep), Vector2(-200, shore[0].y)]) + shore + PackedVector2Array([Vector2(shore[-1].x, deep)]), SEA)
-	draw_polyline(shore, S.INK.lerp(SEA, 0.4), 2.0, true)
-	draw_string(_font, m * Vector2(470, 735), "Лігурійське море", HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(S.INK, 0.45))
-	for r in war.d["rivers"]:
-		var pl: PackedVector2Array = line.call(r.slice(1))
-		draw_polyline(pl, RIVER, 3.0, true)
-		draw_string(_font, pl[-2] + Vector2(-34, -8), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, RIVER.darkened(0.35))
-	for h in war.d["hills"]:
-		var p: Vector2 = m * Vector2(h[0], h[1])
-		var r: float = 21.0 * h[2] * k
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-r, r * 0.6), p + Vector2(-r * 0.1, -r * 0.8), p + Vector2(r, r * 0.6)]), HILL.lightened(0.18))
-		draw_colored_polygon(PackedVector2Array([p + Vector2(-r * 0.1, -r * 0.8), p + Vector2(r, r * 0.6), p + Vector2(r * 0.15, r * 0.6)]), HILL)
-	for r in war.d["roads"]:
-		var kind: String = r.get("kind", "")
-		var a := spot(r["a"])
-		var b := spot(r["b"])
-		if war.road_shut(kind):
-			draw_dashed_line(a, b, Color.WHITE, 3.0, 5.0)
-		elif kind in ["pass", "hill"]:
-			draw_dashed_line(a, b, Color("#7b5c36"), 2.5, 9.0)
-		else:
-			draw_line(a, b, Color("#8f6d42"), 2.5, true)
-		if kind == "river":                   # брід: два рази довше
-			var c := (a + b) / 2.0
-			draw_circle(c, 4.0, RIVER.darkened(0.15), true, -1.0, true)
-	for q in war.towns:
-		_draw_town(q)
-	for q in war.towns:
-		_draw_armies(q)
-
-
-func _color(side: int) -> Color:
-	return Color(war.d["sides"][side]["color"]) if side >= 0 else Color("#8d8672")
-
-
-func _draw_town(k: String) -> void:
-	var c := spot(k)
-	var key: bool = k in war.d["goal"]["towns"]
-	var r := 12.0 if key else 9.0
-	if _way.has(k) and not _way[k].has("full"):
-		var foe := not war.field_foe(k, me()).is_empty()
-		draw_arc(c, r + 7.0, 0, TAU, 40, S.RED if foe or war.owner(k) == 1 - me() else S.GOLD, 4.0, true)
-	draw_circle(c, r + 2.0, S.INK, true, -1.0, true)
-	draw_circle(c, r, _color(war.owner(k)), true, -1.0, true)
-	if key:
-		draw_circle(c, 4.0, S.PAPER, true, -1.0, true)
-	var t: Dictionary = war.s["towns"][k]
-	if t["siege"] > 0:
-		draw_arc(c, r + 4.0, -PI / 2, -PI / 2 + TAU * float(t["siege"]) / war.walls(k), 32, S.RED, 5.0, true)
-	var size_f := 17 if key else 14
-	var w := _font.get_string_size(war.title(k), HORIZONTAL_ALIGNMENT_LEFT, -1, size_f).x
-	var at := c + Vector2(-w / 2.0, r + 17.0)
-	draw_string_outline(_font, at, war.title(k), HORIZONTAL_ALIGNMENT_LEFT, -1, size_f, 5, LAND)
-	draw_string(_font, at, war.title(k), HORIZONTAL_ALIGNMENT_LEFT, -1, size_f, S.RED if t["looted"] > 0 else S.INK)
-
-
-func _draw_armies(k: String) -> void:
-	var l := war.at(k)
-	for i in l.size():
-		var a: Dictionary = l[i]
-		var r := Rect2(spot(k) + Vector2(-24 + 26 * i, -48), Vector2(38, 27))
-		var col := _color(a["side"])
-		if a["shut"]:
-			col = col.darkened(0.3)
-		draw_line(r.position, r.position + Vector2(0, 42), S.INK, 3.0, true)
-		draw_rect(r, col)
-		draw_rect(r, S.GOLD if a["id"] == picked else S.INK, false, 4.0 if a["id"] == picked else 1.5)
-		var t := str(roundi(war.power(a)))
-		draw_string(_font, r.position + Vector2(0, 19), t, HORIZONTAL_ALIGNMENT_CENTER, 38, 17, Color.WHITE)
-		if a["side"] == me() and a["squads"].any(func(q): return q["owed"] > 0):
-			draw_circle(r.end - Vector2(0, 27), 6.0, S.RED if a["squads"].any(func(q): return q["ask"]) else S.GOLD, true, -1.0, true)

@@ -113,3 +113,8 @@ static func fit(t: Texture2D, r: Rect2) -> Rect2:
 ## Ліва кнопка натиснута. На Mac Ctrl+клік приходить як права кнопка.
 static func left(ev: InputEvent) -> bool:
 	return ev is InputEventMouseButton and ev.pressed and (ev.button_index == MOUSE_BUTTON_LEFT or ev.button_index == MOUSE_BUTTON_RIGHT and ev.ctrl_pressed)
+
+
+## Те саме для відпущеної кнопки.
+static func left_up(ev: InputEventMouseButton) -> bool:
+	return ev.button_index == MOUSE_BUTTON_LEFT or ev.button_index == MOUSE_BUTTON_RIGHT and ev.ctrl_pressed

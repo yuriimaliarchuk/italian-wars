@@ -13,6 +13,7 @@ func _ready() -> void:
 	await snap("start")
 	v.war.rng.seed = 3
 	v.click("milan")
+	v.map.over = "paviia"
 	await snap("army")
 	v.war.s["gold"][0] = 0
 	v._end()
@@ -31,6 +32,9 @@ func _ready() -> void:
 	v.war._sweep()
 	v.refresh(); v.click("milan")
 	await snap("reach")
+	v.map._zoom = 1.9; v.map._mid = Vector2(720, 330); v.war.s["turn"] = 8; v.refresh(); v.map._winter = 1.0; v.map._place()
+	await snap("winter")
+	v.map._zoom = 1.0; v.war.s["turn"] = 0; v.map._winter = 0.0
 	v.click("lodi", true)
 	await snap("ask")
 	print("бій: ", v.war.s["fight"])
@@ -49,5 +53,13 @@ func _ready() -> void:
 		await snap("result")
 		m.from_battle()
 		await snap("back")
+		v.war.s["fight"] = {}; v.war.army(2)["moves"] = 3; v.war.army(2)["at"] = "milan"; v.war.s["towns"]["paviia"]["siege"] = 3
+		foe["at"] = "paviia"; v.refresh(); v.map._mid = CampaignMap.VIEW.get_center(); v.map._place(); v.click("milan"); v.click("novara")
+		for i in 30:
+			if not v.map.moving(): break
+			await get_tree().process_frame
+			if i == 1: await snap("march")
+		print("доїхав: ", not v.map.moving(), " ", v.war.army(2)["at"])
+		await snap("town")
 		print(v.war.s["log"].slice(-3), v.war.s["armies"])
 	get_tree().quit()
