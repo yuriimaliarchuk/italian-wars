@@ -129,6 +129,7 @@ func _ready() -> void:
 		await _group(_bodies)
 		await _group(_hooves)
 		await _group(_told)
+		await _group(_panel)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -145,6 +146,7 @@ func _ready() -> void:
 	await _group(_field_look)
 	await _group(_bodies)
 	await _group(_hooves)
+	await _group(_panel)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -605,7 +607,7 @@ func _shooters(pike: Dictionary) -> void:
 	var u = duel(pike, {"type": "brigade", "x": 0, "y": 30}, 0.5)
 	var lone = u.parts.split_part(u.forms[2].blocks[4])
 	lone.skirmish = false
-	lone.c = Vector2(70, -30)
+	lone.c = Vector2(78, -30)         # крило бригади сягає 47 м: повз нього має бути де пройти
 	u.order_hold(lone)
 	u.order_attack(u.forms[0], lone, false)
 	var got := false
@@ -1880,6 +1882,118 @@ func _bodies() -> void:
 	s.close()
 	s = null
 	ok(weak.all(func(w): return w.get_ref() == null), "після бою пам'ять звільняється вся (лишилось: %d)" % weak.filter(func(w): return w.get_ref() != null).size())
+
+
+## Панель за загоном, картеч на вибір, перестрілка рейтарів, гармата бригади, відгуки.
+func _panel() -> void:
+	seed(5)
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("breitenfeld", 0)
+	var v = m.view
+	var s = v.sim
+	v.begin()
+	v.set_process(false)
+	var hud = m.get_node("%Hud")
+	var one := func(kind: String): return s.forms.filter(func(f): return f.side == 0 and f.unit == kind)[0]
+	var seen := func(list: Array) -> Array:
+		v.hand.select(list)
+		hud.refresh()
+		return ["Give", "Charge", "Fire", "Shell", "Skirm", "Auto", "Free", "Serry", "Split"].filter(func(k): return hud.get_node("%" + k).visible)
+	var guns: Array = seen.call([one.call("battery")])
+	var horse: Array = seen.call([one.call("reiters")])
+	var foot: Array = seen.call([one.call("brigade")])
+	ok(guns == ["Fire", "Shell"], "у батареї лише її кнопки (%s)" % str(guns))
+	ok(horse == ["Charge", "Fire", "Skirm"], "у рейтарів нема кнопок піхоти (%s)" % str(horse))
+	ok(foot.size() == 9, "у бригади є все (%s)" % str(foot))
+	ok(seen.call([one.call("battery"), one.call("reiters")]) == ["Charge", "Fire", "Shell", "Skirm"], "вибрано кількох — видно, що вміє хоч один")
+	var r = one.call("reiters")
+	v.hand.select([r])
+	hud.refresh()
+	var stood: bool = hud.get_node("%Run").horse and not hud.get_node("%Run").busy
+	v.hand.toggle_run()
+	hud.refresh()
+	ok(stood and hud.get_node("%Run").busy and not hud.get_node("%Run").off, "іконка бігу: кінь стояв, тепер скаче, не перекреслений")
+	# лава вимикає перестрілку, караколь вмикає
+	ok(r.skirmish, "караколь одразу з перестрілкою")
+	s.cmd("order_mode", [r, "battle"])
+	var blade: bool = r.skirmish
+	s.cmd("order_mode", [r, "caracole"])
+	ok(not blade and r.skirmish, "лава вимикає перестрілку, караколь вмикає")
+	# відгуки: своєю мовою, найчисельніший, не щомиті
+	var b = one.call("battery")
+	ok(Voices.names(s, r, "select")[0] == "de_reiters_select" and Voices.names(s, b, "attack") == ["sv_battery_attack", "sv_guns_attack"], "рейтари гукають німецькою, гармаші — мовою війська (%s)" % str(Voices.names(s, b, "attack")))
+	for q in ["sv_foot_select", "sv_foot_move"]:
+		Snd._voices[q] = [AudioStreamWAV.new()]
+	Voices.hush()
+	var br = one.call("brigade")
+	var said := [Voices.hail(s, [b, br], "select"), Voices.hail(s, [br], "select"), Voices.hail(s, [br], "move"), Voices.hail(s, [b], "attack")]
+	ok(said == ["sv_foot_select", "", "sv_foot_move", ""], "гукає найчисельніший; двічі поспіль мовчать, наказ перебиває, без запису тиша (%s)" % str(said))
+	Snd._voices.clear()
+	Voices.hush()
+	# гармата бригади не попереду всіх, а в проміжку на рівні мушкетів
+	var gun = br.blocks.filter(func(x): return x.role == "lightgun")[0]
+	var lead: float = br.blocks.filter(func(x): return x.role == "pike").map(func(x): return x.off.y + x.hd).max()
+	ok(gun.off.y + gun.hd < lead and br.blocks.all(func(x): return x == gun or absf(x.off.x - gun.off.x) > x.hw + gun.hw - 0.6 or absf(x.off.y - gun.off.y) > x.hd + gun.hd - 0.6), "гармата бригади стоїть у проміжку, за чолом пік")
+	m.queue_free()
+	await get_tree().process_frame
+	_shells()
+	_riders()
+
+
+## Картеч на вибір: лише картеч — далеко мовчать; лише ядра — і впритул ядром.
+func _shells() -> void:
+	var got := []
+	for q in [[0, 150.0], [2, 150.0], [0, 32.0], [1, 32.0]]:
+		seed(5)
+		Battle.BATTLES["_q"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": [], "army0": [{"type": "battery", "x": 0, "y": 0}, {"type": "gendarmes", "x": -280, "y": 280}], "army1": [{"type": "battaglia", "x": 0, "y": 0}]}
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("_q")
+		var f = s.forms[0]
+		var o = s.forms[2]
+		f.c = Vector2.ZERO
+		f.face = Vector2(0, 1)
+		o.c = Vector2(0, q[1] + o.blocks[0].hd)
+		for b in f.blocks + o.blocks:
+			b.face = b.f.face
+			b.snap()
+		s.cmd("put", [f, "shell", q[0]])
+		var ball := 0
+		var shot := 0
+		while s.t < 25.0 and not s.done:
+			s.tick()
+			for e in s.events:
+				ball += int(e["k"] == "cannon")
+				shot += int(e["k"] == "canister")
+			s.events.clear()
+		got.append([ball, shot, f.blocks[0].ammo0 - f.blocks[0].ammo])
+	ok(got[0][2] > 0 and got[1][2] == 0, "лише картеч: на 150 м мовчать, а самі били б ядром (%s)" % str(got))
+	ok(got[2][1] > 0 and got[2][0] == 0 and got[3][0] > 0 and got[3][1] == 0, "на 32 м самі б'ють картеччю, а за наказом — ядрами (%s)" % str(got))
+
+
+## Караколь проти баталії, що йде на неї: з перестрілкою до рубання не доходить.
+func _riders() -> void:
+	var got := []
+	for on in [true, false]:
+		seed(4)
+		Battle.BATTLES["_q"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "hills": [], "army0": [{"type": "reiters", "x": 0, "y": 0, "mode": "caracole"}], "army1": [{"type": "battaglia", "x": 0, "y": 110}]}
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("_q")
+		var f = s.forms[0]
+		var n0: int = s.forms[1].men()
+		s.cmd("put", [f, "skirmish", on])
+		s.order_attack(f, s.forms[1], false)
+		s.order_attack(s.forms[1], f, true)
+		var hit := 0
+		while s.t < 90.0 and not s.done:
+			s.tick()
+			s.events.clear()
+			hit += int(f.engaged)
+		got.append([hit, f.n0 - f.men(), n0 - s.forms[1].men()])
+	ok(got[0][0] == 0 and got[0][2] > 10 and got[1][0] > 100, "рейтари відскакують від пік і стріляють далі, без перестрілки — рубаються (%s)" % str(got))
 
 
 ## Гравець бачить, котрий саме загін хитається й чому; гармаші справді обслуговують гармату.

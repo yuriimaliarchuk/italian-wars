@@ -2,6 +2,7 @@ class_name ViewHand
 extends ViewPart
 
 const Gfx := preload("res://scripts/view/gfx.gd")
+const Voices := preload("res://scripts/view/voices.gd")
 const DRAG := 12.0
 var selected: Array = []
 var hover                        # ворожа частина під курсором, коли є кому атакувати
@@ -43,6 +44,8 @@ func select_part(b, add := false) -> void:
 	else:
 		selected.erase(b.f)
 		parts.append(b)
+	if b.f in selected or b in parts:
+		Voices.hail(sim, [b.f], "select")
 	view.changed.emit()
 
 
@@ -215,12 +218,15 @@ func select(list: Array, add := false) -> void:
 	if not add:
 		selected = []
 		parts = []
+	var fresh: Array = []
 	for f in list:
 		if f.active() and f.side == player_side:
 			if not f in selected:
 				selected.append(f)
+				fresh.append(f)
 			elif add and list.size() == 1:
 				selected.erase(f)
+	Voices.hail(sim, fresh, "select")
 	view.changed.emit()
 
 
@@ -410,10 +416,27 @@ func _select_where(fn: Callable) -> void:
 	select(sim.side_forms(player_side).filter(fn))
 
 
+## Чи біжить: увімкнено біг, або саме цей наказ виконують бігом (подвійне клацання).
+func running(f) -> bool:
+	return f.hurry or f.run and f.order in ["move", "attack"] and not f.evading
+
+
+## Клавіша \ : чим б'ють гармати, по колу: самі → ядра → картеч.
+func toggle_shell() -> void:
+	commit()
+	var list: Array = selected.filter(func(f): return f.orig.any(func(b): return b.role in ["gun", "lightgun"]))
+	if list.is_empty():
+		return
+	var next: int = (int(list[0].shell) + 1) % 3
+	for f in list:
+		sim.cmd("put", [f, "shell", next])
+	view.changed.emit()
+
+
 ## R: ходою чи бігом, і для теперішнього наказу, і для наступних.
 func toggle_run() -> void:
 	commit()
-	var on: bool = not selected.all(func(f): return f.hurry)
+	var on: bool = not selected.all(running)
 	for f in selected:
 		sim.cmd("put", [f, "hurry", on])
 		if f.order in ["move", "attack"]:
@@ -548,6 +571,8 @@ func _key(ev: InputEventKey) -> void:
 		toggle_auto()
 	elif kc == KEY_PERIOD:
 		toggle_serry()
+	elif kc == KEY_BACKSLASH:
+		toggle_shell()
 	elif kc == KEY_T:
 		toggle_skirmish()
 	elif kc == KEY_Y:
@@ -668,6 +693,12 @@ func put_work() -> void:
 	view.changed.emit()
 
 
+## Відгук на наказ. На розстановці мовчать: там загони переставляють десятки разів.
+func _answer(what: String) -> void:
+	if not sim.phase.deploying:
+		Voices.hail(sim, selected.filter(func(f): return what != "move" or not _stays(f)), what)
+
+
 func order_charge() -> void:
 	if sim.phase.deploying:
 		return
@@ -677,6 +708,7 @@ func order_charge() -> void:
 			continue
 		# самі стрільці з набоями атакують вогнем; у рукопашну — коли набоїв нема або з Alt
 		sim.cmd("order_attack", [f, f.target if f.target != null else sim.ai.nearest_foe(f), f.core_role() != "" or not f.has_shot()])
+	_answer("attack")
 	view.changed.emit()
 
 
@@ -702,6 +734,7 @@ func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 			sim.cmd("order_attack", [f, foe, alt if gunmen else dbl, part_at(w, foe), alt and not gunmen])
 			sim.cmd("put", [f, "run", dbl or f.hurry])
 		marks.append({"p": part_at(w, foe).c, "t": 0.0, "foe": true})
+		_answer("attack")
 	else:
 		var mid := Vector2.ZERO
 		var go: Array = selected.filter(func(f): return not _stays(f))
@@ -712,6 +745,7 @@ func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 			var keep: bool = w.distance_to(mid) < 32.0 or sim.phase.deploying or (w - mid).normalized().dot(f.face) < -0.3
 			_go(f, w + f.c - mid, f.face if keep else Vector2.ZERO, dbl or f.hurry, queue)
 		marks.append({"p": w, "t": 0.0, "foe": false})
+		_answer("move")
 	view.changed.emit()
 
 
@@ -773,6 +807,7 @@ func carry(a: Vector2, b: Vector2, turn := false, queue := false) -> void:
 	commit()
 	for p in carry_plan(a, b, turn):
 		_go(p[0], p[1], p[2], p[0].hurry, queue)
+	_answer("move")
 	view.changed.emit()
 
 
@@ -806,4 +841,5 @@ func order_line(a: Vector2, b: Vector2, queue := false) -> void:
 			continue
 		sim.cmd("order_wide", [p[0], p[3]])
 		_go(p[0], p[1], p[2], p[0].hurry, queue)
+	_answer("move")
 	view.changed.emit()

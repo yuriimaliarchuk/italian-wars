@@ -141,6 +141,7 @@ func setup(k: String, dice := -1) -> void:
 			f.setup(forms.size(), s, a, d)
 			f.pic = str(a.get("pic", ""))
 			f.disc = clampf(f.disc + f.disc_perk, 0.1, 1.0)
+			f.tongue = str(a.get("tongue", d.get("tongue", "")))
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
 			f.morale = f.morale0
 			for b in f.blocks:
@@ -153,6 +154,8 @@ func setup(k: String, dice := -1) -> void:
 					b.j_reach = float(b.style["reach"])
 					b.j_tip = clampf(5.4 - float(b.style["behind"]), 3.6, 4.9)
 				b.fire_t = Dice.r.randf_range(1.0, 4.0)
+			if f.is_cav() and f.blocks[0].pistol:
+				f.skirmish = f.md()["fire"] == "caracole"
 			forms.append(f)
 			by_id[f.id] = f
 			next_id = f.id

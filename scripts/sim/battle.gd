@@ -895,8 +895,8 @@ func cmd(what: String, args: Array = []):
 	return (get(CMD[what]) if CMD.has(what) else self).callv(what, args)
 
 
-## Прості перемикачі загону: біг, вогонь, перестрілка…
-func put(f, what: String, on: bool) -> void:
+## Прості перемикачі загону: біг, вогонь, перестрілка, чим б'ють гармати…
+func put(f, what: String, on) -> void:
 	f.set(what, on)
 
 
@@ -1140,6 +1140,8 @@ func order_mode(f, m: String) -> void:
 		refuse(f, "у сутичці так не перешикуватись")
 		return
 	f.set_mode(m, f.engaged)
+	if f.is_cav() and f.blocks[0].pistol:
+		f.skirmish = f.md()["fire"] == "caracole"          # караколь — перестрілка, лава — рубання; кнопкою можна змінити
 
 
 ## Наказ, якого зчеплений загін виконати не може: сказати про це, але не щомиті.

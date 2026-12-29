@@ -70,6 +70,8 @@ func split_part(b):
 	g.fatigue = f.fatigue
 	g.fire = f.fire
 	g.skirmish = f.skirmish
+	g.shell = f.shell
+	g.tongue = f.tongue
 	g.auto = f.auto
 	g.serry = f.serry
 	g.alert = f.alert
