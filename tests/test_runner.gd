@@ -128,6 +128,7 @@ func _ready() -> void:
 		await _group(_field_look)
 		await _group(_bodies)
 		await _group(_hooves)
+		await _group(_told)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -144,6 +145,7 @@ func _ready() -> void:
 	await _group(_field_look)
 	await _group(_bodies)
 	await _group(_hooves)
+	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
 	await _group(_orders)
@@ -1878,6 +1880,49 @@ func _bodies() -> void:
 	s.close()
 	s = null
 	ok(weak.all(func(w): return w.get_ref() == null), "після бою пам'ять звільняється вся (лишилось: %d)" % weak.filter(func(w): return w.get_ref() != null).size())
+
+
+## Гравець бачить, котрий саме загін хитається й чому; гармаші справді обслуговують гармату.
+func _told() -> void:
+	seed(5)
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("cerignola", 0)
+	var v = m.view
+	var s = v.sim
+	v.begin()
+	v.set_process(false)
+	var hud = m.get_node("%Hud")
+	var same: Array = s.forms.filter(func(f): return f.side == 0 and f.name == "Колунела")
+	for f in same:
+		s.tell(f, "%s: хитаються!" % f.name)
+	var said: Array = s.log.filter(func(l): return "хитаються" in l["text"]).map(func(l): return hud._named(l))
+	ok(same.size() == 3 and said.size() == 3 and said.any(func(q): return q.begins_with("№2 ")) and said[0] != said[1], "у журналі видно, котра з трьох Колунел хитається (%s)" % str(said))
+	var f = same[1]
+	v.hand.select([f])
+	f.unnerve(30.0, "rear")
+	f.unnerve(20.0, "shot")
+	hud._process(0.05)
+	var why: String = hud.get_node("%Why").text
+	ok("удар у тил" in why and "куль" in why, "на панелі сказано, що гнітить загін (%s)" % why)
+	# кожне падіння духу має причину, яку вміємо назвати
+	while s.t < 70.0:
+		s.tick()
+		s.events.clear()
+	var odd := {}
+	for g in s.forms:
+		for k in g.woe:
+			if not g.WOES.has(k):
+				odd[k] = true
+	ok(odd.is_empty() and s.forms.any(func(g): return g.woe.size() > 1), "кожна причина названа словами (без назви: %s)" % str(odd.keys()))
+	var b = s.forms.filter(func(g): return g.is_guns() and g.side == 0)[0].blocks[0]
+	b.guns[0]["load"] = 5.5
+	v.units._serve(b, true)
+	var o: Dictionary = v.units.vis.filter(func(q): return q["b"] == b)[0]
+	ok(o["mats"][1].get_shader_parameter("crew_gun") != null and (b.ammo == 0 or absf(o["mats"][1].get_shader_parameter("crew_done").x - 0.5) < 0.2), "гармаші знають, де гармата й наскільки вона заряджена")
+	m.queue_free()
+	await get_tree().process_frame
 
 
 ## Ноги йдуть рівно стільки, скільки проїхав чи пройшов, а кінь, що завертає на місці, переступає.

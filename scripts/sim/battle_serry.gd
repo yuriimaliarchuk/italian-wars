@@ -51,7 +51,7 @@ func step(f, dt: float) -> void:
 		if b.serr != was:
 			_tighten(b)
 			if b.serr == 1.0 and f.serry == 1:
-				war.say(f.side, "%s: зімкнулись" % f.name)
+				war.tell(f, "%s: зімкнулись" % f.name)
 		_follow(f, b)
 		# хто перешиковується, за те вже платить у battle_evolve: вдруге за похідний стрій не караємо
 		b.j_hold = lerpf(float(war.B["OPEN_HOLD"]), float(s[3]), b.serr if b.ev_left <= b.n * 0.1 else 1.0)

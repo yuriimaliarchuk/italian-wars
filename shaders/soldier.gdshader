@@ -36,6 +36,7 @@ void vertex() {
 	} else { float go = m_go(MODEL_MATRIX, alpha); speed = go > 0.99 ? max(speed, 1.0) : go; }      // хода набирається й згасає за кілька тиків
 	// кожен іде своєю ногою: у ногу зі строєм не ходять, лише вишколені під барабан — трохи разом
 	if (kind < 4) gt.x += (fract(cd.w * 61.7) - 0.5) * 6.2832 * loose;
+	v_job = vec4(0.0); v_free = 0.0; if (kind == 4) { float at_work; v_job = crew_work(p, cd, gt, speed, now, at_work); v_free = at_work; }
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	cd = smooth_act(cd, alpha);
 	vec4 pc = cd; float raw = MODEL_MATRIX[1].y, mo = mo_now(raw), fade = mo_fade(raw, alpha);
@@ -75,7 +76,8 @@ void vertex() {
 	vec3 w = q.r * vx + q.o, n = q.r * NORMAL;
 	w *= tall(cd.w, kind);
 	if (kind > 0 && kind < 4 && id != 10 && id != 11) w.xz *= 0.95 + 0.13 * fract(cd.w * 29.7);      // худіші й кремезніші; пікінер лишається при древку
-	if (!wears(va, cd.w, cd.z)) w = vec3(0.0, -5.0, 0.0);
+	if (kind == 4 && v_job.x == 3.0) { mat3 push = rx(0.42 * v_job.z); if (id < 2 || id > 5) { w = push * (w - vec3(0.0, 0.95, 0.0)) + vec3(0.0, 0.95, 0.0); n = push * n; } }      // налягають на колеса
+	if (!wears(va, cd.w, cd.z) || (id == 10 && v_job.x > 1.5)) w = vec3(0.0, -5.0, 0.0);
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
 	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = cd.w; v_tint = tint; v_side = side_c; v_part = float(id);

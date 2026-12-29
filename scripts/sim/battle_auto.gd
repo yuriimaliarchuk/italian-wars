@@ -67,7 +67,7 @@ func _auto_near(f) -> bool:
 		var home: Array = f.auto_home if not f.auto_home.is_empty() else [f.c, f.face]
 		war.order_attack(f, best.f, true, best)
 		f.auto_home = home
-		war.say(f.side, "%s: ворог поруч, б'ють (%s)" % [f.name, best.f.name])
+		war.tell(f, "%s: ворог поруч, б'ють (%s)" % [f.name, best.f.name])
 		return true
 	if cav and not f.auto_home.is_empty():
 		var h: Array = f.auto_home
@@ -123,7 +123,7 @@ func _auto_mode(f) -> void:
 			f.auto_prev = f.mode
 		f.auto_now = m
 		f.set_mode(m)
-		war.say(f.side, "%s: %s" % [f.name, why])
+		war.tell(f, "%s: %s" % [f.name, why])
 		return
 	if f.auto_prev != "" and not f.engaged:
 		f.auto_t -= war.react.THINK
@@ -190,7 +190,7 @@ func _auto_help(f) -> bool:
 		var home: Array = f.auto_home if not f.auto_home.is_empty() else [f.c, f.face]
 		war.order_attack(f, best.f, true, best)
 		f.auto_home = home
-		war.say(f.side, "%s: б'ють загрузлого ворога" % f.name)
+		war.tell(f, "%s: б'ють загрузлого ворога" % f.name)
 		return true
 	if not f.auto_home.is_empty():
 		var h: Array = f.auto_home

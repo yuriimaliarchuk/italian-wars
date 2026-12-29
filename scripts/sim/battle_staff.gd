@@ -132,7 +132,7 @@ func _staff_step(dt: float) -> void:
 		if q.has("psalm") and cap and not f.sang and f.morale < f.morale0 * 0.45:
 			f.sang = true
 			f.morale += float(q["psalm"])
-			war.say(f.side, "%s: заспівали псалом, стрій зімкнувся" % f.name)
+			war.tell(f, "%s: заспівали псалом, стрій зімкнувся" % f.name)
 			war.events.append({"k": "rally", "p": f.c, "side": f.side})
 
 
@@ -149,11 +149,11 @@ func _fallen_staff(s, dt: float) -> void:
 		if f.active():
 			var main: bool = s.host == f.blocks[0]
 			if s.staff == "captain":
-				f.morale -= float(f.culture.get("hit", 7.0)) * (1.0 if main else 0.35)
+				f.unnerve(float(f.culture.get("hit", 7.0)) * (1.0 if main else 0.35), "captain")
 				if main:
-					war.say(f.side, "%s: %s упав! Керує лейтенант" % [f.name, f.culture["captain"]])
+					war.tell(f, "%s: %s упав! Керує лейтенант" % [f.name, f.culture["captain"]])
 			elif main:
-				war.say(f.side, "%s: %s замовк" % [f.name, f.culture["music"]])
+				war.tell(f, "%s: %s замовк" % [f.name, f.culture["music"]])
 	left -= dt
 	if left <= 0.0 and f.active() and s.host.n > 12:
 		s.n = 1
@@ -183,8 +183,8 @@ func _flag_step(s, dt: float) -> void:
 		s.set_meta("back", FLAG_BACK)
 		s.set_meta("grab", 0.0)
 		if f.active():
-			f.morale -= FLAG_FALL / _flags(s)
-			war.say(f.side, "%s: прапор упав!" % f.name)
+			f.unnerve(FLAG_FALL / _flags(s), "flag")
+			war.tell(f, "%s: прапор упав!" % f.name)
 		return
 	# лежить: хто добереться першим
 	var left: float = s.get_meta("back") - dt
@@ -222,7 +222,7 @@ func _flag_step(s, dt: float) -> void:
 		_station(s)
 		s.snap_here()
 		f.morale = minf(f.morale0, f.morale + FLAG_FALL * 0.5 / _flags(s))
-		war.say(f.side, "%s: прапор підхопили" % f.name)
+		war.tell(f, "%s: прапор підхопили" % f.name)
 
 
 ## Скільки прапорів при цій частині. Не f.colors: відокремлена частина бере прапор із собою, а список лишається у формації,
@@ -234,11 +234,11 @@ func _flags(s) -> int:
 func _flag_lost(s, foe) -> void:
 	var f = s.f
 	s.flag_s = 2
-	f.morale -= FLAG_LOST / _flags(s)
+	f.unnerve(FLAG_LOST / _flags(s), "taken")
 	foe.colors_won += 1
 	foe.morale = minf(foe.morale0, foe.morale + FLAG_WON)
-	war.say(f.side, "%s: ворог забрав %s!" % [f.name, "наш прапор" if f.colors_left() > 0 or f.colors.size() == 1 else "останній прапор"])
-	war.say(foe.side, "%s: узяли прапор ворога!" % foe.name)
+	war.tell(f, "%s: ворог забрав %s!" % [f.name, "наш прапор" if f.colors_left() > 0 or f.colors.size() == 1 else "останній прапор"])
+	war.tell(foe, "%s: узяли прапор ворога!" % foe.name)
 	war.events.append({"k": "rally", "p": s.flag_p, "side": foe.side})
 
 
@@ -258,5 +258,5 @@ func flags_of(side: int) -> Array:
 ## Ріг лякає: викликається в першу мить зіткнення (battle_combat._clash).
 func _horn(att, vict) -> void:
 	if att.culture.has("dread") and _has(att.blocks[0], "music"):
-		vict.morale -= float(att.culture["dread"])
+		vict.unnerve(float(att.culture["dread"]), "horn")
 		war.events.append({"k": "horn", "p": att.c})

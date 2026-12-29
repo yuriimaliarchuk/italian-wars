@@ -129,11 +129,11 @@ func _clash(att, vict) -> void:
 				continue
 		if att.is_cav() and spd > 1.2 and not war.in_forest(y.c):
 			if y.role == "pike" and sh == "front" and y.order > 0.45 and y.lowered > 0.55 and y.serr > 0.5:
-				att.morale -= 22.0 + 6.0 * y.brace          # уперту піку кінь не відіб'є
+				att.unnerve(22.0 + 6.0 * y.brace, "pikes")          # уперту піку кінь не відіб'є
 				x.shake = minf(0.8, x.shake + 0.45)
 				att.moved = 0.0
 				att.bounced = true
-				war.say(att.side, "%s: напоролись на піки!" % att.name)
+				war.tell(att, "%s: напоролись на піки!" % att.name)
 				war.events.append({"k": "rear", "p": x.c})
 				_crash(x, y, 0.85)
 				return
@@ -145,8 +145,8 @@ func _clash(att, vict) -> void:
 			_crash(x, y, 0.6 + 0.6 * fm)
 			_shock(x, y, lerpf(0.55, 1.12, fm) * (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1))
 			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * lerpf(0.6, 1.08, fm) * float(att.md()["push"]))
-			vict.morale -= 9.0 * lerpf(0.5, 1.1, fm)
-			war.say(att.side, ("%s: зімкнений удар по %s" if fm > 0.72 else "%s: врізались урозсип, удар по %s слабкий") % [att.name, _part_name(y)])
+			vict.unnerve(9.0 * lerpf(0.5, 1.1, fm), "charge")
+			war.tell(att, ("%s: зімкнений удар по %s" if fm > 0.72 else "%s: врізались урозсип, удар по %s слабкий") % [att.name, _part_name(y)])
 		elif not att.is_cav() and spd > 1.2 and x.role == "pike":
 			att.charge_t = 3.0
 			_crash(x, y, 0.55 if att.run else 0.35)
@@ -157,11 +157,11 @@ func _clash(att, vict) -> void:
 			_shock(x, y, 1.7 if att.run else 1.1)
 			y.shake = minf(0.8, y.shake + 0.10 * float(att.md()["push"]) * (1.5 if att.run else 1.0) * x.order)
 		if sh == "rear":
-			vict.morale -= 14.0
-			war.say(vict.side, "%s: удар у тил!" % vict.name)
+			vict.unnerve(14.0, "rear")
+			war.tell(vict, "%s: удар у тил!" % vict.name)
 		elif sh == "flank" and y.role == "pike":
-			vict.morale -= 8.0
-			war.say(vict.side, "%s: удар у фланг!" % vict.name)
+			vict.unnerve(8.0, "flank")
+			war.tell(vict, "%s: удар у фланг!" % vict.name)
 		return
 
 
@@ -441,7 +441,7 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way 
 	if b.staff == "":          # капітани й музика в силі загону не рахуються
 		b.f.losses[cause] = int(b.f.losses.get(cause, 0)) + 1
 	# товариш упав від удару ззаду чи збоку — це страшніше, ніж у чесному бою лицем до лиця
-	b.f.morale -= float(war.B["LOSS"]) / b.f.n0 * fear * (1.0 + float(war.B["BEHIND"]) * b.f.behind)
+	b.f.unnerve(float(war.B["LOSS"]) / b.f.n0 * fear * (1.0 + float(war.B["BEHIND"]) * b.f.behind), {"shot": "shot", "cannon": "cannon", "own": "own", "stakes": "pikes"}.get(cause, "melee"))
 	if by != null:
 		by.kills += 1
 
@@ -457,13 +457,13 @@ func _morale(f, dt: float) -> void:
 		if not b.contact:
 			b.lock_t = maxf(0.0, b.lock_t - dt * 2.0)
 		if b.contact and b.role in ["pike", "cav"] and b.order < 0.6:
-			f.morale -= (0.6 - b.order) / 0.6 * float(war.B["DISORDER"]) * float(b.n) / f.men() * dt * 3.0
+			f.unnerve((0.6 - b.order) / 0.6 * float(war.B["DISORDER"]) * float(b.n) / f.men() * dt * 3.0, "loose")
 	if f.engaged:
 		f.fatigue = minf(100.0, f.fatigue + dt * 0.5)
 	if f.flanked > 0.0:
-		f.morale -= float(war.B["FLANKED"]) * f.flanked * dt
+		f.unnerve(float(war.B["FLANKED"]) * f.flanked * dt, "flank")
 	elif f.engaged and f.fatigue > 50.0:
-		f.morale -= (f.fatigue - 50.0) * 0.012 * dt
+		f.unnerve((f.fatigue - 50.0) * 0.012 * dt, "tired")
 	if not f.engaged:
 		f.morale = minf(f.morale0, f.morale + float(war.B["RECOVER"]) * f.staff_rec * dt)
 		if f.order in ["idle", "hold"]:
@@ -482,7 +482,7 @@ func rout(f) -> void:
 	if f.is_gen:
 		war.land._lose_general(f, "fled")
 	else:
-		war.say(f.side, "%s: втеча з поля (%s)" % [f.name, reason(f)])
+		war.tell(f, "%s: втеча з поля (%s)" % [f.name, reason(f)])
 	for o in war.forms:
 		if o == f or not o.active():
 			continue

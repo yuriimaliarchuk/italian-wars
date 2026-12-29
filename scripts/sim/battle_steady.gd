@@ -129,9 +129,9 @@ func _scatter_men(f, b) -> void:
 		if b.pk[i] == 0 or b.pk[i] == 15:
 			b.pk[i] = 10
 			b.pt[i] = 1.0
-	f.morale -= 5.0
+	f.unnerve(5.0, "scatter")
 	war.events.append({"k": "scatter", "p": b.c, "side": f.side})
-	war.say(f.side, "%s: %s розсипались перед кіннотою!" % [f.name, {"shot": "аркебузири", "musket": "мушкетери", "sword": "мечники"}.get(b.role, "бійці")])
+	war.tell(f, "%s: %s розсипались перед кіннотою!" % [f.name, {"shot": "аркебузири", "musket": "мушкетери", "sword": "мечники"}.get(b.role, "бійці")])
 
 
 func _scattered(f, b, dt: float) -> void:
@@ -199,7 +199,7 @@ func _balk(f) -> void:
 		return               # відходити — будь ласка
 	f.balk = true
 	if not was:
-		war.say(f.side, "%s: в атаку не йдуть, стоять" % f.name)
+		war.tell(f, "%s: в атаку не йдуть, стоять" % f.name)
 		war.events.append({"k": "ping", "p": f.c, "side": f.side, "why": "waver"})
 
 
@@ -315,8 +315,8 @@ func _dent_step(a, b, ax: Vector2) -> void:
 		lose.breach_t = war.t
 		lose.shake = minf(0.85, lose.shake + 0.18)
 		lose.coh = maxf(0.0, lose.coh - 0.18)
-		lose.f.morale -= 4.0
+		lose.f.unnerve(4.0, "breach")
 		win.f.morale = minf(win.f.morale0, win.f.morale + 2.0)
 		var p: Vector2 = lose.c + Vector2(-lose.face.y, lose.face.x) * lose.dent_x * lose.hw
 		war.events.append({"k": "breach", "p": p, "side": win.f.side})
-		war.say(win.f.side, "%s: прорив! Стрій ворога розірвано (%s)" % [win.f.name, lose.f.name])
+		war.tell(win.f, "%s: прорив! Стрій ворога розірвано (%s)" % [win.f.name, lose.f.name])

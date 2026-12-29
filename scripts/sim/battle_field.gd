@@ -76,11 +76,11 @@ func _ambush(vict, by) -> void:
 	if war.t < 3.0 or war.known(by) or vict == null or by == null or war.t - vict.ambush_t < 60.0 or not vict.active():
 		return
 	vict.ambush_t = war.t
-	vict.morale -= float(war.B["AMBUSH"])
+	vict.unnerve(float(war.B["AMBUSH"]), "ambush")
 	for b in vict.blocks:
 		b.shake = minf(0.7, b.shake + 0.22)
 	by.seen_t = war.t
-	war.say(vict.side, "%s: засідка!" % vict.name)
+	war.tell(vict, "%s: засідка!" % vict.name)
 	war.events.append({"k": "ping", "p": vict.c, "side": vict.side, "why": "waver"})
 
 
@@ -120,11 +120,11 @@ func _lose_general(f, how: String) -> void:
 	var hit: float = float(war.B["GENERAL_LOST"]) * (0.6 if how == "fled" else 1.0)
 	for o in war.forms:
 		if o.side == f.side and o != f and o.active():
-			o.morale -= hit * (1.5 if o.c.distance_to(f.c) < float(war.B["GENERAL_R"]) else 1.0)
+			o.unnerve(hit * (1.5 if o.c.distance_to(f.c) < float(war.B["GENERAL_R"]) else 1.0), "general")
 			o.rallied = true          # більше нікому їх зібрати
 		elif o.side != f.side and o.active():
 			o.morale = minf(o.morale0, o.morale + 8.0)
-	war.say(f.side, "%s %s" % [f.name, {"dead": "загинув! Військо приголомшене", "taken": "у полоні! Військо приголомшене", "fled": "покидає поле"}[how]])
+	war.tell(f, "%s %s" % [f.name, {"dead": "загинув! Військо приголомшене", "taken": "у полоні! Військо приголомшене", "fled": "покидає поле"}[how]])
 	war.events.append({"k": "general", "p": f.c, "side": f.side, "how": how})
 
 
@@ -319,7 +319,7 @@ func cycle_work(f) -> void:
 	var i := ks.find(f.work)
 	var nx: String = ks[(i + 1) % ks.size()]
 	if f.work == "" and works_left(f.side) <= 0:
-		war.say(f.side, "укриттів більше нема")
+		war.tell(f, "укриттів більше нема")
 		return
 	f.work = nx
 	place_works()
@@ -393,7 +393,7 @@ func _veterans() -> void:
 			f.xp_up += 1
 			f.morale0 += 5.0
 			f.morale = minf(f.morale0, f.morale + 10.0)
-			war.say(f.side, "%s: загартувались у бою" % f.name)
+			war.tell(f, "%s: загартувались у бою" % f.name)
 
 
 ## Швейцарці й ландскнехти одне одного не милували — «погана війна».

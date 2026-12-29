@@ -31,6 +31,7 @@ func build_world() -> void:
 	_grass_ring(0.5, 24.0, 0.0, 0.30)
 	_grass_ring(1.35, 44.0, 20.0, 0.36)
 	_grass_ring(1.35, 80.0, 44.0, 0.36, 5, 2.3)      # далі травинок менше, зате ширші: ока не обдурить, а трикутників утричі менше
+	_grass_ring(1.5, 46.0, 0.0, 0.40, 3, 0.8, true)      # квіти
 	k = get_child_count()
 	_woods()
 	_lay += get_children().slice(k)
@@ -360,7 +361,7 @@ func _land(ready: Array = []) -> void:
 const SLICES := 8
 
 
-func _grass_ring(cell: float, radius: float, inner: float, tall: float, blades := 13, wide := 1.0) -> void:
+func _grass_ring(cell: float, radius: float, inner: float, tall: float, blades := 13, wide := 1.0, flower := false) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var rng := RandomNumberGenerator.new()
@@ -374,13 +375,19 @@ func _grass_ring(cell: float, radius: float, inner: float, tall: float, blades :
 		var pts := [[o - side, 0.0], [o + side, 0.0], [o - side * 0.7 + lean * 0.35, h * 0.55], [o + side * 0.7 + lean * 0.35, h * 0.55], [o + lean, h]]
 		for t in [[0, 1, 2], [1, 3, 2], [2, 3, 4]]:
 			for q in t:
-				st.add_vertex(Vector3(pts[q][0].x, pts[q][1], pts[q][0].y))
+				st.add_vertex(Vector3(pts[q][0].x, pts[q][1], pts[q][0].y) * (Vector3(1, 0.88 / h, 1) if flower else Vector3.ONE))
+		if flower:          # голівка: шість пелюсток, трохи ввігнутих
+			for q in 6:
+				st.add_vertex(Vector3(o.x + lean.x, 0.93, o.y + lean.y))
+				for w in [q, q + 1]:
+					st.add_vertex(Vector3(o.x + lean.x + cos(TAU * w / 6.0) * 0.052, 0.98 + 0.03 * (q % 2), o.y + lean.y + sin(TAU * w / 6.0) * 0.052))
 	var mesh := st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/grass.gdshader")
 	for k in {"hmap": relief.hmap, "macro": macro, "cell": cell, "radius": radius, "inner": inner, "tall": tall}:
 		m.set_shader_parameter(k, {"hmap": relief.hmap, "macro": macro, "cell": cell, "radius": radius, "inner": inner, "tall": tall}[k])
 	m.set_shader_parameter("wear", _wear())
+	m.set_shader_parameter("flower", 1.0 if flower else 0.0)
 	mesh.surface_set_material(0, m)
 	var n := int(ceil(radius / cell))
 	var cut: Array = []
@@ -499,7 +506,45 @@ func _woods() -> void:
 	var low := _tree_mesh(0)
 	(low.surface_get_material(1) as ShaderMaterial).set_shader_parameter("tone", Color("#3f4a2c"))
 	_scatter_mm(low, bush)
+	_stones(rng)
 	_farms(rng)
+
+
+## Каміння на полі, гніздами й поодинці: наполовину в землі й не вище коліна, тож ходити не заважає.
+func _stones(rng: RandomNumberGenerator) -> void:
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	st.set_smooth_group(-1)
+	var ring := func(n: int, r: float, y: float) -> Array:
+		var a: Array = []
+		for i in n:
+			var t := TAU * i / n + y
+			a.append(Vector3(cos(t) * r * (0.82 + 0.36 * fposmod(i * 0.618 + y, 1.0)), y + 0.10 * sin(i * 2.4), sin(t) * r * (0.80 + 0.30 * fposmod(i * 0.37 + y, 1.0))))
+		return a
+	var lay: Array = [ring.call(7, 0.62, -0.3), ring.call(7, 0.58, 0.18), ring.call(7, 0.30, 0.46)]
+	for k in 2:
+		for i in 7:
+			var q := [lay[k][i], lay[k][(i + 1) % 7], lay[k + 1][(i + 1) % 7], lay[k + 1][i]]
+			for v in [q[0], q[1], q[2], q[0], q[2], q[3]]:
+				st.add_vertex(v)
+	for i in 7:
+		for v in [lay[2][i], lay[2][(i + 1) % 7], Vector3(0.03, 0.52, -0.02)]:
+			st.add_vertex(v)
+	st.generate_normals()
+	var m := _mat("#6d675a")
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	st.set_material(m)
+	var items: Array = []
+	for g in 260:
+		var c := Vector2(rng.randf_range(-295, 295), rng.randf_range(-295, 295))
+		for i in (1 if rng.randf() < 0.5 else rng.randi_range(3, 9)):
+			var p := c + Vector2(rng.randfn(), rng.randfn()) * 2.2
+			if relief.shore(p) or sim.over_ditch(p, 4.0):
+				continue
+			var s := 0.34 + 0.50 * pow(rng.randf(), 2.5)
+			items.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.5), s * rng.randf_range(0.6, 0.95), s)), to3(p, 0.0)))
+	if not items.is_empty():
+		_scatter_mm(st.commit(), items)
 
 
 ## Узлісся за межею поля: густі пояси простих дерев, різних на зріст, щоб обрій закривав ліс, а не поодинокі кульки.

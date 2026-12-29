@@ -145,7 +145,7 @@ func mark_foe(b, e) -> bool:
 	b.target = null
 	b.fire_t = minf(b.fire_t, 1.5)
 	if mark_gap(b, e) > STEP_OUT:
-		war.say(b.f.side, "%s: стрільці чекають, доки «%s» підійде на постріл" % [b.f.name, e.f.name])
+		war.tell(b.f, "%s: стрільці чекають, доки «%s» підійде на постріл" % [b.f.name, e.f.name])
 	return true
 
 
@@ -352,7 +352,7 @@ func _shoot(b, dt: float) -> void:
 		b.fire_t = reload
 		f.salvos += 1
 		if f.salvos % 4 == 1:
-			war.say(f.side, "%s: сальва!" % f.name)
+			war.tell(f, "%s: сальва!" % f.name)
 		return
 	var rk: int = b.rank_count()
 	if not b.pistol and (f.perks != null or f.counter):
@@ -500,7 +500,7 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 	b.last_fire = war.t
 	if war.t - b.over_t < 0.2 and not b.over_said:
 		b.over_said = true
-		war.say(b.f.side, "%s: б'ють згори, понад головами своїх" % b.f.name)
+		war.tell(b.f, "%s: б'ють згори, понад головами своїх" % b.f.name)
 	for i in 3:
 		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
 		war.add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
@@ -612,7 +612,7 @@ func _blast() -> void:
 						x.knock(f.c, 38.0, Vector2.ZERO, 22.0)
 			war.events.append({"k": "blast", "p": f.c})
 			war.add_smoke(f.c, 1.5)
-			war.say(f.side, "Порох злетів у повітря! Гармат більше нема.")
+			war.tell(f, "Порох злетів у повітря! Гармат більше нема.")
 			for o in war.forms:
 				if o.side == f.side and o != f:
-					o.morale -= 5.0
+					o.unnerve(5.0, "powder")
