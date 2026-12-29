@@ -2432,7 +2432,13 @@ func _routes() -> void:
 		var s = Battle.new()
 		s.ai_sides = [false, false]
 		s.setup(q[0])
-		for g in s.forms: g.auto = false; g.alert = false
+		for g in s.forms:
+			g.auto = false
+			g.alert = false
+			if g.side == 1:          # тут перевіряємо дорогу, а не сутичку: піки ворога сягали місця, куди йде бригада
+				g.c.y = -270.0
+				g.dest = g.c
+				for b in g.blocks: b.snap()
 		var f = s.forms[q[1]]
 		f.c = q[2]
 		for b in f.blocks: b.snap()
