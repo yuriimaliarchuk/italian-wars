@@ -39,7 +39,7 @@ void vertex() {
 			float ph = min(go * 1.1, turn), R = V / 1.1, rest = max(0.0, go * V - turn * R);
 			vec2 f0 = vec2(cos(b.y), sin(b.y)), r0 = vec2(-f0.y, f0.x) * sg;
 			vec2 q = f0 * sin(ph) * R + r0 * (1.0 - cos(ph)) * R + (f0 * cos(ph) + r0 * sin(ph)) * rest;
-			p.xz += q; yaw = b.y + sg * ph; speed = V * min(1.0, tr); gt = vec4(go * V * 6.2832 / horse_step(V), 0.0, 1.0, 0.0);
+			p.xz += q; yaw = b.y + sg * ph; speed = V * min(1.0, tr); h_spin = 0.0; gt = vec4(go * V * 6.2832 / horse_step(V), 0.0, 1.0, 0.0);
 			p.y = textureLod(hmap, (p.xz + 450.0) / 900.0, 0.0).r + 0.08;
 			if (rest > 210.0) mv.y = -8.0;
 		} else {
@@ -114,7 +114,16 @@ void vertex() {
 		lay = mat3(1.0); mv = vec3(0.0, 0.06, 0.0);
 	}
 	if (fear != 0.0) q = mul(about(rz(fear), vec3(0.0, 1.26, 0.52), vec3(0.0)), q);
-	vec3 w = q.r * VERTEX + q.o, n = q.r * NORMAL;
+	vec3 vx = VERTEX, nm = NORMAL; float pat = floor(UV2.x * 0.5 + 0.01);
+	if (id == 20 && way != 6 && way != 8 && (pat == 5.0 || pat == 2.0)) {
+		// кінь ліг на бік: попона вже не стоїть коробом, а спадає через черево до землі, а з-під коня розстелена полами
+		float sag = smoothstep(0.55, 1.0, u), t = clamp((1.10 - vx.y) / 0.50, 0.0, 1.0), fold = sin(vx.z * 11.0 + s * 40.0) * 0.6 + sin(vx.z * 23.0 + s * 90.0) * 0.4, hi = -sg * vx.x;
+		if (hi > 0.0) {
+			vec3 to = vec3(vx.x + sg * (0.40 * t * t + (0.045 * fold - 0.02) * t), vx.y + 0.24 * t * t, vx.z + 0.05 * t * sin(vx.z * 5.0 + s * 60.0));
+			vx = mix(vx, to, sag); nm = normalize(nm + vec3(0.0, -1.3 * t, -0.5 * t * cos(vx.z * 11.0 + s * 40.0)) * sag);
+		} else vx = mix(vx, vec3(vx.x - sg * 0.03 * t * (1.0 + fold), vx.y - 0.16 * t * (0.5 + 0.5 * fold), vx.z * (1.0 + 0.10 * t)), sag);
+	}
+	vec3 w = q.r * vx + q.o, n = q.r * nm;
 	w = lay * w + mv; n = lay * n;
 	if (!wears(va, s, row) || (cav && way == 8 && !horse) || ((cav || up) && !horse && (id == 10 || (up && id == 11)))) w = vec3(0.0, -8.0, 0.0);
 	vec3 f = vec3(cos(yaw), 0.0, sin(yaw)), r = vec3(-f.z, 0.0, f.x);

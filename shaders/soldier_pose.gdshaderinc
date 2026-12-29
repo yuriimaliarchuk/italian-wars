@@ -85,7 +85,7 @@ uniform float dread = 0.0;
 uniform vec2 jolt = vec2(-99.0, 0.0);      // коли вдарило й як сильно: поштовх іде від першого ряду до останнього
 Pose heft(int kind, int id, vec4 cd, float lean, float sway, float now) {
 	float s = cd.w, age = now - jolt.x - cd.z * 0.085 - s * 0.10, j = 0.0;
-	if (age > 0.0 && age < 1.0) j = jolt.y * (smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.12, 0.62, age)) - 0.25 * pulse((age - 0.55) / 0.4)) * exp(-cd.z * 0.10);
+	if (age > 0.0 && age < 1.0) j = jolt.y * (smoothstep(0.0, kind >= 5 ? 0.18 : 0.10, age) * (1.0 - smoothstep(kind >= 5 ? 0.18 : 0.12, 0.62, age)) - 0.25 * pulse((age - 0.55) / 0.4)) * exp(-cd.z * 0.10);
 	if (kind >= 5) {
 		// кінь присідає на задні, і коли рве з місця, і коли спиняють; вершника кидає туди, куди несло
 		Pose h = about(rx(-0.07 * max(lean, 0.0) - 0.24 * max(-lean, 0.0) - 0.30 * j * (0.4 + s)), vec3(0.0, 0.2, -0.8), vec3(0.0, -0.05 * max(-lean, 0.0), 0.0));
@@ -408,7 +408,7 @@ Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float 
 	if (mocap && kind == 0 && (floor(cd.y + 0.004) == 14.0 || cd.w < tossed)) return recorded_pose(id, 2, vec4(cd.x, min(cd.y, 1.0), cd.zw), gt, now, speed, mo);      // без піки руки вільні
 	if (recorded(kind)) return recorded_pose(id, kind, cd, gt, now, speed, mo);
 	Pose p = bone_pose(id, kind, cd, gt, now, speed, aim, couch, 0.0, fear, mo, max(kneel_of(cd), kind == 0 && prayer > 0.0 ? prays(cd.w) : 0.0), 0.0, low);
-	if (!mocap || (kind > 1 && duty == 0) || kind > 3) return p;
+	if (!mocap || (kind > 1 && kind < 4 && duty == 0) || kind > 4) return p;          // гармаш ходить, як усі: ноги із запису
 	float mv = clamp(speed, 0.0, 1.0);
 	if (mv > 0.0 && id >= 2 && id <= 5) {
 		float ph = (gt.x + cd.w * 0.5) / 6.2832, run = smoothstep(4.4, 7.0, speed);
