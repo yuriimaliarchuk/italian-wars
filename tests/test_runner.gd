@@ -1891,6 +1891,10 @@ func _told() -> void:
 	m.start("cerignola", 0)
 	var v = m.view
 	var s = v.sim
+	v.units.upload()
+	v.units.frame_units(1.0)
+	var bat = s.forms.filter(func(g): return g.is_guns() and g.side == 0)[0].blocks[0]
+	ok(v.units.guns[bat].all(func(g): return g.visible and Vector2(g.position.x, g.position.z).distance_to(bat.c) < 20.0), "гармати видно вже на розстановці")
 	v.begin()
 	v.set_process(false)
 	var hud = m.get_node("%Hud")
