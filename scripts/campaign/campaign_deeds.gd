@@ -2,11 +2,12 @@ extends RefCounted
 ## Вчинки на карті: полонені, доля взятого міста, плюндрування, режими армії, підкріплення, вдача полководців, хто що бачить.
 ## Стан лежить у c.s, числа — у "deeds" і "traits" файлу кампанії. Рішення гравця чекають у c.s["ask"]; комп'ютер вирішує тут-таки.
 
+const HIDE := 8                  # коло таких мурів завжди людно
 const MODES := {
 	"": ["Звичайний хід", ""],
 	"march": ["Марш-кидок", "Ще два кроки цього ходу, та якщо дійде до бою, люди вийдуть на поле втомлені."],
 	"camp": ["Табір", "Армія стає й окопується: рови, вози, більше укріплень у бою, пошарпані загони потроху гояться. Ходити сьогодні вже не зможе."],
-	"ambush": ["Засідка", "Армія ховається при дорозі. Ворог її не бачить, а як наступить — битись йому розгубленим. Ходити сьогодні вже не зможе. У своєму місті не сховаєшся."]}
+	"ambush": ["Засідка", "Армія ховається при дорозі. Ворог її не бачить, а як наступить — битись йому розгубленим. Ходити сьогодні вже не зможе. Коло великих міст (мури від %d) не сховаєшся." % HIDE]}
 
 
 static func num(c, what: String) -> float:
@@ -69,7 +70,7 @@ static func spirit(c, a: Dictionary) -> float:
 
 static func may_mode(c, a: Dictionary, m: String) -> bool:
 	return a["mode"] == "" and not a["shut"] and a["moves"] == int(c.d["points"]) and c.s["fight"].is_empty() \
-		and (m != "ambush" or c.owner(a["at"]) != a["side"] and c.owner(a["at"]) != 1 - a["side"])
+		and (m != "ambush" or c.owner(a["at"]) != 1 - a["side"] and int(c.towns[a["at"]]["walls"]) < HIDE)
 
 
 static func set_mode(c, a: Dictionary, m: String) -> bool:
@@ -166,6 +167,7 @@ static func why_not_raid(c, a: Dictionary, k: String) -> String:
 static func raid(c, a: Dictionary, k: String) -> bool:
 	if why_not_raid(c, a, k) != "" or not c.idle():
 		return false
+	c.s["raided"][a["side"]] = c.s["turn"]
 	a["moves"] = 0                            # поки роз'їзди вернуться, хід минув
 	a["still"] = 0
 	if not c.field_foe(k, a["side"]).is_empty():
@@ -175,7 +177,7 @@ static func raid(c, a: Dictionary, k: String) -> bool:
 	var got := roundi(int(c.towns[k]["gold"]) * num(c, "raid") * (1.5 if has(c, a, "burner") else 1.0))
 	c.s["gold"][a["side"]] += got
 	c.s["towns"][k]["looted"] = int(num(c, "raid_turns"))
-	c.tell("%s спустошує околиці міста %s: здобич %d." % [c.called(a), c.title(k), got])
+	c.tell("%s спустошує околиці міста %s: здобич %d." % [c.called(a), c.title(k), got], -1, k, "fire")
 	c.news.append({"at": k, "kind": "fire"})
 	mark(c, a, "burner")
 	return true
@@ -236,7 +238,7 @@ static func choose(c, q: Dictionary, how: String) -> void:
 				for x in a.get("squads", []):
 					x["owed"] = 0
 					x["ask"] = false
-				c.tell("%s віддано на грабунок: здобич %d, борги війську прощено." % [c.title(q["at"]), town_gold(c, q["at"], how)])
+				c.tell("%s віддано на грабунок: здобич %d, борги війську прощено." % [c.title(q["at"]), town_gold(c, q["at"], how)], -1, q["at"], "fire")
 				c.news.append({"at": q["at"], "kind": "fire"})
 				mark(c, a, "burner")
 			"tribute": c.tell("%s платить контрибуцію: %d." % [c.title(q["at"]), town_gold(c, q["at"], how)], side)

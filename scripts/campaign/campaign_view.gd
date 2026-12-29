@@ -29,6 +29,10 @@ var _goal: Label
 var _log: RichTextLabel
 var _next: Button
 var _ask: PanelContainer
+var _tip: PanelContainer
+var _news := false               # праворуч — підсумок ворожого ходу
+var _was := false                # чи був мій хід минулого кадру
+const KEYS := "Tab — наступна армія, що ще не ходила\nT — наступне місто з наймом\n1, 2, 3 — марш-кидок, табір, засідка\nПробіл — показати вибране, ще раз — усю карту\nR — що сталось за ворожий хід\nEnter — завершити хід\nEsc — зняти вибір або закрити вікно"
 
 
 func _init(w: Campaign) -> void:
@@ -58,10 +62,12 @@ func _ready() -> void:
 	_coin(h)
 	_gold = _text(h, "", 19)
 	_flow = _text(h, "", 15, DIM)
+	_flow.mouse_filter = MOUSE_FILTER_STOP
 	_goal = _text(h, "", 15)
 	_goal.size_flags_horizontal = SIZE_EXPAND_FILL
 	_goal.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_goal.mouse_filter = MOUSE_FILTER_PASS
+	_button(h, "?", func(): _dialog("Клавіші", KEYS, [["Зрозуміло", func(): _ask.hide()], ["Показувати підказки спочатку", func(): war.s["quiet"] = false; war.s["tips"] = []; _done()]]), KEYS)
 	_button(h, "Меню", func(): leave.emit())
 	var p := PanelContainer.new()
 	p.set_script(Frame)
@@ -91,6 +97,10 @@ func _ready() -> void:
 	_log.bbcode_enabled = true
 	_log.scroll_following = true
 	lp.add_child(_log)
+	_tip = PanelContainer.new()
+	_tip.set_script(Frame)
+	_tip.hide()
+	add_child(_tip)
 	_ask = PanelContainer.new()
 	_ask.hide()
 	add_child(_ask)
@@ -214,6 +224,7 @@ func refresh() -> void:
 	_date.text = war.date()
 	_gold.text = str(war.s["gold"][me()])
 	_flow.text = "+%d прийде,  −%d платні" % [got, pay]
+	_flow.tooltip_text = "Прийде за хід\n" + "\n".join(war.income_parts(me()).map(func(q): return "   %s: %d" % q)) + "\n\nПлатня за хід\n" + "\n".join(war.armies(me()).map(func(x): return "   %s: %d" % [war.called(x), x["squads"].reduce(func(n, q): return n + int(war.troop(q)["pay"]), 0)]))
 	_flow.add_theme_color_override("font_color", S.RED if war.s["gold"][me()] + got < pay else DIM)
 	var g: Dictionary = war.d["goal"]
 	_goal.text = "Мета: " + ", ".join(g["towns"].map(func(k): return war.title(k) + (" ✓" if war.owner(k) == me() else "")))
@@ -223,7 +234,7 @@ func refresh() -> void:
 	_goal.tooltip_text = "Тримай ці три міста %d ходів поспіль, починаючи з весни 1522-го, і щоб у герцогстві не було ворожого війська.\nНіхто не зміг до січня 1526-го — перемагає той, у кого з них більше." % int(g["hold"])
 	_log.text = ""
 	for l in war.s["log"].slice(-14):
-		if l["side"] in [-1, me()] or "перемогла" in l["text"] or "здалося" in l["text"]:
+		if l["side"] in [-1, me()]:
 			_log.append_text("%s\n" % l["text"] if l["turn"] == war.s["turn"] else "[color=#8a7656]%s[/color]\n" % l["text"])
 	_next.disabled = not my_turn()
 	for c in _side.get_children():
@@ -235,6 +246,8 @@ func refresh() -> void:
 			_show_town(a["at"])
 	elif town != "":
 		_show_town(town)
+	elif _news:
+		_show_news()
 	else:
 		_title(war.d["name"])
 		_para(_side, war.d["desc"])
@@ -245,6 +258,7 @@ func refresh() -> void:
 	map.way = _way
 	map.refresh()
 	_offer()
+	_hint()
 
 
 func _show_army(a: Dictionary) -> void:
@@ -252,7 +266,10 @@ func _show_army(a: Dictionary) -> void:
 	_title(war.called(a))
 	var n: int = a["squads"].reduce(func(x, q): return x + Bridge.men(war, q), 0)
 	_head(a["side"], ["%s%s" % [war.title(a["at"]), ", за мурами" if a["shut"] else (", окопалась" if a["still"] > 0 else "")],
-		"%d вояків, сила %d" % [n, roundi(war.power(a))]] + (["Кроків лишилось: %d" % a["moves"]] if mine else []))
+		"%d вояків" % n] + (["Кроків лишилось: %d" % a["moves"]] if mine else []))
+	var sum := _text(_side, "Сила %d: з чого" % roundi(war.power(a)), 13, DIM)
+	sum.mouse_filter = MOUSE_FILTER_STOP
+	sum.tooltip_text = "\n".join(war.power_parts(a).map(func(q): return "%s: %+.1f" % q))
 	_fame(a)
 	if mine:
 		_orders(a)
@@ -260,6 +277,129 @@ func _show_army(a: Dictionary) -> void:
 		_squad_card(a, q, mine)
 	if mine and a["shut"] and my_turn():
 		_button(_side, "Вийти в поле й дати бій", func(): war.sortie(a); refresh(), "", a["moves"] <= 0)
+
+
+## Що зробив ворог, доки ми чекали. Рядок із місцем — клацни, і карта туди полетить.
+func _show_news() -> void:
+	_title("Поки ходив ворог")
+	var l: Array = war.s["log"].filter(func(q): return q["n"] > war.s["mark"] and q["side"] in [-1, me()])
+	for k in ["fire", "fall", "fight", "pay"]:       # картинка — до найгучнішого
+		if l.any(func(q): return q["kind"] == k):
+			var pic := TextureRect.new()
+			pic.texture = load("res://assets/campaign/scene_%s.webp" % {"fall": "town"}.get(k, k))
+			pic.custom_minimum_size = Vector2(0, 122)
+			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+			pic.draw.connect(func(): pic.draw_rect(Rect2(Vector2.ONE, pic.size - Vector2(2, 2)), S.INK, false, 2.0))
+			_side.add_child(pic)
+			break
+	if not l.is_empty():
+		_text(_side, "Сталося", 16)
+	for q in l:
+		_line(q["text"], q["at"], S.RED if q["kind"] == "pay" else S.INK)
+	var last := {}                          # одна армія — один рядок: де вона врешті
+	for q in war.s["moves"]:
+		last[q["who"]] = q["at"]
+	if not last.is_empty():
+		_text(_side, "Помічено рух", 16)
+	for who in last:
+		_line("%s — %s" % [who, war.title(last[who])], last[who])
+	var ring: Array = war.towns.keys().filter(func(k): return war.s["towns"][k]["siege"] > 0)
+	if not ring.is_empty():
+		_text(_side, "Облоги", 16)
+	for k in ring:
+		_line("%s: %d із %d%s" % [war.title(k), war.s["towns"][k]["siege"], war.walls(k), ", наше" if war.owner(k) == me() else ""], k, S.RED if war.owner(k) == me() else S.INK)
+	if l.is_empty() and last.is_empty() and ring.is_empty():
+		_para(_side, "Тихо. Ворога не видно, і від цього не спокійніше.")
+	var owe: Array = []
+	for a in war.armies(me()):
+		for q in a["squads"]:
+			if q["owed"] > 0: owe.append([a, q])
+	_text(_side, "Скарбниця: %d" % war.s["gold"][me()], 16)
+	if owe.is_empty():
+		_para(_side, "Усім заплачено.")
+	for q in owe:
+		_line("%s чекають %d (%s)" % [q[1]["name"], war.debt(q[1]), war.called(q[0])], q[0]["at"], S.RED, q[0]["id"])
+
+
+func _line(t: String, at := "", col := S.INK, who := -1) -> void:
+	if at == "":
+		_para(_side, t, 14, col)
+		return
+	var b := _button(_side, t, func():
+		if who >= 0:
+			picked = who
+			refresh()
+		map.show_town(at), "Показати на карті")
+	b.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	b.custom_minimum_size.x = SIDE_W - 60
+	b.alignment = HORIZONTAL_ALIGNMENT_LEFT
+	b.add_theme_font_size_override("font_size", 14)
+	b.add_theme_color_override("font_color", col)
+
+
+# ---------- Підказки першої війни ----------
+
+## Чи настала мить для підказки. Слова — у файлі кампанії, "tips"; тут лише коли.
+func _time_for(id: String) -> bool:
+	var mine := war.armies(me())
+	var squads: Array = []
+	for a in mine:
+		squads += a["squads"]
+	match id:
+		"pick": return war.s["turn"] == 0 and picked < 0
+		"go": return picked >= 0 and war.army(picked).get("side", -1) == me() and not _way.is_empty()
+		"end": return mine.any(func(a): return a["moves"] < int(war.d["points"]))
+		"pay": return squads.any(func(q): return q["owed"] > 0 and not q["ask"])
+		"swiss": return squads.any(func(q): return q["ask"])
+		"late": return war.s["late"][me()] > 0
+		"siege": return mine.any(func(a): return war.owner(a["at"]) == 1 - me())
+		"besieged": return war.towns.keys().any(func(k): return war.owner(k) == me() and not war.known_foe(k, me()).is_empty())
+		"near": return war.s["turn"] >= 1 and mine.size() > 1
+		"raid": return war.s["turn"] >= 2 and mine.any(func(a): return war.ways[a["at"]].any(func(w): return Deeds.why_not_raid(war, a, w[0]) == ""))
+		"winter": return war.road_shut("pass")
+		"goal": return war.s["turn"] >= int(war.d["goal"]["from"])
+	return false
+
+
+func _hint() -> void:
+	_tip.hide()
+	if war.s["quiet"] or _ask.visible or not my_turn():
+		return
+	for q in war.d.get("tips", []):
+		if q["id"] in war.s["tips"] or not _time_for(q["id"]):
+			continue
+		for c in _tip.get_children():
+			_tip.remove_child(c)
+			c.queue_free()
+		var v := VBoxContainer.new()
+		v.add_theme_constant_override("separation", 7)
+		_tip.add_child(v)
+		var text: String = q["text"]
+		if q["id"] == "pick" and not war.armies(me()).is_empty():
+			var first: Dictionary = war.armies(me())[0]
+			text = text.replace("Лотрека біля Мілана", "армію: %s, %s" % [war.called(first), war.title(first["at"])])
+			map.flash[first["at"]] = ["fall", 4.0]
+		var head := _text(v, q["title"] if q["id"] != "pick" else "Почнімо", 17)
+		head.custom_minimum_size.y = 28
+		head.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+		_para(v, text, 15).custom_minimum_size.x = 350
+		var h := HBoxContainer.new()
+		v.add_child(h)
+		_button(h, "Зрозуміло", func(): war.s["tips"].append(q["id"]); _done()).size_flags_horizontal = SIZE_EXPAND_FILL
+		_button(h, "Без підказок", func(): war.s["quiet"] = true; _done(), "Вернути можна кнопкою «?» угорі")
+		_tip.show()
+		_tip.reset_size()
+		await get_tree().process_frame
+		_tip.reset_size()
+		_tip.position = Vector2(12, size.y - LOG_H - _tip.size.y - 12)
+		return
+
+
+## Гравець зробив те, про що підказка, — вона більше не потрібна.
+func _learn(id: String) -> void:
+	if _tip.visible and not id in war.s["tips"]:
+		war.s["tips"].append(id)
 
 
 ## Вдача полководця: наведи — скаже, за що і що дає.
@@ -581,6 +721,8 @@ func _end() -> void:
 
 
 func _end_now() -> void:
+	_learn("end")
+	_was = false
 	war.end_turn()
 	_done()
 
@@ -602,7 +744,14 @@ func _watch() -> bool:
 func _process(dt: float) -> void:
 	if my_turn():
 		war.news.clear()
-		map.back()
+		if not _was:
+			_was = true
+			map.back()
+			if war.s["turn"] > 0:
+				_news = true
+				picked = -1
+				town = ""
+			refresh()
 	if war.s["side"] == me() or not war.idle():
 		return
 	if map.moving():
@@ -627,6 +776,7 @@ func click(k: String, send := false) -> void:
 		var a := war.army(picked)
 		if not _way[k].has("full") and war.go(a, k):
 			Snd.play("click")
+			_learn("go")
 			if a["squads"].is_empty():        # влились у чужу армію
 				picked = war.at(k, me())[0]["id"] if not war.at(k, me()).is_empty() else -1
 			_done()
@@ -637,9 +787,75 @@ func click(k: String, send := false) -> void:
 	var i := here.find_custom(func(a): return a["id"] == picked)
 	picked = here[(i + 1) % here.size()]["id"] if not here.is_empty() else -1
 	town = k
+	if picked >= 0:
+		_learn("pick")
+	if k == "":
+		_news = false
 	refresh()
 
 
 func _unhandled_key_input(ev: InputEvent) -> void:
-	if visible and ev.is_pressed() and not ev.is_echo() and ev.keycode in [KEY_ENTER, KEY_KP_ENTER] and not ev.alt_pressed and not _ask.visible:
-		_end()
+	if not visible or not ev.is_pressed() or ev.is_echo() or ev.alt_pressed:
+		return
+	if _ask.visible:
+		if ev.keycode == KEY_ESCAPE and war.idle() and war.s["over"] == -2:
+			_ask.hide()
+			_hint()
+		return
+	match ev.keycode:
+		KEY_ENTER, KEY_KP_ENTER: _end()
+		KEY_TAB: _next_army()
+		KEY_T: _next_town()
+		KEY_1, KEY_2, KEY_3:
+			var a := war.army(picked)
+			var m: String = ["march", "camp", "ambush"][ev.keycode - KEY_1]
+			if not a.is_empty() and a["side"] == me() and my_turn() and Deeds.set_mode(war, a, m):
+				Snd.play("click")
+				_done()
+		KEY_SPACE:
+			var k: String = war.army(picked)["at"] if picked >= 0 else town
+			if k == "" or map.near():
+				map.whole()
+			else:
+				map.show_town(k)
+		KEY_R:
+			_news = true
+			picked = -1
+			town = ""
+			refresh()
+		KEY_ESCAPE:
+			picked = -1
+			town = ""
+			_news = false
+			refresh()
+		_: return
+	get_viewport().set_input_as_handled()
+
+
+## Спершу ті, що ще мають кроки; усі походили — просто по колу.
+func _next_army() -> void:
+	var l := war.armies(me())
+	if l.any(func(a): return a["moves"] > 0):
+		l = l.filter(func(a): return a["moves"] > 0 or a["id"] == picked)
+	if l.is_empty():
+		return
+	var i := l.find_custom(func(a): return a["id"] == picked)
+	picked = l[(i + 1) % l.size()]["id"]
+	town = war.army(picked)["at"]
+	_learn("pick")
+	Snd.play("click")
+	if map.near():
+		map.show_town(town)
+	refresh()
+
+
+func _next_town() -> void:
+	var l: Array = war.towns.keys().filter(func(k): return war.towns[k].has("hire") and war.owner(k) != 1 - me() and war.may_enter(k, me()))
+	if l.is_empty():
+		return
+	town = l[(l.find(town) + 1) % l.size()]
+	picked = -1
+	Snd.play("click")
+	if map.near():
+		map.show_town(town)
+	refresh()

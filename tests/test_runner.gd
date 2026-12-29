@@ -4315,3 +4315,18 @@ func _campaign_deeds() -> void:
 	ok(not a["squads"][0]["ask"], "вчинки: щедрому швейцарці вірять на хід довше")
 	for i in 4: Deeds.paid(c, a)
 	ok(Deeds.has(c, a, "miser") and not Deeds.has(c, a, "payer"), "вчинки: слава минає, як перестав платити")
+	# хід і підсумок
+	c = Campaign.new()
+	c.start("milan", 1, dice)
+	while c.step(): pass
+	ok(c.s["side"] == 1 and c.s["fight"].is_empty() and c.s["turn"] == 0, "вчинки: граєш за Імперію — війна починається з твого ходу")
+	c = fresh.call()
+	c.end_turn()
+	while c.step(): pass
+	ok(c.s["log"].filter(func(q): return q["n"] > c.s["mark"]).size() + c.s["moves"].size() > 0 or not c.s["fight"].is_empty(), "вчинки: підсумок знає, що сталось за ворожий хід")
+	ok(c.income_parts(0).reduce(func(n, q): return n + q[1], 0) == c.income(0), "вчинки: доданки доходу сходяться з доходом")
+	a = c.armies(0)[0]
+	a["lead"] = ""
+	a["squads"][0]["owed"] = 1
+	ok(absf(c.power_parts(a).reduce(func(n, q): return n + q[1], 0.0) - c.power(a)) < 0.6, "вчинки: доданки сили сходяться з силою")
+	c.d["tips"].map(func(q): ok(q.has("id") and q["text"].length() < 230, "вчинки: підказка «%s» коротка" % q["title"]))

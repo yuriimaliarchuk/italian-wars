@@ -60,7 +60,7 @@ static func act(c, a: Dictionary) -> void:
 	if best == "":
 		_raid(c, a)
 		if threat.any(func(b): return c.power(b) > mine * 0.8):
-			if c.rng.randf() < 0.3 and Deeds.may_mode(c, a, "ambush"):
+			if c.rng.randf() < 0.45 and mine > c.power(threat[0]) * 0.6 and Deeds.may_mode(c, a, "ambush"):
 				Deeds.set_mode(c, a, "ambush")
 			elif Deeds.may_mode(c, a, "camp"):
 				Deeds.set_mode(c, a, "camp")
@@ -77,7 +77,8 @@ static func act(c, a: Dictionary) -> void:
 
 ## Спустошити сусіднє вороже місто, якщо лишились кроки, а скарбниця не повна.
 static func _raid(c, a: Dictionary) -> void:
-	if c.s["gold"][a["side"]] > c.pay_of(a["side"]) * 1.2:
+	# роз'їзди — коли справді притисло, і не щоходу
+	if c.s["gold"][a["side"]] > c.pay_of(a["side"]) * 0.8 or c.s["turn"] - c.s["raided"][a["side"]] < 3:
 		return
 	var best := ""
 	for w in c.ways[a["at"]]:

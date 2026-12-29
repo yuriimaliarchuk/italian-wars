@@ -62,7 +62,7 @@ func _ready() -> void:
 		await get_tree().process_frame
 		if not v.map.moving(): break
 	await snap("fly")
-	w.s["side"] = 0; v._process(0.0)
+	w.s["side"] = 0; v._was = false; v._process(0.0)
 	for i in 300:
 		await get_tree().process_frame
 		if not v.map.moving(): break

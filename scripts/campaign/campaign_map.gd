@@ -305,6 +305,21 @@ func back() -> void:
 			_backing = false)
 
 
+## Показати місце з наказу гравця: сюди й лишаємось.
+func show_town(k: String) -> void:
+	_home = []
+	_slide(town_at(k), maxf(1.6, _zoom))
+
+
+func whole() -> void:
+	_home = []
+	_slide(VIEW.get_center(), 1.0)
+
+
+func near() -> bool:
+	return _zoom > 1.05
+
+
 func _slide(to: Vector2, z: float) -> void:
 	if _go != null:
 		_go.kill()
@@ -392,13 +407,13 @@ func _draw_all() -> void:
 		_town(t, k)
 	for t in order:
 		_smoke(t, k)
-	for t in order:
-		_name(t, k)
 	var ids: Array = _show.keys()
 	ids.sort_custom(func(a, b): return _show[a]["pos"].y < _show[b]["pos"].y)
 	for id in ids:
 		if _show[id].get("see", false):
 			_army(id, k)
+	for t in order:                          # назви понад усім: місто має читатись, хто б біля нього не стояв
+		_name(t, k)
 	for t in flash:
 		var q: float = flash[t][1]
 		var c := spot(t)

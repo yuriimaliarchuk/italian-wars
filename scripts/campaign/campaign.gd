@@ -7,7 +7,7 @@ extends RefCounted
 const U := preload("res://scripts/data_util.gd")
 const Ai := preload("res://scripts/campaign/campaign_ai.gd")
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
-const VERSION := 2               # стан інакший — давній запис не читаємо
+const VERSION := 3               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"
 const MONTHS := ["", "січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"]
 const WEAK := 0.15               # лишилось менше — загону більше нема
@@ -40,7 +40,7 @@ func _index(key: String) -> void:
 func start(key: String, human: int, dice := -1) -> void:
 	_index(key)
 	rng.seed = dice if dice >= 0 else randi()
-	s = {"v": VERSION, "ask": [], "grim": [false, false], "lead": {}, "sites": [], "key": key, "human": human, "turn": 0, "side": 0, "next": 1, "over": -2, "hold": [0, 0], "late": [0, 0], "log": [], "fight": {}, "todo": [],
+	s = {"v": VERSION, "n": 0, "mark": 0, "moves": [], "raided": [-9, -9], "tips": [], "quiet": false, "ask": [], "grim": [false, false], "lead": {}, "sites": [], "key": key, "human": human, "turn": 0, "side": 0, "next": 1, "over": -2, "hold": [0, 0], "late": [0, 0], "log": [], "fight": {}, "todo": [],
 		"gold": d["sides"].map(func(q): return int(q["gold"])), "towns": {}, "armies": []}
 	for k in towns:
 		s["towns"][k] = {"owner": int(towns[k]["owner"]), "siege": 0, "looted": 0, "loyal": 0, "stock": towns[k].get("hire", []).map(func(h): return int(h["n"]))}
@@ -53,6 +53,10 @@ func start(key: String, human: int, dice := -1) -> void:
 	tell("Скарбниця повна, та ненадовго. Мілан треба взяти, доки є чим платити ландскнехтам.", 1)
 	look()
 	begin(0)
+	if human != 0:                   # першою ходить Франція
+		Ai.money(self, 0)
+	if human < 0:                    # людині за Імперію даємо спершу роздивитись: Франція лише наймає
+		s["todo"] = armies(0).map(func(a): return a["id"])
 
 
 func save() -> void:
@@ -204,6 +208,32 @@ func income(side: int) -> int:
 	return n
 
 
+## З чого складається дохід: [[що, скільки], …].
+func income_parts(side: int) -> Array:
+	var out: Array = [["Від двору", int(d["sides"][side]["home"])]]
+	for k in towns:
+		var g := int(towns[k]["gold"])
+		if owner(k) == side and g > 0:
+			var t: Dictionary = s["towns"][k]
+			out.append([title(k) + (" (пограбоване)" if t["looted"] > 0 else (" (в облозі)" if not field_foe(k, side).is_empty() else "")), g if t["looted"] == 0 and field_foe(k, side).is_empty() else 0])
+	return out
+
+
+## З чого складається сила армії.
+func power_parts(a: Dictionary) -> Array:
+	var out: Array = []
+	for q in a["squads"]:
+		var why: Array = []
+		if float(q["part"]) < 0.99: why.append("людей %d%%" % roundi(float(q["part"]) * 100.0))
+		if q["xp"] != 1: why.append("досвід %+d%%" % ((int(q["xp"]) - 1) * 10))
+		if q["owed"] > 0: why.append("борг −%d%%" % mini(40, int(q["owed"]) * 7))
+		out.append([q["name"] + ("" if why.is_empty() else " (%s)" % ", ".join(why)), sum([q])])
+	if a["lead"] == "": out.append(["Без полководця", -0.1 * sum(a["squads"])])
+	var sp := Deeds.spirit(self, a)
+	if sp != 0.0: out.append(["Вдача, втома, страх", sum(a["squads"]) * sp * 0.008])
+	return out
+
+
 func road_shut(kind: String) -> bool:
 	return month() in d["road"][kind].get("shut", []).map(func(x): return int(x))
 
@@ -338,7 +368,7 @@ func go(a: Dictionary, k: String) -> bool:
 			a["moves"] = 0
 			a["still"] = 0
 			scout(a["side"], road[i])
-			tell("%s: %s натрапляє на ворога там, де його не чекали!" % [title(road[i]), called(a)], a["side"])
+			tell("%s: %s натрапляє на ворога там, де його не чекали!" % [title(road[i]), called(a)], a["side"], road[i], "fight")
 			_meet(a, hid, road[i], road[i - 1] if i > 0 else a["at"], false, hid["mode"] == "ambush")
 			return true
 	var foe := field_foe(k, a["side"])
@@ -371,6 +401,7 @@ func _enter(a: Dictionary, k: String) -> void:
 	look()
 	if a["side"] != s["human"] and sees(s["human"], a):
 		news.append({"at": k, "kind": "move"})
+		s["moves"].append({"who": called(a), "at": k})
 
 
 ## Вилазка: зачинені виходять на тих, хто їх обложив.
@@ -421,9 +452,9 @@ func decline() -> void:
 	s["fight"] = {}
 	if fits(b, f["at"]):
 		b["shut"] = true
-		tell("%s зачиняється в місті %s." % [called(b), title(f["at"])])
+		tell("%s зачиняється в місті %s." % [called(b), title(f["at"])], -1, f["at"], "move")
 	else:
-		tell("%s ухиляється від бою й відходить." % called(b))
+		tell("%s ухиляється від бою й відходить." % called(b), -1, f["at"], "move")
 		_lose(b, 0.05)
 		b["fled"] = true
 		Deeds.mark(self, b, "runaway")
@@ -464,7 +495,7 @@ func _way_out(a: Dictionary, first := "") -> String:
 func _retreat(a: Dictionary, first := "") -> void:
 	var k := _way_out(a, first)
 	if k == "":
-		tell("%s: відступати нема куди, армія склала зброю." % called(a))
+		tell("%s: відступати нема куди, армія склала зброю." % called(a), -1, a["at"], "fight")
 		a["squads"] = []
 		_sweep()
 		return
@@ -494,14 +525,14 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 			if won:
 				q["xp"] = mini(3, q["xp"] + 1)
 		if x["id"] in lost and x["lead"] != "":
-			tell("%s: полководця втрачено." % called(x), x["side"])
+			tell("%s: полководця втрачено." % called(x), x["side"], f["at"], "fight")
 			s["lost"] = s.get("lost", []) + [x["lead"]]
 			x["lead"] = ""
 	var where := title(f["at"])
 	if win < 0:
-		tell("%s: війська розійшлись, ніхто не взяв гору." % where)
+		tell("%s: війська розійшлись, ніхто не взяв гору." % where, -1, f["at"], "fight")
 	else:
-		tell("%s: перемогла %s." % [where, d["sides"][(a if win == 1 else b)["side"]]["name"]], (a if win == 1 else b)["side"])
+		tell("%s: перемогла %s." % [where, d["sides"][(a if win == 1 else b)["side"]]["name"]], -1, f["at"], "fight")
 	a["moves"] = 0
 	var fell: float = had[1 if win == 1 else 0] - sum((b if win == 1 else a)["squads"] + help[1 if win == 1 else 0])
 	for x in [a, b]:
@@ -536,8 +567,10 @@ func called(a: Dictionary) -> String:
 
 
 ## side: кого це стосується; -1 — обох.
-func tell(text: String, side := -1) -> void:
-	s["log"].append({"turn": s["turn"], "text": text, "side": side})
+## at — де, kind — що саме: екран знає, куди летіти й яку картинку показати.
+func tell(text: String, side := -1, at_town := "", kind := "") -> void:
+	s["n"] += 1
+	s["log"].append({"n": s["n"], "turn": s["turn"], "text": text, "side": side, "at": at_town, "kind": kind})
 	if s["log"].size() > 60:
 		s["log"].pop_front()
 
@@ -552,7 +585,7 @@ func begin(side: int) -> void:
 	if s["turn"] > 1 and rng.randf() < float(d["late"]):       # обоз із грішми від двору десь застряг
 		s["late"][side] = int(d["sides"][side]["home"])
 		got -= s["late"][side]
-		tell("Гроші від двору запізнюються: %d прийде наступного ходу, якщо прийде." % s["late"][side], side)
+		tell("Гроші від двору запізнюються: %d прийде наступного ходу, якщо прийде." % s["late"][side], side, "", "gold")
 	s["gold"][side] += got
 	var all: Array = []
 	for a in armies(side):
@@ -603,16 +636,16 @@ func _grumble(a: Dictionary, q: Dictionary) -> void:
 	match t["does"]:
 		"leave":
 			q["ask"] = true
-			tell("%s вимагають: платня, бій або додому. Чекають до кінця ходу." % q["name"], a["side"])
+			tell("%s вимагають: платня, бій або додому. Чекають до кінця ходу." % q["name"], a["side"], a["at"], "pay")
 		"loot":
 			if owner(a["at"]) >= 0 and s["towns"][a["at"]]["looted"] == 0:
 				s["towns"][a["at"]]["looted"] = int(d["deeds"]["sack_turns"])
 				news.append({"at": a["at"], "kind": "fire"})
 				q["owed"] = 0
-				tell("%s без платні грабують місто %s: три місяці воно нічого не дасть." % [q["name"], title(a["at"])], a["side"])
+				tell("%s без платні грабують місто %s: три місяці воно нічого не дасть." % [q["name"], title(a["at"])], -1, a["at"], "fire")
 			else:
 				q["part"] = float(q["part"]) * 0.75
-				tell("%s без платні розходяться." % q["name"], a["side"])
+				tell("%s без платні розходяться." % q["name"], a["side"], a["at"], "pay")
 		"desert":
 			q["part"] = float(q["part"]) * 11.0 / 12.0
 
@@ -621,7 +654,7 @@ func _grumble(a: Dictionary, q: Dictionary) -> void:
 func finish(side: int) -> void:
 	for a in armies(side):
 		for q in a["squads"].filter(func(x): return x["ask"]):
-			tell("%s не дочекались ні платні, ні бою й пішли додому." % q["name"], side)
+			tell("%s не дочекались ні платні, ні бою й пішли додому." % q["name"], side, a["at"], "pay")
 			a["squads"].erase(q)
 		a["still"] = int(a["still"]) + 1 if int(a["moves"]) == int(d["points"]) or a["mode"] in ["camp", "ambush"] else 0
 		if a["mode"] == "camp":
@@ -645,7 +678,7 @@ func finish(side: int) -> void:
 			t["loyal"] = 0
 			news.append({"at": k, "kind": "fall"})
 			Deeds.mark(self, a, "besieger")
-			tell("Місто %s здалося. Тепер це %s." % [title(k), d["sides"][side]["name"]], side)
+			tell("Місто %s здалося. Тепер це %s." % [title(k), d["sides"][side]["name"]], -1, k, "fall")
 			for b in inside:            # вийшли без зброї й обозу
 				_lose(b, 0.4)
 				b["shut"] = false
@@ -680,6 +713,9 @@ func _round() -> void:
 
 ## Гравець скінчив хід. Далі step(), доки не верне false.
 func end_turn() -> void:
+	if s["side"] == s["human"]:
+		s["mark"] = s["n"]           # усе новіше гравець прочитає в підсумку
+		s["moves"] = []
 	finish(s["side"])
 	_pass_on()
 
