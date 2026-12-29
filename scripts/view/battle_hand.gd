@@ -416,6 +416,23 @@ func _select_where(fn: Callable) -> void:
 	select(sim.side_forms(player_side).filter(fn))
 
 
+## Хто стоїть без діла: не б'ється, не йде, не стріляє й не тримає місця за наказом.
+func idle_forms() -> Array:
+	return sim.side_forms(player_side).filter(func(f): return f.active() and f.order == "idle" and not f.engaged and not f.is_gen and f.blocks.all(func(b): return b.last_fire < sim.t - 12.0))
+
+
+## Tab: наступний загін без діла — вибрати й показати.
+func next_idle() -> void:
+	var list := idle_forms()
+	if list.is_empty() or sim.phase.deploying:
+		return
+	var i: int = list.find(selected[0]) if selected.size() == 1 else -1
+	var f = list[(i + 1) % list.size()]
+	select([f])
+	lens.follow = null
+	lens.target = f.c
+
+
 ## Чи біжить: увімкнено біг, або саме цей наказ виконують бігом (подвійне клацання).
 func running(f) -> bool:
 	return f.hurry or f.run and f.order in ["move", "attack"] and not f.evading
@@ -504,9 +521,15 @@ func _key(ev: InputEventKey) -> void:
 		halt()
 	elif kc == KEY_K:
 		toggle_ui.emit()
-	elif kc in [KEY_HOME, KEY_END]:
+	elif kc == KEY_HOME:
 		if not selected.is_empty():
+			lens.follow = null
 			lens.target = selected[0].c
+	elif kc == KEY_END:
+		# камера йде за загоном; ще раз — відпускає
+		lens.follow = selected[0] if not selected.is_empty() and lens.follow != selected[0] else null
+	elif kc == KEY_TAB:
+		next_idle()
 	elif kc == KEY_APOSTROPHE:
 		step(4.0)
 	elif kc == KEY_SLASH:

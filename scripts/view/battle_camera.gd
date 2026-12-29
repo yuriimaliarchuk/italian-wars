@@ -74,6 +74,7 @@ func frame_lens(dt: float) -> void:
 	place_cam()
 
 
+var follow = null               # за ким іде камера (End); рушив камеру сам — відпустила
 var _cam_v := Vector2.ZERO         # швидкість камери: розганяється й гальмує, а не вмикається
 var _turn_v := 0.0
 var _zoom := 0.0                # скільки наближення ще не відіграно (логарифм)
@@ -86,6 +87,11 @@ func glide(m: Vector2, turn: float, dt: float) -> void:
 	var k := 1.0 - exp(-_dt * (11.0 if m != Vector2.ZERO else 15.0))
 	_cam_v = _cam_v.lerp(m * (18.0 + dist * 0.8), k)
 	_turn_v = lerpf(_turn_v, turn, 1.0 - exp(-_dt * 14.0))
+	if follow != null:
+		if m != Vector2.ZERO or not follow.active():
+			follow = null
+		else:
+			target = target.lerp(follow.c, 1.0 - exp(-_dt * 6.0))
 	if _cam_v.length_squared() > 0.0025:
 		pan(_cam_v * _dt)
 	elif m == Vector2.ZERO:
@@ -105,6 +111,7 @@ func zoom_soft(screen: Vector2, k: float) -> void:
 
 
 func pan(v: Vector2) -> void:
+	follow = null
 	target += v.rotated(-yaw)
 
 

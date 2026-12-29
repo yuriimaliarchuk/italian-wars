@@ -378,6 +378,8 @@ func _field_note(s) -> String:
 		var own: int = s.goal["now"]
 		if own >= 0 and own != int(s.goal["owner"]):
 			out += "   ·   %s: %s, ще %d с" % [s.goal["name"], "наші" if own == view.player_side else "ворог", int(_sec(maxf(0.0, float(s.B["GOAL_WIN"]) * (3.5 if int(s.goal["owner"]) < 0 else 1.0) - float(s.goal["score"]))))]
+			if s.goal.get("hot", false):
+				out += " (стоїть: за неї б'ються)"
 	return out
 
 
@@ -476,7 +478,7 @@ func _show_result() -> void:
 	var me: int = view.player_side
 	Snd.play("win" if s["winner"] == view.player_side else "lose")
 	%ResTitle.text = "Нічия" if s["winner"] < 0 else ("Перемога!" if s["winner"] == me else "Поразка")
-	var bb: String = {"goal": "[b]Утримано: %s.[/b]\n\n" % str(view.sim.goal.get("name", "")), "time": "[b]%s, війська розходяться.[/b]\n\n" % ("Глупа ніч" if view.sim.night > 0.5 else "Сутеніє")}.get(s["why"], "")
+	var bb: String = {"goal": "[b]Утримано: %s.[/b]\n\n" % str(view.sim.goal.get("name", "")), "yield": "[b]Військо розбите, рештки відступають.[/b]\n\n", "time": "[b]%s, війська розходяться.[/b]\n\n" % ("Глупа ніч" if view.sim.night > 0.5 else "Сутеніє")}.get(s["why"], "")
 	for side in [me, 1 - me]:
 		var d: Dictionary = s["sides"][side]
 		bb += "[b]%s[/b]: втрати %d із %d\n" % [view.sim.spec["sides"][side], d["down"], d["start"]]

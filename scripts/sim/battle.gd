@@ -1161,6 +1161,8 @@ func _check_end() -> void:
 		if f.active() and not f.is_guns() and not f.is_gen:
 			alive[f.side] += 1
 	if alive[0] > 0 and alive[1] > 0 and t < 900.0:
+		if ticks % 20 == 0:
+			_hopeless()
 		return
 	done = true
 	why_end = "time" if alive[0] > 0 and alive[1] > 0 else "rout"
@@ -1168,6 +1170,37 @@ func _check_end() -> void:
 		winner = -1
 	else:
 		winner = 0 if alive[0] > 0 else 1
+
+
+const LOST := 0.18         # частка сили, з якою бою вже не відвоювати: на 60 боях комп'ютера з комп'ютером нижче 0,2 ніхто не перевернув
+const YIELD := 15.0        # с: стільки мусить тривати, щоб не спинити бою через мить слабкості
+
+## Військо розбите, а рештки ще бродять полем: не змушувати доганяти їх п'ять хвилин. Хто саме рубається — дограє.
+func _hopeless() -> void:
+	var p := [0.0, 0.0]
+	var n := [0, 0]
+	var n0 := [0, 0]
+	var had := [0, 0]
+	var busy := [false, false]
+	for f in forms:
+		if f.is_guns() or f.is_gen or f.merged:
+			continue
+		n0[f.side] += f.n0
+		had[f.side] += 1
+		if not f.active():
+			continue
+		n[f.side] += f.men()
+		p[f.side] += f.men() * (3.0 if f.is_cav() else 1.0) * (0.35 + 0.65 * clampf(f.morale / 95.0, 0.0, 1.1))
+		busy[f.side] = busy[f.side] or f.engaged
+	for s in 2:
+		var weak: bool = p[s] < (p[0] + p[1]) * LOST and n[s] < n0[s] * 0.5 and not busy[s] and had[s] > 2      # двобій окремих загонів — до кінця
+		lost_t[s] = lost_t[s] + 20 * TICK if weak else 0.0
+		if lost_t[s] >= YIELD:
+			say(s, "%s: військо розбите, рештки відступають" % spec["sides"][s])
+			done = true
+			winner = 1 - s
+			why_end = "yield"
+			return
 
 
 ## Підсумок для екрана після бою: втрати за причинами й висновки, чому так вийшло.
