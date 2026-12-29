@@ -43,3 +43,17 @@ static func like(template: Variant, v: Variant) -> Variant:
 				o[k] = like(template[k], v[k]) if template.has(k) else v[k]
 			return o
 	return v
+
+
+## JSON усі числа робить дробовими; цілі вертаємо цілими, хоч би як глибоко вони лежали.
+static func whole(v: Variant) -> Variant:
+	if v is float and v == floorf(v) and absf(v) < 1e15:
+		return int(v)
+	if v is Array:
+		return v.map(whole)
+	if v is Dictionary:
+		var o := {}
+		for k in v:
+			o[k] = whole(v[k])
+		return o
+	return v

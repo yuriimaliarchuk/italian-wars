@@ -3,6 +3,7 @@ extends Control
 
 signal play(key: String, side: int)
 signal edit(key: String)        # редактор карт
+signal campaign(side: int)      # стратегічна карта: за кого; -1 — продовжити
 
 const Gfx := preload("res://scripts/view/gfx.gd")
 const Cursors := preload("res://scripts/ui/cursors.gd")
@@ -35,6 +36,20 @@ func _ready() -> void:
 	ed.set_meta("tab", "")
 	ed.pressed.connect(func(): Snd.play("click"); edit.emit(""))
 	%Tabs.add_child(ed)
+	var war := MenuButton.new()
+	war.text = "Кампанія: Мілан"
+	war.flat = false
+	war.focus_mode = Control.FOCUS_NONE
+	war.custom_minimum_size = Vector2(200, 44)
+	war.set_meta("tab", "")
+	war.about_to_popup.connect(func():
+		var p := war.get_popup()
+		p.clear()
+		if Campaign.saved(): p.add_item("Продовжити", 9)
+		p.add_item("Нова: за Францію", 0)
+		p.add_item("Нова: за Імперію", 1))
+	war.get_popup().id_pressed.connect(func(id): Snd.play("click"); campaign.emit(-1 if id == 9 else id))
+	%Tabs.add_child(war)
 	open_tab(_tab)
 	Gfx.load_settings()
 	%Look.pressed.connect(func():

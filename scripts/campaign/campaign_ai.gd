@@ -1,0 +1,105 @@
+extends RefCounted
+## Комп'ютер на стратегічній карті. Не обманює: ті самі гроші, ті самі дороги, ті самі вимоги найманців.
+
+const BOLD := 1.12               # на стільки треба бути сильнішим, щоб шукати бою
+const ITCH := 0.07               # за кожен хід без діла поріг нижчий: війна коштує грошей, а літо минає
+const RASH := 0.65               # але не нижче цього
+const DUG := 1.15                # окопаний чи в місті вартий на стільки більше
+
+
+static func _holds(c, a: Dictionary) -> float:
+	return c.power(a) * (DUG if a["still"] > 0 else 1.0)
+
+
+static func declines(c, a: Dictionary, b: Dictionary) -> bool:
+	return _holds(c, b) < c.power(a) * (0.72 if c.fits(b, b["at"]) else 0.8)
+
+
+## Платня вже пішла сама; тут борги тим, хто от-от піде, і найм.
+static func money(c, side: int) -> void:
+	for a in c.armies(side):
+		for q in a["squads"]:
+			if q["ask"]:
+				c.settle(side, q)
+	var spare: int = c.income(side) - c.pay_of(side)
+	for k in c.towns:
+		var h: Array = c.towns[k].get("hire", [])
+		for i in h.size():
+			var t: Dictionary = c.d["troops"][h[i]["troop"]]
+			# беремо, якщо стане прогодувати бодай сім ходів
+			while c.why_not_hire(side, k, i) == "" and c.s["gold"][side] - int(t["cost"]) + (spare - int(t["pay"])) * 7 >= 0:
+				c.hire(side, k, i)
+				spare -= int(t["pay"])
+
+
+static func act(c, a: Dictionary) -> void:
+	var side: int = a["side"]
+	var mine: float = c.power(a)
+	var urge: bool = a["squads"].any(func(q): return q["ask"])
+	if a["shut"]:
+		if urge or mine > _holds(c, c.field_foe(a["at"], side)) * BOLD or c.s["towns"][a["at"]]["siege"] + 2 >= c.walls(a["at"]) and mine > c.power(c.field_foe(a["at"], side)) * 0.8:
+			c.sortie(a)
+		return
+	var goal: Dictionary = c.d["goal"]
+	var best := ""
+	var top := _worth(c, a, a["at"], 0.0, mine, urge) + 0.4 - minf(4.0, 0.15 * int(a["still"]))        # щоб не смикатись, та й не сидіти вічно
+	var now: Dictionary = c.reach(a)
+	# дивимось на три ходи вперед, а йдемо, скільки вийде сьогодні
+	var far: Dictionary = c.reach(a, int(c.d["points"]) * 3)
+	for k in far:
+		if far[k].has("full"):
+			continue
+		var turns: float = ceilf(float(far[k]["cost"]) / float(c.d["points"]))
+		var w := _worth(c, a, k, turns, mine, urge) + (0.5 if k in goal["towns"] else 0.0)
+		if w > top:
+			top = w
+			best = k
+	if best == "":
+		return
+	while best != "" and not now.has(best):
+		best = far[best]["from"] if far[best]["from"] != a["at"] else ""
+	if best != "" and not now[best].has("full"):
+		c.go(a, best)
+
+
+static func _bold(a: Dictionary) -> float:
+	return maxf(RASH, BOLD - ITCH * int(a["still"]))
+
+
+static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge: bool) -> float:
+	var side: int = a["side"]
+	var w := -1.3 * turns
+	var foe: Dictionary = c.field_foe(k, side)
+	if not foe.is_empty():
+		var r: float = mine / maxf(0.1, _holds(c, foe))
+		if urge and turns <= 1.0:
+			w += 9.0                                # платити нема чим: бій або підуть
+		elif r < _bold(a):
+			w -= 8.0
+		else:
+			w += 3.0 + minf(2.0, r - 1.0)
+			if c.owner(k) == side:
+				w += 2.0                            # зняти облогу зі свого міста
+	if c.owner(k) == 1 - side:
+		w += 2.0 + float(c.towns[k]["gold"]) * 0.35 - 0.35 * c.walls(k) + 0.8 * int(c.s["towns"][k]["siege"])
+	elif c.owner(k) == side:
+		w += 0.2 + float(c.towns[k]["gold"]) * 0.05
+		if a["squads"].any(func(q): return q["part"] < 0.7):
+			w += 2.0                                # зализати рани
+	# ближче до діла: армія в глибокому тилу лише проїдає платню
+	var front := 9
+	for x in c.towns:
+		if c.owner(x) == 1 - side:
+			front = mini(front, c.hops(k, x))
+	w -= 0.4 * front
+	# не ставати там, де назавтра дістане хтось дужчий
+	for b in c.armies(1 - side):
+		if b != foe and not b["shut"] and c.power(b) > mine * 1.25 * BOLD / _bold(a) and c.reach(b, int(c.d["points"])).has(k):
+			w -= 1.0 if c.owner(k) == side else 2.5
+	# прикрити важливе місто, до якого ворог дійде
+	if c.owner(k) == side and k in c.d["goal"]["towns"] and c.at(k, side).all(func(b): return b == a):
+		for b in c.armies(1 - side):
+			if not b["shut"] and c.power(b) < mine * 1.2 and c.reach(b, int(c.d["points"]) * 2).has(k):
+				w += 2.5
+				break
+	return w

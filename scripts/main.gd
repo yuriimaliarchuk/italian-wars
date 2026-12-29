@@ -10,6 +10,8 @@ var _key := ""
 var _side := 0
 var editor: MapEditor
 var _trial := false             # пробний бій із редактора: звідси вертаємось туди ж
+var map: CampaignView           # стратегічна карта; під час бою схована
+const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
 
 
 func _ready() -> void:
@@ -21,7 +23,11 @@ func _ready() -> void:
 	Gfx.apply_window()
 	%Menu.play.connect(start)
 	%Menu.edit.connect(edit)
-	%Hud.menu.connect(func(): edit() if _trial else to_menu())
+	%Menu.campaign.connect(campaign)
+	%Hud.menu.connect(func():
+		if map != null: from_battle()
+		elif _trial: edit()
+		else: to_menu())
 	%Hud.again.connect(func(): start(_key, _side))
 	%Hud.hide()
 	var args := {}
@@ -30,6 +36,8 @@ func _ready() -> void:
 		args[kv[0]] = kv[1] if kv.size() > 1 else ""
 	if args.has("weather"):
 		View.Battle.weather_pick = args["weather"]
+	if args.has("campaign"):
+		campaign(int(args["campaign"]) if args["campaign"] != "" else 0)
 	if args.has("battle"):
 		start(args["battle"], int(args.get("side", "0")))
 
@@ -86,6 +94,10 @@ func start(key: String, side: int) -> void:
 	view.start(key, side)
 	%Menu.hide()
 	%Hud.show()
+	%Hud.get_node("%ResAgain").visible = map == null       # бій кампанії — один раз
+	%Hud.get_node("%Again").visible = map == null
+	%Hud.get_node("%ResMenu").text = "Меню" if map == null else "На карту"
+	%Hud.get_node("%Menu").text = "Меню" if map == null else "На карту"
 	view.deploy()
 	%Hud.bind(view)
 
@@ -114,7 +126,42 @@ func _drop_editor() -> void:
 		editor = null
 
 
+## Стратегічна карта. side: за кого почати нову; -1 — продовжити збережену.
+func campaign(side: int) -> void:
+	var w := Campaign.new()
+	if side >= 0 or not w.restore():
+		w.start("milan", maxi(0, side))
+		w.save()
+	_clear()
+	%Menu.hide()
+	%Hud.hide()
+	map = CampaignView.new(w)
+	map.leave.connect(to_menu)
+	map.fight.connect(func():
+		View.Battle.BATTLES[Bridge.KEY] = Bridge.spec(w)
+		map.hide()
+		map.process_mode = PROCESS_MODE_DISABLED
+		start(Bridge.KEY, Bridge.side_of(w, w.s["human"])))
+	$Ui.add_child(map)
+
+
+## З поля назад на карту. Недограний бій лишається чекати.
+func from_battle() -> void:
+	if view != null and view.sim.done:
+		Bridge.take(map.war, view.sim)
+		map.war.save()
+	_clear()
+	%Hud.hide()
+	map.process_mode = PROCESS_MODE_INHERIT
+	map.show()
+	map.refresh()
+
+
 func to_menu() -> void:
+	if map != null:
+		$Ui.remove_child(map)
+		map.queue_free()
+		map = null
 	_trial = false
 	_drop_editor()
 	_clear()

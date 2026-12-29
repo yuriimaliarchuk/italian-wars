@@ -83,6 +83,11 @@ func _ready() -> void:
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit(1 if bad else 0)
 		return
+	if "--campaign" in OS.get_cmdline_user_args():
+		await _group(_campaign)
+		print("ПОМИЛОК: %d" % bad)
+		get_tree().quit(1 if bad else 0)
+		return
 	if "--maps" in OS.get_cmdline_user_args():
 		await _group(_data)
 		await _group(_library)
@@ -141,6 +146,7 @@ func _ready() -> void:
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
+	await _group(_campaign)
 	await _group(_data)
 	await _group(_data_forms)
 	await _group(_field_look)
@@ -4071,3 +4077,81 @@ func _orders() -> void:
 	g.order = "attack"
 	g.in_place = true
 	ok(s._beside(f, f.c + Vector2(0, -130)) != Vector2.INF, "своїх, що стоять і стріляють, обходять")
+
+
+# ---------- Стратегічна карта ----------
+
+func _campaign() -> void:
+	const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
+	var c := Campaign.new()
+	c.start("milan", 0, dice)
+	ok(c.d["towns"].all(func(q): return c.hops("milan", q["id"]) < 99), "кампанія: дорогою дістанешся кожного міста")
+	ok(c.d["towns"].all(func(q): return Battle.Lib.raw["maps"].has(q["map"])), "кампанія: кожне місто має поле бою")
+	# рух
+	var a := c.at("milan", 0)[0] as Dictionary
+	var r := c.reach(a)
+	ok(r.has("paviia") and not r.has("neapol") and c.go(a, "paviia") and a["at"] == "paviia" and a["moves"] == 2, "кампанія: армія йде дорогою й витрачає кроки")
+	c.s["turn"] = 8
+	ok(c.road_shut("pass") and not c.road_shut("hill"), "кампанія: взимку перевали закриті")
+	c.s["turn"] = 0
+	# платня: швейцарці вимагають і йдуть
+	c.s["gold"][0] = 0
+	for k in c.towns:
+		if c.owner(k) == 0: c.s["towns"][k]["looted"] = 5
+	c.d["sides"][0]["home"] = 0
+	c.begin(0)
+	var sw: Dictionary = a["squads"][0]
+	ok(sw["owed"] == 1 and sw["ask"], "кампанія: без платні швейцарці ставлять вимогу")
+	c.s["gold"][0] = 10
+	ok(c.settle(0, sw) and not sw["ask"] and c.s["gold"][0] == 0, "кампанія: сплатив борг — вимогу знято")
+	var n: int = a["squads"].size()
+	c.finish(0)
+	ok(a["squads"].size() == n - 1 and sw in a["squads"], "кампанія: хто не дочекався платні, пішов додому")
+	# бій і повернення втрат
+	c = Campaign.new()
+	c.start("milan", 0, dice)
+	a = c.at("milan", 0)[0]
+	var b := c.at("bolonia", 1)[0] as Dictionary
+	b["at"] = "lodi"
+	a["squads"][0]["part"] = 0.5
+	a["squads"][1]["owed"] = 2
+	ok(c.go(a, "lodi") and c.s["fight"]["def"] == b["id"], "кампанія: прийшли до ворожої армії — бій")
+	c.call_off()
+	ok(c.s["fight"].is_empty() and a["moves"] == 3 and a["at"] == "milan", "кампанія: передумав — наче й не рушав")
+	c.go(a, "lodi")
+	Battle.BATTLES[Bridge.KEY] = Bridge.spec(c)
+	ok(Bridge.side_of(c, 0) == 1 and preload("res://scripts/sim/data_check.gd").map(Battle.BATTLES[Bridge.KEY], Battle.FORMS).is_empty(), "кампанія: з двох армій виходить справна битва")
+	var sim = Battle.new()
+	sim.setup(Bridge.KEY, dice)
+	var mine: Array = sim.side_forms(1)
+	ok(absf(mine[0].n0 - 266) <= 2, "кампанія: пошарпаний загін виходить неповним (%d)" % mine[0].n0)
+	ok(mine[1].morale0 < mine[0].morale0, "кампанія: без платні б'ються без охоти")
+	for i in 100: mine[1].blocks[0].kill_at(0)
+	mine[1].losses["shot"] = 100
+	sim.winner = 0
+	var was: Array = a["squads"].duplicate()
+	Bridge.take(c, sim)
+	ok(absf(float(was[1]["part"]) - (432.0 + 100.0 * 0.2) / 532.0) < 0.01, "кампанія: втрати вертаються на карту, частина поранених одужує (%.3f)" % was[1]["part"])
+	ok(a["at"] == "milan" and b["at"] == "lodi" and c.s["fight"].is_empty(), "кампанія: відбитий вертається, звідки прийшов")
+	ok(was[1]["owed"] == 1, "кампанія: після бою найманці тихішають")
+	# облога
+	b["squads"] = b["squads"].filter(func(q): return q["troop"] != "puhy")
+	var need: int = c.walls("lodi")
+	for i in need: c.finish(1)
+	ok(c.owner("lodi") == 1, "кампанія: місто без помочі здається за %d ходів" % need)
+	# запис
+	var text := JSON.stringify(c.s)
+	var U := preload("res://scripts/data_util.gd")
+	ok(JSON.stringify(U.whole(JSON.parse_string(text)), "", true) == JSON.stringify(U.whole(c.s), "", true), "кампанія: запис читається таким самим")
+	# чотири війни до кінця: ніхто не застряг, у місті й у полі не лишається мертвих душ
+	for q in 4:
+		c = Campaign.new()
+		c.start("milan", -1, dice * 10 + q)
+		var steps := 0
+		var fine := true
+		while c.s["over"] == -2 and steps < 20000:
+			steps += 1
+			if c.s["fight"].is_empty(): c.step()
+			else: Bridge.auto(c)
+			fine = fine and c.s["gold"].min() >= 0 and c.s["armies"].all(func(x): return not x["squads"].is_empty() and x["squads"].size() <= c.d["most_squads"])
+		ok(c.s["over"] != -2 and fine, "кампанія: війна комп'ютера проти комп'ютера доходить кінця (%d кроків)" % steps)

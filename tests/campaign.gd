@@ -1,0 +1,95 @@
+extends Node
+## Кампанія комп'ютера проти комп'ютера: godot --headless --path . res://tests/campaign.tscn -- --n=40
+## --log — розповісти одну війну хід за ходом; --real=20 — справжні бої з кампанії проти шансів автобою.
+const Battle := preload("res://scripts/sim/battle.gd")
+const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
+
+
+func _ready() -> void:
+	var arg := {}
+	for a in OS.get_cmdline_user_args():
+		var kv := a.trim_prefix("--").split("=")
+		arg[kv[0]] = kv[1] if kv.size() > 1 else ""
+	Battle.load_data()
+	var real := int(arg.get("real", "0"))
+	var n := int(arg.get("n", "40" if real == 0 else "99"))
+	var win := {0: 0, 1: 0, -1: 0}
+	var stat := {"fights": 0, "att": 0, "asks": 0, "home": 0, "loot": 0, "declined": 0, "falls": 0}
+	var turns: Array = []
+	var shown := 0
+	var sums := {"p": 0.0, "won": 0, "draw": 0, "keep_w": 0.0, "keep_l": 0.0, "t": 0.0}
+	for r in n:
+		var c := Campaign.new()
+		c.start("milan", -1, r + 1 + int(arg.get("from", "0")))
+		var seen := 0
+		var steps := 0
+		while c.s["over"] == -2:
+			steps += 1
+			if steps > 20000:
+				print("FAIL застрягли: ", c.s["turn"], c.s["fight"]); get_tree().quit(1); return
+			if not c.s["fight"].is_empty():
+				stat["fights"] += 1
+				if shown < real:
+					shown += 1
+					_real(c, sums, shown)
+				else:
+					Bridge.auto(c)
+			else:
+				c.step()
+			for l in c.s["log"].slice(-12):
+				if l.has("read"): continue
+				l["read"] = true
+				var t: String = l["text"]
+				for w in [["вимагають", "asks"], ["пішли додому", "home"], ["грабують", "loot"], ["зачиняється", "declined"], ["ухиляється", "declined"], ["здалося", "falls"]]:
+					if w[0] in t: stat[w[1]] += 1
+				if arg.has("log") and r == 0:
+					print("%-28s %s   [скарб %s, сила %d:%d]" % [c.date(), t, c.s["gold"], _all(c, 0), _all(c, 1)])
+			if real > 0 and shown >= real: break
+		if real > 0 and shown >= real: break
+		if arg.has("log") and r < 6:
+			print("кінець %d: скарб %s, сила %d:%d; %s" % [r + 1, c.s["gold"], _all(c, 0), _all(c, 1), c.s["armies"].map(func(a): return "%s %d@%s×%d стоїть %d%s" % [a["lead"], a["side"], a["at"], a["squads"].size(), a["still"], " за мурами" if a["shut"] else ""])])
+		win[c.s["over"]] += 1
+		turns.append(c.s["turn"])
+	if real > 0:
+		print("справжні бої: %d; хто йшов, переміг %d, нічиїх %d, автобій чекав %.1f; лишається у переможця %.2f, у переможеного %.2f; %d с" % [shown, sums["won"], sums["draw"], sums["p"], sums["keep_w"] / maxi(1, shown), sums["keep_l"] / maxi(1, shown), sums["t"] / shown])
+	else:
+		turns.sort()
+		print("Франція %d : %d Імперія, нічиїх %d; ходів: половина до %d, найдовша %d, дійшли до кінця %d" % [win[0], win[1], win[-1], turns[turns.size() / 2], turns[-1], turns.count(104)])
+		for k in stat: stat[k] = snappedf(float(stat[k]) / n, 0.1)
+		print("за війну: ", stat)
+	get_tree().quit()
+
+
+func _all(c, side: int) -> float:
+	return c.armies(side).reduce(func(x, a): return x + c.power(a), 0.0)
+
+
+func _real(c, sums: Dictionary, i: int) -> void:
+	var f: Dictionary = c.s["fight"].duplicate()
+	var a: Dictionary = c.army(f["att"])
+	var b: Dictionary = c.army(f["def"])
+	var p: float = Bridge.odds(c)
+	var pw := [c.power(a), c.power(b)]
+	Battle.BATTLES[Bridge.KEY] = Bridge.spec(c)
+	var sim := Battle.new()
+	sim.ai_sides = [true, true]
+	sim.setup(Bridge.KEY, i)
+	var t0 := Time.get_ticks_msec()
+	while not sim.done:
+		sim.tick()
+		if OS.get_cmdline_user_args().has("--slow") and sim.ticks % 1000 == 0: printerr("%d с бою — %d с" % [sim.t, (Time.get_ticks_msec() - t0) / 1000])
+		sim.events.clear()
+	var was := [a["squads"].duplicate(), b["squads"].duplicate()]
+	var m0 := was.map(func(l): return l.reduce(func(x, q): return x + float(q["part"]) * c.troop(q)["power"], 0.0))
+	Bridge.take(c, sim)
+	var m1 := was.map(func(l): return l.reduce(func(x, q): return x + float(q["part"]) * c.troop(q)["power"], 0.0))
+	var keep := [m1[0] / m0[0], m1[1] / m0[1]]
+	print("%2d %-12s сили %4.1f:%4.1f шанс %.2f → %s, %d с, лишилось %.2f / %.2f" % [i, c.title(f["at"]), pw[0], pw[1], p, {1: "взяв", 0: "відбили", -1: "нічия"}[sim.winner], sim.t, keep[0], keep[1]])
+	sums["p"] += p
+	sums["t"] += sim.t
+	if sim.winner == 1: sums["won"] += 1
+	if sim.winner < 0: sums["draw"] += 1
+	else:
+		sums["keep_w"] += keep[0 if sim.winner == 1 else 1]
+		sums["keep_l"] += keep[1 if sim.winner == 1 else 0]
+	sim.close()

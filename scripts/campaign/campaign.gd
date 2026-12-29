@@ -1,0 +1,620 @@
+class_name Campaign
+extends RefCounted
+## Стратегічна карта: міста, дороги, армії, платня. Лише числа, без картинки.
+## Незмінне (міста, дороги, ціни) — у data/campaigns/<ключ>.json, це d. Усе, що міняється, — у словнику s: його й пишемо у файл гравця.
+## Хід — пів місяця. Спершу ходить гравець, тоді комп'ютер. Бій ставить гру на паузу: s["fight"] чекає, доки його зіграють чи порахують.
+
+const U := preload("res://scripts/data_util.gd")
+const Ai := preload("res://scripts/campaign/campaign_ai.gd")
+const SAVE := "user://campaign.json"
+const MONTHS := ["", "січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"]
+const WEAK := 0.15               # лишилось менше — загону більше нема
+const DEBT_SPIRIT := 6.0         # скільки духу в бою коштує кожен хід без платні
+
+var d := {}
+var s := {}
+var towns := {}                  # ключ → опис із файлу
+var ways := {}                   # ключ → [[сусід, рід дороги], …]
+var rng := RandomNumberGenerator.new()
+
+
+static func file(key: String) -> Dictionary:
+	return U.load_json("res://data/campaigns/%s.json" % key)
+
+
+func _index(key: String) -> void:
+	d = file(key)
+	for q in d["towns"]:
+		towns[q["id"]] = q
+		ways[q["id"]] = []
+	for r in d["roads"]:
+		ways[r["a"]].append([r["b"], r.get("kind", "")])
+		ways[r["b"]].append([r["a"], r.get("kind", "")])
+
+
+## Нова кампанія. human: за кого грає людина; -1 — обидві сторони веде комп'ютер.
+func start(key: String, human: int, dice := -1) -> void:
+	_index(key)
+	rng.seed = dice if dice >= 0 else randi()
+	s = {"key": key, "human": human, "turn": 0, "side": 0, "next": 1, "over": -2, "hold": [0, 0], "late": [0, 0], "log": [], "fight": {}, "todo": [],
+		"gold": d["sides"].map(func(q): return int(q["gold"])), "towns": {}, "armies": []}
+	for k in towns:
+		s["towns"][k] = {"owner": int(towns[k]["owner"]), "siege": 0, "looted": 0, "stock": towns[k].get("hire", []).map(func(h): return int(h["n"]))}
+	for a in d["armies"]:
+		var b := raise(int(a["side"]), a["at"], str(a["lead"]))
+		for q in a["squads"]:
+			b["squads"].append(squad(q["troop"], q.get("name", ""), int(q.get("xp", 1))))
+	begin(0)
+
+
+func save() -> void:
+	s["dice"] = str(rng.state)
+	var f := FileAccess.open(SAVE, FileAccess.WRITE)
+	if f != null:
+		f.store_string(JSON.stringify(s))
+
+
+static func saved() -> bool:
+	return FileAccess.file_exists(SAVE)
+
+
+func restore() -> bool:
+	var j = JSON.parse_string(FileAccess.get_file_as_string(SAVE)) if saved() else null
+	if not j is Dictionary or not j.has("armies"):
+		return false
+	s = U.whole(j)
+	_index(s["key"])
+	rng.state = int(s["dice"])
+	return true
+
+
+# ---------- Питання до стану ----------
+
+func month() -> int:
+	return (int(d["start"]["month"]) - 1 + int(s["turn"]) / 2) % 12 + 1
+
+
+func year() -> int:
+	return int(d["start"]["year"]) + (int(d["start"]["month"]) - 1 + int(s["turn"]) / 2) / 12
+
+
+func date() -> String:
+	return "%s %s %d" % ["Початок," if int(s["turn"]) % 2 == 0 else "Кінець,", MONTHS[month()], year()]
+
+
+func title(k: String) -> String:
+	return towns[k]["name"]
+
+
+func owner(k: String) -> int:
+	return s["towns"][k]["owner"]
+
+
+func army(id: int) -> Dictionary:
+	for a in s["armies"]:
+		if a["id"] == id:
+			return a
+	return {}
+
+
+func armies(side: int) -> Array:
+	return s["armies"].filter(func(a): return a["side"] == side)
+
+
+## Хто стоїть у цьому місті: спершу ті, що в полі, тоді зачинені за мурами.
+func at(k: String, side := -1) -> Array:
+	var l: Array = s["armies"].filter(func(a): return a["at"] == k and (side < 0 or a["side"] == side))
+	return l.filter(func(a): return not a["shut"]) + l.filter(func(a): return a["shut"])
+
+
+func field_foe(k: String, side: int) -> Dictionary:
+	for a in at(k, 1 - side):
+		if not a["shut"]:
+			return a
+	return {}
+
+
+var _hops := {}
+
+## Скільки доріг між містами.
+func hops(a: String, b: String) -> int:
+	if not _hops.has(a):
+		var far := {a: 0}
+		var line: Array = [a]
+		while not line.is_empty():
+			var k: String = line.pop_front()
+			for w in ways[k]:
+				if not far.has(w[0]):
+					far[w[0]] = far[k] + 1
+					line.append(w[0])
+		_hops[a] = far
+	return int(_hops[a].get(b, 99))
+
+
+func troop(q: Dictionary) -> Dictionary:
+	return d["troops"][q["troop"]]
+
+
+func temper(q: Dictionary) -> Dictionary:
+	return d["temper"][troop(q)["temper"]]
+
+
+func power(a: Dictionary) -> float:
+	var p := 0.0
+	for q in a["squads"]:
+		p += float(troop(q)["power"]) * float(q["part"]) * (1.0 + 0.1 * (int(q["xp"]) - 1)) * maxf(0.6, 1.0 - 0.07 * int(q["owed"]))
+	return p * (1.0 if a["lead"] != "" else 0.9)
+
+
+func pay_of(side: int) -> int:
+	var n := 0
+	for a in armies(side):
+		for q in a["squads"]:
+			n += int(troop(q)["pay"])
+	return n
+
+
+func income(side: int) -> int:
+	var n := int(d["sides"][side]["home"])
+	for k in towns:
+		if owner(k) == side and s["towns"][k]["looted"] == 0 and field_foe(k, side).is_empty():
+			n += int(towns[k]["gold"])
+	return n
+
+
+func road_shut(kind: String) -> bool:
+	return month() in d["road"][kind].get("shut", []).map(func(x): return int(x))
+
+
+func may_enter(k: String, side: int) -> bool:
+	return not towns[k].has("open") or side in towns[k]["open"].map(func(x): return int(x))
+
+
+## Куди армія дійде цим ходом: місто → {cost, from}. Ворожа армія й ворожі мури спиняють.
+func reach(a: Dictionary, points := -1) -> Dictionary:
+	var left: int = int(a["moves"]) if points < 0 else points
+	var out := {}
+	if a["shut"] or left <= 0:
+		return out
+	var best := {a["at"]: 0}
+	var line: Array = [a["at"]]
+	while not line.is_empty():
+		line.sort_custom(func(x, y): return best[x] < best[y])
+		var k: String = line.pop_front()
+		if k != a["at"] and (not field_foe(k, a["side"]).is_empty() or owner(k) == 1 - a["side"]):
+			continue
+		for w in ways[k]:
+			if road_shut(w[1]) or not may_enter(w[0], a["side"]):
+				continue
+			var c: int = best[k] + int(d["road"][w[1]]["cost"])
+			if c <= left and c < int(best.get(w[0], 999)):
+				best[w[0]] = c
+				out[w[0]] = {"cost": c, "from": k}
+				if not w[0] in line:
+					line.append(w[0])
+	for k in out.keys():
+		for b in at(k, a["side"]):
+			if b["squads"].size() + a["squads"].size() > int(d["most_squads"]) and field_foe(k, a["side"]).is_empty():
+				out[k]["full"] = true      # пройти повз своїх можна, стати поруч — ні
+	return out
+
+
+# ---------- Війська ----------
+
+func squad(kind: String, called := "", xp := 0) -> Dictionary:
+	s["next"] += 1
+	return {"id": s["next"], "troop": kind, "name": called if called != "" else str(d["troops"][kind]["name"]), "xp": xp, "part": 1.0, "owed": 0, "ask": false}
+
+
+func raise(side: int, k: String, lead := "") -> Dictionary:
+	s["next"] += 1
+	var a := {"id": s["next"], "side": side, "at": k, "lead": lead, "squads": [], "moves": 0, "shut": false, "still": 1, "fled": false}
+	s["armies"].append(a)
+	return a
+
+
+func _free_lead(side: int) -> String:
+	for n in d["sides"][side]["lead"]:
+		if not armies(side).any(func(a): return a["lead"] == n) and not n in s.get("lost", []):
+			return n
+	return ""
+
+
+## Чому найняти не можна; порожньо — можна.
+func why_not_hire(side: int, k: String, i: int) -> String:
+	var h: Dictionary = towns[k]["hire"][i]
+	if owner(k) == 1 - side or not may_enter(k, side):
+		return "Не наше місто"
+	if not field_foe(k, side).is_empty():
+		return "Місто в облозі"
+	if s["towns"][k]["stock"][i] <= 0:
+		return "Поки нема кого наймати"
+	if s["gold"][side] < int(d["troops"][h["troop"]]["cost"]):
+		return "Бракує грошей"
+	var mine := at(k, side)
+	if mine.is_empty() and armies(side).size() >= int(d["most_armies"]):
+		return "Більш як %d армії не прогодувати" % int(d["most_armies"])
+	if not mine.is_empty() and mine[0]["squads"].size() >= int(d["most_squads"]):
+		return "В армії вже %d загонів" % int(d["most_squads"])
+	return ""
+
+
+func hire(side: int, k: String, i: int) -> bool:
+	if why_not_hire(side, k, i) != "":
+		return false
+	var kind: String = towns[k]["hire"][i]["troop"]
+	s["gold"][side] -= int(d["troops"][kind]["cost"])
+	s["towns"][k]["stock"][i] -= 1
+	var mine := at(k, side)
+	(mine[0] if not mine.is_empty() else raise(side, k, _free_lead(side)))["squads"].append(squad(kind))
+	return true
+
+
+func debt(q: Dictionary) -> int:
+	return int(troop(q)["pay"]) * int(q["owed"])
+
+
+func settle(side: int, q: Dictionary) -> bool:
+	if q["owed"] == 0 or s["gold"][side] < debt(q):
+		return false
+	s["gold"][side] -= debt(q)
+	q["owed"] = 0
+	q["ask"] = false
+	return true
+
+
+func dismiss(a: Dictionary, q: Dictionary) -> void:
+	a["squads"].erase(q)
+	_sweep()
+
+
+func _sweep() -> void:
+	for a in s["armies"]:
+		a["squads"] = a["squads"].filter(func(q): return float(q["part"]) >= WEAK)
+	s["armies"] = s["armies"].filter(func(a): return not a["squads"].is_empty())
+	for a in s["armies"]:
+		if a["shut"] and field_foe(a["at"], a["side"]).is_empty():
+			a["shut"] = false
+	for k in s["towns"]:
+		if owner(k) < 0 or field_foe(k, owner(k)).is_empty():
+			s["towns"][k]["siege"] = 0
+
+
+# ---------- Рух і зустрічі ----------
+
+func go(a: Dictionary, k: String) -> bool:
+	var r := reach(a)
+	if s["over"] != -2 or not s["fight"].is_empty() or not r.has(k) or r[k].has("full"):
+		return false
+	var foe := field_foe(k, a["side"])
+	var was := [a["moves"], a["still"]]
+	a["moves"] -= r[k]["cost"]
+	a["still"] = 0
+	if not foe.is_empty():
+		_meet(a, foe, k, r[k]["from"], false)
+		if not s["fight"].is_empty():
+			s["fight"]["was"] = was
+		return true
+	_enter(a, k)
+	return true
+
+
+func _enter(a: Dictionary, k: String) -> void:
+	a["at"] = k
+	a["shut"] = false
+	for b in at(k, a["side"]):
+		if b["id"] != a["id"] and b["squads"].size() + a["squads"].size() <= int(d["most_squads"]):
+			b["squads"].append_array(a["squads"])        # прийшли до своїх — одна армія
+			if b["lead"] == "":
+				b["lead"] = a["lead"]
+			b["moves"] = mini(b["moves"], a["moves"])
+			a["squads"] = []
+			break
+	if owner(k) == 1 - a["side"]:
+		a["moves"] = 0
+	_sweep()
+
+
+## Вилазка: зачинені виходять на тих, хто їх обложив.
+func sortie(a: Dictionary) -> bool:
+	var foe := field_foe(a["at"], a["side"])
+	if not a["shut"] or foe.is_empty() or a["moves"] <= 0 or not s["fight"].is_empty():
+		return false
+	a["moves"] = 0
+	_meet(a, foe, a["at"], a["at"], true)
+	return true
+
+
+func _meet(a: Dictionary, foe: Dictionary, k: String, from: String, out: bool) -> void:
+	s["fight"] = {"att": a["id"], "def": foe["id"], "at": k, "from": from, "sortie": out}
+	if foe["side"] != s["human"] and can_decline() and Ai.declines(self, a, foe):
+		decline()
+
+
+## Гравець побачив, хто там, і передумав: наче й не рушав.
+func call_off() -> void:
+	var f: Dictionary = s["fight"]
+	if f.has("was"):
+		var a := army(f["att"])
+		a["moves"] = f["was"][0]
+		a["still"] = f["was"][1]
+		s["fight"] = {}
+
+
+## Чи може той, на кого йдуть, ухилитись від бою.
+func can_decline() -> bool:
+	var f: Dictionary = s["fight"]
+	var a := army(f["def"])
+	return not f["sortie"] and (fits(a, f["at"]) or not a["fled"] and _way_out(a) != "")
+
+
+## Чи сховається армія за мурами цього міста: велику воно не прогодує.
+func fits(a: Dictionary, k: String) -> bool:
+	return owner(k) == a["side"] and a["squads"].size() <= int(d["most_inside"])
+
+
+## У своєму місті зачиняються за мурами, у полі — відходять, гублячи обоз і відсталих.
+func decline() -> void:
+	var f: Dictionary = s["fight"]
+	var a := army(f["att"])
+	var b := army(f["def"])
+	s["fight"] = {}
+	if fits(b, f["at"]):
+		b["shut"] = true
+		tell("%s зачиняється в місті %s." % [called(b), title(f["at"])])
+	else:
+		tell("%s ухиляється від бою й відходить." % called(b))
+		_lose(b, 0.05)
+		b["fled"] = true
+		_retreat(b)
+	_enter(a, f["at"])
+
+
+func _lose(a: Dictionary, share: float) -> void:
+	for q in a["squads"]:
+		q["part"] = float(q["part"]) * (1.0 - share)
+
+
+## Найближче місце, куди можна відійти: не ворожий мур і не ворожа армія.
+func _way_out(a: Dictionary, first := "") -> String:
+	var side: int = a["side"]
+	var good := func(k: String) -> bool:
+		return k != a["at"] and owner(k) != 1 - side and may_enter(k, side) and at(k, 1 - side).is_empty() \
+			and at(k, side).all(func(b): return b["squads"].size() + a["squads"].size() <= int(d["most_squads"]))
+	if first != "" and good.call(first):
+		return first
+	var seen := {a["at"]: true}
+	var line: Array = [[a["at"], 0]]
+	while not line.is_empty():
+		var q: Array = line.pop_front()
+		var l: Array = ways[q[0]].duplicate()
+		l.sort_custom(func(x, y): return int(owner(x[0]) == side) > int(owner(y[0]) == side))
+		for w in l:
+			if seen.has(w[0]) or q[1] >= 3 or road_shut(w[1]):
+				continue
+			seen[w[0]] = true
+			if good.call(w[0]):
+				return w[0]
+			if field_foe(w[0], side).is_empty() and owner(w[0]) != 1 - side and may_enter(w[0], side):
+				line.append([w[0], q[1] + 1])
+	return ""
+
+
+func _retreat(a: Dictionary, first := "") -> void:
+	var k := _way_out(a, first)
+	if k == "":
+		tell("%s: відступати нема куди, армія склала зброю." % called(a))
+		a["squads"] = []
+		_sweep()
+		return
+	a["moves"] = 0
+	_enter(a, k)
+
+
+## Підсумок бою. win: 1 — взяв гору той, хто йшов, 0 — той, на кого йшли, -1 — розійшлись.
+## parts: загін → яка частка його людей лишилась; lost: номери армій, що втратили полководця.
+func finish_fight(win: int, parts: Dictionary, lost: Array = []) -> void:
+	var f: Dictionary = s["fight"]
+	var a := army(f["att"])
+	var b := army(f["def"])
+	s["fight"] = {}
+	for x in [a, b]:
+		var won: bool = win == (1 if x == a else 0)
+		for q in x["squads"]:
+			q["part"] = clampf(float(parts.get(q["id"], q["part"])), 0.0, 1.0)
+			q["ask"] = false                 # був бій — своє вибороли, поки мовчать
+			q["owed"] = mini(q["owed"], 1)
+			if won:
+				q["xp"] = mini(3, q["xp"] + 1)
+		if x["id"] in lost and x["lead"] != "":
+			tell("%s: полководця втрачено." % called(x), x["side"])
+			s["lost"] = s.get("lost", []) + [x["lead"]]
+			x["lead"] = ""
+	var where := title(f["at"])
+	if win < 0:
+		tell("%s: війська розійшлись, ніхто не взяв гору." % where)
+	else:
+		tell("%s: перемогла %s." % [where, d["sides"][(a if win == 1 else b)["side"]]["name"]], (a if win == 1 else b)["side"])
+	a["moves"] = 0
+	for x in [a, b]:
+		x["squads"] = x["squads"].filter(func(q): return float(q["part"]) >= WEAK)
+	if win == 1:
+		if not b["squads"].is_empty():
+			_retreat(b)
+		for x in at(f["at"], b["side"]):      # друга армія там же: за мури або геть
+			if x["id"] != b["id"] and not x["shut"]:
+				if fits(x, f["at"]): x["shut"] = true
+				else: _retreat(x)
+		if f["sortie"]:
+			a["shut"] = false
+		elif not a["squads"].is_empty():
+			_enter(a, f["at"])
+	elif not f["sortie"] and not a["squads"].is_empty() and a["at"] != f["from"]:
+		_retreat(a, f["from"])
+	elif win == 0 and not f["sortie"] and not a["squads"].is_empty() and owner(a["at"]) == 1 - a["side"]:
+		_retreat(a)
+	_sweep()
+
+
+func called(a: Dictionary) -> String:
+	return a["lead"] if a["lead"] != "" else "Армія без полководця (%s)" % d["sides"][a["side"]]["name"]
+
+
+## side: кого це стосується; -1 — обох.
+func tell(text: String, side := -1) -> void:
+	s["log"].append({"turn": s["turn"], "text": text, "side": side})
+	if s["log"].size() > 60:
+		s["log"].pop_front()
+
+
+# ---------- Хід ----------
+
+## Початок ходу сторони: гроші, платня, вимоги.
+func begin(side: int) -> void:
+	s["side"] = side
+	var got := income(side) + int(s["late"][side])
+	s["late"][side] = 0
+	if s["turn"] > 1 and rng.randf() < float(d["late"]):       # обоз із грішми від двору десь застряг
+		s["late"][side] = int(d["sides"][side]["home"])
+		got -= s["late"][side]
+		tell("Гроші від двору запізнюються: %d прийде наступного ходу, якщо прийде." % s["late"][side], side)
+	s["gold"][side] += got
+	var all: Array = []
+	for a in armies(side):
+		a["moves"] = int(d["points"])
+		a["fled"] = false
+		for q in a["squads"]:
+			all.append([a, q])
+	# першими беруть ті, кому винні найбільше
+	all.sort_custom(func(x, y):
+		var ox := int(x[1]["owed"])
+		var oy := int(y[1]["owed"])
+		return ox > oy if ox != oy else int(x[1]["id"]) < int(y[1]["id"]))
+	for x in all:
+		var q: Dictionary = x[1]
+		var pay := int(troop(q)["pay"])
+		if s["gold"][side] >= pay:
+			s["gold"][side] -= pay
+			if q["owed"] > 0 and s["gold"][side] >= debt(q) + pay_of(side):
+				settle(side, q)
+		else:
+			q["owed"] += 1
+	for x in all:
+		_grumble(x[0], x[1])
+	for a in armies(side):
+		if owner(a["at"]) == side and not a["shut"]:
+			for q in a["squads"]:
+				if q["owed"] == 0:
+					q["part"] = minf(1.0, float(q["part"]) + 0.08)
+			if a["lead"] == "":
+				a["lead"] = _free_lead(side)
+	for k in towns:
+		if owner(k) == side or owner(k) < 0 and side == 0:
+			s["towns"][k]["looted"] = maxi(0, s["towns"][k]["looted"] - 1)
+			var h: Array = towns[k].get("hire", [])
+			for i in h.size():
+				if (int(s["turn"]) + 1) % int(h[i]["every"]) == 0:
+					s["towns"][k]["stock"][i] = mini(int(h[i]["n"]), s["towns"][k]["stock"][i] + 1)
+	_sweep()
+
+
+func _grumble(a: Dictionary, q: Dictionary) -> void:
+	var t := temper(q)
+	if q["owed"] < int(t["after"]):
+		return
+	match t["does"]:
+		"leave":
+			q["ask"] = true
+			tell("%s вимагають: платня, бій або додому. Чекають до кінця ходу." % q["name"], a["side"])
+		"loot":
+			if owner(a["at"]) >= 0 and s["towns"][a["at"]]["looted"] == 0:
+				s["towns"][a["at"]]["looted"] = 6
+				q["owed"] = 0
+				tell("%s без платні грабують місто %s: три місяці воно нічого не дасть." % [q["name"], title(a["at"])], a["side"])
+			else:
+				q["part"] = float(q["part"]) * 0.75
+				tell("%s без платні розходяться." % q["name"], a["side"])
+		"desert":
+			q["part"] = float(q["part"]) * 11.0 / 12.0
+
+
+## Кінець ходу сторони: вимоги збуваються, облоги рухаються.
+func finish(side: int) -> void:
+	for a in armies(side):
+		for q in a["squads"].filter(func(x): return x["ask"]):
+			tell("%s не дочекались ні платні, ні бою й пішли додому." % q["name"], side)
+			a["squads"].erase(q)
+		a["still"] = int(a["still"]) + 1 if int(a["moves"]) == int(d["points"]) else 0
+	_sweep()
+	for a in armies(side):
+		var k: String = a["at"]
+		if a["shut"] or owner(k) != 1 - side:
+			continue
+		var t: Dictionary = s["towns"][k]
+		t["siege"] += 2 if a["squads"].any(func(q): return troop(q)["type"] == "battery") else 1
+		_lose(a, 0.02)
+		var inside := at(k, 1 - side)
+		for b in inside:
+			_lose(b, 0.05)
+		if t["siege"] >= walls(k):
+			t["owner"] = side
+			t["siege"] = 0
+			tell("Місто %s здалося. Тепер це %s." % [title(k), d["sides"][side]["name"]], side)
+			for b in inside:            # вийшли без зброї й обозу
+				_lose(b, 0.4)
+				b["shut"] = false
+				_retreat(b)
+	_sweep()
+
+
+func walls(k: String) -> int:
+	return int(towns[k]["walls"]) + (2 if owner(k) >= 0 and not at(k, owner(k)).is_empty() else 0)
+
+
+## Обидві сторони походили: рахуємо, чи не скінчилась війна.
+func _round() -> void:
+	var g: Dictionary = d["goal"]
+	for side in 2:
+		var mine: bool = g["towns"].all(func(k): return owner(k) == side)
+		var clear: bool = armies(1 - side).all(func(a): return not a["at"] in g["land"])
+		s["hold"][side] = s["hold"][side] + 1 if mine and clear and int(s["turn"]) >= int(g["from"]) else 0
+		if s["hold"][side] >= int(g["hold"]):
+			s["over"] = side
+	s["turn"] += 1
+	if s["over"] == -2 and s["turn"] >= int(d["last"]):
+		var n := [0, 0]
+		for k in g["towns"]:
+			if owner(k) >= 0: n[owner(k)] += 1
+		s["over"] = -1 if n[0] == n[1] else (0 if n[0] > n[1] else 1)
+	if s["over"] != -2:
+		tell("Війну скінчено: %s." % ("ніхто не взяв гору" if s["over"] < 0 else "перемогла " + str(d["sides"][s["over"]]["name"])))
+
+
+## Гравець скінчив хід. Далі step(), доки не верне false.
+func end_turn() -> void:
+	finish(s["side"])
+	_pass_on()
+
+
+func _pass_on() -> void:
+	if s["side"] == 1:
+		_round()
+	if s["over"] != -2:
+		return
+	begin(1 - s["side"])
+	s["todo"] = armies(s["side"]).map(func(a): return a["id"])
+	if s["side"] != s["human"]:
+		Ai.money(self, s["side"])
+
+
+## Один крок комп'ютера. false — черга гравця, кінець війни або бій, що чекає на розв'язку.
+func step() -> bool:
+	if s["over"] != -2 or not s["fight"].is_empty() or s["side"] == s["human"]:
+		return false
+	if s["todo"].is_empty():
+		end_turn()
+		return s["over"] == -2 and s["side"] != s["human"]
+	var a := army(s["todo"].pop_front())
+	if not a.is_empty():
+		Ai.act(self, a)
+	return s["fight"].is_empty()
