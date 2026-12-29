@@ -781,6 +781,12 @@ func frame_units(alpha: float) -> void:
 		var live: bool = b.f.active() and b.n > 0
 		_serve(b, live, alpha)
 		if true:
+			# на розстановці бій гармат ще не порахував: ставимо самі, щоб гравець бачив, що й куди ставить
+			for i in (guns[b].size() if b.guns.is_empty() else 0):
+				var g0: Node3D = guns[b][i]
+				g0.visible = shown(b.f)
+				g0.position = to3(b.c + b.face * 1.8 + Vector2(-b.face.y, b.face.x) * (i - (guns[b].size() - 1) / 2.0) * sim.battery.GAP)
+				g0.rotation = Vector3(0.0, atan2(-b.face.x, -b.face.y), 0.0)
 			for i in mini(guns[b].size(), b.guns.size()):
 				var g: Node3D = guns[b][i]
 				g.visible = shown(b.f)
