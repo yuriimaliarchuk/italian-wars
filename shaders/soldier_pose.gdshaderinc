@@ -31,6 +31,8 @@ vec4 smooth_act(vec4 cd, float alpha) {
 float free_of(float y) { float k = floor(y + 0.004), f = y - k; return k < 2.9 ? 1.0 : 1.0 - smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.80, 0.97, f)); }
 float pulse(float f) { return sin(3.14159 * clamp(f, 0.0, 1.0)); }
 #include "horse_pose.gdshaderinc"
+varying flat float v_free;      // наскільки гармаш уже став до роботи
+varying flat vec4 v_job;      // робота гармаша: котра, хід руки, вага
 int how_of(float mo) { return int(mod(mo + 0.1, 8.0)); }
 float late_of(float mo) { return step(7.5, mo); }
 // наскільки на коліні
@@ -103,6 +105,36 @@ Pose heft(int kind, int id, vec4 cd, float lean, float sway, float now) {
 	return Pose(rx(a) * rz(sway), vec3(0.0, y, 0.0));
 }
 
+// Де зараз гармаш і що робить. crew_gun — місце, кут і час пострілу кожної гармати, crew_done — наскільки вона заряджена (−1 — не до того).
+uniform vec4 crew_gun[4];
+uniform vec4 crew_done = vec4(-1.0);
+vec2 crew_path(vec2 a, vec2 m, vec2 b, float w, out vec2 way) {
+	float l = distance(a, m), k = l + distance(m, b), s = w * k; way = s < l ? m - a : b - m;
+	return s < l ? mix(a, m, s / l) : mix(m, b, (s - l) / (k - l));
+}
+vec4 crew_work(inout vec2 p, inout vec4 cd, inout vec4 gt, inout float speed, float now, out float at_work) {
+	at_work = 0.0; int j = 0; float bd = 1e9; for (int i = 0; i < 4; i++) { float d = distance(p, crew_gun[i].xy); if (d < bd) { bd = d; j = i; } }
+	float u = crew_done[j], free = 1.0 - smoothstep(0.15, 0.6, speed); if (u < 0.0 || bd > 6.0 || free <= 0.0 || cd.y >= 2.9) return vec4(0.0);
+	at_work = free;
+	vec4 g = crew_gun[j]; vec2 f = vec2(cos(g.z), sin(g.z)), r = vec2(-f.y, f.x), q = vec2(dot(p - g.xy, r), dot(p - g.xy, f));
+	float side = q.x < 0.0 ? -1.0 : 1.0, since = now - g.w;
+	vec2 wheel = vec2(0.95 * side, -0.3), tail = vec2(1.15 * side, -1.7);
+	if (distance(q, tail) < 0.9 && distance(q, tail) < distance(q, wheel)) return vec4(3.0, 0.0, free * smoothstep(1.0, 1.4, since) * (1.0 - smoothstep(3.5, 4.2, since)) + 0.001, 0.0);
+	if (distance(q, wheel) > 0.9) return vec4(q.y < -2.4 && side > 0.0 && q.y > -3.6 ? 0.0 : 4.0, 0.0, 1.0, 0.0);
+	// біля лівого колеса — хто вкладає заряд, біля правого — хто з банником; обидва ходять до дула довкола колеса
+	bool ram = side > 0.0; vec4 T = ram ? vec4(0.10, 0.22, 0.80, 0.92) : vec4(0.40, 0.49, 0.58, 0.67);
+	float a = clamp((u - T.x) / (T.y - T.x), 0.0, 1.0), b = clamp((u - T.z) / (T.w - T.z), 0.0, 1.0), w = smoothstep(0.0, 1.0, a) - smoothstep(0.0, 1.0, b);
+	vec2 way, to = crew_path(wheel, vec2(1.30 * side, 1.2), vec2((ram ? 0.36 : 0.34) * side, 3.2), w, way); way = normalize(way) * (b > 0.0 ? -1.0 : 1.0);
+	float go = max(6.0 * a * (1.0 - a), 6.0 * b * (1.0 - b)) / 1.5;          // 0 — стоїть, 1 — посеред дороги
+	vec2 look = mix(vec2(0.0, 1.0), vec2(0.001, -1.0), step(0.5, w)); look = normalize(mix(look, way, smoothstep(0.0, 0.5, go)) + vec2(1e-4, 0.0));
+	p += (r * (to.x - q.x) + f * (to.y - q.y)) * free * smoothstep(0.0, 0.02, w);
+	if (w > 0.0) { vec2 d = r * look.x + f * look.y; float an = atan(d.y, d.x); cd.x += atan(sin(an - cd.x), cos(an - cd.x)) * free; }
+	if (go > 0.0) { gt.x = 3.1416 * w * 3.7 * (b > 0.0 ? -1.0 : 1.0) / 0.71 - cd.w * 0.5; gt.z = 1.0; gt.w = 0.0; speed = max(speed, 2.6 * go); }
+	if (!ram) return vec4(2.0, 0.5 - 0.5 * cos((u - 0.49) / 0.09 * 6.2832), smoothstep(0.49, 0.51, u) * (1.0 - smoothstep(0.56, 0.58, u)) + 0.001, smoothstep(0.0, 0.10, w));
+	float in1 = smoothstep(0.22, 0.25, u) * (1.0 - smoothstep(0.42, 0.45, u)), in2 = smoothstep(0.58, 0.61, u) * (1.0 - smoothstep(0.76, 0.79, u));
+	return vec4(1.0, 0.5 - 0.5 * cos((u - 0.22) / (u < 0.5 ? 0.05 : 0.036) * 6.2832), max(in1, in2) + 0.001, 0.0);
+}
+
 // Шлях клинка: де руків'я і куди дивиться зброя, u — від кінця замаху до кінця удару.
 void swing(int how, bool two, float u, out vec3 g, out vec3 d) {
 	float m = sin(3.14159 * u);
@@ -155,6 +187,8 @@ void pike_line(vec4 cd, float now, float mo, out vec3 b, out vec3 d, out vec3 rh
 		lunge = smoothstep(0.20, 0.58, cf) * (1.0 - smoothstep(0.62, 0.95, cf)); hy -= 0.16 * lunge;
 	}
 	low += pike_mo.z * 0.10 * clamp(-jab, 0.0, 0.4);
+	// у тисняві кожен тримає по-своєму: хто під рукою, хто над плечем, хто проштовхує; перший ряд рівніший
+	float own = min(z, 2.0) * 0.5; hy += (fract(s * 13.7) - 0.5) * 0.30 * (0.25 + 0.75 * own); low += (fract(s * 27.1) - 0.5) * 0.13 * own; jab += sin(now * (0.7 + 0.5 * fract(s * 5.0)) + s * 80.0) * 0.12 * own;
 	if (ck == 13.0) bu.y += (0.22 + 0.22 * sin(now * (7.0 + s * 3.0) + s * 40.0)) * smoothstep(0.0, 0.12, cf) * (1.0 - smoothstep(0.82, 0.97, cf));      // трясуть піками
 	vec3 dl = vec3(0.0, sin(low), cos(low));
 	// низький хват (ландскнехти) — під правою рукою, збоку від тулуба; високий — біля щоки
@@ -220,6 +254,18 @@ Hold hold_of(int kind, vec4 cd, float gw, float still, float now, float aim, flo
 		if (how == 3) { pg = vec3(0.32, 0.95, 0.34); pd = vec3(0.10, 1.0, 0.20); }
 		g = mix(g, pg, pa); d = normalize(mix(d, pd, pa * 0.85));
 		h.g = g; h.d = d; h.rh = g; h.lh = g + d * 0.38;
+		return h;
+	}
+	if (kind == 4 && v_job.z > 0.0) {
+		// обслуга гармати: 1 — банник чи прибійник у дулі, 2 — вкладає заряд, 3 — котить гармату, 4 — без роботи й без жердини
+		vec3 up = normalize(vec3(0.05, 1.0, 0.25)); float w = v_job.z;
+		h.g = vec3(0.14, 1.05, 0.30); h.d = up; h.rh = vec3(0.27, 0.86, 0.10); h.lh = vec3(-0.27, 0.86, 0.10);
+		if (v_job.x == 1.0) {
+			vec3 g = vec3(0.36, 1.40, 0.12 + 0.62 * v_job.y), d = normalize(vec3(0.0, -0.10, 1.0));
+			h.g = mix(h.g, g, w); h.d = normalize(mix(up, d, w)); h.rh = mix(h.g, h.g + h.d * 0.12, w); h.lh = mix(h.g + h.d * 0.35, vec3(0.16, 1.32, 0.02 + 0.55 * v_job.y), w);
+		} else if (v_job.x == 2.0) { h.rh = mix(mix(h.rh, vec3(0.10, 1.10, 0.32), v_job.w), vec3(-0.18, 1.40, 0.22 + 0.25 * v_job.y), w); h.lh = mix(mix(h.lh, vec3(-0.10, 1.10, 0.32), v_job.w), vec3(-0.36, 1.42, 0.22 + 0.25 * v_job.y), w); }
+		else if (v_job.x == 3.0) { h.rh = mix(h.rh, vec3(0.20, 0.98, 0.52), w); h.lh = mix(h.lh, vec3(-0.20, 0.98, 0.52), w); }
+		vec3 g0 = vec3(0.14, 1.05, 0.30); h.rh = mix(g0, h.rh, v_free); h.lh = mix(g0 + up * 0.35, h.lh, v_free);
 		return h;
 	}
 	if (kind == 4) {
@@ -328,8 +374,15 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 	if (st > 0.0 && id != 10 && id != 11) torso = mixp(torso, stab_pose(0, sf), st);
 	float cr = mocap && kind == 0 ? pike_down(cd) * mv * (1.0 - smoothstep(2.4, 3.6, speed)) * alive * (1.0 - kn) : 0.0, cph = (gt.x + s * 0.5) / 6.2832;
 	if (cr > 0.0 && id != 10 && id != 11) torso = mixp(torso, key_pose(clip_at(CROUCH, 0, cph), 0), cr);
+	// корпус теж не під лінійку: хто пхає плечем, хто відхилився, хто глянув убік
+	Pose own = Pose(mat3(1.0), vec3(0.0)), nod = own;
+	if (st > 0.0 && id != 10 && id != 11) {
+		float h1 = fract(s * 33.3), h2 = fract(s * 51.9), hv = sin(now * (0.9 + 0.6 * h2) + s * 60.0);
+		own = about(rx(((h1 - 0.40) * 0.34 + 0.05 * hv) * st) * ry((h2 - 0.5) * 0.55 * st), vec3(0.0, 0.95, 0.0), vec3(0.0)); torso = mul(own, torso);
+		nod = about(ry(((fract(s * 77.7) - 0.5) * 0.9 - (h2 - 0.5) * 0.55 + 0.12 * hv) * st) * rx((0.22 * (fract(s * 19.9) - 0.3) - (h1 - 0.40) * 0.30) * st), vec3(0.0, 1.5, 0.0), vec3(0.0));
+	}
 	if (id == 0) return torso;
-	if (id == 1 && st > 0.99) return stab_pose(1, sf);
+	if (id == 1 && st > 0.99) return mul(mul(own, stab_pose(1, sf)), nod);
 	if (id == 1) return mul(torso, about(ry(look * 1.15 + (s - 0.5) * 0.5 * (1.0 - stance) + sin(now * 0.4 + s * 60.0) * 0.25 * (1.0 - stance) * (1.0 - mv)) * rx(-lean * 0.8 + aim * rk * 0.12 * (kind == 1 ? 1.0 : 0.0)), vec3(0.0, 1.55, 0.0), vec3(0.0)));
 	if (id >= 2 && id <= 5) {
 		float sd = id < 4 ? -1.0 : 1.0; bool low = id % 2 == 1;

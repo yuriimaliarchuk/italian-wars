@@ -30,6 +30,7 @@ var _bar_self := false           # повзунок рухаємо самі, а 
 
 func _ready() -> void:
 	%Stats.mouse_filter = Control.MOUSE_FILTER_STOP
+	%Why.mouse_filter = Control.MOUSE_FILTER_STOP
 	%Menu.pressed.connect(func(): menu.emit())
 	%Again.pressed.connect(func(): again.emit())
 	%ResMenu.pressed.connect(func(): menu.emit())
@@ -269,7 +270,19 @@ func refresh() -> void:
 
 
 func _log_line(l: Dictionary) -> void:
-	_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, l["text"]], "#ffffff" if l["side"] < 0 else "#c4eba2" if l["side"] == view.player_side else "#ffb8a4")
+	_say("%d:%02d  %s" % [int(_sec(l["t"])) / 60, int(_sec(l["t"])) % 60, _named(l)], "#ffffff" if l["side"] < 0 else "#c4eba2" if l["side"] == view.player_side else "#ffb8a4")
+
+
+## Свій загін у журналі — з тим самим номером, що на картці: Колунел буває три.
+func _named(l: Dictionary) -> String:
+	var f = view.sim.by_id.get(int(l.get("who", -1))) if view.sim.by_id is Dictionary else null
+	if f == null or f.side != view.player_side or not str(l["text"]).begins_with(f.name):
+		return l["text"]
+	var root = f.parent if f.parent != null else f
+	for c in _cards:
+		if c.form == root:
+			return "№%d %s" % [c.num, l["text"]]
+	return l["text"]
 
 
 var _replay_log := -1
@@ -348,6 +361,10 @@ func _process(_d: float) -> void:
 		var bond: float = f.bond_share() if pb == null else clampf(pb.coh / maxf(0.01, pb.coh0), 0.0, 1.0)
 		%Stats.text = "Бойовий дух %d%%  ·  втома %d%%%s" % [roundi(minf(f.spirit_share(), bond) * 100.0), f.fatigue, "" if am < 0 else "  ·  набоїв %d" % am] if Gfx.simple else "Дух %d%%  ·  Згуртованість %d%%  ·  втома %d%%%s" % [roundi(f.spirit_share() * 100.0), roundi(bond * 100.0), f.fatigue, "" if am < 0 else "  ·  набоїв %d" % am]
 		%Stats.tooltip_text = _explain(f)
+		var why: String = f.woes()
+		%Why.text = ("Гнітить: " + why) if why != "" else "Зараз: " + (f.resolve_note() if Gfx.simple else f.spirit_note()).trim_suffix(".")
+		%Why.add_theme_color_override("font_color", Color("#a33327") if why != "" and f.spirit_share() < 0.6 else Color("#2a1d12", 0.8))
+		%Why.tooltip_text = %Stats.tooltip_text
 
 
 

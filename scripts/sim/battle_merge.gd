@@ -62,7 +62,7 @@ func order_merge(list: Array) -> int:
 		p[0].merge_to = p[1]
 		if p[1].order == "move":
 			war.order_halt(p[1])
-		war.say(p[0].side, "%s: ідуть злитися з «%s»" % [p[0].name, p[1].name])
+		war.tell(p[0], "%s: ідуть злитися з «%s»" % [p[0].name, p[1].name])
 	return k
 
 
@@ -117,7 +117,7 @@ func merge(f, g) -> void:
 	for b in g.blocks:
 		b.lead(vets)
 	f.merge_to = null
-	war.say(g.side, "%s: злились, тепер їх %d" % [g.name, g.men()])
+	war.tell(g, "%s: злились, тепер їх %d" % [g.name, g.men()])
 	war.events.append({"k": "rally", "p": g.c, "side": g.side})
 	if f.men() == 0:
 		f.gone = true

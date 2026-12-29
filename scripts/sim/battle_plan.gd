@@ -87,18 +87,18 @@ func _reserve(side: int, foot: Array, line: Array, busy: Array) -> void:
 			var foe = _foe_of(weak)
 			if foe != null:
 				_set_duty(f, "relief", foe)
-				war.say(side, "%s: резерв іде на підмогу" % f.name)
+				war.tell(f, "%s: резерв іде на підмогу" % f.name)
 				return
 		# зав'язались — час бити у відкритий бік
 		if _met[side] > 4.0:
 			var e = _open_flank(f, 170.0)
 			if e != null:
 				_set_duty(f, "flank", e)
-				war.say(side, "%s: резерв заходить у бік" % f.name)
+				war.tell(f, "%s: резерв заходить у бік" % f.name)
 				return
 		if _met[side] > 14.0:
 			_set_duty(f, "")
-			war.say(side, "%s: резерв вступає в бій" % f.name)
+			war.tell(f, "%s: резерв вступає в бій" % f.name)
 			return
 
 
@@ -169,7 +169,7 @@ func _rest(foot: Array, back: Vector2) -> void:
 			var far := not _foe_near(f, 40.0)
 			if f.morale > f.morale0 * 0.72 or war.t - f.duty_t > 55.0 or (far and f.engaged == false and war.t - f.duty_t > 12.0 and foot.all(func(o): return o == f or not o.engaged)):
 				_set_duty(f, "")
-				war.say(f.side, "%s: віддихались і вертаються" % f.name)
+				war.tell(f, "%s: віддихались і вертаються" % f.name)
 			continue
 		if f.rested or not f.engaged or f.morale > f.morale0 * 0.42 or f.morale < f.morale0 * 0.12 or f.flanked > 0.5 or war.command._enemy_cav_near(f, 70.0):
 			continue
@@ -181,7 +181,7 @@ func _rest(foot: Array, back: Vector2) -> void:
 				f.rested = true
 				_set_duty(f, "rest")
 				f.dest = f.c + back * 75.0
-				war.say(f.side, "%s: відходять за спини свіжих" % f.name)
+				war.tell(f, "%s: відходять за спини свіжих" % f.name)
 				break
 
 

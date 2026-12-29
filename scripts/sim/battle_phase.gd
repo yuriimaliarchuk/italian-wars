@@ -69,7 +69,7 @@ func _phase(_dt: float) -> void:
 		if f.active():
 			var w := wavers(f)
 			if w and not f.shaky:
-				war.say(f.side, "%s: хитаються!" % f.name)
+				war.tell(f, "%s: хитаються!" % f.name)
 				war.events.append({"k": "ping", "p": f.c, "side": f.side, "why": "waver"})
 			# щоб напис не мигтів на межі
 			f.shaky = w or (f.shaky and f.morale < f.morale0 * (float(war.B["WAVER"]) + 0.08))
@@ -134,7 +134,7 @@ func _try_rally(f) -> void:
 		b.face = f.face
 		b.lock_t = 0.0
 		b.shake = 0.3
-	war.say(f.side, ("%s: полководець зібрав їх, вертаються в бій!" if here else "%s: зібрались і вертаються в бій!") % f.name)
+	war.tell(f, ("%s: полководець зібрав їх, вертаються в бій!" if here else "%s: зібрались і вертаються в бій!") % f.name)
 	war.events.append({"k": "rally", "p": f.c, "side": f.side})
 
 

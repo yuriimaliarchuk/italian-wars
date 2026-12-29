@@ -399,7 +399,7 @@ func _own_hit(f, by) -> void:
 		f.own_t = war.t
 	f.own_n += 1
 	if f.own_n == 4:
-		war.say(f.side, "%s: по нас стріляють свої (%s)!" % [f.name, by.name])
+		war.tell(f, "%s: по нас стріляють свої (%s)!" % [f.name, by.name])
 		war.events.append({"k": "ping", "p": f.c, "side": f.side, "why": "waver"})
 
 

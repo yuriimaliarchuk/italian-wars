@@ -312,7 +312,7 @@ func _move(f, dt: float) -> void:
 		spd = crowd.base_speed(f) * float(f.md()["speed"]) * (lerpf(0.85, 1.0, clampf(f.face.dot(dir), 0.0, 1.0)) if front != Vector2.ZERO else clampf(cos(ang), 0.12, 1.0))
 		if f.breaking:
 			spd *= float(B["BREAK_SPEED"]) * (1.7 if f.is_cav() else 1.0)
-			f.morale -= float(B["BREAK_FEAR"]) * dt
+			f.unnerve(float(B["BREAK_FEAR"]) * dt, "leaving")
 			for b in f.blocks:
 				if b.contact:
 					b.shake = minf(0.7, b.shake + float(B["BREAK_SHAKE"]) / f.drill(1.2) * dt)
@@ -572,7 +572,7 @@ func _gallop(f) -> void:
 		f.gallop = true
 		f.run = true
 		events.append({"k": "charge", "p": f.c, "side": f.side})
-		say(f.side, "%s: у чардж!" % f.name)
+		tell(f, "%s: у чардж!" % f.name)
 
 
 ## Кіннота вгрузає в стрій, а не проїжджає крізь нього: далі ніж на SINK метрів углиб (чи до середини тонкої лінії) не зайде.
@@ -605,7 +605,7 @@ func _sink(f, dir: Vector2) -> void:
 			f.resume = way
 			f.run = false
 			f.turn_t = t
-			say(f.side, "%s: зчепились із ворогом на дорозі" % f.name)
+			tell(f, "%s: зчепились із ворогом на дорозі" % f.name)
 			return
 
 
@@ -1032,7 +1032,7 @@ func _give(f, dt: float) -> void:
 	var v: float = float(B["GIVE_SPEED"]) * (1.0 if f.engaged else 1.7)
 	f.c -= f.face * v * dt
 	if f.engaged:
-		f.morale -= 0.25 * dt
+		f.unnerve(0.25 * dt, "leaving")
 		for b in f.blocks:
 			if b.contact:
 				b.shake = minf(0.5, b.shake + 0.02 * dt)
@@ -1077,7 +1077,7 @@ func _auto_cav(f) -> bool:
 			order_move(f, way[0], way[1], way[2])
 			f.auto_rest = 5.0
 			return true
-		say(f.side, "%s: відходить на розгін" % f.name)
+		tell(f, "%s: відходить на розгін" % f.name)
 		order_move(f, f.c + d * 70.0, -d, true)
 		f.again = [foe, part]
 		f.auto_rest = 5.0        # пробивається геть; не вийшло — б'ється далі, а не смикається туди-сюди
@@ -1094,7 +1094,7 @@ func _auto_cav(f) -> bool:
 		if b.role == "pike" and b.n > 0 and b.order > 0.45 and (f.again[1] == null or f.again[1] == b) and side_hit(b, f.blocks[0]) == "front":
 			if f.bounced:
 				f.bounced = false
-				say(f.side, "%s: у чоло на піки не піде — веди в бік чи в тил" % f.name)
+				tell(f, "%s: у чоло на піки не піде — веди в бік чи в тил" % f.name)
 			return false
 	var part2 = f.again[1]
 	order_attack(f, foe2, true, part2 if part2 != null and part2.n > 0 else null)
@@ -1141,7 +1141,7 @@ func order_mode(f, m: String) -> void:
 func refuse(f, why: String) -> void:
 	if t - f.refused_t > 2.0:
 		f.refused_t = t
-		say(f.side, "%s: %s" % [f.name, why])
+		tell(f, "%s: %s" % [f.name, why])
 
 
 # ---------- Кінець ----------

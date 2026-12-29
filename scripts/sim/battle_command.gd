@@ -18,7 +18,7 @@ func _ai_split(f, foe) -> void:
 		for b in f.blocks:
 			if b.role in ["halberd", "sword"] and not b.contact:
 				_send(f, b, "hunt", stray, 1.0)
-				war.say(f.side, "%s: загін пішов на ваших стрільців" % f.name if war.ai_sides[f.side] and not war.ai_sides[1 - f.side] else "%s: загін пішов на стрільців" % f.name)
+				war.tell(f, "%s: загін пішов на ваших стрільців" % f.name if war.ai_sides[f.side] and not war.ai_sides[1 - f.side] else "%s: загін пішов на стрільців" % f.name)
 				return
 	var d: float = f.c.distance_to(foe.c)
 	if foe.is_cav() or foe.type == "part" or d > 150.0 or d < 45.0:
@@ -41,7 +41,7 @@ func _ai_split(f, foe) -> void:
 		if i == 1 and want == 2:
 			sd = -signf(sd)
 		_send(f, b, "flank", foe, sd)
-	war.say(f.side, "%s: рукави пішли в обхід" % f.name)
+	war.tell(f, "%s: рукави пішли в обхід" % f.name)
 
 
 func _send(f, b, job: String, foe, sd: float) -> void:

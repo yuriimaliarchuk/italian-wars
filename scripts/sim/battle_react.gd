@@ -233,7 +233,7 @@ func _react(f, b, cav) -> void:
 		b.react = "melee"
 		if shooter:
 			_last_shot(b, foe)
-		war.say(f.side, "%s: %s" % [f.name, {"shot": "аркебузири взялись за мечі", "musket": "мушкетери пішли врукопаш", "sword": "мечники пірнають під піки",
+		war.tell(f, "%s: %s" % [f.name, {"shot": "аркебузири взялись за мечі", "musket": "мушкетери пішли врукопаш", "sword": "мечники пірнають під піки",
 			"halberd": "алебарди б'ють у бік", "pike": "вільні піки йдуть на поміч"}.get(b.role, "резерв іде в бій")])
 	b.foe = foe
 

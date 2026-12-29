@@ -119,6 +119,7 @@ var was_target                 # по кому стріляли до відхо�
 
 var morale := 90.0
 var morale0 := 90.0
+var woe := {}                         # що саме недавно забирало дух: причина → скільки (лише для показу)
 var fatigue := 0.0
 var moved := 0.0                # секунди безперервного розгону
 var charge_t := 0.0
@@ -649,6 +650,29 @@ func colors_left() -> int:
 
 func spirit_share() -> float:
 	return clampf(morale / maxf(1.0, morale0), 0.0, 1.0)
+
+
+## Дух падає лише тут, із причиною: гравець має бачити, чому загін хитається.
+func unnerve(k: float, why: String) -> void:
+	morale -= k
+	woe[why] = float(woe.get(why, 0.0)) + k
+
+
+const WOES := {
+	"shot": "втрати від куль", "cannon": "втрати від ядер", "melee": "втрати в рукопашній", "own": "стріляють свої", "pikes": "напоролись на піки",
+	"charge": "удар кінноти", "rear": "удар у тил", "flank": "б'ють у бік", "loose": "стрій розладнано", "tired": "втома", "leaving": "відходять під ударами",
+	"captain": "упав капітан", "flag": "упав прапор", "taken": "ворог узяв прапор", "general": "нема полководця", "rout": "поруч утекли свої",
+	"powder": "вибухнув порох", "scatter": "стрільці розбіглись", "caught": "застали за перешикуванням", "breach": "стрій прорвано",
+	"ambush": "засідка", "horn": "ріг швейцарців",
+}
+
+## Одна-дві найважчі причини за останні чверть хвилини; дух не падав — порожньо.
+func woes() -> String:
+	var ks: Array = woe.keys().filter(func(k): return woe[k] > morale0 * 0.02)
+	ks.sort_custom(func(a, b): return woe[a] > woe[b])
+	if ks.size() > 1 and woe[ks[1]] < woe[ks[0]] * 0.35:
+		ks.resize(1)
+	return ", ".join(ks.slice(0, 2).map(func(k): return WOES[k]))
 
 
 ## Що означає теперішній дух і теперішня згуртованість — людською мовою, для підказок.

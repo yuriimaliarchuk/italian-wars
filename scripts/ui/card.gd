@@ -199,7 +199,10 @@ func _fit() -> void:
 	var two: bool = wide.call(px) > room and " " in %Title.text
 	%Title.autowrap_mode = TextServer.AUTOWRAP_WORD if two else TextServer.AUTOWRAP_OFF
 	%Title.max_lines_visible = 2 if two else 1
-	%Title.add_theme_constant_override("line_spacing", -4)
+	# обидва рядки мають стати над смужкою духу, інакше напис ховає другий: «Кіннота…» замість «Кіннота Гассіона»
+	%Title.add_theme_constant_override("line_spacing", -6)
+	%Title.offset_top = -2.0 if two else 1.0
+	%Title.offset_bottom = 26.0 if two else 25.0
 	if two:         # найдовше слово має влізти цілим
 		while px > 8 and Array(%Title.text.split(" ")).any(func(q): return font.get_string_size(q, HORIZONTAL_ALIGNMENT_LEFT, -1, px).x + 1.0 > room):
 			px -= 1

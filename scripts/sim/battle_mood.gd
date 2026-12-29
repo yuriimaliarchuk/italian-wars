@@ -16,6 +16,8 @@ func _mood(dt: float) -> void:
 			_flee_way(f, dt)
 			continue
 		_dread(f)
+		for k in f.woe:          # давнє забувається: за чверть хвилини лишається третина
+			f.woe[k] *= 1.0 - dt / 16.0
 		if f.joy > 0.0:
 			_rejoice(f, dt)
 		var going: bool = f.moved > 0.4 and not f.engaged and f.order in ["move", "attack"]
@@ -60,7 +62,7 @@ func _nearest_to(b) -> Vector2:
 ## Страх від чужої втечі доходить не вмить: спершу бачать найближчі.
 func _dread(f) -> void:
 	while not f.dread.is_empty() and float(f.dread[0][0]) <= war.t:
-		f.morale -= float(f.dread.pop_front()[1])
+		f.unnerve(float(f.dread.pop_front()[1]), "rout")
 
 
 ## Звідки все посипалось: з найгіршої частини, від того боку, де найстрашніше. Спереду ще б'ються — тікати починають задні.
@@ -149,7 +151,7 @@ func _give_chase(f, foe) -> void:
 				b.pt[i] = b.DUR[14] * Dice.r.randf_range(0.6, 1.0)
 				k += 1
 		b.chasers = k
-	war.say(f.side, "%s: найзапальніші погнались за втікачами" % f.name)
+	war.tell(f, "%s: найзапальніші погнались за втікачами" % f.name)
 
 
 func _chase(f, b) -> void:

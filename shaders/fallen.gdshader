@@ -18,7 +18,7 @@ void vertex() {
 	float fw = b.z < 0.0 ? -1.0 : 1.0, row = abs(b.z) - 1.0;
 	bool cav = kind >= 5, up = MODEL_MATRIX[2].z > 0.5;      // up — здався: на колінах, без зброї
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
-	bool horse = id >= 20;
+	bool horse = id >= 20; v_job = vec4(0.0); v_free = 0.0;
 	v_age = clamp((now - a.x) / 30.0, 0.0, 1.0);
 	float fly = cav ? 0.0 : step(1.0, b.x), since = max(0.0, now - a.x);
 	// скільки триває: ноги підламались — мить, рана в живіт — довше

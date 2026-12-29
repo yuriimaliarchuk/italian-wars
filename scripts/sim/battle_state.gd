@@ -353,11 +353,16 @@ func side_forms(s: int, only_active := true) -> Array:
 	return forms.filter(func(f): return f.side == s and (not only_active or f.active()))
 
 
-func say(side: int, text: String) -> void:
+func say(side: int, text: String, who := -1) -> void:
 	for l in log.slice(-12):
-		if l["text"] == text and l["side"] == side and t - float(l["t"]) < 10.0:
+		if l["text"] == text and l["side"] == side and l["who"] == who and t - float(l["t"]) < 10.0:
 			return
-	log.append({"t": t, "side": side, "text": text})
+	log.append({"t": t, "side": side, "text": text, "who": who})
+
+
+## Те саме від імені загону: однакових назв буває кілька, тож журнал пам'ятає, хто саме.
+func tell(f, text: String) -> void:
+	say(f.side, text, f.id)
 
 
 # ---------- Рельєф ----------

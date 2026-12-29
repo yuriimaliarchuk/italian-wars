@@ -59,5 +59,5 @@ func _caught(f, b) -> void:
 	# що далі люди від своїх місць саме зараз, то більша каша: щойно почали чи майже скінчили — ще тримаються
 	b.shake = clampf(b.shake + MESS * (1.0 - b.order) / f.drill(1.0), 0.15, 0.75)
 	b.reslot()
-	f.morale -= 4.0
-	war.say(f.side, "%s: застали за перешикуванням!" % f.name)
+	f.unnerve(4.0, "caught")
+	war.tell(f, "%s: застали за перешикуванням!" % f.name)

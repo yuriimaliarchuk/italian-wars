@@ -262,31 +262,87 @@ func kneel(p: Vector2, role: String, fid: int, who := [0.0, 0.5, 0.0]) -> void:
 		_corpse3d(p, "sword" if role == "cav" else role, sim.by_id[fid], Vector3.ZERO, who, true)
 
 
+static var _cannon: ArrayMesh
+
+## Гармата: ствол із роструби, вінграду й чорного отвору, колеса зі шпицями, станина. Усе — одна сітка на три матеріали.
 func _cannon_model(k: float) -> Node3D:
+	if _cannon == null:
+		_cannon = ArrayMesh.new()
+		var bronze := _mat("#8a6a35")
+		bronze.metallic = 0.5
+		bronze.roughness = 0.45
+		var cyl := func(r0: float, r1: float, h: float, seg := 16) -> Mesh:
+			var c := CylinderMesh.new()
+			c.top_radius = r1
+			c.bottom_radius = r0
+			c.height = h
+			c.radial_segments = seg
+			c.rings = 0
+			return c
+		var bar := func(s: Vector3) -> Mesh:
+			var b := BoxMesh.new()
+			b.size = s
+			return b
+		# ствол дивиться в −Z і трохи вгору; along — уздовж нього від середини
+		var gun := Transform3D(Basis(Vector3.RIGHT, deg_to_rad(-84)), Vector3(0, 1.0, -0.5))
+		var along := func(m: Mesh, y: float) -> Array: return [m, gun * Transform3D(Basis.IDENTITY, Vector3(0, y, 0))]
+		var brass := [along.call(cyl.call(0.27, 0.17, 3.0), 0.0), along.call(cyl.call(0.17, 0.225, 0.16), 1.44), along.call(cyl.call(0.19, 0.19, 0.06), 1.05), along.call(cyl.call(0.235, 0.235, 0.07), 0.2), along.call(cyl.call(0.285, 0.285, 0.08), -1.3), along.call(cyl.call(0.05, 0.10, 0.22, 8), -1.6)]
+		var hole := [along.call(cyl.call(0.115, 0.115, 0.02), 1.516)]
+		var wood := [[bar.call(Vector3(0.12, 0.30, 2.8)), Transform3D(Basis(Vector3.RIGHT, 0.244), Vector3(-0.22, 0.62, 0.7))], [bar.call(Vector3(0.12, 0.30, 2.8)), Transform3D(Basis(Vector3.RIGHT, 0.244), Vector3(0.22, 0.62, 0.7))],
+			[bar.call(Vector3(0.40, 0.16, 0.30)), Transform3D(Basis(Vector3.RIGHT, 0.244), Vector3(0, 0.34, 1.85))], [bar.call(Vector3(1.36, 0.14, 0.16)), Transform3D(Basis.IDENTITY, Vector3(0, 0.62, -0.1))]]
+		for s in [-1.0, 1.0]:
+			var at := Vector3(0.66 * s, 0.62, -0.1)
+			var rim := TorusMesh.new()
+			rim.inner_radius = 0.545
+			rim.outer_radius = 0.665
+			rim.rings = 20
+			rim.ring_segments = 6
+			wood.append([rim, Transform3D(Basis(Vector3.BACK, PI / 2), at)])
+			wood.append([cyl.call(0.12, 0.10, 0.26, 10), Transform3D(Basis(Vector3.BACK, PI / 2), at)])
+			for q in 5:
+				wood.append([bar.call(Vector3(0.05, 1.12, 0.065)), Transform3D(Basis(Vector3.RIGHT, PI * q / 5.0), at)])
+		for part in [[brass, bronze], [wood, _mat("#6a4a2a")], [hole, _mat("#070605")]]:
+			var st := SurfaceTool.new()
+			for m in part[0]:
+				st.append_from(m[0], 0, m[1])
+			st.commit(_cannon)
+			_cannon.surface_set_material(_cannon.get_surface_count() - 1, part[1])
+	var mi := MeshInstance3D.new()
+	mi.mesh = _cannon
+	mi.scale = Vector3.ONE * k * 1.25
 	var g := Node3D.new()
-	var bronze := _mat("#8a6a35")
-	bronze.metallic = 0.5
-	bronze.roughness = 0.45
-	var wood := _mat("#6a4a2a")
-	var parts := [[CylinderMesh.new(), bronze, Vector3(0, 1.0, -0.5), Vector3(-84, 0, 0)], [BoxMesh.new(), wood, Vector3(0, 0.62, 0.7), Vector3(14, 0, 0)],
-		[CylinderMesh.new(), wood, Vector3(-0.6, 0.62, -0.1), Vector3(0, 0, 90)], [CylinderMesh.new(), wood, Vector3(0.6, 0.62, -0.1), Vector3(0, 0, 90)]]
-	parts[0][0].top_radius = 0.17
-	parts[0][0].bottom_radius = 0.27
-	parts[0][0].height = 3.0
-	parts[1][0].size = Vector3(0.55, 0.3, 2.8)
-	for i in [2, 3]:
-		parts[i][0].top_radius = 0.66
-		parts[i][0].bottom_radius = 0.66
-		parts[i][0].height = 0.14
-	for p in parts:
-		var mi := MeshInstance3D.new()
-		p[0].material = p[1]
-		mi.mesh = p[0]
-		mi.position = p[2]
-		mi.rotation_degrees = p[3]
-		g.add_child(mi)
-	g.scale = Vector3.ONE * k * 1.25
+	g.add_child(mi)
 	return g
+
+
+## Що роблять гармаші, вирішує шейдер: йому досить знати, де гармата, коли вона вистрелила й наскільки вже заряджена.
+func _serve(b, live: bool, alpha := 1.0) -> void:
+	if b.role != "gun":
+		return
+	var at := PackedVector4Array()
+	var done := Vector4(-1, -1, -1, -1)
+	for i in mini(4, b.guns.size()):
+		var gd: Dictionary = b.guns[i]
+		var g: Node3D = guns[b][i]
+		var p: Vector2 = sim.battery.gun_pos(b, i)
+		at.append(Vector4(p.x, p.y, float(g.get_meta("yaw", gd["yaw"])), float(g.get_meta("kick", -99.0))))
+		var left := float(gd["load"])
+		if left > float(g.get_meta("left", 0.0)) + 0.5:
+			g.set_meta("full", left)
+			g.set_meta("was", left)
+		# бій рахує десять разів на секунду, а рухи мають бути плавні: ведемо від попереднього тику до теперішнього
+		if left != float(g.get_meta("left", left)):
+			g.set_meta("was", maxf(left, float(g.get_meta("left"))) if left <= float(g.get_meta("left")) else left)
+		g.set_meta("left", left)
+		left = lerpf(float(g.get_meta("was", left)), left, alpha)
+		if live and not b.contact and b.ammo > 0 and not (b.f.is_guns() and b.f.pack > 0.0):
+			done[i] = 1.0 - clampf(left / float(g.get_meta("full", maxf(left, float(sim.B["RELOAD_GUN"])))), 0.0, 1.0)
+	while at.size() < 4:
+		at.append(Vector4(9999, 9999, 0, -99))
+	for o in vis:
+		if o["b"] == b:
+			o["mats"][1].set_shader_parameter("crew_gun", at)
+			o["mats"][1].set_shader_parameter("crew_done", done)
 
 
 const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter"]
@@ -719,6 +775,7 @@ func frame_units(alpha: float) -> void:
 			_pike_look(mats[2], b, live)
 	for b in guns:
 		var live: bool = b.f.active() and b.n > 0
+		_serve(b, live, alpha)
 		if true:
 			for i in mini(guns[b].size(), b.guns.size()):
 				var g: Node3D = guns[b][i]

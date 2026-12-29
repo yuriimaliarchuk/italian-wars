@@ -79,7 +79,7 @@ func _evade(f) -> void:
 		f.evading = true
 		f.evade_t = war.t
 		f.was_target = f.target if f.order == "attack" else null
-		war.say(f.side, "%s: відходять від %s" % [f.name, "кінноти" if foe.is_cav() else "піхоти"])
+		war.tell(f, "%s: відходять від %s" % [f.name, "кінноти" if foe.is_cav() else "піхоти"])
 	f.order = "move"
 	f.target = null
 	f.dest = to
@@ -119,7 +119,7 @@ func _spend(b) -> void:
 				y.set_layout(f.md()["at"][y.id], f.shape())
 				y.off -= f.pivot
 			break
-	war.say(f.side, "%s: %s" % [f.name, {"shot": "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "пістолі порожні"}.get(b.role, "ядра скінчились")])
+	war.tell(f, "%s: %s" % [f.name, {"shot": "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "пістолі порожні"}.get(b.role, "ядра скінчились")])
 	if f.order == "attack" and not f.close_in and lone_shooters(f):
 		f.order = "idle"
 		f.target = null
