@@ -148,7 +148,8 @@ func refresh() -> void:  # override
 	%State.text = form.state_label()
 	_state(form.engaged or dead)
 	var v: float = 0.0 if dead else (form.resolve_share() if Gfx.simple else form.spirit_share())
-	_bar(%Spirit, v, Style.bar_color(v))
+	_bar(%Spirit, v, Style.bar_color(v), 0.0 if dead else view.hurt.trail(form))
+	_wound(0 if dead else form.blocks.reduce(func(a, b): return a + view.hurt.lost(b), 0))
 	%Bond.visible = not Gfx.simple
 	_bar(%Bond, 0.0 if dead else form.bond_share(), Color("#4a6f9c") if form.bond_share() > 0.35 else Style.RED)
 	%Chosen.visible = form in view.hand.selected and not on
@@ -163,7 +164,7 @@ func refresh() -> void:  # override
 		p.get_node("%Men").text = str(g.men())
 		p.get_node("%Men").modulate = Style.RED if g.engaged or down else Style.INK
 		var s: float = 0.0 if down else (g.resolve_share() if Gfx.simple else g.spirit_share())
-		_bar(p.get_node("%Spirit"), s, Style.bar_color(s))
+		_bar(p.get_node("%Spirit"), s, Style.bar_color(s), 0.0 if down else view.hurt.trail(g))
 		p.get_node("%Chosen").visible = g in view.hand.selected and not on
 		p.get_node("%Marks").queue_redraw()
 		p.tooltip_text = "%s, %d людей · %s\nПрава кнопка — зробити головним." % [g.name, g.men(), g.state_label()]

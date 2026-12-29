@@ -143,13 +143,16 @@ func refresh() -> void:
 	var men := 0
 	var spirit := 0.0
 	var bond := 0.0
+	var trail := 0.0
 	for f in view.hand.whole(form):
 		var k: int = f.men()
 		men += k
 		spirit += k * (f.resolve_share() if Gfx.simple else f.spirit_share())
+		trail += k * view.hurt.trail(f)
 		bond += k * f.bond_share()
 	spirit /= maxf(1.0, men)
 	bond /= maxf(1.0, men)
+	trail /= maxf(1.0, men)
 	if men == 0:
 		men = form.men()          # усі тікають: людей однаково видно, а не «0»
 	%TabBack.color = Style.INK if on else Style.PAPER_D.lerp(col, 0.40)
@@ -158,7 +161,7 @@ func refresh() -> void:
 	%All.add_theme_color_override("font_color", Style.PAPER if on else Style.INK)
 	%All.text = str(men) if form.orig.size() > 1 else ""
 	_fit()
-	_bar(%TabSpirit, spirit, Style.bar_color(spirit))
+	_bar(%TabSpirit, spirit, Style.bar_color(spirit), trail)
 	%TabBond.visible = not Gfx.simple
 	_bar(%TabBond, bond, Color("#4a6f9c") if bond > 0.35 else Style.RED)
 	%Tab.tooltip_text = _tip()
@@ -174,7 +177,8 @@ func refresh() -> void:
 	%State.text = ("у групі %d" % view.hand.squad_of(g) if view.hand.squad_of(g) > 0 else "нема") if gone else g.state_label()
 	_state(g.engaged or dead)
 	var v: float = 0.0 if dead else (g.resolve_share() if Gfx.simple else g.spirit_share())
-	_bar(%Spirit, v, Style.bar_color(v))
+	_bar(%Spirit, v, Style.bar_color(v), 0.0 if dead else view.hurt.trail(g))
+	_wound(0 if dead else view.hurt.lost(main))
 	%Bond.visible = not Gfx.simple
 	var bs: float = 0.0 if dead else clampf(main.coh / maxf(0.01, main.coh0), 0.0, 1.0)
 	_bar(%Bond, bs, Color("#4a6f9c") if bs > 0.35 else Style.RED)
@@ -213,6 +217,15 @@ func _fit() -> void:
 	%Title.offset_right = -3.0 - (num if %All.visible else 0.0)
 
 
+## Скільки людей утратила основа за останні секунди: «−23» поруч із їхнім числом.
+func _wound(n: int) -> void:
+	%Lost.visible = n > 0
+	%Lost.text = "−%d" % n
+	var font: Font = %Men.get_theme_font("font")
+	%Lost.offset_left = %Men.offset_left + font.get_string_size(%Men.text, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x + 5.0
+	%Lost.offset_right = %Lost.offset_left + 34.0
+
+
 ## Стан понизу картинки. «Чекають» і «стоять» не пишемо: тоді видно картинку.
 func _state(red: bool) -> void:
 	%StateBack.visible = not %State.text in ["чекають", "стоять"]
@@ -226,8 +239,21 @@ func _draw() -> void:
 
 
 ## Смужка: тло й усередині «Fill», ширина якого — частка.
-static func _bar(r: Control, v: float, col: Color) -> void:
+## was — де смужка була мить тому: щойно втрачене ще світиться.
+static func _bar(r: Control, v: float, col: Color, was := 0.0) -> void:
 	var fill: ColorRect = r.get_node("Fill")
+	var lag: ColorRect = r.get_node_or_null("Lag")
+	if lag == null and was > v:
+		lag = ColorRect.new()
+		lag.name = "Lag"
+		lag.color = Style.LOST
+		lag.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		lag.anchor_bottom = 1.0
+		r.add_child(lag)
+	if lag != null:
+		lag.visible = was > v
+		lag.anchor_left = clampf(v, 0.0, 1.0)
+		lag.anchor_right = clampf(was, 0.0, 1.0)
 	fill.anchor_right = clampf(v, 0.0, 1.0)
 	fill.color = col
 

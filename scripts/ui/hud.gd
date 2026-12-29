@@ -72,6 +72,9 @@ func _ready() -> void:
 		refresh())
 	for b in find_children("*", "BaseButton", true, false):
 		b.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	%Fresh.pressed.connect(func():
+		Deploys.forget(view.sim, view.player_side)
+		again.emit())
 	%Start.pressed.connect(func(): view.begin(); refresh())
 
 
@@ -86,6 +89,8 @@ func bind(v) -> void:
 	view.changed.connect(refresh)
 	view.hand.toggle_ui.connect(func(): visible = not visible)
 	view.ended.connect(_show_result)
+	%Fresh.visible = view.recalled
+	%T.text = ("Стоять, як ти поставив минулого разу. " if view.recalled else "Розстановка. ") + "Права кнопка — поставити загін у межах жовтої зони, протягнути — задати ширину й напрям."
 	result.hide()
 	_lines = []
 	_seen_log = 0

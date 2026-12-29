@@ -421,7 +421,17 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 }
 
 // Наскільки крок бічний. Назад — та сама хода задом наперед: фаза сама йде у зворотний бік (emit), тож ноги не перестрибують.
-float sidestep(vec4 gt) { return smoothstep(0.35, 0.95, abs(gt.w)); }
+// Ноги йдуть туди, куди йде людина, хоч тулуб дивиться на ворога: записів лише три — уперед, назад і боком, решту кутів доводить поворот ніг у стегнах.
+// x — частка приставного кроку, y — на скільки повернути його, z — на скільки повернути ходу. Назад-навскіс фазу крутить модуль (men.cpp, −0,7).
+vec3 heading(vec4 gt, float run) {
+	float th = atan(gt.w, gt.z), t = abs(th), sg = gt.w > 0.0 ? 1.0 : -1.0;
+	return vec3(smoothstep(0.75, 1.20, t) * (1.0 - smoothstep(2.12, 2.57, t)) * (1.0 - run), th - sg * 1.5708, t > mix(1.5708, 2.3462, step(0.001, run)) ? th - sg * 3.14159 : th);
+}
+// Той самий запис, повернутий довкола прямовисної осі.
+Key yawk(Key k, float a) {
+	float s = sin(a * 0.5), c = cos(a * 0.5); vec3 u = vec3(0.0, s, 0.0);
+	return Key(vec4(c * k.q.xyz + k.q.w * u + cross(u, k.q.xyz), c * k.q.w - s * k.q.y), ry(a) * k.p);
+}
 bool recorded(int kind) { return mocap && duty == 0 && (kind == 2 || kind == 3); }
 
 Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float mo) {
@@ -430,10 +440,12 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 	Key k;
 	if (mv < 1.0) { k = clip_at(two ? H_IDLE : S_IDLE, id, tm); if (!two) k = mixk(k, clip_at(S_REST, id, tm * 1.4), gt.y); else if (s > 0.5) k = mixk(clip_at(H_IDLE2, id, tm * 0.8), k, gt.y); }      // поки спокійно, кожен другий спирається на алебарду
 	if (mv > 0.0) {
-		Key w = clip_at(two ? H_WALK : S_WALK, id, ph);
+		bool leg = id >= 2 && id <= 5;
+		Key w = clip_at(two || leg ? H_WALK : S_WALK, id, ph);
 		// запис дворучного бігу — біг спиною вперед: крутимо його назад, із тієї ж ноги, що й хода
-		if (run > 0.0) w = mixk(w, clip_at(two ? H_RUN : S_RUN, id, two ? 0.91 - ph : ph), run);
-		float side = sidestep(gt) * (1.0 - run); if (side > 0.0) w = mixk(w, clip_at(gt.w > 0.0 ? (two ? H_RIGHT : S_RIGHT) : (two ? H_LEFT : S_LEFT), id, ph), side);
+		if (run > 0.0) w = mixk(w, clip_at(two && !leg ? H_RUN : S_RUN, id, two && !leg ? 0.91 - ph : ph), run);
+		vec3 hw = heading(gt, run); if (leg) w = yawk(w, hw.z);
+		if (hw.x > 0.0) { Key d = clip_at(gt.w > 0.0 ? (two ? H_RIGHT : S_RIGHT) : (two ? H_LEFT : S_LEFT), id, ph); if (leg) d = yawk(d, hw.y); w = mixk(w, d, hw.x); }
 		if (mv < 1.0) k = mixk(k, w, mv); else k = w;
 	}
 	float a = floor(cd.y + 0.004), f = cd.y - a; int how = how_of(mo); float pick = fract(s * 47.0);
@@ -460,20 +472,20 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float aim, float couch, float fear, float mo, float low) {
 	if (mocap && kind == 0 && (floor(cd.y + 0.004) == 14.0 || cd.w < tossed)) return recorded_pose(id, 2, vec4(cd.x, min(cd.y, 1.0), cd.zw), gt, now, speed, mo);      // без піки руки вільні
 	if (recorded(kind)) return recorded_pose(id, kind, cd, gt, now, speed, mo);
-	Pose p = bone_pose(id, kind, cd, gt, now, speed, aim, couch, 0.0, fear, mo, max(kneel_of(cd), kind == 0 && prayer > 0.0 ? prays(cd.w) : 0.0), 0.0, low);
+	Pose p = bone_pose(id, kind, cd, gt, now, speed, aim, couch, 0.0, fear, mo, max(kneel_of(cd), kind == 0 && prayer > 0.0 ? prays(cd.w) * (1.0 - clamp(speed * 1.5, 0.0, 1.0)) : 0.0), 0.0, low);
 	if (!mocap || (kind > 1 && kind < 4 && duty == 0) || kind > 4) return p;          // гармаш ходить, як усі: ноги із запису
 	float mv = clamp(speed, 0.0, 1.0);
 	if (mv > 0.0 && id >= 2 && id <= 5) {
 		float ph = (gt.x + cd.w * 0.5) / 6.2832, run = smoothstep(4.4, 7.0, speed);
-		Key w = clip_at(G_WALK, id, ph); if (run > 0.0) w = mixk(w, clip_at(G_RUN, id, ph), run);
-		if (kind == 0) { float cr = pike_down(cd) * (1.0 - smoothstep(2.4, 3.6, speed)); if (cr > 0.0) w = mixk(w, clip_at(CROUCH, id, ph), cr); }
-		float side = sidestep(gt) * (1.0 - run); if (side > 0.0) w = mixk(w, clip_at(gt.w > 0.0 ? S_RIGHT : S_LEFT, id, ph), side);
+		Key w = clip_at(H_WALK, id, ph); if (run > 0.0) w = mixk(w, clip_at(S_RUN, id, ph), run);      // ноги в усіх із двох записів, де ступня найменше їде (tests/steps.tscn)
+		vec3 hw = heading(gt, run); w = yawk(w, hw.z);
+		if (hw.x > 0.0) w = mixk(w, yawk(clip_at(gt.w > 0.0 ? S_RIGHT : S_LEFT, id, ph), hw.y), hw.x);
 		p = mixp(p, key_pose(w, id), mv);
 	}
 	if (kind == 1 && cd.y < 2.9) {
 		// ворог близько: аркебуза вже не на плечі, а в руках
 		float al = max(gt.y, aim), run = smoothstep(4.4, 7.0, speed);
-		if (al * mv > 0.0) p = mixp(p, key_pose(clip_at(G_WALK2, id, (gt.x + cd.w * 0.5) / 6.2832), id), al * mv * (1.0 - run));
+		if (al * mv > 0.0 && (id < 2 || id > 5)) p = mixp(p, key_pose(clip_at(G_WALK2, id, (gt.x + cd.w * 0.5) / 6.2832), id), al * mv * (1.0 - run));
 		float st = gt.y * (1.0 - aim) * (1.0 - mv) * (1.0 - low);
 		if (st > 0.0) p = mixp(p, key_pose(clip_at(G_IDLE, id, now * 0.25 + cd.w * 5.0), id), st);
 	}

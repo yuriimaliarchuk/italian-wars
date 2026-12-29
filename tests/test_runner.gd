@@ -131,6 +131,8 @@ func _ready() -> void:
 		await _group(_told)
 		await _group(_panel)
 		await _group(_smart_line)
+		await _group(_recalls)
+		await _group(_steps)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -149,6 +151,8 @@ func _ready() -> void:
 	await _group(_hooves)
 	await _group(_panel)
 	await _group(_smart_line)
+	await _group(_recalls)
+	await _group(_steps)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -2063,6 +2067,101 @@ func _smart_line() -> void:
 	# у бою гармати стоять, і місця в лінії для них нема
 	v.begin()
 	ok(not v.hand.line_plan(a, b).any(func(p): return p[0].is_guns()), "у бою батарею лінія не зрушує")
+	m.queue_free()
+	await get_tree().process_frame
+
+
+## Ноги піхоти: у записах, з яких їх беруть, ступня стоїть на землі, а не їде. Міра — та сама, що в tests/steps.tscn, лише без відеокарти.
+func _steps() -> void:
+	var im: Image = load("res://assets/anim/men.res").get_image()
+	var clips := FileAccess.get_file_as_string("res://shaders/anim_clips.gdshaderinc")
+	var pose := FileAccess.get_file_as_string("res://shaders/soldier_pose.gdshaderinc")
+	var from := pose.find("Pose any_pose(")
+	var line := pose.substr(pose.find("Key w = clip_at(", from), 160)
+	var used := RegEx.create_from_string("clip_at\\((\\w+)").search_all(line)
+	for q in [["хода", used[0].get_string(1), 0.71, 15.0], ["біг", used[1].get_string(1), 1.21, 20.0]]:
+		var m := RegEx.create_from_string("const vec4 " + q[1] + " = vec4\\(([\\d.]+), ([\\d.]+)").search(clips)
+		var r0 := int(m.get_string(1).to_float()); var n := int(m.get_string(2).to_float())
+		var way: float = q[2] * 2.0 / n          # скільки проходить тіло за один рядок запису
+		var slid := 0.0; var gone := 0.0
+		for i in n:
+			var a := [_ankle(im, 3, r0 + i), _ankle(im, 5, r0 + i)]; var b := [_ankle(im, 3, r0 + (i + 1) % n), _ankle(im, 5, r0 + (i + 1) % n)]
+			var k := 0 if a[0].y + b[0].y < a[1].y + b[1].y else 1
+			if a[k].y < 0.11 and b[k].y < 0.11:
+				slid += Vector2(b[k].x - a[k].x, b[k].z - a[k].z + way).length(); gone += way
+		ok(gone > 0.0 and 100.0 * slid / gone < q[3], "%s піхоти (%s): ступня на землі їде %.0f%% шляху, а має менш як %d" % [q[0], q[1], 100.0 * slid / maxf(gone, 0.01), q[3]])
+	ok(pose.count("heading(gt, run)") == 2 and pose.count("yawk(w, hw.z)") == 2, "ноги повертаються туди, куди людина йде")
+	ok("prays(cd.w) * (1.0 - clamp(speed" in pose, "з молитви рушають, уже підвівшись")
+
+
+## Де ступня в рядку запису: гомілка id, точка коло кісточки.
+func _ankle(im: Image, id: int, row: int) -> Vector3:
+	var q := im.get_pixel(id * 2, row); var p := im.get_pixel(id * 2 + 1, row)
+	var x := -0.105 if id < 4 else 0.105
+	return Basis(Quaternion(q.r, q.g, q.b, q.a).normalized()) * (Vector3(x, 0.06, 0.02) - Vector3(x, 0.52, 0.0)) + Vector3(p.r, p.g, p.b)
+
+
+## Гра пам'ятає, як гравець розставив військо, і показує, кого б'ють просто зараз.
+func _recalls() -> void:
+	Deploys.path = "user://test_deploys.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(Deploys.path))
+	Deploys.on = true
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("bicocca", 0)
+	var plain: Array = Deploys.take(m.view.sim, 0)
+	m.view.begin()
+	m.start("bicocca", 0)
+	ok(not m.view.recalled, "нічого не рухав — нічого й не пам'ятає")
+	var s = m.view.sim
+	var f = s.side_forms(0).filter(func(q): return q.unit == "landsknecht")[0]
+	s.cmd("order_mode", [f, f.menu_modes()[1]])
+	s.cmd("order_wide", [f, 1.2])
+	s.cmd("order_move", [f, Vector2(-90, 150), Vector2(0.3, -1).normalized()])
+	s.cmd("settle", [0])
+	for q in s.side_forms(0):
+		s.cmd("cycle_work", [q])
+	var mine: Array = Deploys.take(s, 0)
+	m.view.begin()
+	m.start("bicocca", 0)
+	var same := true
+	var again: Array = Deploys.take(m.view.sim, 0)
+	for i in mine.size():
+		same = same and Vector2(mine[i][0], mine[i][1]).distance_to(Vector2(again[i][0], again[i][1])) < 0.1 and mine[i].slice(3) == again[i].slice(3) and absf(wrapf(mine[i][2] - again[i][2], -PI, PI)) < 0.01
+	ok(m.view.recalled and same and mine != plain, "наступного разу військо стоїть, як поставив гравець")
+	ok(m.get_node("%Hud").get_node("%Fresh").visible, "і є кнопка поставити, як задумано")
+	m.start("bicocca", 1)
+	ok(not m.view.recalled, "за іншу сторону — своя розстановка")
+	m.start("bicocca", 0)
+	Deploys.forget(m.view.sim, 0)
+	m.start("bicocca", 0)
+	ok(not m.view.recalled and Deploys.take(m.view.sim, 0) == plain, "забув — стоять, як задумано")
+	Deploys.on = false
+	# слід на смужці й «−N» на картці
+	var v = m.view
+	v.begin()
+	v.set_process(false)
+	s = v.sim
+	var hud = m.get_node("%Hud")
+	f = s.side_forms(0).filter(func(q): return q.unit == "landsknecht")[0]
+	s.t = 10.0
+	v.hurt.step(s)
+	var full: float = v.hurt.trail(f)
+	for i in 12:
+		s.combat._kill(f.core(), 0, "shot", 1.0, null)
+	f.unnerve(30.0, "shot")
+	s.t = 10.5
+	v.hurt.step(s)
+	hud.refresh()
+	var card = hud._cards.filter(func(c): return c.form == f)[0]
+	ok(v.hurt.lost(f.core()) == 12 and card.get_node("%Lost").visible and card.get_node("%Lost").text == "−12", "на картці видно щойно втрачених (%s)" % card.get_node("%Lost").text)
+	ok(v.hurt.trail(f) > v.hurt.spirit(f) + 0.05 and v.hurt.trail(f) <= full, "щойно втрачений дух ще світиться")
+	for i in 40:
+		s.t += 0.5
+		v.hurt.step(s)
+	hud.refresh()
+	ok(v.hurt.lost(f.core()) == 0 and not card.get_node("%Lost").visible and is_equal_approx(v.hurt.trail(f), v.hurt.spirit(f)), "за кілька секунд слід гасне")
 	m.queue_free()
 	await get_tree().process_frame
 
