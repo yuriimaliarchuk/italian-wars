@@ -79,7 +79,7 @@ func _depth_note(font: Font) -> void:
 	var h: ViewHand = view.hand
 	if h.drag_from == Vector2.INF or h.drag_from.distance_to(h.drag_to) <= h.DRAG or h.selected.is_empty():
 		return
-	for p in h.line_plan(view.lens.pick(h.drag_from), view.lens.pick(h.drag_to)):
+	for p in h.line_plan(view.lens.pick(h.drag_from), view.lens.pick(h.drag_to), Input.is_key_pressed(KEY_ALT)):
 		var q: Vector2i = p[0].grid(p[3])
 		var txt := "%d × %d" % [q.x, q.y] if h.selected.size() > 1 else "%d у ряд, %d %s" % [q.x, q.y, "ряд" if q.y % 10 == 1 and q.y % 100 != 11 else ("ряди" if q.y % 10 in [2, 3, 4] and not q.y % 100 in [12, 13, 14] else "рядів")]
 		var s: Vector2 = view.lens.on_screen(p[1], 3.0)

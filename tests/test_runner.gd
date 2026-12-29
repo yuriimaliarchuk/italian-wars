@@ -135,6 +135,7 @@ func _ready() -> void:
 		await _group(_hooves)
 		await _group(_told)
 		await _group(_panel)
+		await _group(_smart_line)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -153,6 +154,7 @@ func _ready() -> void:
 	await _group(_bodies)
 	await _group(_hooves)
 	await _group(_panel)
+	await _group(_smart_line)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -2032,6 +2034,44 @@ func _yields() -> void:
 	ok(got[1][1] != "yield", "хто рубається, дограє (%s)" % str(got[1]))
 
 
+## Лінія різних родів: піки посередині, стрільці на крилах, кіннота скраю, гармати й полководець позаду.
+func _smart_line() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("bicocca", 0)
+	var v = m.view
+	var s = v.sim
+	v.set_process(false)
+	v.hand.select(s.side_forms(0))
+	var a := Vector2(-190, 120)
+	var b := Vector2(190, 120)
+	var kinds := func(plan: Array) -> String:
+		return "".join(plan.map(func(p): return {"foot": "П", "shot": "С", "horse": "К", "guns": "Г", "gen": "*"}[v.hand._line_kind(p[0])]))
+	var plan: Array = v.hand.line_plan(a, b)
+	var got: String = kinds.call(plan)
+	ok(got in ["СППССКГ*", "ССППСКГ*"], "лінія шикується за родами (%s)" % got)
+	var back: Vector2 = -plan[0][2]
+	ok(plan.slice(6).all(func(p): return (p[1] - a).dot(back) > 15.0) and plan.slice(0, 6).all(func(p): return absf((p[1] - a).dot(back)) < 0.1), "гармати й полководець — за лінією")
+	var apart := true
+	for i in range(1, 6):
+		apart = apart and plan[i][1].x - plan[i - 1][1].x >= (plan[i][0].width(plan[i][3]) + plan[i - 1][0].width(plan[i - 1][3])) / 2.0
+	var tight: Array = v.hand.line_plan(Vector2(-30, 120), Vector2(30, 120))
+	for i in range(1, 6):
+		apart = apart and tight[i][1].x - tight[i - 1][1].x >= (tight[i][0].width(tight[i][3]) + tight[i - 1][0].width(tight[i - 1][3])) / 2.0
+	ok(apart, "загони не налазять один на одного й на короткій лінії")
+	var plain: Array = v.hand.line_plan(a, b, true)
+	ok(range(1, plain.size()).all(func(i): return plain[i][0].c.x >= plain[i - 1][0].c.x), "з Alt кожен лишається там, де стояв (%s)" % kinds.call(plain))
+	# лівіший лишається лівіше: без навхрест
+	var foot: Array = plan.filter(func(p): return v.hand._line_kind(p[0]) == "foot")
+	ok(foot[0][0].c.x < foot[1][0].c.x, "загони одного роду не міняються місцями")
+	# у бою гармати стоять, і місця в лінії для них нема
+	v.begin()
+	ok(not v.hand.line_plan(a, b).any(func(p): return p[0].is_guns()), "у бою батарею лінія не зрушує")
+	m.queue_free()
+	await get_tree().process_frame
+
+
 ## Картеч на вибір: лише картеч — далеко мовчать; лише ядра — і впритул ядром.
 func _shells() -> void:
 	var got := []
@@ -2438,7 +2478,13 @@ func _routes() -> void:
 		var s = Battle.new()
 		s.ai_sides = [false, false]
 		s.setup(q[0])
-		for g in s.forms: g.auto = false; g.alert = false
+		for g in s.forms:
+			g.auto = false
+			g.alert = false
+			if g.side == 1:          # тут перевіряємо дорогу, а не сутичку: піки ворога сягали місця, куди йде бригада
+				g.c.y = -270.0
+				g.dest = g.c
+				for b in g.blocks: b.snap()
 		var f = s.forms[q[1]]
 		f.c = q[2]
 		for b in f.blocks: b.snap()

@@ -157,7 +157,7 @@ func frame_marks(delta: float) -> void:
 	if drag_from != Vector2.INF and drag_from.distance_to(drag_to) > DRAG:
 		if _ghost_t <= 0.0:
 			_ghost_t = 0.04
-			units.show_ghosts(line_plan(lens.pick(drag_from), lens.pick(drag_to)))
+			units.show_ghosts(line_plan(lens.pick(drag_from), lens.pick(drag_to), Input.is_key_pressed(KEY_ALT)))
 	elif carry_from != Vector2.INF and carry_from.distance_to(drag_to) > DRAG:
 		if _ghost_t <= 0.0:
 			_ghost_t = 0.04
@@ -287,7 +287,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 					_dbl = ev.double_click
 				elif drag_from != Vector2.INF:
 					if drag_from.distance_to(ev.position) > DRAG:
-						order_line(lens.pick(drag_from), lens.pick(ev.position), ev.shift_pressed)
+						order_line(lens.pick(drag_from), lens.pick(ev.position), ev.shift_pressed, ev.alt_pressed)
 					else:
 						order_at(lens.pick(ev.position), _dbl, ev.shift_pressed)
 					drag_from = Vector2.INF
@@ -751,8 +751,40 @@ func order_at(w: Vector2, dbl: bool, queue := false) -> void:
 	view.changed.emit()
 
 
-## Де стане кожна вибрана формація, якщо протягнути лінію a→b: [формація, центр, обличчя].
-func line_plan(a: Vector2, b: Vector2) -> Array:
+## Рід загону в лінії: піхота з піками посередині, стрільці на крилах, кіннота скраю, гармати й полководець позаду.
+func _line_kind(f) -> String:
+	if f.is_gen:
+		return "gen"
+	if f.is_guns():
+		return "guns"
+	if f.is_cav():
+		return "horse"
+	return "foot" if f.core_role() != "" else "shot"
+
+
+const BACK := {"guns": 24.0, "gen": 42.0}          # м за лінією
+
+## Порядок зліва направо. Хто стояв лівіше, той і лишається лівіше: загони не ходять навхрест.
+func _line_order(list: Array) -> Array:
+	var by := {"horse": [], "shot": [], "foot": []}
+	for f in list:
+		by[_line_kind(f)].append(f)
+	var left: Array = []
+	var right: Array = []
+	for k in ["horse", "shot"]:
+		var q: Array = by[k]
+		var half := q.size() / 2
+		# непарний іде туди, де він і так ближче, рахуючи від середини вибраних
+		if q.size() % 2 == 1 and list.find(q[half]) * 2 < list.size() - 1:
+			half += 1
+		left.append_array(q.slice(0, half))
+		right = q.slice(half) + right
+	return left + by["foot"] + right
+
+
+## Де стане кожна вибрана формація, якщо протягнути лінію a→b: [формація, центр, обличчя, ширина].
+## Різні роди шикуються самі (_line_order); plain (Alt) — кожен лишається там, де стояв.
+func line_plan(a: Vector2, b: Vector2, plain := false) -> Array:
 	var ax := (b - a).normalized()
 	var look := ax.orthogonal()
 	var foe := Vector2.ZERO
@@ -762,8 +794,15 @@ func line_plan(a: Vector2, b: Vector2) -> Array:
 		n += 1
 	if n > 0 and look.dot(foe / n - (a + b) / 2.0) < 0.0:
 		look = -look
-	var list := selected.duplicate()
+	# хто нікуди не поїде, той і місця в лінії не займає
+	var list: Array = selected.filter(func(f): return not _stays(f))
 	list.sort_custom(func(p, q): return p.c.dot(ax) < q.c.dot(ax))
+	var rear: Array = []
+	if not plain:
+		var line: Array = list.filter(func(f): return not BACK.has(_line_kind(f)))
+		if not line.is_empty():
+			rear = list.filter(func(f): return BACK.has(_line_kind(f)))
+			list = _line_order(line)
 	var out: Array = []
 	# як у Total War: довжина лінії — це ширина строю; кілька загонів ділять її за своєю звичайною шириною
 	var gap := 6.0
@@ -771,13 +810,34 @@ func line_plan(a: Vector2, b: Vector2) -> Array:
 	for f in list:
 		total += f.width(1.0)
 	var room := maxf(6.0, a.distance_to(b) - gap * (list.size() - 1))
-	var x := 0.0
+	var need := gap * (list.size() - 1)
 	for f in list:
 		var share: float = room * f.width(1.0) / total
 		var lim: Vector2 = f.wide_limits()
 		var w := clampf(share / f.width(1.0), lim.x, lim.y)
-		out.append([f, a + ax * (x + share / 2.0), look, w])
+		# вужче, ніж уміє, загін не стане: йому лишають його ширину, щоб не наліз на сусіда
+		share = maxf(share, f.width(w) if list.size() > 1 else 0.0)
+		out.append([f, share, look, w])
+		need += share
+	var x := (a.distance_to(b) - need) / 2.0
+	for p in out:
+		var share: float = p[1]
+		p[1] = a + ax * (x + share / 2.0)
 		x += share + gap
+	# позаду — навпроти проміжків між загонами: гармати б'ють крізь них, а не своїм у спини
+	var slots: Array = []
+	for i in range(1, out.size()):
+		slots.append((out[i - 1][1] + out[i][1]) / 2.0)
+	if slots.is_empty():
+		slots.append((a + b) / 2.0)
+	var guns: Array = rear.filter(func(f): return f.is_guns())
+	for i in guns.size():
+		var at: Vector2 = slots[clampi(int((i + 0.5) * slots.size() / guns.size()), 0, slots.size() - 1)]
+		var twins := int(guns.size() > slots.size()) * (i % 2)
+		out.append([guns[i], at - look * (BACK["guns"] + twins * 14.0), look, 1.0])
+	for f in rear:
+		if f.is_gen:
+			out.append([f, (a + b) / 2.0 - look * BACK["gen"], look, 1.0])
 	return out
 
 
@@ -836,9 +896,9 @@ func mark_parts(e, run := false) -> bool:
 	return any or not gone.is_empty()
 
 
-func order_line(a: Vector2, b: Vector2, queue := false) -> void:
+func order_line(a: Vector2, b: Vector2, queue := false, plain := false) -> void:
 	commit()
-	for p in line_plan(a, b):
+	for p in line_plan(a, b, plain):
 		if _stays(p[0]):
 			continue
 		sim.cmd("order_wide", [p[0], p[3]])
