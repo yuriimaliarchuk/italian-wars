@@ -133,5 +133,7 @@ void vertex() {
 }
 void fragment() {
 	float ro, me; // порох темний: світлий вибілював червону попону до рожевої
-	vec3 c = look(ro, me); ALBEDO = mix(c * mix(1.0, 0.80, min(1.0, v_dust * 5.0)), vec3(0.075, 0.060, 0.040), v_dust); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.3;
+	vec3 c = look(ro, me);
+	{ float lie = min(1.0, v_dust * 10.0); c = mix(c, mix(vec3(dot(c, vec3(0.33))), c, 0.35) * 0.62, lie); }          // полеглий тьмяніє, щойно ліг: живих видно одразу
+	ALBEDO = mix(c * mix(1.0, 0.80, min(1.0, v_dust * 5.0)), vec3(0.075, 0.060, 0.040), v_dust); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.3;
 }
