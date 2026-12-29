@@ -366,8 +366,10 @@ func _goal(dt: float) -> void:
 						f.stance = "advance"        # відбити!
 	else:
 		war.goal["p"] = maxf(0.0, float(war.goal["p"]) - dt / float(war.B["GOAL_TAKE"]))
+	# доки на меті рубаються, строк стоїть: виграє той, хто її втримає, а не хто першим добіг
+	war.goal["hot"] = own >= 0 and n[1 - own] >= 60 and s != own
 	if own >= 0 and own != int(war.goal["owner"]):
-		war.goal["score"] = float(war.goal["score"]) + (dt if s != 1 - own else 0.0)
+		war.goal["score"] = float(war.goal["score"]) + (dt if not war.goal["hot"] else 0.0)
 		if float(war.goal["score"]) >= float(war.B["GOAL_WIN"]) * (3.5 if int(war.goal["owner"]) < 0 else 1.0):
 			_finish(own, "goal")
 	else:
