@@ -1919,6 +1919,7 @@ func _hooves() -> void:
 	ok(foot[1] > 1000 and foot[0] * 100 < foot[1], "крок піхоти рівно такий, скільки пройшов (не так — %d з %d)" % foot)
 	ok(spin[1] > 20 and spin[0] * 20 < spin[1], "кінь на повороті переступає, а не крутиться на прикутих ногах (не так — %d з %d)" % spin)
 	ok(gait[1] > 1000 and gait[0] == 0, "алюр міняється поступово (стрибків %d з %d)" % gait)
+	ok(float(Snd.SFX["salvo"][0]) > float(Snd.SFX["shot"][0]) + 7.0 and AudioServer.get_bus_effect_count(0) > 0, "залп гучніший за один постріл, а на виході стоїть обмежувач")
 	s.close()
 
 
