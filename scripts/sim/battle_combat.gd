@@ -481,7 +481,9 @@ func rout(f) -> void:
 	if f.is_gen:
 		war.land._lose_general(f, "fled")
 	else:
-		war.tell(f, "%s: втеча з поля (%s)" % [f.name, reason(f)])
+		# що зламало саме зараз; втрати за весь бій (reason) кажуть «розбили ядрами», коли гармати давно мовчать
+		var broke: String = f.woes()
+		war.tell(f, "%s: втеча з поля (%s)" % [f.name, broke if broke != "" else reason(f)])
 	for o in war.forms:
 		if o == f or not o.active():
 			continue

@@ -1931,6 +1931,19 @@ func _panel() -> void:
 	ok(said == ["sv_foot_select", "", "sv_foot_move", ""], "гукає найчисельніший; двічі поспіль мовчать, наказ перебиває, без запису тиша (%s)" % str(said))
 	Snd._voices.clear()
 	Voices.hush()
+	# порожня батарея: «вогонь» і «картеч» сірі, але на місці
+	v.hand.select([b])
+	hud.refresh()
+	var full: bool = not hud.get_node("%Fire").disabled and not hud.get_node("%Shell").disabled
+	for x in b.blocks:
+		x.ammo = 0
+	hud.refresh()
+	ok(full and hud.get_node("%Fire").disabled and hud.get_node("%Shell").disabled and hud.get_node("%Fire").visible, "ядра скінчились — кнопки вогню сірі")
+	# скільки ще тримати село — видно, хоч верхній рядок і короткий
+	s.goal["now"] = 0
+	hud._process(0.05)
+	var top: String = hud.get_node("%Info").text
+	ok("ще" in top and top.find("ще") < top.find("бійців") and top.find("бійців") < top.find("FPS"), "лічба мети — на початку рядка, FPS — у кінці (%s)" % top)
 	# гармата бригади не попереду всіх, а в проміжку на рівні мушкетів
 	var gun = br.blocks.filter(func(x): return x.role == "lightgun")[0]
 	var lead: float = br.blocks.filter(func(x): return x.role == "pike").map(func(x): return x.off.y + x.hd).max()
@@ -2015,6 +2028,12 @@ func _told() -> void:
 	for f in same:
 		s.tell(f, "%s: хитаються!" % f.name)
 	var said: Array = s.log.filter(func(l): return "хитаються" in l["text"]).map(func(l): return hud._named(l))
+	hud._process(0.05)
+	hud._process(0.05)
+	var lines: int = hud._lines.size()
+	s.tell(same[0], "%s: хитаються!" % same[0].name)
+	hud._process(0.05)
+	ok(hud._lines.size() == lines, "те саме про того самого за мить журнал не повторює")
 	ok(same.size() == 3 and said.size() == 3 and said.any(func(q): return q.begins_with("№2 ")) and said[0] != said[1], "у журналі видно, котра з трьох Колунел хитається (%s)" % str(said))
 	var f = same[1]
 	v.hand.select([f])
@@ -2023,6 +2042,13 @@ func _told() -> void:
 	hud._process(0.05)
 	var why: String = hud.get_node("%Why").text
 	ok("удар у тил" in why and "куль" in why, "на панелі сказано, що гнітить загін (%s)" % why)
+	f.losses = {"cannon": 90, "shot": 5}
+	s.combat.rout(f)
+	hud._process(0.05)
+	hud.refresh()
+	var card = hud._cards.filter(func(c): return c.form == f)[0]
+	var fled: String = s.log.filter(func(l): return "втеча" in l["text"])[-1]["text"]
+	ok("удар у тил" in fled and not "ядрами" in fled and card.get_node("%All").text == str(f.men()), "утекли — сказано, що зламало саме зараз, а на картці видно людей, не «0» (%s, %s)" % [fled, card.get_node("%All").text])
 	# кожне падіння духу має причину, яку вміємо назвати
 	while s.t < 70.0:
 		s.tick()

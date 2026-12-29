@@ -10,6 +10,7 @@ void vertex() {
 	vec3 f = normalize(vec3(-sin(t), 0.0, cos(t))), side = vec3(f.z, 0.0, -f.x);
 	float glide = smoothstep(-0.2, 0.5, sin(war_now * 0.6 + s * 30.0)), flap = sin(war_now * (9.0 + 4.0 * s) + s * 40.0) * (1.0 - glide * 0.9) * 0.75 + 0.15;
 	vec3 w = c + side * VERTEX.x * cos(flap * abs(VERTEX.x)) + f * VERTEX.z + vec3(0.0, abs(VERTEX.x) * sin(flap), 0.0);
-	VERTEX = w;
+	// зграя літає на висоті камери: ворона за кілька метрів від неї заступала чорним пів екрана
+	VERTEX = mix(c, w, smoothstep(14.0, 38.0, distance(CAMERA_POSITION_WORLD, c)));
 }
 void fragment() { ALBEDO = vec3(0.028, 0.030, 0.034); }

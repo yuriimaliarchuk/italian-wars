@@ -1077,7 +1077,7 @@ func _auto_cav(f) -> bool:
 			order_move(f, way[0], way[1], way[2])
 			f.auto_rest = 5.0
 			return true
-		tell(f, "%s: відходить на розгін" % f.name)
+		tell(f, "%s: назад, на новий розгін" % f.name)
 		order_move(f, f.c + d * 70.0, -d, true)
 		f.again = [foe, part]
 		f.auto_rest = 5.0        # пробивається геть; не вийшло — б'ється далі, а не смикається туди-сюди
