@@ -23,7 +23,7 @@ void vertex() {
 	if (floor(cd.y + 0.004) == 15.0) { float df = cd.y - 15.0; b.y -= 0.19 * smoothstep(0.0, 0.14, df) * (1.0 - smoothstep(0.55, 0.96, df)); }
 	// уся людина хилиться з пікою, а вістря ще й відстає: рушили — назад, стали — вперед; на ходу погойдується
 	float lean = m_lean(MODEL_MATRIX, alpha), sp = length(m_vel(MODEL_MATRIX, alpha)) * 20.0, st = min(sp, 5.0) * 0.007;
-	float turn = -clamp((INSTANCE_CUSTOM.x - MODEL_MATRIX[0].y) * 20.0 * sp / 9.8 * 0.4, -0.2, 0.2), g = m_gait(MODEL_MATRIX, alpha) + cd.w * 6.0;
+	float turn = -m_roll(MODEL_MATRIX, alpha), g = m_gait(MODEL_MATRIX, alpha) + cd.w * 6.0;
 	Pose hv = heft(0, 0, cd, lean, turn, now); b = hv.r * b + hv.o; d = hv.r * d;
 	d = normalize(d + vec3(st * sin(g), st * 0.6 * abs(cos(g)), 0.0) - vec3(0.0, 0.0, 0.10 * lean) * max(0.0, d.y));
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);

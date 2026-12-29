@@ -473,6 +473,18 @@ func _move_man(a: int, b: int) -> void:
 	luck[b] = luck[a]
 	uid[b] = uid[a]
 	duel[b] = duel[a]
+	_carry_look(buf, a, b)
+
+
+## Рядок для картинки йде з людиною: у ньому пам'ять тіла — нахил, хода, незакінчений удар.
+## Лишився б на місці — сусід, що заступив полеглого, на мить узяв би чужу позу.
+func _carry_look(from: PackedFloat32Array, a: int, b: int) -> void:
+	var x := a * STRIDE
+	var y := b * STRIDE
+	if from.size() < x + STRIDE or buf.size() < y + STRIDE:
+		return
+	for k in STRIDE:
+		buf[y + k] = from[x + k]
 
 
 ## Прийняти k людей із частини o.
@@ -495,6 +507,7 @@ func take(o, k: int) -> void:
 		pp[n] = o.pp[a]
 		uid[n] = o.uid[a]
 		duel[n] = -1
+		_carry_look(o.buf, a, n)
 		n += 1
 		o.n -= 1
 	rebuild()
@@ -528,6 +541,7 @@ func _permute(ord: PackedInt32Array) -> void:
 	var l0 := luck.duplicate()
 	var u := uid.duplicate()
 	var d := duel.duplicate()
+	var look := buf.duplicate()
 	for k in ord.size():
 		var o := ord[k]
 		pos[k] = p[o]
@@ -545,6 +559,8 @@ func _permute(ord: PackedInt32Array) -> void:
 		luck[k] = l0[o]
 		uid[k] = u[o]
 		duel[k] = d[o]
+		if o != k:
+			_carry_look(look, o, k)
 
 
 ## Роздати місця заново так, щоб кожен ішов найближчою дорогою й ніхто нікого не перетинав:

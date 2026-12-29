@@ -1206,19 +1206,50 @@ func lesson(side: int) -> String:
 
 
 ## Бій скінчився й більше не потрібен: розірвати взаємні посилання, інакше пам'ять не звільниться.
+## Обходимо все, до чого можна дійти від бою, і забуваємо посилання одне на одного. Дані родів військ і битв спільні — їх не чіпаємо.
 func close() -> void:
-	for l in [forms, by_id.values(), crew.staff]:
-		for f in l:
-			if f.get("blocks") != null:
-				for b in f.blocks:
-					b.f = null
-				f.blocks = []
-				f.target = null
-				f.left = []
-				f.prey = null
-			else:
-				f.f = null
-	for k in SYSTEMS:
-		get(k).war = null
-	forms = []
-	by_id = {}
+	var all: Array = [self]
+	var seen := {get_instance_id(): true}
+	var k := 0
+	while k < all.size():
+		for x in _kin(all[k]):
+			if not seen.has(x.get_instance_id()):
+				seen[x.get_instance_id()] = true
+				all.append(x)
+		k += 1
+	for o in all:
+		for p in o.get_property_list():
+			if not p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+				continue
+			var v = o.get(p.name)
+			if _ours(v):
+				o.set(p.name, null)
+			elif (v is Array or v is Dictionary) and not v.is_read_only() and not _within(v).is_empty():
+				v.clear()
+
+
+static func _ours(v) -> bool:
+	return v is RefCounted and v.get_script() != null and str(v.get_script().resource_path).begins_with("res://scripts/sim/")
+
+
+## Наші об'єкти в списку чи словнику, хоч би й на два рівні вглиб (зчеплені пари, хто кого б'є).
+static func _within(v, deep := 2) -> Array:
+	var out: Array = []
+	for x in (v if v is Array else v.keys() + v.values()):
+		if _ours(x):
+			out.append(x)
+		elif deep > 0 and (x is Array or x is Dictionary):
+			out.append_array(_within(x, deep - 1))
+	return out
+
+
+static func _kin(o) -> Array:
+	var out: Array = []
+	for p in o.get_property_list():
+		if p.usage & PROPERTY_USAGE_SCRIPT_VARIABLE:
+			var v = o.get(p.name)
+			if _ours(v):
+				out.append(v)
+			elif v is Array or v is Dictionary:
+				out.append_array(_within(v))
+	return out

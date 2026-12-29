@@ -27,6 +27,8 @@ vec4 smooth_act(vec4 cd, float alpha) {
 	if (f > 0.004) cd.y = k + min(0.985, f + alpha * rate);
 	return cd;
 }
+// Наскільки боєць вільний цілитись і стояти на коліні: дія (удар, радість) забирає його поступово й поступово віддає.
+float free_of(float y) { float k = floor(y + 0.004), f = y - k; return k < 2.9 ? 1.0 : 1.0 - smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.80, 0.97, f)); }
 float pulse(float f) { return sin(3.14159 * clamp(f, 0.0, 1.0)); }
 #include "horse_pose.gdshaderinc"
 int how_of(float mo) { return int(mod(mo + 0.1, 8.0)); }
@@ -366,7 +368,7 @@ Pose bone_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float
 }
 
 // Наскільки крок бічний. Назад — та сама хода задом наперед: фаза сама йде у зворотний бік (emit), тож ноги не перестрибують.
-float sidestep(vec4 gt) { return smoothstep(0.55, 0.85, abs(gt.w)); }
+float sidestep(vec4 gt) { return smoothstep(0.35, 0.95, abs(gt.w)); }
 bool recorded(int kind) { return mocap && duty == 0 && (kind == 2 || kind == 3); }
 
 Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float mo) {
@@ -376,7 +378,8 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 	if (mv < 1.0) { k = clip_at(two ? H_IDLE : S_IDLE, id, tm); if (!two) k = mixk(k, clip_at(S_REST, id, tm * 1.4), gt.y); else if (s > 0.5) k = mixk(clip_at(H_IDLE2, id, tm * 0.8), k, gt.y); }      // поки спокійно, кожен другий спирається на алебарду
 	if (mv > 0.0) {
 		Key w = clip_at(two ? H_WALK : S_WALK, id, ph);
-		if (run > 0.0) w = mixk(w, clip_at(two ? H_RUN : S_RUN, id, ph), run);
+		// запис дворучного бігу — біг спиною вперед: крутимо його назад, із тієї ж ноги, що й хода
+		if (run > 0.0) w = mixk(w, clip_at(two ? H_RUN : S_RUN, id, two ? 0.91 - ph : ph), run);
 		float side = sidestep(gt) * (1.0 - run); if (side > 0.0) w = mixk(w, clip_at(gt.w > 0.0 ? (two ? H_RIGHT : S_RIGHT) : (two ? H_LEFT : S_LEFT), id, ph), side);
 		if (mv < 1.0) k = mixk(k, w, mv); else k = w;
 	}
@@ -392,7 +395,7 @@ Pose recorded_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, f
 	else if (a == 9.0 && pick < 0.4) k = mixk(k, clip_at(DIZZY, id, now * 0.42 + s * 7.0), smoothstep(0.0, 0.2, f) * (1.0 - smoothstep(0.8, 1.0, f)));      // приголомшений
 	else if (a == 13.0) k = mixk(k, clip_at(pick < 0.55 ? CHEER1 : CHEER2, id, now * (0.42 + 0.2 * s) + s * 9.0), smoothstep(0.0, 0.12, f) * (1.0 - smoothstep(0.82, 0.97, f)));
 	else if (a == 11.0) k = mixk(k, clip_at(D2, id, 0.50 + 0.06 * sin(now * 1.7 + s * 9.0)), kneel_of(cd));
-	if (mv < 1.0 && a < 1.0 && gt.y < 0.5) {
+	if (mv < 1.0 && a < 1.9 && gt.y < 1.0) {
 		// стоїть без діла: раз на пів хвилини розминає плечі
 		float T = 24.0 + s * 14.0, u = fract(now / T + s * 19.0) * T / 3.2;
 		if (u < 1.0) k = mixk(k, clip_at(SHAKE, id, u), smoothstep(0.0, 0.12, u) * (1.0 - smoothstep(0.85, 1.0, u)) * (1.0 - mv) * (1.0 - gt.y));
@@ -422,7 +425,7 @@ Pose any_pose(int id, int kind, vec4 cd, vec4 gt, float now, float speed, float 
 		if (st > 0.0) p = mixp(p, key_pose(clip_at(G_IDLE, id, now * 0.25 + cd.w * 5.0), id), st);
 	}
 	if (kind == 1) {
-		float k = aim * clamp(1.0 - cd.z, 0.0, 1.0) * (1.0 - mv) * step(cd.y, 2.9), age = now - shot_t - fract(cd.w * 91.0) * 0.2;
+		float k = aim * clamp(1.0 - cd.z, 0.0, 1.0) * (1.0 - mv) * free_of(cd.y), age = now - shot_t - fract(cd.w * 91.0) * 0.2;
 		if (k > 0.0) {
 			Key a = clip_at(G_AIM, id, now * 0.2 + cd.w * 5.0);
 			if (age > 0.0 && age < 1.2) a = mixk(a, clip_at(G_FIRE, id, age / 1.2), 1.0 - smoothstep(0.9, 1.2, age));
@@ -484,7 +487,7 @@ Pose lively(int id, int kind, Pose q, vec4 cd, vec4 gt, float now, float speed, 
 		if (id == 1) q = mul(about(rx(0.30 * e), vec3(0.0, 1.35, 0.1), vec3(0.0)), q);
 		return q;
 	}
-	float calm = (1.0 - clamp(speed * 1.5, 0.0, 1.0)) * (1.0 - gt.y) * step(a, 1.9) * (1.0 - fear);
+	float calm = (1.0 - clamp(speed * 1.5, 0.0, 1.0)) * (1.0 - gt.y) * free_of(cd.y) * (1.0 - fear);      // сидів і почув тривогу — підводиться, а не опиняється на ногах
 	if (calm <= 0.01) return q;
 	// сіли відпочити
 	if (kind > 0 && duty == 0 && fract(s * 61.0) < 0.42) {
