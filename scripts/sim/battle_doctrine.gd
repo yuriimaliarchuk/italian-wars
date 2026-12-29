@@ -77,7 +77,7 @@ func use_ability(f, p: String) -> void:
 			else:
 				for g in out:
 					war.parts.rejoin(g)
-				war.say(f.side, "%s: рукави вертаються до пік" % f.name)
+				war.tell(f, "%s: рукави вертаються до пік" % f.name)
 		"forlorn":
 			_send_forlorn(f)
 		_:
@@ -112,7 +112,7 @@ func _send_sleeves(f) -> void:
 		var g = war.parts.split_part(b)
 		if g != f:
 			war.order_move(g, g.c + look * 28.0, look)
-	war.say(f.side, "%s: рукави пішли вперед" % f.name)
+	war.tell(f, "%s: рукави пішли вперед" % f.name)
 
 
 func _dopp(f):
@@ -150,7 +150,7 @@ func _send_forlorn(f) -> void:
 	g.morale = g.morale0
 	war.order_attack(g, foe, true)
 	g.run = true
-	war.say(f.side, "%s: пропаща ватага пішла вперед!" % f.name)
+	war.tell(f, "%s: пропаща ватага пішла вперед!" % f.name)
 
 
 func _react_all(dt: float) -> void:
