@@ -25,6 +25,9 @@ var signs := ViewSigns.new()
 var fx := ViewFx.new()
 var film := ViewFilm.new()
 var hand := ViewHand.new()
+var hurt := Hurt.new()          # кого б'ють просто зараз (hurt.gd)
+var _as_was: Array = []         # як військо стояло на початку розстановки
+var recalled := false           # розставлено, як минулого разу (deploys.gd)
 
 var sim
 var clock := 0.0                # час картинки: стоїть на паузі
@@ -71,6 +74,11 @@ func start(key: String, side: int) -> void:
 ## Розстановка: час стоїть, накази переставляють загони миттєво.
 func deploy() -> void:
 	sim.cmd("deploy", [player_side])
+	var cur := get_tree().current_scene
+	if cur != null and cur.scene_file_path == "res://scenes/main.tscn":
+		Deploys.on = true
+	_as_was = Deploys.take(sim, player_side)
+	recalled = Deploys.restore(sim, player_side)
 	units.upload()
 	scene.draw_works()
 	field.show_zone(sim.phase.deploy_zone(player_side))
@@ -86,6 +94,7 @@ func _resettle() -> void:
 
 func begin() -> void:
 	if sim.phase.deploying:
+		Deploys.keep(sim, player_side, _as_was)
 		sim.cmd("begin")
 		film.rec = ViewFilm.Replay.new(sim)
 		scene.draw_works()
@@ -201,6 +210,7 @@ func _process(delta: float) -> void:
 			_acc = 0.0
 		if k > 0:
 			units.upload()
+	hurt.step(sim)
 	lens.frame_lens(delta)       # спершу камера: від неї залежить, хто картинка, а хто модель
 	# готовий наперед тик могли взяти на мить раніше: тоді частка трохи від'ємна, і крива просто йде далі без зупинки
 	units.frame_units(clampf(_acc / sim.TICK, -0.4, 1.0))

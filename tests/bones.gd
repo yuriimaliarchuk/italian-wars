@@ -115,7 +115,8 @@ func _ready():
 					elif sp > 0.5 and int(act + 0.004) in [0, 1, 2]:
 						var k: int = 1 if pts[1].y + o["p"][1].y < pts[2].y + o["p"][2].y else 2
 						var f0 := _world(o["p"][k], o["at"], o["ang"]); var f1 := _world(pts[k], p, ang)
-						var bin := "%s %s" % [b.role, "до 1 м/с" if sp < 1 else ("1–2,5" if sp < 2.5 else ("2,5–4,5" if sp < 4.5 else "біг"))]
+						var dirn: float = go.normalized().dot(Vector2.from_angle(ang))
+						var bin := "%s %s%s" % [b.f.unit + "/" + b.role, ("" if dirn > 0.8 else ("боком " if dirn > -0.6 else "задом ")), "до 1 м/с" if sp < 1 else ("1–2,5" if sp < 2.5 else ("2,5–4,5" if sp < 4.5 else "біг"))]
 						var e: Array = slide.get_or_add(bin, [0.0, 0.0]); e[0] += (f1 - f0).length(); e[1] += go.length()
 				now[u] = rec
 			r["was"] = now
@@ -124,7 +125,7 @@ func _ready():
 	print("BN ривків на 1000 бійцесекунд: ", ", ".join(tot.keys().map(func(k): return "%s %.1f" % [k, 1000.0 * tot[k] / time])))
 	for k in ks.slice(0, 30): print("BN  %5d  %-30s %s" % [snaps[k], k, ex[k]])
 	var sk: Array = slide.keys(); sk.sort()
-	for k in sk: print("BN ступня опори їде: %-28s %3.0f%% шляху (%.0f м)" % [k, 100.0 * slide[k][0] / maxf(0.01, slide[k][1]), slide[k][1]])
+	for k in sk: print("BN ступня опори їде: %-44s %3.0f%% шляху (%.0f м)" % [k, 100.0 * slide[k][0] / maxf(0.01, slide[k][1]), slide[k][1]])
 	get_tree().quit()
 
 func _world(q: Vector3, at: Vector2, ang: float) -> Vector2:
