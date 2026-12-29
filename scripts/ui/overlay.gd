@@ -226,12 +226,12 @@ func _banners(font: Font) -> void:
 		for i in 5:
 			var hit := false
 			for u in used:
-				if u.intersects(r.grow_individual(-3, 0, -3, 13 * k)):
+				if u.intersects(r.grow_individual(-3, 0, -3, 17 * k)):
 					r.position.y = u.position.y - r.size.y - 14.0 * k
 					hit = true
 			if not hit:
 				break
-		used.append(r.grow_individual(0, 0, 0, 13 * k))
+		used.append(r.grow_individual(0, 0, 0, 17 * k))
 		# розступаються плавно, а не перескакують одне через одного
 		var up: float = r.position.y - (q[3] as Rect2).position.y
 		var was: float = _lift.get(q[1].id, up)
@@ -267,7 +267,7 @@ func _glide(f) -> Vector2:
 
 ## Табличка під полотнищем: рід військ, сила крапками, смужка духу, наказ.
 func _plate(font: Font, r: Rect2, f, k: float, team: Color, on: bool) -> void:
-	k = clampf(k, 0.72, 1.15)
+	k = clampf(k * 1.3, 0.95, 1.5)          # дух має читатись здалеку (варіант B, 29.12.2026)
 	var p := Rect2(r.position.x + 2, r.end.y + 2.0 + r.size.y * 0.05, 50 * k, 13 * k)
 	draw_rect(p.grow(1.2), Style.GOLD if on else Color(0.05, 0.035, 0.02, 0.85))
 	draw_rect(p, team.darkened(0.25))
@@ -277,10 +277,10 @@ func _plate(font: Font, r: Rect2, f, k: float, team: Color, on: bool) -> void:
 	var x := p.position.x + 17 * k
 	var share := clampf(float(f.men()) / maxf(1.0, f.n0), 0.0, 1.0)
 	for i in 6:
-		draw_circle(Vector2(x + i * 3.6 * k, p.position.y + 4.2 * k), 1.35 * k, Style.PAPER if share * 6.0 > i + 0.15 else Color(Style.PAPER, 0.25))
+		draw_circle(Vector2(x + i * 3.6 * k, p.position.y + 3.6 * k), 1.5 * k, Style.PAPER if share * 6.0 > i + 0.15 else Color(Style.PAPER, 0.25))
 	var v: float = f.resolve_share() if Gfx.simple else f.spirit_share()
-	draw_rect(Rect2(x - 1.4 * k, p.position.y + 8.0 * k, 21 * k, 2.6 * k), Color(0.05, 0.035, 0.02, 0.8))
-	draw_rect(Rect2(x - 1.4 * k, p.position.y + 8.0 * k, 21 * k * v, 2.6 * k), Style.bar_color(v).lightened(0.15))
+	draw_rect(Rect2(x - 1.4 * k, p.position.y + 7.0 * k, 21 * k, 4.6 * k), Color(0.05, 0.035, 0.02, 0.8))
+	draw_rect(Rect2(x - 1.4 * k, p.position.y + 7.0 * k, 21 * k * v, 4.6 * k), Style.bar_color(v).lightened(0.15))
 	_order(Vector2(p.end.x - 6 * k, p.get_center().y), f, k * 0.82, team)
 	var gr: int = view.hand.squad_of(f)
 	if gr > 0:         # номер групи — його клавіша
