@@ -31,16 +31,26 @@ struct S4 { float a, g, w, v; };
 static_assert(sizeof(S4) == sizeof(Vector4), "потрібна збірка з одинарною точністю");
 static const float PI2 = 6.2831853f;
 // Записати бійця для картинки: три останні місця (плавна крива), поворот, крок, що відповідає пройденій відстані, стійка, дія.
-// Стійка й нахил в одному числі: 2·(нахил у сотих) + стійка 0…1 (motion.gdshaderinc).
+// Стійка й нахили в одному числі: 2·(вперед у сотих + 256·(у поворот у сотих)) + стійка 0…1 (motion.gdshaderinc).
 static inline float un_w(float v) { return v - 2.f * std::floor(v * 0.5f); }
-static inline float un_lean(float v) { return std::floor(v * 0.5f) * 0.01f; }
-static inline float to_guard(float w, float lean) { return 2.f * std::round(lean * 100.f) + clf(w, 0, 1); }
+static inline float un_roll(float v) { return std::floor((std::floor(v * 0.5f) + 128.f) / 256.f) * 0.01f; }
+static inline float un_lean(float v) { return (std::floor(v * 0.5f) - 25600.f * un_roll(v)) * 0.01f; }
+static inline float to_guard(float w, float lean, float roll) { return 2.f * (std::round(lean * 100.f) + 256.f * std::round(roll * 100.f)) + clf(w, 0, 1); }
+// Крок фази й хода (0 стоїть … 1 іде) на обох кінцях тику в одному числі: dph + 8·(зараз + 64·раніше), хода в тридцять других.
+static inline float un_step(float v) { return v - 8.f * std::floor(v / 8.f + 0.5f); }
+static inline float un_go(float v) { const float k = std::floor(v / 8.f + 0.5f); return (k - 64.f * std::floor(k / 64.f)) / 32.f; }
+static inline float to_step(float dph, float go, float go0) { return clf(dph, -3.9f, 3.9f) + 8.f * (std::round(clf(go, 0, 1) * 32.f) + 64.f * std::round(clf(go0, 0, 1) * 32.f)); }
+// Нахил у поворот: turn — на скільки повернувся за тик, sp — м/с. Піхота на повільному кроці не хилиться зовсім.
+static inline float bank(float turn, float sp, bool cav) { const float r = turn * 20.f * sp / 9.8f; return cav ? clf(r * 0.6f, -0.30f, 0.30f) : clf(r * 0.4f, -0.12f, 0.12f) * clf((sp - 1.5f) / 3.f, 0, 1); }
+// Довжина одного кроку піхоти: рівно та, яку робить нога в записаному русі, інакше ступня їде по землі.
+// Повільніше за метр на секунду запис зменшено до частки швидкості (mv у шейдері), з 4,4 до 7 переходить у біг. Та сама — battle_men.step_of.
+static inline float step_of(float sp) { const float r = clf((sp - 4.4f) / 2.6f, 0, 1); return sp < 1.f ? std::max(0.18f, 0.71f * sp) : 0.71f + 0.50f * r * r * (3.f - 2.f * r); }
 static inline void emit(float *bf, S4 &m, V &pp, V p, V q, float want, float act, float dep, float s, bool cav, float beat, float mo) {
 	float a0 = m.a, w0 = m.w, da = std::remainder(want - m.a, PI2);
 	// поворот розганяється й гальмує, а не клацає
 	const float tm = cav ? std::min(0.17f, 0.6f / std::max(1.f, (q - p).len() * 20.f)) : 0.26f; float tv = clf(da * 0.24f, -tm, tm); m.v += (tv - m.v) * 0.42f; if (std::fabs(da) < 0.03f && std::fabs(m.v) < 0.02f) m.v = 0; m.a += m.v;
 	V d = q - p; float dist = d.len(), sp = dist * 20.f, dph;
-	if (cav) dph = PI2 * dist / (1.2f + 0.35f * sp); else dph = 3.14159f * dist / (0.45f + 0.15f * sp);
+	if (cav) dph = PI2 * dist / (1.2f + 0.35f * sp); else dph = 3.14159f * dist / step_of(sp);
 	if (sp > 0.4f && d.x * std::cos(m.a) + d.y * std::sin(m.a) < -0.7f * dist) dph = -dph;      // задкує — і ноги назад
 	if (sp < 0.5f) dph += clf(std::fabs(m.v) * (cav ? 0.5f : 1.3f), 0, 0.35f);                    // повертається на місці — переступає
 	if (beat > -999.f && sp > 1.f) dph += clf(std::remainder(beat + s * 0.9f - dep * 0.12f - m.g, PI2) * 0.05f, -0.09f, 0.09f);      // у ногу зі строєм
@@ -49,18 +59,21 @@ static inline void emit(float *bf, S4 &m, V &pp, V p, V q, float want, float act
 	// рух обірвали посередині — попередній згасає ще чотири тики: mo + 16·тики + 128·(16·дія + частка) + 65536·котрий удар
 	{
 		const float was = bf[13], raw = bf[5]; int r = int(raw + 0.1f) / 16 % 8; float keep = std::floor(raw / 128.f + 0.001f); const float wf = was - std::floor(was + 0.004f);
-		if (std::floor(was + 0.004f) != std::floor(act + 0.004f) && (was >= 2.9f || act >= 2.9f) && was >= 0.f && wf < 0.9f) { r = 4; keep = std::floor(was + 0.004f) * 16.f + std::floor(clf(wf, 0.f, 0.94f) * 16.f) + 512.f * std::floor(std::fmod(raw, 16.f)); }
+		const bool again = act >= 2.9f && std::floor(was + 0.004f) == std::floor(act + 0.004f) && was - act > 0.12f;      // той самий рух почався знову, не догравши
+		if ((again || std::floor(was + 0.004f) != std::floor(act + 0.004f)) && (was >= 2.9f || act >= 2.9f) && was >= 0.f && wf < 0.96f) { r = 4; keep = std::floor(was + 0.004f) * 16.f + std::floor(clf(wf, 0.f, 0.94f) * 16.f) + 512.f * std::floor(std::fmod(raw, 16.f)); }
 		else if (r > 0) r--;
 		mo = std::fmod(mo, 16.f) + (r > 0 ? 16.f * r + 128.f * keep : 0.f);
 	}
-	bf[0] = p.x; bf[3] = q.x; bf[8] = p.y; bf[11] = q.y; bf[1] = pp.x; bf[9] = pp.y; bf[4] = a0; bf[6] = m.g; bf[7] = dph;
+	bf[0] = p.x; bf[3] = q.x; bf[8] = p.y; bf[11] = q.y; bf[1] = pp.x; bf[9] = pp.y; bf[4] = a0; bf[6] = m.g;
+	{ const float g0 = un_go(bf[7]), to = clf(sp, 0, 1); bf[7] = to_step(dph, g0 + clf(to - g0, -0.22f, 0.28f), g0); }      // рушає й стає за кілька тиків: зброя й ноги не перескакують з однієї пози в іншу
 	{	// інерція: прискорення вздовж погляду, згладжене. Дрібне тупцювання тіла не хилить.
 		const float was = un_lean(bf[2]), acc = ((q.x - p.x - p.x + pp.x) * std::cos(m.a) + (q.y - p.y - p.y + pp.y) * std::sin(m.a)) * 400.f, dead = cav ? 2.f : 1.6f;
 		const float to = act >= 7.f && act < 8.f ? 0.f : clf((acc > dead ? acc - dead : (acc < -dead ? acc + dead : 0.f)) / (cav ? 10.f : 7.f), -1, 1);
-		const float ln = was + (to - was) * (std::fabs(to) > std::fabs(was) ? 0.30f : 0.13f);      // хилиться швидко, вирівнюється поволі
-		bf[10] = to_guard(w0, was); bf[2] = to_guard(m.w, to == 0.f && std::fabs(ln) < 0.04f ? 0.f : ln);
+		const float ln = was + clf((to - was) * (std::fabs(to) > std::fabs(was) ? 0.30f : 0.13f), -0.15f, 0.15f);      // хилиться швидко, вирівнюється поволі, але ніколи не клює носом за одну мить
+		const float r0 = un_roll(bf[2]), rt = bank(m.v, sp, cav), rl = std::fabs(rt) < 0.01f && std::fabs(r0) < 0.03f ? 0.f : r0 + clf((rt - r0) * 0.35f, -0.05f, 0.05f);      // у поворот лягає поступово, а не раз на тик
+		bf[10] = to_guard(w0, was, r0); bf[2] = to_guard(m.w, to == 0.f && std::fabs(ln) < 0.04f ? 0.f : ln, rl);
 	}
-	bf[12] = m.a; bf[13] = act; bf[14] = dep; bf[15] = s; bf[5] = mo; pp = p;
+	bf[12] = m.a; bf[13] = act; bf[14] = bf[15] == s ? bf[14] + clf(dep - bf[14], -0.5f, 0.5f) : dep; bf[15] = s;      /* у новий ряд переходить поступово: зброя не клацає з «заряджає» в «цілиться» */ bf[5] = mo; pp = p;
 }
 // Людина йде лицем уперед: щойно рушила не туди, куди дивиться стрій, повертається за ходом, а ставши — знову до фронту.
 // Дрібний крок убік чи назад лишається кроком: заради нього ніхто не крутиться.
@@ -684,7 +697,7 @@ struct Rec { uint16_t x, y; int8_t ax, ay, bx, by; uint16_t ang; int8_t da; uint
 #pragma pack(pop)
 static_assert(sizeof(Rec) == 20, "кадр повтору");
 static inline uint8_t lean8(float v) { return uint8_t(cl(int(std::lround(un_w(v) * 15.f)), 0, 15) * 16 + cl(int(std::lround(un_lean(v) * 7.f)) + 8, 0, 15)); }
-static inline float un_lean8(uint8_t v) { return to_guard((v >> 4) / 15.f, ((v & 15) - 8) / 7.f); }
+static inline float un_lean8(uint8_t v) { return to_guard((v >> 4) / 15.f, ((v & 15) - 8) / 7.f, 0); }
 static inline int8_t q8(float v) { return int8_t(cl(int(std::lround(v)), -127, 127)); }
 PackedByteArray BattleNative::pack(const Array &blocks) {
 	std::vector<Rec> out;
@@ -696,7 +709,7 @@ PackedByteArray BattleNative::pack(const Array &blocks) {
 			r.ax = q8((p[3] - p[0]) * 125.f); r.ay = q8((p[11] - p[8]) * 125.f); r.bx = q8((p[0] - p[1]) * 125.f); r.by = q8((p[8] - p[9]) * 125.f);
 			r.ang = uint16_t(a / PI2 * 65535.f); r.da = q8(std::remainder(p[12] - p[4], PI2) * 200.f);
 			float act = p[13], f = std::floor(act + 0.004f); r.act = uint8_t(cl(int(f), 0, 15) * 16 + cl(int((act - f) * 16.f + 0.01f), 0, 15));
-			r.how = uint8_t(int(p[5] + 0.1f) & 15); r.gait = uint8_t(g / PI2 * 255.f); r.dg = q8(p[7] * 100.f); r.g1 = lean8(p[2]); r.g0 = lean8(p[10]);
+			r.how = uint8_t(int(p[5] + 0.1f) & 15); r.gait = uint8_t(g / PI2 * 255.f); r.dg = q8(un_step(p[7]) * 100.f); r.g1 = lean8(p[2]); r.g0 = lean8(p[10]);
 			r.dep = uint8_t(clf(p[14] * 4.f, 0, 255)); r.seed = uint16_t(clf(p[15], 0, 1) * 65535.f); out.push_back(r);
 		}
 	}
@@ -709,12 +722,13 @@ void BattleNative::unpack(const Array &blocks, const PackedInt32Array &counts, c
 	for (int k = 0; k < blocks.size() && k < counts.size(); k++) {
 		Object *o = blocks[k]; int n = counts[k]; PackedFloat32Array bf = o->get(SN("buf")); PackedVector2Array ps = o->get(SN("pos")), pv = o->get(SN("prev"));
 		if (n > ps.size()) n = ps.size(); if (size_t(n) > left) n = int(left); left -= n;
-		float *p = bf.ptrw(); Vector2 *q = ps.ptrw(), *w = pv.ptrw();
+		const bool cav = String(o->get(SN("role"))) == String("cav"); float *p = bf.ptrw(); Vector2 *q = ps.ptrw(), *w = pv.ptrw();
 		for (int i = 0; i < n; i++, r++, p += STRIDE) {
 			V c{r->x / 96.f - 340.f, r->y / 96.f - 340.f}, b{c.x - r->ax / 125.f, c.y - r->ay / 125.f}, a{b.x - r->bx / 125.f, b.y - r->by / 125.f};
 			float ang = r->ang / 65535.f * PI2, da = r->da / 200.f, g = r->gait / 255.f * PI2, dg = r->dg / 100.f, g1 = un_lean8(r->g1), g0 = un_lean8(r->g0); int ka = r->act >> 4; float fr = (r->act & 15) / 16.f;
 			if (half) { V z{a.x - (b.x - a.x), a.y - (b.y - a.y)}; c = b; b = a; a = z; ang -= da; g -= dg; g1 = g0; fr = std::max(0.f, fr - RATE[ka]); }
-			p[0] = b.x; p[1] = a.x; p[2] = g1; p[3] = c.x; p[4] = ang - da; p[5] = r->how; p[6] = g; p[7] = dg; p[8] = b.y; p[9] = a.y; p[10] = g0; p[11] = c.y; p[12] = ang; p[13] = ka + fr; p[14] = r->dep / 4.f; p[15] = r->seed / 65535.f;
+			{ const float r0 = un_roll(p[2]), rl = r0 + clf((bank(da, (c - b).len() * 20.f, cav) - r0) * 0.35f, -0.05f, 0.05f); g1 += 512.f * std::round(rl * 100.f); g0 += 512.f * std::round(r0 * 100.f); }
+			p[0] = b.x; p[1] = a.x; p[2] = g1; p[3] = c.x; p[4] = ang - da; p[5] = r->how; p[6] = g; p[7] = to_step(dg, (c - b).len() * 20.f, (b - a).len() * 20.f); p[8] = b.y; p[9] = a.y; p[10] = g0; p[11] = c.y; p[12] = ang; p[13] = ka + fr; p[14] = r->dep / 4.f; p[15] = r->seed / 65535.f;
 			q[i] = Vector2(c.x, c.y); w[i] = Vector2(b.x, b.y);
 		}
 		o->set(SN("n"), n); o->set(SN("buf"), bf); o->set(SN("pos"), ps); o->set(SN("prev"), pv);

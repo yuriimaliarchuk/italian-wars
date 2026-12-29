@@ -557,7 +557,15 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			# три ряди разом: за мить до залпу перший стає на коліно, другий пригинається
 			var ready: bool = b.fire_t < 1.3 or sim.t - b.last_fire < 0.5
 			v["low"] = move_toward(float(v.get("low", 0.0)), 1.0 if ready else 0.0, get_process_delta_time() * 1.3)
-			_put(um, "drill", Vector4(b.drill_m, float(b.vol_n) if b.drill_m == 2 else float(b.turn), float(b.drill_n) if b.drill_m == 1 else (0.0 if _behind_works(b) else 1.0), v["low"]))
+			v["down"] = move_toward(float(v.get("down", b.drill_n)), float(b.drill_n), get_process_delta_time() * 1.4)
+			# інший порядок вогню: спершу всі підводяться, тоді стають по-новому
+			var way: int = v.get_or_add("way", b.drill_m)
+			v["way_k"] = move_toward(float(v.get("way_k", 1.0)), 1.0 if way == b.drill_m else 0.0, get_process_delta_time() * 2.5)
+			if v["way_k"] <= 0.0:
+				v["way"] = b.drill_m
+			var kn: float = v["way_k"]
+			var low := _ease(v, "works", 0.0 if _behind_works(b) else 1.0)
+			_put(um, "drill", Vector4(way, float(b.vol_n) if way == 2 else float(b.turn), float(b.drill_n) if way == 1 else low * kn, float(v["down"]) * kn if way == 1 else float(v["low"])))
 		if v["cnt"][3] > 0 and v["far"] != null:
 			for k in ["aim", "couch", "aim_rank"]:
 				var x = um.get_shader_parameter(k)

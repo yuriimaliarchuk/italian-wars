@@ -126,6 +126,7 @@ func _ready() -> void:
 		return
 	if "--seen" in OS.get_cmdline_user_args():
 		await _group(_field_look)
+		await _group(_bodies)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -140,6 +141,7 @@ func _ready() -> void:
 	await _group(_data)
 	await _group(_data_forms)
 	await _group(_field_look)
+	await _group(_bodies)
 	await _group(_side_colors)
 	await _group(_watched)
 	await _group(_orders)
@@ -1808,6 +1810,71 @@ func _btn(v, b: MouseButton, p: Vector2, down: bool, dbl := false) -> void:
 	e.pressed = down
 	e.double_click = dbl
 	v.hand._unhandled_input(e)
+
+
+## Тіла рухаються плавно: крок такий, як у записі; нахил, ряд і хода міняються поступово; пам'ять тіла йде з людиною, а не лишається на її місці в строю.
+func _bodies() -> void:
+	var im: Image = load("res://assets/anim/men.res").get_image()
+	var ankle := func(row: int, n: int, u: float, sd: int) -> Vector3:
+		var x := fposmod(u, 1.0) * n
+		var id := 3 if sd < 0 else 5
+		var piv := Vector3(0.105 * sd, 0.52, 0)
+		var out: Array = []
+		for r: int in [row + int(x), row + (int(x) + 1) % n]:
+			var q := im.get_pixel(id * 2, r)
+			var s := im.get_pixel(id * 2 + 1, r)
+			out.append(Quaternion(q.r, q.g, q.b, q.a).normalized() * (Vector3(0.105 * sd, 0.08, 0) - piv) + Vector3(s.r, s.g, s.b))
+		return (out[0] as Vector3).lerp(out[1], x - int(x))
+	var slip := func(row: int, n: int, way: float, step: float) -> float:
+		var sum := 0.0
+		for i in 160:
+			var a := [ankle.call(row, n, way * i / 160.0, -1), ankle.call(row, n, way * i / 160.0, 1)]
+			var k := 0 if a[0].y < a[1].y else 1
+			var b: Vector3 = ankle.call(row, n, way * (i + 1) / 160.0, [-1, 1][k])
+			sum += absf(b.z - a[k].z + step / 80.0) / (step / 80.0)
+		return sum / 160.0
+	var men = load("res://scripts/sim/battle_men.gd")
+	var worst := 0.0
+	for sp in [1.0, 2.0, 3.0, 4.0]:
+		worst = maxf(worst, maxf(slip.call(1451, 41, 1.0, men.step_of(sp)), slip.call(544, 41, 1.0, men.step_of(sp))))
+	ok(worst < 0.25, "ступня опори не їде по землі на кроці (%.0f%% шляху)" % (worst * 100.0))
+	ok(slip.call(585, 22, -1.0, men.step_of(8.0)) < slip.call(585, 22, 1.0, men.step_of(8.0)) * 0.6, "дворучний біг — запис бігу спиною: вперед його треба крутити назад")
+	seed(5)
+	var s = Battle.new()
+	s.ai_sides = [true, true]
+	s.setup("marignano")
+	var was := {}
+	var jumps := 0
+	var ranks := 0
+	var all := 0
+	while s.t < 62.0:
+		s.tick()
+		s.events.clear()
+		if s.t < 50.0:
+			continue
+		for f in s.forms:
+			for b in f.blocks:
+				var bf: PackedFloat32Array = b.buf
+				for i in b.n:
+					var o: int = i * 16
+					var code := floorf(bf[o + 2] * 0.5)
+					var roll := floorf((code + 128.0) / 256.0)
+					var now := Vector3(code - 256.0 * roll, roll, bf[o + 14])
+					var p = was.get(bf[o + 15])
+					if p != null:
+						all += 1
+						if absf(now.x - p.x) > 16.5 or absf(now.y - p.y) > 6.5:
+							jumps += 1
+						if absf(now.z - p.z) > 0.55:
+							ranks += 1
+					was[bf[o + 15]] = now
+	ok(jumps < all / 5000, "тіло хилиться плавно, і чужого нахилу ніхто не бере (стрибків %d на %d)" % [jumps, all])
+	ok(ranks < all / 5000, "у новий ряд зброя переходить поступово (стрибків %d)" % ranks)
+	# бій скінчився — пам'ять вільна: ні самого бою, ні жодної системи чи частини
+	var weak := [weakref(s), weakref(s.forms[0]), weakref(s.forms[0].blocks[0]), weakref(s.crowd), weakref(s.serry)]
+	s.close()
+	s = null
+	ok(weak.all(func(w): return w.get_ref() == null), "після бою пам'ять звільняється вся (лишилось: %d)" % weak.filter(func(w): return w.get_ref() != null).size())
 
 
 ## Те, що видно на полі: коло мети й папір перемальовуються, коли є чого, а трава не стирчить крізь вал.

@@ -19,6 +19,7 @@ uniform float loose = 1.0;      // наскільки кожен іде своє
 uniform vec2 gaze = vec2(0.0);          // куди дивиться загроза (кут) і наскільки вона займає думки
 uniform vec4 drill = vec4(0.0);          // порядок вогню, чий ряд, скільки рядів уже стріляли, готовність залпу (block.drill_m)
 uniform vec3 aim_rank = vec3(0.0, 0.0, 1.0);          // котрий ряд цілився, котрий цілиться, наскільки вже помінялись
+float in_rank(float z, float r) { return max(0.0, 1.0 - abs(z - r)); }
 void vertex() {
 	vec4 cd = INSTANCE_CUSTOM; cd.x = m_ang(MODEL_MATRIX, cd.x, alpha);
 	vec2 mv = m_vel(MODEL_MATRIX, alpha), hd = vec2(cos(cd.x), sin(cd.x));
@@ -28,29 +29,30 @@ void vertex() {
 	vec4 gt = vec4(m_gait(MODEL_MATRIX, alpha), m_guard(MODEL_MATRIX, alpha), dot(mv, hd) / max(length(mv), 1e-4), dot(mv, vec2(-hd.y, hd.x)) / max(length(mv), 1e-4));
 	if (kind >= 5) {
 		// кінь, що крутиться на місці, переступає
-		float go = smoothstep(0.0, 0.4, speed); gt.zw *= go; speed = max(speed, min(1.1, abs(MODEL_MATRIX[3].y) * 4.0));
-	}
+		float go = smoothstep(0.0, 0.4, speed); gt.zw *= go; speed = max(speed, min(1.1, abs(m_step(MODEL_MATRIX)) * 4.0));
+	} else { float go = m_go(MODEL_MATRIX, alpha); speed = go > 0.99 ? max(speed, 1.0) : go; }      // хода набирається й згасає за кілька тиків
 	// кожен іде своєю ногою: у ногу зі строєм не ходять, лише вишколені під барабан — трохи разом
 	if (kind < 4) gt.x += (fract(cd.w * 61.7) - 0.5) * 6.2832 * loose;
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	cd = smooth_act(cd, alpha);
 	vec4 pc = cd; float raw = MODEL_MATRIX[1].y, mo = mo_now(raw), fade = kind < 5 ? mo_fade(raw, alpha) : 0.0;
-	if (kind == 1) pc.z = 1.0 - mix(step(abs(cd.z - aim_rank.x), 0.5), step(abs(cd.z - aim_rank.y), 0.5), aim_rank.z);      // 0 — цілиться, 1 — заряджає
+	if (kind == 1) pc.z = 1.0 - mix(in_rank(cd.z, aim_rank.x), in_rank(cd.z, aim_rank.y), aim_rank.z);      // 0 — цілиться, 1 — заряджає
 	float low = 0.0;      // наскільки на коліні, щоб задні били понад головою
 	if (kind == 1 && drill.x > 0.5) {
-		float rank = floor(cd.z + 0.5), since = now - shot_t - fract(cd.w * 17.0) * 0.5;
+		float z = cd.z, since = now - shot_t - fract(cd.w * 17.0) * 0.5;
 		if (drill.x < 1.5) {
-			if (rank < drill.z - 0.5) low = abs(rank - drill.y) < 0.5 ? 1.0 - smoothstep(0.3, 1.5, since) : 1.0;
-			if (abs(rank - mod(drill.y + drill.z - 1.0, max(1.0, drill.z))) < 0.5 && drill.z > 1.5) low = smoothstep(1.1, 2.1, since);
-		} else { pc.z = rank < max(3.0, drill.y) - 0.5 ? 1.0 - drill.w : 1.0; low = rank < 0.5 ? drill.w : (rank < 1.5 ? 0.34 * drill.w : 0.0); low *= drill.z; }
-		low *= aim * (1.0 - clamp(speed, 0.0, 1.0)) * step(cd.y, 2.9);
+			// drill.w — скільки рядів уже опустилось: росте й спадає плавно, тож ряд стає на коліно й підводиться, а не клацає
+			low = clamp(drill.w - z, 0.0, 1.0) * (1.0 - in_rank(z, drill.y) * smoothstep(0.3, 1.5, since));
+			if (aim_rank.x != aim_rank.y) low = mix(low, smoothstep(1.1, 2.1, since) * min(1.0, drill.w), in_rank(z, aim_rank.x));
+		} else { pc.z = mix(1.0 - drill.w, 1.0, clamp(z - max(3.0, drill.y) + 1.0, 0.0, 1.0)); low = drill.w * drill.z * (z < 1.0 ? mix(1.0, 0.34, z) : 0.34 * max(0.0, 2.0 - z)); }
+		low *= aim * (1.0 - clamp(speed, 0.0, 1.0));
 	}
-	Pose q = any_pose(id, kind, pc, gt, now, speed, aim, couch, fear, mo, low);
+	Pose q = any_pose(id, kind, pc, gt, now, speed, aim, couch, fear, mo, low * free_of(cd.y));      // хто дістав удар чи радіє — вже не на коліні, а встає, поки гасне попередній рух
 	q = lively(id, kind, q, pc, gt, now, speed, fear);
 	if (!recorded(kind)) q = mul(body(kind, cd, now, speed, fear, mo), q);
 	if (fade > 0.0) {
 		vec2 was = mo_was(raw); vec4 c0 = cd, p0 = pc; c0.y = was.x; p0.y = was.x;
-		Pose q0 = any_pose(id, kind, p0, gt, now, speed, aim, couch, fear, was.y, low);
+		Pose q0 = any_pose(id, kind, p0, gt, now, speed, aim, couch, fear, was.y, low * free_of(was.x));
 		if (!recorded(kind)) q0 = mul(body(kind, c0, now, speed, fear, was.y), q0);
 		q = mixp(q, q0, fade);
 	}
@@ -59,13 +61,13 @@ void vertex() {
 		float rel = atan(sin(gaze.x - cd.x), cos(gaze.x - cd.x)), mind = smoothstep(0.25, 0.55, fract(cd.w * 53.0 + now * 0.07 * (0.6 + cd.w)));
 		q = mul(about(ry(clamp(rel, -1.15, 1.15) * gaze.y * mind * step(abs(rel), 2.4)), vec3(0.0, 1.5, 0.0), vec3(0.0)), q);
 	}
-	float swing_in = kind < 5 ? -clamp((INSTANCE_CUSTOM.x - MODEL_MATRIX[0].y) * 20.0 * speed / 9.8 * 0.4, -0.2, 0.2) : 0.0;
+	float roll = m_roll(MODEL_MATRIX, alpha), swing_in = kind < 5 ? -roll : 0.0;
 	q = mul(heft(kind, id, cd, m_lean(MODEL_MATRIX, alpha), swing_in, now), q);
 	vec3 vx = VERTEX;
 	if (kind >= 5) {
 		if (id >= 20) vx = horse_cloth(vx, id, floor(UV2.x * 0.5 + 0.01), cd, gt, now, speed);
 		// у повороті лягає всередину дуги
-		q = mul(Pose(rz(-clamp((INSTANCE_CUSTOM.x - MODEL_MATRIX[0].y) * 20.0 * speed / 9.8 * 0.6, -0.30, 0.30)), vec3(0.0)), q);
+		q = mul(Pose(rz(-roll), vec3(0.0)), q);
 	}
 	vec3 w = q.r * vx + q.o, n = q.r * NORMAL;
 	w *= tall(cd.w, kind);

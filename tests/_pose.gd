@@ -19,7 +19,7 @@ func mk(kind, name, buf: PackedFloat32Array, sh := "soldier", tint := Color("#a8
 func man(x, z, ang, act, how, s): return PackedFloat32Array([x, x, 1, x, ang, how, 0, 0, z, z, 1, z, ang, act, 0.0, s])
 func gait(x, z, ang, act, d, ph, rank := 0.0):
 	var v: Vector2 = Vector2.from_angle(ang) * d
-	return PackedFloat32Array([x, x - v.x, 1, x + v.x, ang, 0, ph, 0, z, z - v.y, 1, z + v.y, ang, act, rank, 0.5 if what_n != "sit" else [0.017, 0.033, 0.05, 0.066, 0.082, 0.099][int(absf(x) * 2.0) % 6]])
+	return PackedFloat32Array([x, x - v.x, 1, x + v.x, ang, 0, ph, 8.0 * 65.0 * roundf(clampf(d * 20.0, 0.0, 1.0) * 32.0), z, z - v.y, 1, z + v.y, ang, act, rank, 0.5 if what_n != "sit" else [0.017, 0.033, 0.05, 0.066, 0.082, 0.099][int(absf(x) * 2.0) % 6]])
 func fal(x, z, t0, way, s, fw, vx := 0.0): return PackedFloat32Array([t0, 0, way, x, vx, 0.0, s, 0.05, 0, fw, 0, z, 0.66, 0.15, 0.17, 1])
 func _ready():
 	var im := Image.create(4, 4, false, Image.FORMAT_RF); hm = ImageTexture.create_from_image(im)
@@ -121,6 +121,20 @@ func _ready():
 		for i in 8: A.append_array(gait((i - 3.5) * 3.1, -2.0, 0.25, 16.02 + i * 0.12, 0.0, 0.0)); B.append_array(man((i - 3.5) * 3.1, 2.0, 0.4, 3.02 + i * 0.12, i % 4, 0.1 + i * 0.1))
 		mk(6, "reiter", A, "soldier", Color("#33489a"), 14.0); mk(2, "afoot@gendarme", B)
 		cam.position = Vector3(0, 3.5, 21); cam.look_at(Vector3(0, 0.8, 0)); cam.fov = 30
+	elif what == "walk":
+		# чи ковзає ступня: --kind=halberd|sword|shot|pike; рядки — швидкості, стовпці — мить за миттю. Біла смужка стоїть на землі: нога, що на опорі, не має від неї відставати
+		var kn := "halberd"
+		for a in OS.get_cmdline_user_args(): if a.begins_with("--kind="): kn = a.trim_prefix("--kind=")
+		var step: Callable = func(sp): return load("res://scripts/sim/battle_men.gd").step_of(sp) if not "--was" in OS.get_cmdline_user_args() else 0.45 + 0.15 * sp
+		for row in 5:
+			var sp: float = [0.6, 2.0, 4.0, 5.5, 8.0][row]; var z := (row - 2) * 2.7
+			for i in 9:
+				var go: float = i / 8.0 * step.call(sp)      # за рядок — рівно один крок
+				var x0 := (i - 4) * 2.1
+				A.append_array(gait(x0 + go - 0.5, z, 0.0, 1.0, sp / 20.0, PI * i / 8.0 + 0.9))
+				var w := MeshInstance3D.new(); var bm := BoxMesh.new(); bm.size = Vector3(0.05, 0.02, 1.2); w.mesh = bm; w.position = Vector3(x0, 0.01, z); add_child(w)
+		var wm := mk({"pike": 0, "shot": 1, "sword": 2, "halberd": 3}[kn], kn, A); wm.set_shader_parameter("lowered", 0.0); wm.set_shader_parameter("loose", 0.0)
+		cam.position = Vector3(0, 8.0, 27); cam.look_at(Vector3(0, 0.6, 0.0)); cam.fov = 32
 	elif what == "nag":
 		for i in 3: A.append_array(gait((i - 1) * 3.0, 0, [0.0, 0.9, 2.2][i], 0.0, 0.0, 0.0)); A[i * 16 + 15] = [0.5, 0.06, 0.18][i]
 		var k := "gendarme" if "--bard" in OS.get_cmdline_user_args() else "reiter"

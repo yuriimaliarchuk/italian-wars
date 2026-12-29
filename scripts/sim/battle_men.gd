@@ -112,6 +112,11 @@ func _swings(b) -> bool:
 	return b.spin > 0.5 and Vector2(b.hw, b.hd).length() > 4.0 or b.drift.length() > 0.9 and b.drift.normalized().dot(b.face) > -0.5
 
 
+## Довжина одного кроку піхоти — та сама, що в `step_of` у men.cpp: рівно те, що робить нога в записі, інакше ступня ковзає.
+static func step_of(sp: float) -> float:
+	return maxf(0.18, 0.71 * sp) if sp < 1.0 else 0.71 + 0.50 * smoothstep(4.4, 7.0, sp)
+
+
 ## Усе, що потоку треба знати про формацію, — у типізовані поля частини: до самої формації він не звертається.
 func _prepare(b) -> void:
 	var f = b.f
@@ -121,7 +126,7 @@ func _prepare(b) -> void:
 	if f.gallop and not f.routed:      # зламались посеред чарджу — тікають, а не летять удвічі швидше за нього
 		spd = maxf(spd, base_speed(f) * float(war.B["GALLOP_RUN"]) * 1.2)
 	b.sh = sh
-	b.gait = fmod(b.gait + PI * b.drift.length() * war.TICK / (0.45 + 0.15 * b.drift.length()), TAU * 100.0)
+	b.gait = fmod(b.gait + PI * b.drift.length() * war.TICK / step_of(b.drift.length()), TAU * 100.0)
 	if f.routed:
 		b.rout_e += war.TICK
 	else:
