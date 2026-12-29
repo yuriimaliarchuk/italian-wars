@@ -41,9 +41,10 @@ vec3 look(out float rough, out float metal) {
 		dye = mix(dye * mix(1.0, 0.80, chk), dye * 0.42, max(line * 0.7, hem));
 		dye = mix(dye, vec3(0.42, 0.31, 0.10), smoothstep(0.735, 0.74, v_obj.y) * (1.0 - smoothstep(0.765, 0.77, v_obj.y)));
 	}
+	if (v_part > 9.5 && v_part < 10.5 && v_col.a > 0.5) dye = (step(0.5, fract(v_obj.y * 1.6 + atan(v_obj.z, v_obj.x) / 6.2832)) > 0.5 ? v_side * 0.85 : vec3(0.40, 0.36, 0.28)) * (fract(v_seed * 29.0) < 0.45 ? 1.0 : 0.0) + vec3(0.17, 0.105, 0.052) * (fract(v_seed * 29.0) < 0.45 ? 0.0 : 1.0);      // спис: у кого смугастий, у кого просто дерев'яний
 	float sash = 1.0 - smoothstep(0.080, 0.100, abs(v_obj.y - 1.20 - v_obj.x * 1.15));
-	if (pat < 4 && v_col.a > 0.3 && v_obj.y > 0.92 && v_obj.y < 1.52 && abs(v_obj.x) < 0.30) dye = mix(dye, v_side * 1.25, sash);
-	if (v_part > 0.5 && v_part < 1.5 && pat == 0 && v_col.a > 0.5 && v_obj.y > 1.70) dye = v_side * 1.25;      // перо
+	if (pat < 4 && v_col.a > 0.3 && v_part < 5.5 && v_obj.y > 0.92 && v_obj.y < 1.52 && abs(v_obj.x) < 0.30) dye = mix(dye, v_side * 1.25, sash);
+	if (v_part > 0.5 && v_part < 1.5 && pat == 0 && v_col.a > 0.5 && v_obj.y > 1.70) dye = v_side * 0.62;      // перо
 	c = mix(c, dye * c * 2.6, v_col.a);
 	if (own_made && v_part < 0.5 && abs(v_obj.x) < 0.17 && v_obj.y > 0.92 && v_obj.y < 1.48) c = mix(c, v_side * 0.8, sash);
 	if (pat == 4 || pat == 7) {

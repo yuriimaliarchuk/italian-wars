@@ -380,7 +380,7 @@ func _grass_ring(cell: float, radius: float, inner: float, tall: float, blades :
 			for q in 6:
 				st.add_vertex(Vector3(o.x + lean.x, 0.93, o.y + lean.y))
 				for w in [q, q + 1]:
-					st.add_vertex(Vector3(o.x + lean.x + cos(TAU * w / 6.0) * 0.052, 0.98 + 0.03 * (q % 2), o.y + lean.y + sin(TAU * w / 6.0) * 0.052))
+					st.add_vertex(Vector3(o.x + lean.x + cos(TAU * w / 6.0) * 0.040 / (cell / 0.8), 0.98 + 0.03 * (q % 2), o.y + lean.y + sin(TAU * w / 6.0) * 0.040 / (cell / 0.8)))
 	var mesh := st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/grass.gdshader")

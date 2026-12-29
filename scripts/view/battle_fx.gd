@@ -242,6 +242,12 @@ func _fx_volley(e: Dictionary) -> void:
 		units.puff(to3(b.c + rt * randf_range(-b.hw, b.hw) + fw * (b.hd + randf_range(0.5, 5.0)), 1.2), randf_range(7.0, 11.0), randf_range(34.0, 62.0), 5, 0.6 + randf())
 
 
+## Язик полум'я з дула: від широкого до гострого, кінчик гасне першим.
+func _tongue(p: Vector2, dir: Vector2, k: float) -> void:
+	for i in 5:
+		units.puff(to3(p + dir * (0.9 + i * 0.75) * k, 1.5 + i * 0.07), (3.0 - i * 0.42) * k, 0.17 - i * 0.018, 1)
+
+
 func _fx_cannon(e: Dictionary) -> void:
 	var p: Vector2 = e["p"]
 	var to: Vector2 = e["to"]
@@ -249,7 +255,7 @@ func _fx_cannon(e: Dictionary) -> void:
 	var k := 0.55 if e["light"] else 1.0
 	night.night_flash(p + dir * 3.0, 2.0 * k)
 	Snd.play("cannon", _gain(p) + (0.0 if k == 1.0 else -5.0), 1.0 if k == 1.0 else 1.4)
-	units.puff(to3(p + dir * 1.5, 1.6), 4.5 * k, 0.12, 1)
+	_tongue(p, dir, k)
 	for i in int(9 * k) + 2:
 		units.puff(to3(p + dir * (1.0 + i * 1.1) + Vector2(randf() - 0.5, randf() - 0.5) * 2.0, 1.5 + randf()), randf_range(4.5, 7.5) * k, randf_range(10, 20), 0, i * 0.02)
 	lens.shake = maxf(lens.shake, 0.25 * k * clampf(1.0 - lens.cam.position.distance_to(to3(p)) / 120.0, 0.0, 1.0))
@@ -276,7 +282,7 @@ func _fx_canister(e: Dictionary) -> void:
 	var dir: Vector2 = e["dir"]
 	var k := 0.55 if e["light"] else 1.0
 	Snd.play("cannon", _gain(p) - (5.0 if e["light"] else 0.0), 1.2)
-	units.puff(to3(p + dir * 1.5, 1.6), 5.5 * k, 0.12, 1)
+	_tongue(p, dir, k * 1.2)
 	for i in int(12 * k) + 3:
 		units.puff(to3(p + dir.rotated(randf_range(-0.35, 0.35)) * randf_range(1.0, 13.0), 1.2 + randf()), randf_range(4.0, 7.0) * k, randf_range(9, 17), 0, i * 0.015)
 

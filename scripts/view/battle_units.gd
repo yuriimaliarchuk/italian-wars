@@ -217,7 +217,11 @@ func _flag_model(look: Array, cav: bool) -> Node3D:
 	cy.top_radius = 0.05
 	cy.bottom_radius = 0.07
 	cy.height = 7.5
-	cy.material = _mat("#5b4128")
+	var wood := _mat("#5b4128")      # древко зникає разом із полотнищем (flag.gdshader): голий стовп перед очима ні до чого
+	wood.distance_fade_mode = BaseMaterial3D.DISTANCE_FADE_PIXEL_DITHER
+	wood.distance_fade_min_distance = 18.0
+	wood.distance_fade_max_distance = 22.0
+	cy.material = wood
 	pole.mesh = cy
 	pole.position.y = 3.75
 	n.add_child(pole)
