@@ -225,27 +225,32 @@ func _ai_general(f) -> void:
 
 # ---------- Погода ----------
 
+const SKY := {"gather": "Хмариться: за хвилину піде дощ. Стрільцям краще відстрілятись зараз", "ease": "Дощ слабшає", "sink": "Тягне туманом"}
+
 func _weather(dt: float) -> void:
-	var w: Array = war.weather
-	if not w.is_empty():
-		var i := 0
-		while i + 1 < w.size() and float(w[i + 1][0]) <= war.t:
-			i += 1
-		var a: Array = w[i]
-		var z: Array = w[mini(i + 1, w.size() - 1)]
-		var k := clampf((war.t - float(a[0])) / maxf(1.0, float(z[0]) - float(a[0])), 0.0, 1.0)
+	if not war.weather.is_empty():
 		var r0 := war.rain
 		var f0 := war.fog
-		war.rain = lerpf(float(a[1]), float(z[1]), k)
-		war.fog = lerpf(float(a[2]), float(z[2]), k)
 		var n0 := war.night
-		war.night = lerpf(war._nt(a), war._nt(z), k)
+		var q: Array = war.weather_at(war.t)
+		war.rain = q[0]
+		war.fog = q[1]
+		war.night = q[2]
+		var turn: String = war.weather_turn()
+		if turn != war.sky_said:
+			war.sky_said = turn
+			if war.t > 1.0 and SKY.has(turn):
+				war.say(-1, SKY[turn])
 		if n0 < 0.5 and war.night >= 0.5 and war.t > 1.0:
 			war.say(-1, "Стемніло: б'ються при смолоскипах")
 		if r0 < 0.3 and war.rain >= 0.3 and war.t > 1.0:
 			war.say(-1, "Пішов дощ: ґноти мокнуть, земля розкисає")
+		if r0 >= 0.3 and war.rain < 0.3:
+			war.say(-1, "Дощ ущух: ґноти знову тліють, а земля ще розкисла")
 		if f0 > 0.35 and war.fog <= 0.35:
 			war.say(-1, "Туман розходиться")
+		if f0 <= 0.35 and war.fog > 0.35 and war.t > 1.0:
+			war.say(-1, "Сів туман: далеко не видно")
 	war.mud = clampf(war.mud + (war.rain * 0.012 - 0.0015) * dt, 0.0, 1.0)
 
 

@@ -133,6 +133,7 @@ func _ready() -> void:
 		await _group(_smart_line)
 		await _group(_recalls)
 		await _group(_steps)
+		await _group(_omens)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -153,6 +154,7 @@ func _ready() -> void:
 	await _group(_smart_line)
 	await _group(_recalls)
 	await _group(_steps)
+	await _group(_omens)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -2092,6 +2094,65 @@ func _steps() -> void:
 		ok(gone > 0.0 and 100.0 * slid / gone < q[3], "%s піхоти (%s): ступня на землі їде %.0f%% шляху, а має менш як %d" % [q[0], q[1], 100.0 * slid / maxf(gone, 0.01), q[3]])
 	ok(pose.count("heading(gt, run)") == 2 and pose.count("yawk(w, hw.z)") == 2, "ноги повертаються туди, куди людина йде")
 	ok("prays(cd.w) * (1.0 - clamp(speed" in pose, "з молитви рушають, уже підвівшись")
+
+
+## Прогноз під курсором, вигляд полководця, погода «як випаде», значок «уперлись».
+func _omens() -> void:
+	# таблиця поєдинків ціла: порожнє чи зламане число — і прогноз бреше
+	var whole := true
+	for w in ["front", "side"]:
+		for a in Forecast.table()[w]:
+			whole = whole and Forecast.table()[w][a].size() == 10 and Forecast.table()[w][a].values().all(func(x): return is_finite(x) and absf(x) <= 1.0)
+	ok(whole and Forecast.table()["front"].size() == 9, "таблиця поєдинків ціла")
+	var s = duel({"type": "gendarmes", "x": 0, "y": 60}, {"type": "tercio", "x": 0, "y": 60}, 0.2)
+	var g: Dictionary = Forecast.look(s, [s.forms[0]], s.forms.filter(func(f): return f.unit == "tercio")[0])
+	ok(g["word"] == "не лізьмо" and "піки" in g["why"], "жандармам на піки: «%s: %s»" % [g["word"], g["why"]])
+	var t = s.forms.filter(func(f): return f.unit == "tercio")[0]
+	t.engaged = true
+	s.forms[0].c = t.c - t.face * 60.0
+	g = Forecast.look(s, [s.forms[0]], t)
+	ok(g["word"] == "беремо" and "спину" in g["why"], "а в спину, поки зайняті: «%s: %s»" % [g["word"], g["why"]])
+	# погода: з одного зерна та сама, про дощ попереджають наперед
+	Battle.weather_pick = "chance"
+	var kinds := {}
+	var same := true
+	for sd in 40:
+		var a = Battle.new()
+		a.setup("rocroi", sd)
+		var b = Battle.new()
+		b.setup("rocroi", sd)
+		same = same and a.weather == b.weather
+		kinds[a.weather.reduce(func(x, w): return maxf(x, float(w[1])), 0.0) > 0.3] = true
+	ok(same and kinds.size() == 2, "погода «як випаде»: з того самого зерна та сама, а зерна різні")
+	Battle.weather_pick = "change"
+	s = Battle.new()
+	s.setup("rocroi", 1)
+	s.forms = []
+	var warned := -1.0
+	while s.t < 100.0 and s.rain < 0.3:
+		s.t += 0.5
+		s.land._weather(0.5)
+		if warned < 0.0 and s.weather_turn() == "gather": warned = s.t
+	ok(warned > 0.0 and s.t - warned > 20.0 and s.log.any(func(l): return "Хмариться" in l["text"]), "про дощ кажуть за %.0f с наперед" % (s.t - warned))
+	Battle.weather_pick = ""
+	# піки вперлись — є значок
+	t.blocks.filter(func(b): return b.role == "pike")[0].brace = 1.0
+	ok(load("res://scripts/ui/overlay.gd").braced(t) == 1.0, "уперті піки видно значком")
+	# 0 — угору й назад, туди ж, де були
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("bicocca", 0)
+	var l: ViewLens = m.view.lens
+	var was := [l.target, l.dist, l.pitch]
+	l.general_view()
+	for i in 200: l.glide(Vector2.ZERO, 0.0, 0.02)
+	var up: float = l.height()
+	l.general_view()
+	for i in 200: l.glide(Vector2.ZERO, 0.0, 0.02)
+	ok(up > 0.99 and l.height() < 0.01 and absf(l.dist - was[1]) < 2.0 and absf(l.pitch - was[2]) < 0.05 and l.target.distance_to(was[0]) < 2.0, "вигляд полководця: угору й назад на те саме місце")
+	m.queue_free()
+	await get_tree().process_frame
 
 
 ## Де ступня в рядку запису: гомілка id, точка коло кісточки.

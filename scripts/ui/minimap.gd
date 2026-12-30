@@ -10,11 +10,16 @@ func ping(p: Vector2, col: Color) -> void:
 	pings.append({"p": p, "t": 0.0, "col": col})
 
 
+var _t := 0.0
+
+
 func _process(d: float) -> void:
 	for p in pings:
 		p["t"] += d
 	pings = pings.filter(func(p): return p["t"] < 4.0)
-	if is_visible_in_tree():
+	_t -= d
+	if _t <= 0.0 and is_visible_in_tree():       # двадцять разів на секунду досить: бій рахується не частіше
+		_t = 0.05
 		queue_redraw()
 
 

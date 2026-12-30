@@ -528,6 +528,8 @@ func _key(ev: InputEventKey) -> void:
 	elif kc == KEY_END:
 		# камера йде за загоном; ще раз — відпускає
 		lens.follow = selected[0] if not selected.is_empty() and lens.follow != selected[0] else null
+	elif kc == KEY_0:
+		lens.general_view()
 	elif kc == KEY_TAB:
 		next_idle()
 	elif kc == KEY_APOSTROPHE:
