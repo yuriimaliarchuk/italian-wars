@@ -7,6 +7,7 @@
 		"dutch": {"look": "drummer", "captain": "капітан", "music": "барабан", "disc": 0.08, "back": 16.0, "hit": 6.0, "reload": 0.94, "note": "Кожен рух має свою команду й свій барабанний бій: заряджають і перешиковуються швидше, доки капітан живий."},
 		"swedish": {"look": "drummer", "captain": "капітан", "music": "барабан", "disc": 0.05, "back": 18.0, "hit": 6.0, "psalm": 12.0, "note": "Коли стає зовсім скрутно, раз за бій заспівають псалом і зімкнуть стрій."},
 		"french": {"look": "trumpeter", "captain": "капітан роти", "music": "сурма", "disc": 0.05, "back": 30.0, "hit": 9.0, "gallop": 20.0, "note": "За сурмою переходять у галоп раніше й розганяються сильніше. Капітан — великий пан, без нього рота розгублена."},
+		"gascon": {"look": "drummer", "captain": "капітан", "music": "барабан", "disc": 0.03, "back": 22.0, "hit": 8.0, "note": "Капітан веде своїх земляків: доки він живий, стоять твердіше."},
 		"reiter": {"look": "trumpeter", "captain": "ротмістр", "music": "сурма", "disc": 0.08, "back": 18.0, "hit": 6.0, "recover": 1.3, "note": "За сурмою швидко збираються після наскоку й знову рушають."}
 	},
 	"_pikes": {
@@ -45,5 +46,5 @@
 		"lightgun": {"name": "Легка гармата", "short": "ЛГР", "morale": 0.7, "desc": "Полкова гармата: її можна перекотити й бити ворога збоку.", "modes": {
 			"battle": {"name": "Позиція", "desc": "Стріляє по тих, кого видно.", "speed": 0.7, "push": 0.3, "fire": "roll", "at": {}}}}
 	},
-	"_order": ["tercio", "colunela", "battaglia", "landsknecht", "general", "arquebus", "brigade", "dutch", "gendarmes", "reiters", "battery"]
+	"_order": ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "general", "arquebus", "brigade", "dutch", "gendarmes", "reiters", "battery"]
 }

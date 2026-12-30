@@ -4845,3 +4845,20 @@ func _true_ranks() -> void:
 	ok(shots.any(func(b): return b.ammo < b.ammo0) and hid, "стріляють і ховаються за піки (лишилось набоїв %s, ховались: %s)" % [shots.map(func(b): return b.ammo), hid])
 	f.set_mode("hedgehog")
 	ok(shots.all(func(b): return f.shut(b)), "в їжаку — всередині")
+	# терції: мушкети в передніх рукавах з 1590-х; 1643 року навпіл з аркебузами, а в імперців 1631-го — самі мушкети
+	for q in [[1544, 0.0, 0.0], [1600, 0.2, 0.3], [1631, 0.45, 0.6], [1643, 0.2, 0.3]]:
+		var d := Battle.era("tercio", q[0])
+		var all := 0.0
+		var mus := 0.0
+		for b in d["blocks"]:
+			all += float(b["n"])
+			mus += float(b["n"]) if b["role"] == "musket" else 0.0
+		ok(mus / all >= q[1] and mus / all <= q[2], "терція %d року: мушкетерів %.0f%%" % [q[0], mus / all * 100.0])
+	# гасконці — стрільці з піками, а не швейцарська баталія
+	for k in ["cerignola", "ravenna"]:
+		s = Battle.new()
+		s.setup(k)
+		var g: Array = s.forms.filter(func(x): return x.unit == "gascons")
+		ok(g.size() == 1 and g[0].has_shot() and not g[0].blocks.any(func(b): return b.role == "halberd"), "%s: гасконці — свій рід" % k)
+	s = duel({"type": "gascons", "x": 0, "y": 20}, {"type": "arquebus", "x": 0, "y": 30}, 15.0)
+	ok(s.forms[0].blocks.any(func(b): return b.is_shooter() and b.ammo < b.ammo0), "гасконці стріляють")

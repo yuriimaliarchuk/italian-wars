@@ -19,7 +19,7 @@
 	],
 	"army1": [
 		{"type": "landsknecht", "x": -40, "y": 120, "name": "Ландскнехти Емпзера", "stance": "advance", "xp": 2},
-		{"type": "battaglia", "x": 40, "y": 130, "name": "Гасконці", "pikes": "landsknecht", "morale": 99, "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 1},
+		{"type": "gascons", "x": 40, "y": 130, "stance": "advance", "xp": 1},
 		{"type": "battery", "x": 0, "y": 95, "stance": "hold", "xp": 2},
 		{"type": "battery", "x": 120, "y": 60, "name": "Гармати д'Есте", "stance": "hold", "xp": 2},
 		{"type": "gendarmes", "x": -110, "y": 135, "stance": "advance", "xp": 2},
