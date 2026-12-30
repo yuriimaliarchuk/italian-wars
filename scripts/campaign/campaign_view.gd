@@ -46,7 +46,7 @@ var _drops: Control
 var _ask: PanelContainer
 var _tip: PanelContainer
 var _was := false                # чи був мій хід минулого кадру
-const KEYS := "W A S D або стрілки — рухати карту, коліщатко — ближче й далі\nTab — наступна армія, що ще не ходила\nT — наступне місто з наймом\n1, 2, 3 — марш-кидок, табір, засідка\nПробіл — показати вибране, ще раз — усю карту\nR — звіт за ворожий хід, L — усі армії й міста, G — мета\nEnter — завершити хід\nEsc — зняти вибір або закрити вікно"
+const KEYS := "W A S D або стрілки — рухати карту, коліщатко — ближче й далі\nTab — наступна армія, що ще не ходила\nT — наступне місто з наймом\n1, 2, 3 — марш-кидок, табір, засідка\nПробіл — показати вибране, ще раз — усю карту\nM — об'ємна карта чи пласка\nR — звіт за ворожий хід, L — усі армії й міста, G — мета\nEnter — завершити хід\nEsc — зняти вибір або закрити вікно"
 
 
 func _init(w: Campaign) -> void:
@@ -74,9 +74,11 @@ func _ready() -> void:
 	var rv := VBoxContainer.new()
 	rv.alignment = BoxContainer.ALIGNMENT_CENTER
 	rh.add_child(rv)
-	rv.add_child(Ui.Round.new("plus", "Ближче", func(): map.zoom_at(_mid_screen(), 1.35), 38))
-	rv.add_child(Ui.Round.new("all", "Уся карта (пробіл)", func(): map.whole(), 38))
-	rv.add_child(Ui.Round.new("minus", "Далі", func(): map.zoom_at(_mid_screen(), 1.0 / 1.35), 38))
+	rv.add_theme_constant_override("separation", 1)
+	rv.add_child(Ui.Round.new("3D", "Об'ємна карта чи пласка (M)", func(): map.swap(), 34))
+	rv.add_child(Ui.Round.new("plus", "Ближче", func(): map.zoom_at(_mid_screen(), 1.35), 34))
+	rv.add_child(Ui.Round.new("all", "Уся карта (пробіл)", func(): map.whole(), 34))
+	rv.add_child(Ui.Round.new("minus", "Далі", func(): map.zoom_at(_mid_screen(), 1.0 / 1.35), 34))
 	# скарбниця, дата, кінець ходу
 	var db := Ui.Board.new(false, 16)
 	_pin(db, 1.0, 1.0, Rect2(-DESK_W, -LOW, DESK_W, LOW))
@@ -1288,6 +1290,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		KEY_R: _turn_page("news")
 		KEY_L: _turn_page("lists")
 		KEY_G: _show_goal()
+		KEY_M: map.swap()
 		KEY_ESCAPE:
 			picked = -1
 			town = ""

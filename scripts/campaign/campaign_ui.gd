@@ -64,7 +64,9 @@ class Round extends Button:
 		var dim := Color(0.62, 0.58, 0.55) if disabled and not lit else Color.WHITE
 		draw_texture_rect_region(ROUND, Rect2(Vector2.ZERO, size), Rect2(i * 128, 0, 128, 128), dim)
 		var g := size.x * 0.20
-		CampaignUi.icon(self, sign_name, Rect2(Vector2(g, g + (1.0 if i == 2 else 0.0)), size - Vector2(g, g) * 2.0), Color(1, 1, 1, 0.45) if disabled and not lit else Color.WHITE)
+		if sign_name == "3D":                  # написом: значка нема
+			draw_string(FONT.default_font, Vector2(0, size.y * 0.5 + 5.5), "3D", HORIZONTAL_ALIGNMENT_CENTER, size.x, 15, CREAM)
+		else: CampaignUi.icon(self, sign_name, Rect2(Vector2(g, g + (1.0 if i == 2 else 0.0)), size - Vector2(g, g) * 2.0), Color(1, 1, 1, 0.45) if disabled and not lit else Color.WHITE)
 		if lit:
 			draw_arc(size / 2.0, size.x * 0.40, 0, TAU, 40, S.GOLD.lightened(0.4), 2.5, true)
 		if count > 1:
@@ -226,7 +228,8 @@ class Radar extends Control:
 			_over.draw_rect(Rect2(c + Vector2(0, -15), Vector2(12, 8)), S.INK)
 			_over.draw_rect(Rect2(c + Vector2(1, -14), Vector2(10, 6)), col.lightened(0.25))
 		var v := map.window()
-		_over.draw_rect(Rect2(at(v.position), v.size * _k()).intersection(Rect2(Vector2.ONE, size - Vector2(2, 2))), S.PAPER, false, 1.5)
+		for i in 4:                            # на об'ємній карті видно трапецію
+			_over.draw_line(at(v[i]).clamp(Vector2.ONE, size - Vector2.ONE), at(v[(i + 1) % 4]).clamp(Vector2.ONE, size - Vector2.ONE), S.PAPER, 1.5)
 		_over.draw_rect(Rect2(Vector2.ZERO, size), S.INK, false, 2.0)
 
 	func _gui_input(ev: InputEvent) -> void:

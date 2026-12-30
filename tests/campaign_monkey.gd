@@ -65,6 +65,7 @@ func _screen(v: CampaignView) -> void:
 		if q[1].visible and not v.get_global_rect().grow(1).encloses(q[1].get_global_rect()): _bad("%s за екраном %s" % [q[0], q[1].get_global_rect()])
 
 func _ready() -> void:
+	CampaignMap.keep = false
 	var arg := {}
 	for a in OS.get_cmdline_user_args():
 		arg[a.trim_prefix("--").get_slice("=", 0)] = a.get_slice("=", 1)

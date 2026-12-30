@@ -4701,6 +4701,47 @@ func _campaign_screen() -> void:
 	var names: Array = v._ask.find_children("*", "Label", true, false).map(func(l): return l.text)
 	ok(names.find(c.called(a)) >= 0 and names.find(c.called(a)) < names.find(c.called(b)), "екран: у вікні бою ми ліворуч, хоч нападає ворог")
 	ok(root.get_global_rect().encloses(v._ask.get_global_rect()), "екран: найбільше вікно бою влазить (%s)" % v._ask.size)
+	# об'ємна карта: клацання влучає в місто з будь-якого наближення, коліщатко тримає місце під курсором
+	var was_solid := CampaignMap.solid
+	CampaignMap.solid = true
+	v.map._shape()
+	v.map.refresh()
+	for z in [1.0, 1.8, 3.2]:
+		var far := 0.0
+		var miss := []
+		for t in c.towns:
+			v.map._zoom = z
+			v.map._mid = v.map.town_at(t)
+			v.map._place()
+			var p: Vector2 = v.map.spot(t)
+			far = maxf(far, v.map.from_screen(p).distance_to(v.map.town_at(t)))
+			if v.map._hit(p) == "": miss.append(t)
+		ok(miss.is_empty() and far < 12.0, "об'ємна карта ×%.1f: клац влучає в кожне місто (похибка %.1f, мимо %s)" % [z, far, miss])
+	v.map._zoom = 1.6
+	v.map._mid = Vector2(700, 350)
+	v.map._place()
+	var held: Vector2 = v.map.from_screen(Vector2(900, 200))
+	v.map.zoom_at(Vector2(900, 200), 1.3)
+	ok(v.map.from_screen(Vector2(900, 200)).distance_to(held) < 14.0, "об'ємна карта: коліщатко тримає місце під курсором (%.1f)" % v.map.from_screen(Vector2(900, 200)).distance_to(held))
+	v.map._go = null
+	v.map._zoom = 1.0
+	v.map._mid = v.map._rest()
+	v.map._place()
+	var lost: Array = c.towns.keys().filter(func(t): return not Rect2(0, 0, v.map.size.x, v.map.size.y - CampaignView.LOW).has_point(v.map.spot(t) + Vector2(0, 34) * v.map.scale_now()))
+	ok(lost.is_empty(), "об'ємна карта: здалеку видно всі міста з назвами (за дошкою %s)" % [lost.map(func(t): return [t, v.map.spot(t), v.map.size, v.map.pad.w])])
+	ok(v.map.relief.to_screen(Vector2(700, 100)).z < v.map.relief.to_screen(Vector2(700, 500)).z, "об'ємна карта: далеке дрібніше")
+	v.hide()                                 # бій: рельєф не малюється й тіні лишає бойові
+	var asleep: bool = not v.map.relief.is_processing() and v.map.relief.world.render_target_update_mode == SubViewport.UPDATE_DISABLED
+	v.show()
+	ok(asleep and v.map.relief.is_processing(), "об'ємна карта: на час бою засинає, після — прокидається")
+	CampaignMap.solid = false
+	v.map._shape()
+	v.map.refresh()
+	ok(v.map.relief == null and v.map._land.visible and v.map.spot("milan").is_equal_approx(v.map.lens() * v.map.town_at("milan")), "пласка карта на місці: перемкнули назад")
+	CampaignMap.solid = was_solid
+	v.map._shape()
+	v.map.whole()
+	v.refresh()
 	# після бою — аркуш зі втратами; доки не прочитано, ворог чекає
 	Bridge.auto(c, 0)
 	v.refresh()
