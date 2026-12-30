@@ -9,7 +9,7 @@
 	"hints": ["Підійди на 60 м, дай сальву і бий, поки вони не отямились.", "Тонку бригаду ламає маса. Дотисни до пік, поки вона заряджає."],
 	"army0": [
 		{"type": "brigade", "doctrine": "brigade", "perks": ["salvo", "gun", "shelter"], "x": -62, "y": 100, "name": "Жовта бригада", "stance": "advance", "xp": 2},
-		{"type": "brigade", "doctrine": "brigade", "perks": ["salvo", "shelter", "gun"], "x": 62, "y": 100, "name": "Синя бригада", "stance": "advance", "xp": 1},
+		{"type": "brigade", "doctrine": "brigade", "perks": ["salvo", "wall", "gun"], "x": 62, "y": 100, "name": "Синя бригада", "stance": "advance", "xp": 1},
 		{"type": "reiters", "x": 170, "y": 120, "name": "Смоландці", "mode": "battle", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "advance", "xp": 2}
 	],
 	"army1": [
