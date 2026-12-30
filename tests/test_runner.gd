@@ -2465,6 +2465,9 @@ func _field_look() -> void:
 	hud._process(0.05)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	hud.lay_low(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
 	var wheel: Control = hud.get_node("%Compass")
 	var press := func(p: Vector2) -> void:
 		for down in [true, false]:
@@ -2492,6 +2495,7 @@ func _field_look() -> void:
 	await get_tree().process_frame
 	await get_tree().process_frame
 	ok(hud.get_node("%Paper").size.y < tall - 50.0 and count.call() == had_b, "низька панель: %d замість %d, кнопок стільки ж" % [hud.get_node("%Paper").size.y, tall])
+	ok(wheel.is_visible_in_tree() and hud.get_node("%Paper").get_global_rect().encloses(wheel.get_global_rect()) and wheel.at(wheel.size / 2.0 + Vector2(0, -wheel.size.y * 0.35)) == "fwd", "низька панель: кружало руху на місці")
 	hud.lay_low(false)
 	await get_tree().process_frame
 	await get_tree().process_frame
