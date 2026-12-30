@@ -135,7 +135,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -4721,3 +4721,38 @@ func _low_mud() -> void:
 	var src := FileAccess.get_file_as_string("res://shaders/ground.gdshader")
 	ok(src.contains("war_wet * lw") and FileAccess.get_file_as_string("res://scripts/view/battle_nature.gd").contains("sim.soil.grid"), "калюжі малює та сама сітка")
 	Battle.BATTLES.erase("_l")
+
+
+## Прогноз на розстановці: правда в історичних битвах, приблизно одна помилка на п'ять в інших, і щоразу та сама за тим самим зерном.
+func _omens_told() -> void:
+	var made := func(tab: String, sky: Array, k: int) -> Object:
+		Battle.BATTLES["_o"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "tab": tab, "weather": sky, "army0": [{"type": "arquebus", "x": 0, "y": 200}], "army1": [{"type": "arquebus", "x": 0, "y": 200}]}
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("_o", k)
+		return s
+	var skies := {"ясно": [], "можливий дощ": [[0, 0, 0], [80, 0.9, 0.2]], "іде дощ": [[0, 0.8, 0.2], [100, 0, 0]], "туман розійдеться": [[0, 0, 0.9], [120, 0, 0.1]], "туман": [[0, 0, 0.9]]}
+	for t: String in skies:
+		var right := 0
+		for k in 12:
+			right += int(made.call("thirty", skies[t], k + 1).omen() == t)
+		ok(right == 12, "історична битва, «%s»: правда щоразу (%d із 12)" % [t, right])
+	var miss := 0
+	var same := true
+	var rain_miss := 0
+	for k in 200:
+		var s = made.call("own", skies["можливий дощ"], k + 1)
+		miss += int(s.omen() != "можливий дощ")
+		same = same and s.omen() == s.omen() and s.omen() == made.call("own", skies["можливий дощ"], k + 1).omen()
+		rain_miss += int(made.call("own", skies["іде дощ"], k + 1).omen() != "іде дощ")
+	ok(miss > 24 and miss < 58, "своя битва: помиляється приблизно раз на п'ять (%d із 200)" % miss)
+	ok(same, "те саме зерно — той самий прогноз")
+	ok(rain_miss == 0, "про дощ, що вже йде, не бреше")
+	var a = made.call("own", skies["ясно"], 7)
+	var b = made.call("own", skies["ясно"], 7)
+	b.omen()
+	for i in 60:
+		a.tick()
+		b.tick()
+	ok(JSON.stringify(a.Tape.state(a)) == JSON.stringify(b.Tape.state(b)), "прогноз на бій не впливає")
+	Battle.BATTLES.erase("_o")

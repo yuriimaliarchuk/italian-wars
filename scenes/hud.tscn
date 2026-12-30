@@ -132,9 +132,9 @@ layout_mode = 1
 anchors_preset = -1
 anchor_left = 0.5
 anchor_right = 0.5
-offset_left = -270.0
+offset_left = -300.0
 offset_top = 46.0
-offset_right = 270.0
+offset_right = 300.0
 offset_bottom = 50.0
 grow_horizontal = 2
 script = ExtResource("board")
@@ -152,6 +152,18 @@ custom_minimum_size = Vector2(340, 0)
 autowrap_mode = 3
 theme_override_font_sizes/font_size = 14
 text = "Розстановка. Права кнопка — поставити загін у межах жовтої зони, протягнути — задати ширину й напрям. Шикування та роз'єднання теж діють."
+
+[node name="Omen" type="Label" parent="Deploy/H"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 0
+size_flags_vertical = 4
+custom_minimum_size = Vector2(96, 0)
+horizontal_alignment = 1
+autowrap_mode = 3
+theme_override_font_sizes/font_size = 14
+theme_override_colors/font_color = Color(0.94, 0.80, 0.42, 1)
+tooltip_text = "Прогноз погоди на бій. В історичних битвах він завжди правдивий, в інших зрідка помиляється."
 
 [node name="Fresh" type="Button" parent="Deploy/H"]
 unique_name_in_owner = true

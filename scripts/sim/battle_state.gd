@@ -202,6 +202,34 @@ func weather_turn() -> String:
 	return ""
 
 
+const OMEN_MISS := 0.2         # як часто прогноз помиляється
+const TRUE_TABS := ["italy", "thirty"]      # історичні битви: яка була погода, відомо напевно
+
+## Прогноз на розстановці, словами й без часу. Те, що вже є, видно й так: помилитись можна лише про дальше.
+## Помилка — із зерна бою окремою лічбою, тож запис грає те саме, а сам бій про прогноз не знає.
+func omen() -> String:
+	if rain >= 0.3:
+		return "іде дощ"
+	var wet := weather.any(func(q): return float(q[1]) >= 0.3)
+	var lifts := fog > 0.35 and weather.any(func(q): return float(q[2]) <= 0.35)
+	if omen_wrong():
+		if fog > 0.35:
+			lifts = not lifts
+		else:
+			wet = not wet
+	if fog > 0.35:
+		return "туман розійдеться" if lifts else "туман"
+	return "можливий дощ" if wet else "ясно"
+
+
+func omen_wrong() -> bool:
+	if spec.get("tab", "") in TRUE_TABS:
+		return false
+	var d := RandomNumberGenerator.new()
+	d.seed = hash([dice_seed, "прогноз"])
+	return d.randf() < OMEN_MISS
+
+
 func sketch(from: Dictionary) -> void:
 	spec = from
 	sea = spec.get("sea", [])
