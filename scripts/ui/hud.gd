@@ -440,9 +440,7 @@ func _process(_d: float) -> void:
 		%Stats.tooltip_text = _explain(f)
 		var why: String = f.woes()
 		%Why.text = ("Гнітить: " + why) if why != "" else "Зараз: " + (f.resolve_note() if Gfx.simple else f.spirit_note()).trim_suffix(".")
-		var ink := Color("#a33327") if why != "" and f.spirit_share() < 0.6 else Color("#2a1d12", 0.8)
-		if %Why.get_theme_color("font_color") != ink:
-			%Why.add_theme_color_override("font_color", ink)
+		%Why.add_theme_color_override("font_color", Color("#a33327") if why != "" and f.spirit_share() < 0.6 else Color("#2a1d12", 0.8))
 		%Why.tooltip_text = %Stats.tooltip_text
 
 
