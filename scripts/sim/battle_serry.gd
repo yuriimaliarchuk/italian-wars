@@ -3,11 +3,12 @@ extends WarSystem
 ## Похідний і зімкнений стрій пік. b.serr: 0 — похідний, 1 — зімкнений плече до плеча.
 ##   похідний — іде швидко, легко повертає, ядро вбиває менше; та в тиску слабкий, і кінь проскочить між піками;
 ##   зімкнений — тисне й спиняє кінноту, але повзе, втомлюється, не біжить, повертає поволі, і кожне ядро бере більше людей.
-## Піки змикаються самі, коли ворог близько (f.serry = 0), та гравець може наказати раніше (1) або заборонити (−1).
+## Піки змикаються самі, коли ворог близько. Кнопки нема (30.12.2026): на замірах вона не давала нічого понад це.
+## f.serry (1 — зімкнутись, −1 — не змикатись) лишився для старих записів бою й перевірок.
 ## Змикаються SERRY_TIME секунд, у сутичці — ще повільніше, тож кіннота з розгону встигає раніше за самих.
 ## Школи різняться: ключ serry у _pikes (formations.json) — час, крок, тиск, опір коням.
 
-## На початку бою всі в похідному строю, крім каре й стіни.
+## На початку бою всі в похідному строю, крім каре.
 func muster() -> void:
 	for f in war.forms:
 		for b in f.blocks:
@@ -22,12 +23,66 @@ func muster() -> void:
 				b.snap()
 
 
+const HALT_CALM := 3.5      # стільки секунд без загрози — і йдуть далі
+const HALT_FAR := 90.0      # з якої віддалі (від краю до краю) кінноту вже зустрічають стоячи
+
+## Наказано йти, а попереду коні. Піки, що йдуть, тримають угору, і кіннота їх топче, хоч би як зімкнені були
+## (30.12.2026: терція втрачала 40 %, стоячи — 1 %). Тож спиняються, відбиваються, а тоді йдуть далі, куди наказано.
+## Наказ не зникає, лише чекає. Бігом (R чи подвійне клацання) — йдуть попри все. Комп'ютер спиняється сам (battle_ai).
+func _halt_march(f, dt: float) -> void:
+	if f.halted.is_empty():
+		if f.order != "move" or f.run or f.engaged or f.evading or f.breaking or f.pull or war.ai_sides[f.side] or war.phase.deploying or share(f) < 0.0 or f.merge_to != null:
+			return
+		if f.c.distance_to(f.dest) < 6.0 or (war.ticks + f.id) % 4 != 0:
+			return
+		var o = _riders_at(f)
+		if o == null:
+			return
+		var keep := [f.dest, f.dest_face, f.path]
+		f.path = []
+		war.order_hold(f)
+		f.dest_face = (o.c - f.c).normalized() if absf(f.face.angle_to(o.c - f.c)) < 1.2 else f.face
+		f.halted = keep
+		f.halted_t = HALT_CALM
+		war.tell(f, "%s: кіннота! Спинились, піки вперед" % f.name)
+		return
+	if f.order != "hold" or f.routed:       # новий наказ сильніший за старий
+		f.halted = []
+		return
+	if f.engaged or _riders_at(f) != null:
+		f.halted_t = HALT_CALM
+	f.halted_t -= dt
+	if f.halted_t <= 0.0 or f.run:
+		var go: Array = f.halted
+		var fast: bool = f.run
+		f.halted = []
+		war.order_move(f, go[0], go[1], fast)
+		f.path = go[2]
+		if not fast:
+			war.tell(f, "%s: коней нема, йдемо далі" % f.name)
+
+
+## Ворожа кіннота, що скаче просто сюди: не повз нас і не караколлю.
+func _riders_at(f):
+	for o in war.forms:
+		if o.side == f.side or not o.active() or not o.is_cav() or o.is_gen or not war.known(o) or o.caracoles() and not o.close_in:
+			continue
+		var v: Vector2 = f.c - o.c
+		var gap: float = v.length() - f.body - o.body * 0.6
+		if gap > HALT_FAR or o.moved < 0.3:          # хто стоїть, той не загроза: інакше чекали б його вічно
+			continue
+		if o.face.dot(v.normalized()) > 0.6 and absf(o.face.cross(v)) < f.body + o.body * 0.8:
+			return o
+	return null
+
+
 const SLOW := {true: 0.25, false: 1.0}      # у дотику з ворогом шикуватись ніколи
 
 
 func step(f, dt: float) -> void:
 	if f.is_cav() or f.is_guns():
 		return
+	_halt_march(f, dt)
 	# плече до плеча з наставленою пікою довго не простоїш: хто зімкнувся зарано, прийде до бою стомлений
 	if not f.engaged and not f.md().get("serried", false):
 		f.fatigue = minf(100.0, f.fatigue + maxf(0.0, share(f)) * float(war.B["SERRY_TIRE"]) * dt)
@@ -101,7 +156,7 @@ func school(b) -> Array:
 	return b.style.get("serry", [1.0, 0.75, 1.0, 1.0])
 
 
-## Каре, їжак і «стіна» зімкнені самим шикуванням.
+## Каре й їжак зімкнені самим шикуванням.
 func _solid(f, b) -> bool:
 	return b.allround or f.md().get("serried", false)
 

@@ -84,7 +84,7 @@ func click(s, r: RandomNumberGenerator) -> void:
 			s.cmd("order_mode", [f, ms[r.randi() % ms.size()]])
 		9: s.cmd("put", [f, ["free", "skirmish", "fire", "auto", "run"][r.randi() % 5], r.randf() < 0.5])
 		10: s.cmd("order_give", [f])
-		11: s.cmd("order_serry", [f, r.randi() % 3 - 1])
+		11: s.cmd("order_hold", [f])
 		12:
 			if f.blocks.size() > 1:
 				s.cmd("split_part", [f.blocks[r.randi() % f.blocks.size()]])

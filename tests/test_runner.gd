@@ -98,6 +98,7 @@ func _ready() -> void:
 		await _group(_calm)
 		await _group(_ride_off)
 		await _group(_serry)
+		await _group(_halts)
 		await _group(_swords)
 		await _group(_gunners)
 		await _group(_wave)
@@ -177,6 +178,7 @@ func _ready() -> void:
 	await _group(_calm)
 	await _group(_ride_off)
 	await _group(_serry)
+	await _group(_halts)
 	await _group(_swords)
 	await _group(_gunners)
 	await _group(_wave)
@@ -1332,6 +1334,57 @@ func _calm() -> void:
 	ok(glide < 20, "рукави не літають: %d тиків швидше, ніж біжать люди" % glide)
 
 
+func _halts() -> void:
+	## піки на марші спиняються перед кіннотою, відбиваються й ідуть далі, куди наказано
+	var lost := {}
+	var went := true
+	var stood := true
+	for ty in ["tercio", "dutch", "landsknecht"]:
+		seed(dice)
+		var s = duel({"type": ty, "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 200}, 0.0)
+		var f = s.forms.filter(func(q): return q.unit == ty)[0]
+		var h = s.forms.filter(func(q): return q.side == 1)[0]
+		f.c = Vector2(0, 150); h.c = Vector2(0, -20); h.face = Vector2(0, 1)
+		for b in f.blocks + h.blocks: b.snap()
+		s.order_move(f, Vector2(0, -60), Vector2(0, -1))
+		s.order_attack(h, f, true)
+		h.run = true
+		var seen := false
+		while s.t < 45.0 and not s.done:
+			s.tick(); s.events.clear()
+			seen = seen or f.halted.size() == 3 and f.order == "hold"
+		stood = stood and seen
+		lost[ty] = snappedf(1.0 - float(f.men()) / f.n0, 0.01)
+		# коней не стало — ідуть далі самі
+		s.order_move(h, Vector2(250, -250)) if h.active() else null
+		h.c = Vector2(250, -250)
+		for b in h.blocks: b.snap()
+		s.order_halt(h)
+		for i in 160:
+			s.tick(); s.events.clear()
+		went = went and f.halted.is_empty() and f.order == "move" and f.dest.distance_to(Vector2(0, -60)) < 1.0
+		s.close()
+	ok(stood and lost.values().max() < 0.15, "піки на марші зустріли жандармів стоячи, втрати %s" % str(lost))
+	ok(went, "коней нема — ідуть далі туди, куди наказано")
+	seed(dice)
+	var s2 = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 200}, 0.0)
+	var g = s2.forms[0]
+	var e = s2.forms.filter(func(q): return q.side == 1)[0]
+	g.c = Vector2(0, 150); e.c = Vector2(0, -20); e.face = Vector2(0, 1)
+	for b in g.blocks + e.blocks: b.snap()
+	s2.order_move(g, Vector2(0, -60), Vector2(0, -1), true)
+	s2.order_attack(e, g, true)
+	for i in 60: s2.tick()
+	ok(g.order == "move" and g.halted.is_empty(), "наказано бігом — ідуть попри коней")
+	g.run = false
+	for i in 60:
+		if g.halted.is_empty(): s2.tick()
+	var was: bool = not g.halted.is_empty()
+	s2.order_hold(g)
+	ok(was and g.halted.is_empty(), "«тримати місце» знімає відкладений марш")
+	s2.close()
+
+
 func _serry() -> void:
 	seed(dice)
 	var c = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 200}, 0.0)
@@ -1907,13 +1960,13 @@ func _panel() -> void:
 	var seen := func(list: Array) -> Array:
 		v.hand.select(list)
 		hud.refresh()
-		return ["Give", "Charge", "Fire", "Shell", "Skirm", "Auto", "Free", "Serry", "Split"].filter(func(k): return hud.get_node("%" + k).visible)
+		return ["Give", "Charge", "Fire", "Shell", "Skirm", "Auto", "Free", "Split"].filter(func(k): return hud.get_node("%" + k).visible)
 	var guns: Array = seen.call([one.call("battery")])
 	var horse: Array = seen.call([one.call("reiters")])
 	var foot: Array = seen.call([one.call("brigade")])
 	ok(guns == ["Fire", "Shell"], "у батареї лише її кнопки (%s)" % str(guns))
 	ok(horse == ["Charge", "Fire", "Skirm"], "у рейтарів нема кнопок піхоти (%s)" % str(horse))
-	ok(foot.size() == 9, "у бригади є все (%s)" % str(foot))
+	ok(foot.size() == 8, "у бригади є все (%s)" % str(foot))
 	ok(seen.call([one.call("battery"), one.call("reiters")]) == ["Charge", "Fire", "Shell", "Skirm"], "вибрано кількох — видно, що вміє хоч один")
 	var r = one.call("reiters")
 	v.hand.select([r])
@@ -2949,6 +3002,8 @@ func _walking() -> void:
 	seed(3 + dice - 7)
 	var q = duel({"type": "brigade", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 150}, 0.5)
 	var g = q.forms[0]
+	g.set_mode("salvo")
+	for b in g.blocks: b.snap()
 	g.auto = true
 	q.order_attack(q.forms.filter(func(o): return o.side == 1)[0], g, true)
 	var ran := false
@@ -2959,7 +3014,7 @@ func _walking() -> void:
 			ran = ran or b.loose
 	for b in g.blocks:
 		through += int(b.loose)
-	ok(ran and through == 0 and g.mode == "wall", "бригада: рукави перебігли за піки врозсип і вже стоять")
+	ok(ran and through == 0 and g.mode == "battle", "бригада в сальві побачила коней: рукави перебігли до пік врозсип і вже стоять")
 
 
 ## Загін іде крізь загін: люди розминаються, а не зливаються. Утікачі розхитують резерв, крізь який біжать.

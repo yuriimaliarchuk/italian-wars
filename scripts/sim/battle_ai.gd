@@ -110,13 +110,13 @@ const AGAIN := 15.0        # с: стільки не вертаються до �
 const PRICKLY := 9.0       # с: стільки ще стоять їжаком після того, як коней відвернуло
 
 ## Перешикуватись. Туди-сюди не ганяють: люди тоді весь час бігають, а не воюють.
-## Захисне — звичайний стрій, їжак, стіна — беруть коли треба; решту — не раніш як за AGAIN секунд після того, як покинули.
+## Захисне — звичайний стрій, їжак — беруть коли треба; решту — не раніш як за AGAIN секунд після того, як покинули.
 func _ai_mode(f, m: String, wait := 7.0) -> void:
 	if f.mode == m or not f.has_mode(m) or f.ai_mode_t > 0.0:
 		return
-	if not m in ["battle", "hedgehog", "wall"] and war.t - float(f.ai_left.get(m, -99.0)) < AGAIN:
+	if not m in ["battle", "hedgehog"] and war.t - float(f.ai_left.get(m, -99.0)) < AGAIN:
 		return
-	if f.mode in ["hedgehog", "wall"] and not f.engaged and f.cav_on:
+	if f.mode == "hedgehog" and not f.engaged and f.cav_on:
 		return
 	if f.engaged and f.def["modes"][m].get("closed", false):
 		return
@@ -197,7 +197,7 @@ func _ai_foot(f, foe) -> void:
 				_halt(f, (cav.c - f.c).normalized() if f.type != "tercio" else look)
 				return
 		else:
-			_ai_mode(f, "battle" if f.type == "colunela" else "wall", 6.0)
+			_ai_mode(f, "battle", 6.0)
 			_halt(f, (cav.c - f.c).normalized())
 			return
 	match f.type:
@@ -295,7 +295,7 @@ func _ai_foot(f, foe) -> void:
 				_ai_mode(f, "battle", 3.0)
 				_hit(f, foe, d < 30.0)
 			elif d < 22.0:
-				_ai_mode(f, "wall", 5.0)
+				_ai_mode(f, "battle", 5.0)
 				_halt(f, look)
 			else:
 				_ai_mode(f, "salvo", 12.0)
@@ -332,7 +332,7 @@ func _cav_score(f, o) -> float:
 		s += 40.0
 	if o.mode in ["front", "salvo"]:
 		s += 30.0
-	if o.mode in ["hedgehog", "wall"] and not (f.blocks[0].pistol and f.blocks[0].ammo > 0):
+	if o.mode == "hedgehog" and not (f.blocks[0].pistol and f.blocks[0].ammo > 0):
 		s -= 70.0
 	if war.path_ditch(f.c, o.c):
 		s -= 40.0
