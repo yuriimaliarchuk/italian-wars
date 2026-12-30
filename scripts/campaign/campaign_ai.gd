@@ -2,7 +2,7 @@ extends RefCounted
 ## Комп'ютер на стратегічній карті. Не обманює: ті самі гроші, ті самі дороги, ті самі вимоги найманців, і бачить він лише те, що видно його військам.
 
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
-const BOLD := 1.12               # на стільки треба бути сильнішим, щоб шукати бою
+const BOLD := 1.0                # на стільки треба бути сильнішим, щоб шукати бою
 const ITCH := 0.07               # за кожен хід без діла поріг нижчий: війна коштує грошей, а літо минає
 const RASH := 0.65               # але не нижче цього
 const DUG := 1.15                # окопаний чи в місті вартий на стільки більше
@@ -14,7 +14,7 @@ static func _holds(c, a: Dictionary) -> float:
 
 static func declines(c, a: Dictionary, b: Dictionary) -> bool:
 	var k: String = b["at"]
-	return _holds(c, b) + Deeds.aid_power(c, b["side"], k, b["id"]) < (c.power(a) + Deeds.aid_power(c, a["side"], k, a["id"])) * (0.72 if c.fits(b, b["at"]) else 0.8)
+	return _holds(c, b) + Deeds.aid_power(c, b["side"], k, b["id"]) < Deeds.push(c, a, k) * (0.72 if c.fits(b, b["at"]) else 0.8)
 
 
 ## Платня вже пішла сама; тут борги тим, хто от-от піде, і найм.
@@ -97,7 +97,7 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 	var w := -1.3 * turns
 	var foe: Dictionary = c.known_foe(k, side)
 	if not foe.is_empty():
-		var r: float = (mine + Deeds.aid_power(c, side, k, a["id"])) / maxf(0.1, _holds(c, foe) + Deeds.aid_power(c, 1 - side, k, foe["id"]))
+		var r: float = Deeds.push(c, a, k) / maxf(0.1, _holds(c, foe) + Deeds.aid_power(c, 1 - side, k, foe["id"]))
 		if urge and turns <= 1.0:
 			w += 9.0                                # платити нема чим: бій або підуть
 		elif r < _bold(a):

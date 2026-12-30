@@ -43,7 +43,10 @@ func _ready() -> void:
 		m.view.set_process(true)
 		m.from_battle()
 	else:
-		w.finish_fight(1, {}, [])
+		preload("res://scripts/campaign/campaign_battle.gd").auto(w, 1)
+	v.refresh()
+	await snap("after")
+	w.s["report"] = {}
 	w.s["ask"] = [{"kind": "spoils", "side": 0, "army": 2, "foe": foe["id"], "worth": 17, "at": "piachentsa"}]
 	v.refresh()
 	await snap("spoils")

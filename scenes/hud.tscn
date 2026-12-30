@@ -229,7 +229,8 @@ custom_minimum_size = Vector2(152, 152)
 tooltip_text = "Клік — перенести камеру"
 script = ExtResource("mini")
 
-[node name="Clock" type="HBoxContainer" parent="Left/V"]
+[node name="Clock" type="BoxContainer" parent="Left/V"]
+unique_name_in_owner = true
 layout_mode = 2
 theme_override_constants/separation = 4
 
@@ -241,10 +242,12 @@ tooltip_text = "Пауза  [P]"
 script = ExtResource("icon")
 kind = "pause"
 
-[node name="Speeds" type="HBoxContainer" parent="Left/V/Clock"]
+[node name="Speeds" type="GridContainer" parent="Left/V/Clock"]
 unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 4
+columns = 4
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
 
 [node name="S0" type="Button" parent="Left/V/Clock/Speeds"]
 layout_mode = 2
@@ -373,6 +376,7 @@ kind = "merge"
 key = "M"
 
 [node name="Orders" type="HFlowContainer" parent="Paper/Panel/Row/V"]
+unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(264, 84)
 theme_override_constants/h_separation = 4

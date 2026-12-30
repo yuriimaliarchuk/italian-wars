@@ -136,7 +136,19 @@ static func aid_squads(c, side_of_fight: int) -> Array:
 	return c.army(x["army"])["squads"].filter(func(q): return q["id"] in x["squads"])
 
 
-## Скільки сили додасть підмога: вона приходить пізніше, тож рахуємо не всю.
+## Чи є кому йти на піки: самі стрільці, кіннота й гармати чужого поля не беруть.
+static func has_foot(c, l: Array) -> bool:
+	return l.any(func(q): return not c.troop(q)["type"] in ["arquebus", "gendarmes", "battery"])
+
+
+## Чого варта армія в наступі.
+static func push(c, a: Dictionary, k: String) -> float:
+	var x := aid(c, a["side"], k, a["id"])
+	var help: Array = c.army(x["army"])["squads"].filter(func(q): return q["id"] in x["squads"]) if not x.is_empty() else []
+	return (c.power(a) + c.sum(help) * num(c, "aid_worth")) * (1.0 if has_foot(c, a["squads"] + help) else num(c, "footless"))
+
+
+## Скільки сили додасть підмога. Вага — із 84 справжніх боїв 30.12.2026 (tests/campaign.tscn --real).
 static func aid_power(c, side: int, k: String, but: int) -> float:
 	var x := aid(c, side, k, but)
 	if x.is_empty():

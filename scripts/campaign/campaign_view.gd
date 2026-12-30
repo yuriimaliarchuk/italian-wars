@@ -909,7 +909,7 @@ func _show_town(k: String) -> void:
 	_text(_row, "Стануть до армії:\n%s" % war.called(mine[0]) if not mine.is_empty() else "Збереться нова армія", 13, Ui.SOFT)
 
 
-func _dialog(title: String, body: String, l: Array, foes: Array = [], scene := "") -> void:
+func _dialog(title: String, body: String, l: Array, foes: Array = [], scene := "", rep := {}) -> void:
 	for c in _ask.get_children():
 		_ask.remove_child(c)
 		c.queue_free()
@@ -920,7 +920,7 @@ func _dialog(title: String, body: String, l: Array, foes: Array = [], scene := "
 		var pic := TextureRect.new()
 		pic.texture = Ui.scene(scene)
 		pic.flip_h = scene == "fight" and me() == 1      # на картині ліворуч синій прапор
-		pic.custom_minimum_size = Vector2(560, 200 if foes.is_empty() else 132)
+		pic.custom_minimum_size = Vector2(560, 200 if foes.is_empty() and rep.is_empty() else 132)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		pic.draw.connect(func():
@@ -930,6 +930,8 @@ func _dialog(title: String, body: String, l: Array, foes: Array = [], scene := "
 	_text(v, title, 24).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	if not foes.is_empty():
 		_versus(v, foes)
+	if not rep.is_empty():
+		_losses(v, rep)
 	var p := _para(v, body, 16)
 	p.custom_minimum_size.x = 540
 	p.visible = body != ""
@@ -1010,6 +1012,63 @@ func _versus(to: Node, l: Array) -> void:
 			_faces(v, more, a["side"])
 
 
+## Після бою: кожен загін — скільки було, скільки лишилось.
+func _losses(to: Node, rep: Dictionary) -> void:
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 18)
+	to.add_child(h)
+	var l: Array = rep["sides"].duplicate()
+	if l[0]["side"] != me(): l.reverse()
+	for x in l:
+		var v := VBoxContainer.new()
+		v.custom_minimum_size.x = 268
+		v.add_theme_constant_override("separation", 2)
+		h.add_child(v)
+		var was := 0
+		var now := 0
+		for q in x["squads"]:
+			was += Bridge.men(war, q, float(q["was"]))
+			now += Bridge.men(war, q, float(q["now"]))
+		var row := HBoxContainer.new()
+		v.add_child(row)
+		var c := Control.new()
+		c.custom_minimum_size = Vector2(44, 34)
+		c.draw.connect(func(): CampaignMap.flag(c, Rect2(2, 4, 38, 25), war.d["sides"][x["side"]]["flag"]))
+		row.add_child(c)
+		var n := VBoxContainer.new()
+		n.add_theme_constant_override("separation", 0)
+		row.add_child(n)
+		_text(n, x["who"], 16)
+		_text(n, "було %d, лишилось %d" % [was, now], 13, DIM)
+		for q in x["squads"]:
+			var had: int = Bridge.men(war, q, float(q["was"]))
+			var left: int = Bridge.men(war, q, float(q["now"]))
+			var full: int = Bridge.men(war, q, 1.0)
+			var b := Control.new()
+			b.custom_minimum_size = Vector2(268, 23)
+			b.mouse_filter = MOUSE_FILTER_STOP
+			b.tooltip_text = "%s%s\nБуло %d, лишилось %d%s" % [q["name"], " (підмога)" if q["aid"] else "", had, left, "\nНабули досвіду" if q["up"] else ""]
+			b.draw.connect(func():
+				var f := THEME.default_font
+				var dead := left == 0
+				b.draw_string(f, Vector2(0, 13), str(war.troop(q).get("short", q["name"])) + (" ▴" if q["up"] else ""), HORIZONTAL_ALIGNMENT_LEFT, 180, 13, Color(S.INK, 0.5) if dead else S.INK)
+				b.draw_string(f, Vector2(168, 13), "розбито" if dead else ("−%d" % (had - left) if had > left else "цілі"), HORIZONTAL_ALIGNMENT_RIGHT, 100, 13, S.RED if dead or left < had * 0.6 else S.INK)
+				b.draw_rect(Rect2(0, 16, 268, 5), Color(S.INK, 0.18))
+				b.draw_rect(Rect2(0, 16, 268.0 * had / full, 5), Color(S.RED, 0.75))
+				b.draw_rect(Rect2(0, 16, 268.0 * left / full, 5), S.GREEN))
+			v.add_child(b)
+
+
+## Слова під заголовком: хто куди подався і чого це коштувало.
+func _aftermath(rep: Dictionary) -> String:
+	var out: Array = []
+	for x in rep["sides"]:
+		if x["lost_lead"]: out.append("%s: полководця втрачено." % x["who"])
+		if x["to"] == "": out.append(("%s: відступати не було куди, рештки склали зброю." if x["squads"].any(func(q): return not q["aid"] and float(q["now"]) > 0.0) else "%s: війська більше нема.") % x["who"])
+		elif x["to"] != rep["at"]: out.append("%s відходить: %s." % [x["who"], war.title(x["to"])])
+	return "\n".join(out)
+
+
 func _faces(to: Node, l: Array, side: int) -> void:
 	var g := HFlowContainer.new()
 	g.add_theme_constant_override("h_separation", 2)
@@ -1040,6 +1099,12 @@ func _end_text() -> String:
 ## Чи чекає щось на рішення: бій або кінець війни.
 func _offer() -> void:
 	_ask.hide()
+	var rep: Dictionary = war.s.get("report", {})
+	if not rep.is_empty():
+		var won: bool = rep["win"] >= 0 and rep["sides"][0 if rep["win"] == 1 else 1]["side"] == me()
+		_dialog("%s: %s" % [war.title(rep["at"]), "ніхто не взяв гору" if rep["win"] < 0 else ("наша перемога" if won else "ми програли")], _aftermath(rep),
+			[["Далі", func(): war.s["report"] = {}; _done()]], [], "fight", rep)
+		return
 	if war.s["over"] != -2:
 		var o: int = war.s["over"]
 		_dialog("Перемога!" if o == me() else ("Нічия" if o < 0 else "Поразка"), _end_text(), [["Глянути на карту", func(): _ask.hide(), "", false, "all"], ["До меню", func(): leave.emit(), "", false, "menu"]], [], "town" if o == me() else "fire")
@@ -1059,6 +1124,8 @@ func _offer() -> void:
 		_dialog("Поле покинуто: %s" % war.title(f["at"]), "Військо лишилось без наказів. Кінець бою вирішать капітани.", [["Дізнатись, чим скінчилось", func(): Bridge.auto(war, 0 if mine else 1); _done()]], [a, b], "fight")
 		return
 	var more := "\nЗасідка! Хто йшов — розгублений." if f["ambush"] else ("\nТой, хто обороняється, окопався." if b["still"] > 0 and not f["sortie"] else "")
+	if mine and not Deeds.has_foot(war, a["squads"] + Deeds.aid_squads(war, 0)):
+		more += "\nПіхоти в нас нема: іти на їхні лави буде нікому."
 	var l := [["Дати бій", func(): fight.emit(), "", false, "fight"], ["Порахувати без бою", func(): Bridge.auto(war); _done(), "", false, "lists"]]
 	if not mine and war.can_decline():
 		l.append(["Зачинитись у місті" if war.fits(b, f["at"]) else "Відійти (загубимо обоз і відсталих)", func(): war.decline(); _done(), "", false, "fall" if war.fits(b, f["at"]) else "march"])
@@ -1147,7 +1214,7 @@ func _process(dt: float) -> void:
 				town = ""
 				_chosen = -1
 			refresh()
-	if war.s["side"] == me() or not war.idle():
+	if war.s["side"] == me() or not war.idle() or not war.s.get("report", {}).is_empty():      # аркуш «Після бою» спершу читають
 		return
 	if map.moving():
 		_wait = 0.15
@@ -1195,7 +1262,11 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 	if not visible or not ev.is_pressed() or ev.is_echo() or ev.alt_pressed:
 		return
 	if _ask.visible:
-		if ev.keycode == KEY_ESCAPE and war.idle() and war.s["over"] == -2:
+		if not war.s.get("report", {}).is_empty():
+			if ev.keycode in [KEY_ENTER, KEY_KP_ENTER, KEY_ESCAPE, KEY_SPACE]:
+				war.s["report"] = {}
+				_done()
+		elif ev.keycode == KEY_ESCAPE and war.idle() and war.s["over"] == -2:
 			_shut()
 		return
 	match ev.keycode:

@@ -2431,6 +2431,18 @@ func _field_look() -> void:
 	press.call(mid)
 	var rects: Array = ["%Left", "Bottom", "%Paper"].map(func(n): return hud.get_node(n).get_global_rect())
 	ok(not rects[0].intersects(rects[1]) and not rects[1].intersects(rects[2]) and rects.all(func(r): return hud.get_global_rect().grow(0.5).encloses(r)), "радар, картки й накази стоять поруч і не вилазять за екран")
+	# низька панель — проба: нижча, усі накази на місці, і вертається така сама
+	var count := func() -> int: return hud.get_node("%Paper").find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()).size()
+	var tall: float = hud.get_node("%Paper").size.y
+	var had_b: int = count.call()
+	hud.lay_low(true)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(hud.get_node("%Paper").size.y < tall - 50.0 and count.call() == had_b, "низька панель: %d замість %d, кнопок стільки ж" % [hud.get_node("%Paper").size.y, tall])
+	hud.lay_low(false)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	ok(hud.get_node("%Paper").size.y == tall and count.call() == had_b, "висока панель вертається, як була")
 	var hue := func() -> Color:
 		v.scene._goal_t = 0.0
 		v.scene.frame_goal(0.0)
@@ -4609,6 +4621,36 @@ func _campaign_screen() -> void:
 	var names: Array = v._ask.find_children("*", "Label", true, false).map(func(l): return l.text)
 	ok(names.find(c.called(a)) >= 0 and names.find(c.called(a)) < names.find(c.called(b)), "екран: у вікні бою ми ліворуч, хоч нападає ворог")
 	ok(root.get_global_rect().encloses(v._ask.get_global_rect()), "екран: найбільше вікно бою влазить (%s)" % v._ask.size)
+	# після бою — аркуш зі втратами; доки не прочитано, ворог чекає
+	Bridge.auto(c, 0)
+	v.refresh()
+	var rep: Dictionary = c.s["report"]
+	ok(rep["sides"].size() == 2 and rep["sides"].all(func(x): return x["squads"].all(func(q): return float(q["now"]) <= float(q["was"]))), "екран: після бою відомо, скільки було й скільки лишилось")
+	ok(v._ask.visible and not v._ask.find_children("*", "Button", true, false).is_empty(), "екран: аркуш «Після бою» відкрився")
+	c.s["ask"] = []
+	c.s["side"] = 1
+	c.s["todo"] = [b["id"]]
+	v._wait = 0.0
+	for i in 10: v._process(1.0)
+	ok(c.s["todo"] == [b["id"]], "екран: поки аркуш не прочитано, ворог не ходить")
+	c.s["side"] = 0
+	c.s["report"] = {}
+	# автобій: без піхоти чужого поля не взяти, а на свою лаву підмога приходить уся
+	var d := Campaign.new()
+	d.start("milan", 0, dice)
+	var e: Dictionary = d.armies(0)[0]
+	var h: Dictionary = d.armies(1)[0]
+	for q in d.s["armies"]: q["at"] = "tryent" if d.towns.has("tryent") else "neapol"
+	e["at"] = "milan"
+	h["at"] = "lodi"
+	e["squads"] = [d.squad("swiss"), d.squad("swiss")]
+	h["squads"] = [d.squad("lands"), d.squad("lands")]
+	d.s["fight"] = {"att": e["id"], "def": h["id"], "at": "lodi", "from": "milan", "sortie": false, "ambush": false, "aid": [{}, {}]}
+	var with_foot := Bridge.odds(d)
+	var same: float = d.sum(e["squads"])
+	e["squads"] = []
+	while d.sum(e["squads"]) < same: e["squads"].append(d.squad("gascon" if d.d["troops"].has("gascon") else d.d["troops"].keys().filter(func(k): return d.d["troops"][k]["type"] == "arquebus")[0]))
+	ok(Bridge.odds(d) < with_foot * 0.6, "автобій: самі стрільці лави не проб'ють (%.2f проти %.2f)" % [Bridge.odds(d), with_foot])
 	# новини з одного місця — один значок
 	c.s["fight"] = {}
 	c.s["mark"] = c.s["n"]
@@ -4619,6 +4661,7 @@ func _campaign_screen() -> void:
 	v._gather()
 	ok(v._events.filter(func(e): return e["kind"] == "fight").size() == 2, "екран: одна битва — один значок новини")
 	# підсумок війни
+	c.s.erase("tally")
 	c._count("won", 0)
 	c.s["over"] = 0
 	c.tell("Війну скінчено: перемогла Франція.")

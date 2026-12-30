@@ -78,6 +78,32 @@ func _ready() -> void:
 	%Start.pressed.connect(func(): view.begin(); refresh())
 
 
+## Низька панель — проба (Shift+K): радар менший, час збоку, без кружала, накази у два рядки. Поле відкрите більше.
+static var low := false
+
+func lay_low(on: bool) -> void:
+	low = on
+	%Mini.custom_minimum_size = Vector2(118, 118) if on else Vector2(152, 152)
+	%Clock.vertical = on
+	%Speeds.columns = 2 if on else 4
+	%Clock.reparent(%Mini.get_parent() if on else %Left.get_node("V"), false)
+	%Clock.size_flags_vertical = SIZE_SHRINK_CENTER if on else SIZE_FILL
+	for b in %Pause.get_children() + [%Pause]:
+		if b is Button: b.size_flags_horizontal = SIZE_SHRINK_CENTER
+	%Compass.visible = not on
+	var v: Control = %Orders.get_parent()
+	var r1: Control = %Modes.get_parent()
+	for b in [%Serry, %Split]:                       # два накази — до шикувань, решта тоді в один рядок
+		b.reparent(r1 if on else %Orders, false)
+	%Orders.custom_minimum_size = Vector2(351, 36) if on else Vector2(264, 84)
+	v.custom_minimum_size.x = 351 if on else 264
+	for b in %Orders.get_children() + r1.get_children():
+		if b is Button: b.custom_minimum_size = Vector2(36, 36) if on else Vector2(40, 40)
+	%Orders.add_theme_constant_override("h_separation", 3 if on else 4)
+	%Why.visible = not on
+	refresh()
+
+
 ## Кружало руху: те саме, що клавіші ' / L ; Backspace.
 func _steer(what: String) -> void:
 	match what:
@@ -98,6 +124,7 @@ func bind(v) -> void:
 	view.alert.connect(func(p, side, kind): %Mini.ping(p, Color("#ffd24a") if kind == "clash" else (Color("#7fe07a") if (kind == "rally") == (side == view.player_side) else Color("#ff4a38"))))
 	view.changed.connect(refresh)
 	view.hand.toggle_ui.connect(func(): visible = not visible)
+	view.hand.low_ui.connect(func(): lay_low(not low))
 	view.ended.connect(_show_result)
 	%Fresh.visible = view.recalled
 	%T.text = ("Стоять, як ти поставив минулого разу. " if view.recalled else "Розстановка. ") + "Права кнопка — поставити загін у межах жовтої зони, протягнути — задати ширину й напрям."
@@ -262,6 +289,7 @@ func refresh() -> void:
 		b.mode = m
 		b.key = "ZXCV"[i]
 		b.tooltip_text = "%s  [%s]\n%s" % [f.def["modes"][m]["name"], "ZXCV"[i], f.def["modes"][m]["desc"]]
+		if low: b.custom_minimum_size = Vector2(36, 36)
 		b.toggle_mode = true
 		b.button_pressed = f.mode == m
 		b.focus_mode = Control.FOCUS_NONE

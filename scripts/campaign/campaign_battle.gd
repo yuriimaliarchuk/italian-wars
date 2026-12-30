@@ -136,7 +136,9 @@ static func odds(c) -> float:
 	var f: Dictionary = c.s["fight"]
 	var b: Dictionary = c.army(f["def"])
 	var help := func(i: int) -> float: return c.sum(Deeds.aid_squads(c, i)) * Deeds.num(c, "aid_worth")
-	var r: float = (c.power(c.army(f["att"])) * (0.85 if f["ambush"] else 1.0) + help.call(0)) / maxf(0.1, c.power(b) * ((1.25 if b["mode"] == "camp" else 1.15) if b["still"] > 0 and not f["sortie"] else 1.0) + help.call(1))
+	var walk: float = 1.0 if Deeds.has_foot(c, c.army(f["att"])["squads"] + Deeds.aid_squads(c, 0)) else Deeds.num(c, "footless")
+	# оборона варта більше й без окопів: хто йшов, мусить устигнути до строку
+	var r: float = walk * (c.power(c.army(f["att"])) * (0.85 if f["ambush"] else 1.0) + help.call(0)) / maxf(0.1, Deeds.num(c, "home_worth") * c.power(b) * ((1.25 if b["mode"] == "camp" else 1.15) if b["still"] > 0 and not f["sortie"] else 1.0) + help.call(1))
 	return 1.0 / (1.0 + pow(r, -3.0))
 
 

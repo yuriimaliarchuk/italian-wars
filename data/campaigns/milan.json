@@ -53,7 +53,9 @@
 		"dread_spirit": 8,
 		"ambush_spirit": 14,
 		"aid": 4,
-		"aid_worth": 0.7
+		"aid_worth": 1.0,
+		"home_worth": 1.2,
+		"footless": 0.5
 	},
 	"traits": {
 		"payer": {"name": "Щедрий", "need": 12, "not": "miser", "text": "Пів року поспіль платив усім. Найманці терплять на хід довше."},

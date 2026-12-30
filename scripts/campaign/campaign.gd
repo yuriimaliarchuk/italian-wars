@@ -511,6 +511,14 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 	var b := army(f["def"])
 	var help: Array = [Deeds.aid_squads(self, 0), Deeds.aid_squads(self, 1)]
 	var had := [sum(a["squads"] + help[0]), sum(b["squads"] + help[1])]
+	var rep := {"at": f["at"], "win": win, "sides": []}         # для аркуша «Після бою»
+	for i in 2:
+		var x: Dictionary = [a, b][i]
+		var row: Array = (x["squads"] + help[i]).map(func(q): return {"id": q["id"], "troop": q["troop"], "name": q["name"], "xp": q["xp"], "was": q["part"], "aid": not q in x["squads"]})
+		rep["sides"].append({"side": x["side"], "army": x["id"], "who": called(x), "lost_lead": x["id"] in lost and x["lead"] != "", "squads": row})
+	var kept := {}                          # самі загони: декого зараз викреслять
+	for q in a["squads"] + b["squads"] + help[0] + help[1]:
+		kept[q["id"]] = q
 	s["fight"] = {}
 	s["sites"] = s["sites"].filter(func(q): return q["at"] != f["at"]).slice(-7) + [{"at": f["at"], "turn": s["turn"]}]
 	for q in help[0] + help[1]:
@@ -555,6 +563,13 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 		_retreat(a)
 	_sweep()
 	look()
+	for x in rep["sides"]:
+		for q in x["squads"]:
+			q["now"] = kept[q["id"]]["part"] if float(kept[q["id"]]["part"]) >= WEAK else 0.0
+			q["up"] = int(kept[q["id"]]["xp"]) > int(q["xp"])
+		x["to"] = army(x["army"]).get("at", "")
+	if s["human"] >= 0:
+		s["report"] = rep
 	if win >= 0:
 		var hero: Dictionary = a if win == 1 else b
 		var beaten: Dictionary = b if win == 1 else a

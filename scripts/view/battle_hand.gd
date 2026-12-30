@@ -317,6 +317,7 @@ func _unhandled_input(ev: InputEvent) -> void:
 # ---------- Групи й клавіші, як у Total War ----------
 
 var groups := {}                # номер → [формації]
+signal low_ui
 signal toggle_ui
 
 
@@ -514,6 +515,8 @@ func _key(ev: InputEventKey) -> void:
 			view.paused = not view.paused
 	elif kc == KEY_BACKSPACE:
 		halt()
+	elif kc == KEY_K and ev.shift_pressed:      # проба: низька панель
+		low_ui.emit()
 	elif kc == KEY_K:
 		toggle_ui.emit()
 	elif kc == KEY_HOME:
