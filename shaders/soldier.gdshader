@@ -67,6 +67,7 @@ void vertex() {
 	}
 	float roll = m_roll(MODEL_MATRIX, alpha), swing_in = kind < 5 ? -roll : 0.0;
 	q = mul(heft(kind, id, cd, m_lean(MODEL_MATRIX, alpha), swing_in, now), q);
+	if (kind < 5) q = mul(blown(p, vec2(cos(cd.x), sin(cd.x)), cd.w, now), q);
 	vec3 vx = VERTEX;
 	if (kind >= 5) {
 		if (id >= 20) vx = horse_cloth(vx, id, floor(UV2.x * 0.5 + 0.01), cd, gt, now, speed);

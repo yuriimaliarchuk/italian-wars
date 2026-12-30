@@ -31,8 +31,19 @@ func _init() -> void:
 
 
 func tick() -> void:
+	head()
+	think()
+	tail()
+
+
+# Тик у три заходи (pump.gd). head і tail міняють бій: картинка тоді чекає. think лише читає його, а рахує на своїх копіях:
+# це найдовша частина, і картинка в цей час малює далі.
+var _late := false              # бій уже скінчено: лише люди доходять
+
+func head() -> void:
+	_late = done
 	if done:
-		crowd._men_step()
+		crowd.men_head()
 		return
 	t += TICK
 	ticks += 1
@@ -92,8 +103,19 @@ func tick() -> void:
 	combat._shock_step(TICK)
 	merge._merging()
 	crew._staff_step(TICK)
-	crowd._men_step()
+	crowd.men_head()
+
+
+func think() -> void:
+	crowd.men_think()
+
+
+func tail() -> void:
+	crowd.men_tail()
+	if _late:
+		return
 	_hunt(TICK)
+	_departing()
 	_smoke_step(TICK)
 	plan._field(TICK)
 	_check_end()
@@ -218,6 +240,8 @@ func _keep_front(f, dir: Vector2, l: float) -> Vector2:
 
 ## Найближче місце, де загін може стояти: поле має край, а з одного боку буває море.
 func inside(f, p: Vector2) -> Vector2:
+	if f.leaving:
+		return p
 	return p.clamp(Vector2(maxf(-HALF + 15, route.sea_x() + 8.0 + f.body * 0.5), -HALF + 15), Vector2(HALF - 15, HALF - 15))
 
 
@@ -889,9 +913,15 @@ func record(side: int) -> void:
 const CMD := {"begin": "phase", "settle": "phase", "split_part": "parts", "rejoin": "parts", "mark_foe": "fire", "use_ability": "doctrine", "cycle_work": "land", "order_merge": "merge", "order_serry": "serry"}
 
 ## Усе, що гравець міняє в бою, іде сюди: наказ виконується й лягає в запис.
+var before_cmd := Callable()    # показ: дорахувати тик, якщо він посередині
+
 func cmd(what: String, args: Array = []):
+	if before_cmd.is_valid():
+		before_cmd.call()
 	if tape != null:
 		tape.add(ticks, what, args)
+	if what.begins_with("order_") and what != "order_leave" and not args.is_empty() and args[0] is Object:
+		args[0].leaving = false      # новий наказ — отже, лишаються
 	return (get(CMD[what]) if CMD.has(what) else self).callv(what, args)
 
 
@@ -1024,6 +1054,45 @@ func order_give(f) -> void:
 		return
 	order_halt(f)
 	f.order = "give"
+
+
+## Вийти з бою: загін іде за свій край поля й більше не вернеться, зате люди цілі. Ще раз — лишаються.
+## Зчеплені спершу відриваються, як за звичайним наказом «іди».
+func order_leave(f) -> void:
+	if not f.active():
+		return
+	if f.leaving:
+		f.leaving = false
+		order_halt(f)
+		return
+	if f.is_gen:
+		refuse(f, "полководець війська не лишає")
+		return
+	_to_edge(f)
+	tell(f, "%s: виходять з бою" % f.name)
+
+
+func _to_edge(f) -> void:
+	order_move(f, f.c, Vector2.ZERO, f.run)
+	f.leaving = true
+	f.dest = Vector2(f.c.x, (HALF + f.radius + 12.0) * (1.0 if f.side == 0 else -1.0))
+
+
+## Хто виходить: самостійність не збиває з дороги, а за краєм загін зникає весь.
+func _departing() -> void:
+	for f in forms:
+		if not f.leaving or not f.active():
+			continue
+		if (f.order != "move" or absf(f.dest.y) <= HALF) and f.halted.is_empty() and not f.evading and not f.engaged:
+			_to_edge(f)
+		elif absf(f.c.y) > HALF + f.body + 2.0:
+			f.saved = f.men()
+			f.gone = true
+			f.leaving = false
+			f.engaged = false
+			for b in f.blocks:
+				b.n = 0
+			tell(f, "%s: вийшли з бою, людей: %d" % [f.name, f.saved])
 
 
 func _give(f, dt: float) -> void:
@@ -1219,7 +1288,7 @@ func summary() -> Dictionary:
 				down += int(f.losses[k])
 			n += down
 			start += f.n0
-			rows.append({"name": f.name, "n0": f.n0, "down": down, "kills": f.kills, "routed": f.routed, "why": combat.reason(f)})
+			rows.append({"name": f.name, "n0": f.n0, "down": down, "saved": f.saved, "kills": f.kills, "routed": f.routed, "why": combat.reason(f)})
 		out["sides"].append({"flags": crew.flags_of(s), "ransom": ransom[s], "taken": side_forms(s, false).reduce(func(a, f): return a + f.taken, 0), "down": n, "start": start, "by": tot, "forms": rows})
 	return out
 

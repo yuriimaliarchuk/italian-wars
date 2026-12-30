@@ -167,6 +167,10 @@ func frame_marks(delta: float) -> void:
 		if _ghost_t <= 0.0:
 			_ghost_t = 0.04
 			units.show_ghosts(carry_plan(lens.pick(carry_from), lens.pick(drag_to), carry_turn))
+	elif peek != "":
+		if _ghost_t <= 0.0:
+			_ghost_t = 0.1
+			units.show_ghosts(array_plan(peek))
 	elif _ghost_t <= 0.0:
 		_ghost_t = 0.1
 		var plan: Array = []
@@ -556,6 +560,8 @@ func _key(ev: InputEventKey) -> void:
 			if not all.is_empty() and not ev.shift_pressed and selected == all:
 				lens.target = all[0].c
 			select(all, ev.shift_pressed)
+	elif kc in [KEY_Z, KEY_X, KEY_C, KEY_V] and ev.alt_pressed:
+		order_array(ARRAYS[[KEY_Z, KEY_X, KEY_C, KEY_V].find(kc)])
 	elif kc in [KEY_Z, KEY_X, KEY_C, KEY_V]:
 		commit()
 		for f in selected:
@@ -574,6 +580,8 @@ func _key(ev: InputEventKey) -> void:
 		Gfx.save()
 	elif kc == KEY_M:
 		do_merge()
+	elif kc == KEY_J and ev.shift_pressed:
+		leave_field()
 	elif kc == KEY_J:
 		give_ground()
 	elif kc == KEY_O:
@@ -674,6 +682,18 @@ func give_ground() -> void:
 	commit()
 	for f in selected:
 		sim.cmd("order_give", [f])
+	view.changed.emit()
+
+
+## Shift+J: вийти з бою за свій край поля; ще раз — лишитись.
+func leave_field() -> void:
+	if sim.phase.deploying:
+		return
+	commit()
+	var on: bool = not selected.all(func(f): return f.leaving or f.is_gen)
+	for f in selected:
+		if f.leaving != on:
+			sim.cmd("order_leave", [f])
 	view.changed.emit()
 
 
@@ -851,6 +871,140 @@ func line_plan(a: Vector2, b: Vector2, plain := false) -> Array:
 		if f.is_gen:
 			out.append([f, (a + b) / 2.0 - look * BACK["gen"], look, 1.0])
 	return out
+
+
+# ---------- Готові шикування кількох загонів ----------
+
+const ARRAYS := ["line", "two", "echelon", "column"]       # одна лінія, дві в шаховому порядку, уступами, колона
+const SECOND := 58.0            # м до другої лінії: резерв устигне, та не під тими самими кулями
+const LEDGE := 26.0             # м між уступами
+var peek := ""                  # яке шикування показати крапками (миша над кнопкою)
+var _slant := 1.0               # котрим боком уперед ідуть уступи; ще раз — іншим
+
+
+## Кого шикувати: хто б'ється, лишається на місці.
+func _array_men() -> Array:
+	return selected.filter(func(f): return f.active() and not f.engaged and not _stays(f))
+
+
+func can_array() -> bool:
+	return _array_men().filter(func(f): return not f.is_gen and not f.is_guns()).size() > 1
+
+
+## Де стане кожен: [формація, центр, обличчя, ширина]. Середина війська — там, де вибрані стоять зараз, лицем до ворога.
+func array_plan(kind: String) -> Array:
+	var list := _array_men()
+	if list.is_empty():
+		return []
+	var mid := Vector2.ZERO
+	for f in list:
+		mid += f.c / list.size()
+	var foe := Vector2.ZERO
+	var seen: Array = sim.side_forms(1 - player_side).filter(func(o): return view.shown(o) and not o.is_gen)
+	for o in seen:
+		foe += o.c / seen.size()
+	var look := Vector2(0, -1.0 if player_side == 0 else 1.0)
+	if not seen.is_empty():      # крок 30°: лінія не стає трохи навскіс через один дальній загін
+		look = look.rotated(snappedf(look.angle_to(foe - mid), PI / 6.0))
+	var ax := look.orthogonal()
+	if ax.dot(Vector2.RIGHT.rotated(lens.yaw)) < 0.0:
+		ax = -ax
+	list.sort_custom(func(p, q): return p.c.dot(ax) < q.c.dot(ax))
+	var line: Array = _line_order(list.filter(func(f): return not BACK.has(_line_kind(f))))
+	var guns: Array = list.filter(func(f): return f.is_guns())
+	var gens: Array = list.filter(func(f): return f.is_gen)
+	if line.is_empty():
+		return []
+	var out: Array = []
+	var depth := 0.0            # наскільки назад тягнеться стрій: за ним — гармати й полководець
+	match kind:
+		"two":
+			# непарні — попереду, парні — позаду в проміжках; кіннота лишається на крилах першої лінії
+			var foot: Array = list.filter(func(f): return _line_kind(f) in ["foot", "shot"])
+			var horse: Array = line.filter(func(f): return f.is_cav())
+			if foot.size() < 2:
+				foot = line
+				horse = []
+			var front: Array = []
+			var back: Array = []
+			for i in foot.size():
+				(front if i % 2 == 0 else back).append(foot[i])
+			var hole: float = back.reduce(func(m, f): return maxf(m, f.width(1.0)), 0.0) * 0.8
+			var need := -hole
+			for f in front:
+				need += f.width(1.0) + hole
+			var x := -need / 2.0
+			var gaps: Array = []
+			for f in front:
+				out.append([f, mid + ax * (x + f.width(1.0) / 2.0), look, 1.0])
+				x += f.width(1.0) + hole
+				gaps.append(x - hole / 2.0)
+			for i in back.size():
+				out.append([back[i], mid + ax * gaps[i] - look * SECOND, look, 1.0])
+			var lx: float = -need / 2.0 - 10.0
+			var rx: float = maxf(need / 2.0, gaps[back.size() - 1] + back[-1].width(1.0) / 2.0 if back.size() == front.size() else 0.0) + 10.0
+			for f in horse:
+				var w: float = f.width(1.0)
+				if line.find(f) * 2 < line.size():
+					lx -= w
+					out.append([f, mid + ax * (lx + w / 2.0), look, 1.0])
+					lx -= 8.0
+				else:
+					out.append([f, mid + ax * (rx + w / 2.0), look, 1.0])
+					rx += w + 8.0
+			depth = SECOND
+		"column":
+			var y := 0.0
+			for f in line:
+				var d: float = f.body * 2.0 + 14.0
+				out.append([f, mid - look * (y + d / 2.0), look, 1.0])
+				y += d
+			for p in out:
+				p[1] += look * y / 2.0
+			depth = y / 2.0
+		_:
+			var need := 8.0 * (line.size() - 1)
+			for f in line:
+				need += f.width(1.0)
+			var x := -need / 2.0
+			for i in line.size():
+				var w: float = line[i].width(1.0)
+				var step := 0.0
+				if kind == "echelon":
+					step = LEDGE * (i if _slant < 0.0 else line.size() - 1 - i)
+				out.append([line[i], mid + ax * (x + w / 2.0) + look * (LEDGE * (line.size() - 1) / 2.0 - step if kind == "echelon" else 0.0), look, 1.0])
+				x += w + 8.0
+			depth = LEDGE * (line.size() - 1) / 2.0 if kind == "echelon" else 0.0
+	# гармати — одразу за найглибшим загоном, одна від одної на свою ширину
+	var far: float = depth + maxf(BACK["guns"], line.reduce(func(m, f): return maxf(m, f.body), 0.0) + 14.0)
+	var gw: float = guns.reduce(func(m, f): return maxf(m, f.width(1.0)), 0.0) + 8.0
+	for i in guns.size():
+		out.append([guns[i], mid + ax * (i - (guns.size() - 1) / 2.0) * gw - look * far, look, 1.0])
+	for i in gens.size():
+		out.append([gens[i], mid + ax * i * 12.0 - look * (far + 18.0), look, 1.0])
+	# стрій не лізе за край поля: зсуваємо весь, а не кожного окремо
+	var box := Rect2(out[0][1], Vector2.ZERO)
+	for p in out:
+		box = box.expand(p[1])
+	var lim: Rect2 = Rect2(-275, -275, 550, 550) if not sim.phase.deploying else sim.phase.deploy_zone(player_side)
+	var off := (lim.position - box.position).max(Vector2.ZERO) - (box.end - lim.end).max(Vector2.ZERO)
+	for p in out:
+		p[1] += off
+	return out
+
+
+func order_array(kind: String) -> void:
+	commit()
+	if not can_array():
+		return
+	for p in array_plan(kind):
+		sim.cmd("order_wide", [p[0], p[3]])
+		_go(p[0], p[1], p[2], p[0].hurry, false)
+		marks.append({"p": p[1], "t": 0.0, "foe": false})
+	if kind == "echelon":
+		_slant = -_slant
+	_answer("move")
+	view.changed.emit()
 
 
 ## Гармати не їдуть за військом: у бою їх везуть, лише коли вибрано самі гармати.

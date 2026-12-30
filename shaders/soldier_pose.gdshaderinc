@@ -105,6 +105,15 @@ Pose heft(int kind, int id, vec4 cd, float lean, float sway, float now) {
 	return Pose(rx(a) * rz(sway), vec3(0.0, y, 0.0));
 }
 
+// Ядро пройшло крізь стрій: хто поруч із його дорогою, відсахується від неї. burst — де врізалось, коли й куди летіло (кут).
+uniform vec4 burst = vec4(0.0, 0.0, -99.0, 0.0);
+Pose blown(vec2 p, vec2 hd, float s, float now) {
+	float age = now - burst.z; if (age < 0.0 || age > 1.6) return Pose(mat3(1.0), vec3(0.0));
+	vec2 u = vec2(cos(burst.w), sin(burst.w)), d = p - burst.xy; d -= u * clamp(dot(d, u), 0.0, 6.0); float l = length(d);
+	age -= l * 0.04 + s * 0.08; float k = smoothstep(0.0, 0.10, age) * (1.0 - smoothstep(0.35 + 0.4 * s, 1.0 + 0.4 * s, age)) * exp(-l * l / 5.5) * (0.7 + 0.6 * s);
+	d /= max(l, 0.05); return Pose(rx(0.44 * k * dot(d, hd)) * rz(-0.44 * k * dot(d, vec2(-hd.y, hd.x))), vec3(0.0, -0.16 * k, 0.0));
+}
+
 // Де зараз гармаш і що робить. crew_gun — місце, кут і час пострілу кожної гармати, crew_done — наскільки вона заряджена (−1 — не до того).
 uniform vec4 crew_gun[4];
 uniform vec4 crew_done = vec4(-1.0);

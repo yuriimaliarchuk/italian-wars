@@ -76,6 +76,8 @@ func consume() -> void:
 				_fx_canister(e)
 			"blast":
 				_fx_blast(e["p"])
+			"plow":
+				_fx_plow(e)
 			"ground", "tree":
 				_fx_hit(e)
 	sim.events.clear()
@@ -157,6 +159,46 @@ func _yell(p: Vector2, loud: float) -> void:
 	Snd.play("shout", _gain(p) + loud)
 
 
+## Постріл. Поблизу — сухий тріск і поштовх низу в груди; здалеку тріск губиться, лишається глухий гуркіт, і приходить він пізніше за спалах.
+const SOUND := 340.0            # м/с
+
+func _bang(n: String, p: Vector2, loud: float, pitch: float) -> void:
+	var d := lens.cam.position.distance_to(to3(p))
+	var far := clampf((d - 70.0) / 230.0, 0.0, 1.0)
+	var big := n == "cannon"
+	var g := _gain(p) + loud
+	var hear := func():
+		Snd.play(n, g - 9.0 * far, pitch)
+		if big or n == "salvo" and far > 0.2:
+			Snd.low(n, g + (3.0 if big else -1.0) + 7.0 * far, pitch * lerpf(0.62, 0.74, far))
+	if d < 50.0:
+		hear.call()
+	else:
+		get_tree().create_timer(d / SOUND).timeout.connect(hear)
+	if big and far > 0.35:      # відлуння від горбів
+		get_tree().create_timer(d / SOUND + randf_range(0.55, 0.85)).timeout.connect(func(): Snd.low(n, g - 4.0 + 5.0 * far, pitch * 0.5))
+
+
+## Ядро врізалось у стрій: борозна землі туди, куди летіло, а люди обабіч сахаються від неї.
+func _fx_plow(e: Dictionary) -> void:
+	var b = e["b"]
+	var p: Vector2 = e["p"]
+	var dir: Vector2 = e["dir"]
+	units.blow(b, p, dir)
+	var far := lens.cam.position.distance_to(to3(p))
+	if far > 260.0:
+		return
+	for i in 6:
+		units.puff(to3(p + dir * i * 0.9, 0.25), randf_range(0.6, 1.2), randf_range(0.7, 1.2), 6, i * 0.02)
+	for i in 3:
+		units.puff(to3(p + dir * i * 2.0, 0.6), randf_range(1.8, 3.0), randf_range(1.8, 3.0), 2, i * 0.03)
+	if far < 110.0:
+		for i in 14:
+			units.puff(to3(p + dir * randf() * 5.0, 0.3), randf_range(0.08, 0.24), 1.5, 4, i * 0.008)
+	lens.hit(p, 1.8, 90.0)
+	Snd.low("clash", _gain(p) + 7.0, 0.5)
+
+
 ## Кулі й ядра, що зараз у повітрі: короткі риски за рухом.
 var _shot_mesh := ImmediateMesh.new()
 var _shot_node: MeshInstance3D
@@ -229,10 +271,13 @@ func _fx_volley(e: Dictionary) -> void:
 		if v["b"] == b:
 			v["mats"][1].set_shader_parameter("shot_t", clock)
 			break
-	Snd.play("salvo" if salvo else "shot", _gain(b.c))
-	night.night_flash(b.c + dir * (b.hd + 1.0), 1.6 if salvo else 0.8)
 	var fw: Vector2 = b.face
 	var rt := Vector2(-fw.y, fw.x)
+	_bang("salvo" if salvo else "shot", b.c, 0.0, 1.0)
+	# широкий ряд світиться весь, а не посередині
+	var lamps := clampi(int(b.hw / 7.0), 1, 3) if salvo else 1
+	for i in lamps:
+		night.flash(b.c + dir * (b.hd + 1.0) + rt * b.hw * ((i * 2.0 + 1.0) / lamps - 1.0 if lamps > 1 else randf_range(-0.6, 0.6)), 1.6 if salvo else 0.8)
 	var cnt := mini(int(e["count"]), 40)
 	var who: Array = e["who"]
 	for i in cnt:
@@ -260,8 +305,8 @@ func _fx_cannon(e: Dictionary) -> void:
 	var to: Vector2 = e["to"]
 	var dir := (to - p).normalized()
 	var k := 0.55 if e["light"] else 1.0
-	night.night_flash(p + dir * 3.0, 2.0 * k)
-	Snd.play("cannon", _gain(p) + (0.0 if k == 1.0 else -5.0), 1.0 if k == 1.0 else 1.4)
+	night.flash(p + dir * 2.4, 2.4 * k)
+	_bang("cannon", p, 0.0 if k == 1.0 else -5.0, 1.0 if k == 1.0 else 1.4)
 	_tongue(p, dir, k)
 	for i in int(9 * k) + 2:
 		units.puff(to3(p + dir * (1.0 + i * 1.1) + Vector2(randf() - 0.5, randf() - 0.5) * 2.0, 1.5 + randf()), randf_range(4.5, 7.5) * k, randf_range(10, 20), 0, i * 0.02)
@@ -288,7 +333,8 @@ func _fx_canister(e: Dictionary) -> void:
 	var p: Vector2 = e["p"]
 	var dir: Vector2 = e["dir"]
 	var k := 0.55 if e["light"] else 1.0
-	Snd.play("cannon", _gain(p) - (5.0 if e["light"] else 0.0), 1.2)
+	night.flash(p + dir * 2.4, 2.4 * k)
+	_bang("cannon", p, -5.0 if e["light"] else 0.0, 1.2)
 	_tongue(p, dir, k * 1.2)
 	for i in int(12 * k) + 3:
 		units.puff(to3(p + dir.rotated(randf_range(-0.35, 0.35)) * randf_range(1.0, 13.0), 1.2 + randf()), randf_range(4.0, 7.0) * k, randf_range(9, 17), 0, i * 0.015)

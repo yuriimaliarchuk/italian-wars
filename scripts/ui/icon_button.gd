@@ -126,6 +126,15 @@ func _draw() -> void:
 			draw_colored_polygon(_pts(c + Vector2(0, -4), [-6, -7, 6, -7, 6, 0, 0, 7, -6, 0]), ink)
 			for s in [-1.0, 1.0]:
 				_arrow(c + Vector2(9 * s, -4), c + Vector2(9 * s, 10), RED if not disabled else ink)
+		"line", "two", "echelon", "column":      # як стануть кілька загонів: ми знизу, ворог угорі
+			for q: Vector2 in {"line": [Vector2(-10, 0), Vector2(-3.3, 0), Vector2(3.3, 0), Vector2(10, 0)], "two": [Vector2(-9, -5), Vector2(0, -5), Vector2(9, -5), Vector2(-4.5, 5), Vector2(4.5, 5)],
+					"echelon": [Vector2(-10, 8), Vector2(-3.3, 3), Vector2(3.3, -2), Vector2(10, -7)], "column": [Vector2(0, -9), Vector2(0, -3), Vector2(0, 3), Vector2(0, 9)]}[kind]:
+				draw_rect(Rect2(c + q - Vector2(2.8, 2.0), Vector2(5.6, 4.0)), ink)
+		"leave":      # край поля й дорога за нього
+			draw_line(c + Vector2(6, -11), c + Vector2(6, 11), ink, 2.4, true)
+			for y in [-5.0, 0.0, 5.0]:
+				draw_circle(c + Vector2(-10 + absf(y) * 0.2, y), 2.1, ink)
+			_arrow(c + Vector2(-5, 0), c + Vector2(13, 0), GREEN if not disabled else ink)
 		"work":       # кілки
 			for i in 4:
 				draw_line(c + Vector2(-12 + i * 6, 9), c + Vector2(-6 + i * 6, -9), ink, 3.0, true)

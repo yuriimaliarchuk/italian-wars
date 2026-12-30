@@ -60,7 +60,7 @@ func add() -> void:
 	var sf: Array = []
 	for k in SF:
 		sf.append(sim.get(k))
-	frames.append([z, raw.size(), cnt, fl, bl, gn, sim.nat.shots_buffer(), sf, sim.goal.duplicate(), sim.log.size()])
+	frames.append([z, raw.size(), cnt, fl, bl, gn, sim.nat.shots_buffer(), sf, sim.goals.duplicate(true), sim.log.size()])
 
 
 ## Показати тик k: парний — просто кадр, непарний захований у наступному.
@@ -85,7 +85,8 @@ func show_tick(k: int) -> void:
 			g[0].guns[q]["yaw"] = g[1][q]
 	for j in SF.size():
 		sim.set(SF[j], fr[7][j])
-	sim.goal = fr[8].duplicate()
+	sim.goals = fr[8].duplicate(true)
+	sim.goal = sim.goals[0] if not sim.goals.is_empty() else {}
 
 
 func shots(k: int) -> PackedFloat32Array:

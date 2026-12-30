@@ -138,6 +138,8 @@ var halted_t := 0.0
 var free := true                # частини діють самі (battle_react.gd)
 var routed := false
 var gone := false
+var leaving := false        # наказ «вийти з бою»: ідуть за свій край поля
+var saved := 0              # скільки людей вийшло з поля строєм
 var shaky := false              # хитаються
 var rallies := 0
 var rallied := false            # уже раз збирались після втечі
@@ -743,7 +745,7 @@ func state_label() -> String:
 	if merge_to != null:
 		return "сходяться"
 	if gone:
-		return "утекли"
+		return "утекли" if saved == 0 else "вийшли з бою"
 	if routed:
 		return "тікають!"
 	if shaky:
@@ -763,6 +765,8 @@ func state_label() -> String:
 		return "змикаються"
 	if order == "give":
 		return "відступають"
+	if leaving and not engaged:
+		return "виходять"
 	if gallop:
 		return "чардж!"
 	if engaged:

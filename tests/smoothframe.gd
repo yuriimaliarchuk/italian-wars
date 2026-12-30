@@ -25,7 +25,7 @@ func _ready() -> void:
 		var p = v.pump
 		print("%s: кадрів %d, тик у середньому %.1f мс, найгірший %.1f; у кадрі %d, поза кадром %d, чекали до %.1f мс" % ["окремий потік" if th else "в кадрі", n, p.avg_ms, p.worst_ms, p.inline, p.ahead, p.wait_ms])
 		v.set_process(false)
-		p.stop()
+		p.finish()
 		while v.sim.ticks < int(float(a["sec"]) * 20) + 40: v.sim.tick(); v.sim.events.clear()
 		ends.append(JSON.stringify(v.sim.Tape.state(v.sim)))
 		m.queue_free()

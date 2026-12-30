@@ -345,26 +345,59 @@ func _ai_works(side: int) -> void:
 func _goal(dt: float) -> void:
 	if war.goal.is_empty() or war.done:
 		return
-	var p := Vector2(war.goal["x"], war.goal["y"])
+	for g in war.goals:
+		_hold_goal(g, dt)
+	for s in 2:
+		if goal_share(s) >= 1.0:
+			_finish(s, "goal")
+			return
+	if war.goal.has("limit") and war.t > float(war.goal["limit"]):
+		_finish(_most_held(), "time")
+
+
+## Скільки з потрібного сторона вже втримала: 1 — перемога. Кілька мет додаються, кожна зі своєю вагою.
+func goal_share(side: int) -> float:
+	var sum := 0.0
+	for g in war.goals:
+		if int(g["now"]) == side and int(g["owner"]) != side:
+			sum += float(g["w"]) * float(g["score"]) / goal_need(g)
+	return sum
+
+
+func goal_need(g: Dictionary) -> float:
+	return float(war.B["GOAL_WIN"]) * (3.5 if int(g["owner"]) < 0 else 1.0)
+
+
+## Строк вийшов: виграє, хто тримає більше ваги; порівну — чия головна.
+func _most_held() -> int:
+	var w := [0.0, 0.0]
+	for g in war.goals:
+		if int(g["now"]) >= 0:
+			w[int(g["now"])] += float(g["w"])
+	return int(war.goal["now"]) if is_equal_approx(w[0], w[1]) else (0 if w[0] > w[1] else 1)
+
+
+func _hold_goal(goal: Dictionary, dt: float) -> void:
+	var p := Vector2(goal["x"], goal["y"])
 	var n := [0, 0]
 	for f in war.forms:
-		if f.active() and not f.is_gen and f.c.distance_to(p) < f.radius + float(war.goal["r"]):
+		if f.active() and not f.is_gen and f.c.distance_to(p) < f.radius + float(goal["r"]):
 			for b in f.blocks:
-				if b.n > 0 and b.c.distance_to(p) < float(war.goal["r"]) + minf(b.hw, 8.0):
+				if b.n > 0 and b.c.distance_to(p) < float(goal["r"]) + minf(b.hw, 8.0):
 					n[f.side] += b.n * (3 if b.role == "cav" else 1)
 	var s := -1
 	if n[0] >= 60 and n[1] < n[0] * 0.35:
 		s = 0
 	elif n[1] >= 60 and n[0] < n[1] * 0.35:
 		s = 1
-	war.goal["by"] = s
-	var own: int = war.goal["now"]
+	goal["by"] = s
+	var own: int = goal["now"]
 	if s >= 0 and s != own:
-		war.goal["p"] = minf(1.0, float(war.goal["p"]) + dt / float(war.B["GOAL_TAKE"]))
-		if float(war.goal["p"]) >= 1.0:
-			war.goal["now"] = s
-			war.goal["p"] = 0.0
-			war.say(s, "%s: %s!" % [war.spec["sides"][s], war.goal["took"] if war.goal.has("took") else "взяли «%s»" % war.goal["name"]])
+		goal["p"] = minf(1.0, float(goal["p"]) + dt / float(war.B["GOAL_TAKE"]))
+		if float(goal["p"]) >= 1.0:
+			goal["now"] = s
+			goal["p"] = 0.0
+			war.say(s, "%s: %s!" % [war.spec["sides"][s], goal["took"] if goal.has("took") else "взяли «%s»" % goal["name"]])
 			war.events.append({"k": "goal", "p": p, "side": s})
 			for f in war.forms:
 				if f.active():
@@ -372,17 +405,13 @@ func _goal(dt: float) -> void:
 					if f.side != s and f.stance == "hold" and not f.is_guns():
 						f.stance = "advance"        # відбити!
 	else:
-		war.goal["p"] = maxf(0.0, float(war.goal["p"]) - dt / float(war.B["GOAL_TAKE"]))
+		goal["p"] = maxf(0.0, float(goal["p"]) - dt / float(war.B["GOAL_TAKE"]))
 	# доки на меті рубаються, строк стоїть: виграє той, хто її втримає, а не хто першим добіг
-	war.goal["hot"] = own >= 0 and n[1 - own] >= 60 and s != own
-	if own >= 0 and own != int(war.goal["owner"]):
-		war.goal["score"] = float(war.goal["score"]) + (dt if not war.goal["hot"] else 0.0)
-		if float(war.goal["score"]) >= float(war.B["GOAL_WIN"]) * (3.5 if int(war.goal["owner"]) < 0 else 1.0):
-			_finish(own, "goal")
+	goal["hot"] = own >= 0 and n[1 - own] >= 60 and s != own
+	if own >= 0 and own != int(goal["owner"]):
+		goal["score"] = float(goal["score"]) + (dt if not goal["hot"] else 0.0)
 	else:
-		war.goal["score"] = maxf(0.0, float(war.goal["score"]) - dt)
-	if not war.done and war.goal.has("limit") and war.t > float(war.goal["limit"]):
-		_finish(own, "time")
+		goal["score"] = maxf(0.0, float(goal["score"]) - dt)
 
 
 func _finish(who: int, why: String) -> void:

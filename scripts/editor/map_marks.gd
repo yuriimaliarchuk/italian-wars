@@ -133,7 +133,7 @@ func _draw() -> void:
 	for r in doc.all():
 		if r[0] == "hill" and r != ed.sel:
 			_outline(r, Color(1, 0.95, 0.75, 0.28), 1.2)
-		elif r[0] == "goal":
+		elif r[0] in ["goal", "aim"]:
 			_outline(r, Color(1, 0.85, 0.35, 0.8), 2.0)
 			_tag(_at(doc.at(r), 1.0), str(doc.of(r)["name"]), Color("#ffe08a"), 16)
 		elif r[0] == "unit" and r[2] < ed.field.boxes[r[1]].size():

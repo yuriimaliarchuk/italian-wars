@@ -75,7 +75,8 @@ const SKY_SOON := 30.0          # за скільки секунд до змін
 var sky_said := ""
 var weather: Array = []         # [[мить, дощ, туман, ніч], …]
 var works: Array = []           # {kind: wall|hedge|stakes|gabions, a, b, side}
-var goal := {}                  # {x, y, r, name, owner, now, p, score, limit}
+var goals: Array = []           # мети битви: {x, y, r, name, owner, w, now, p, score, limit}; w — вага, 1 — досить її самої
+var goal := {}                  # головна, goals[0]: за нею строк бою
 var ransom := [0, 0]
 var why_end := ""
 var lost_t := [0.0, 0.0]        # скільки секунд сторона безнадійно слабша (battle._hopeless)
@@ -235,10 +236,13 @@ func sketch(from: Dictionary) -> void:
 	works = []
 	for w in spec.get("works", []):
 		works.append({"kind": w["kind"], "a": Vector2(w["ax"], w["ay"]), "b": Vector2(w["bx"], w["by"]), "side": -1})
-	goal = {}
-	if spec.has("goal"):
-		goal = spec["goal"].duplicate()
-		goal.merge({"now": int(goal.get("owner", -1)), "p": 0.0, "score": 0.0, "by": -1})
+	goals = []
+	for g: Dictionary in ([spec["goal"]] if spec.has("goal") else []) + spec.get("goals", []):
+		var q := g.duplicate()
+		q.merge({"owner": -1, "w": 1.0 if goals.is_empty() else 0.5})
+		q.merge({"now": int(q["owner"]), "p": 0.0, "score": 0.0, "by": -1})
+		goals.append(q)
+	goal = goals[0] if not goals.is_empty() else {}
 	_plant()
 	_build_houses()
 

@@ -62,9 +62,13 @@ func _ai_blind(f, foe) -> void:
 		return
 	var to: Vector2 = foe.c
 	if not war.goal.is_empty():
-		to = Vector2(war.goal["x"], war.goal["y"]) + Vector2(clampf(f.c.x - float(war.goal["x"]), -70.0, 70.0), 0)
+		var g: Dictionary = war.goal
+		for q in war.goals:      # кожен іде до тієї, що ближче до його місця в лінії
+			if absf(f.c.x - float(q["x"])) < absf(f.c.x - float(g["x"])) - 1.0:
+				g = q
+		to = Vector2(g["x"], g["y"]) + Vector2(clampf(f.c.x - float(g["x"]), -70.0, 70.0), 0)
 		if f.c.distance_to(to) < 14.0:
-			to = foe.c if int(war.goal["now"]) == f.side and f.is_cav() else f.c
+			to = foe.c if int(g["now"]) == f.side and f.is_cav() else f.c
 	if f.c.distance_to(to) > 12.0:
 		_go(f, to, Vector2.ZERO)
 	elif f.order != "idle":

@@ -8,6 +8,7 @@ uniform sampler2D hmap : filter_linear, repeat_disable;
 global uniform vec3 war_sun;             // куди до сонця
 global uniform vec3 war_sun_c;           // яке воно: колір на силу
 global uniform vec3 war_sky_c;           // світло неба
+global uniform vec4 war_boom;            // найдужчий постріл цієї миті: де (xyz) і яка сила
 global uniform float war_now;
 #define now war_now
 uniform float lit = 1.0;       // уночі дим не світиться сам
@@ -19,6 +20,7 @@ varying flat vec3 sunv;      // сонце в осях клубу: вправо,
 varying flat float pick;
 varying vec3 at;
 varying flat float thick;
+varying flat float glow;   // наскільки постріл підсвітив цей клуб зсередини
 varying float hot;       // спалах пострілу: гаряча серцевина й язики, а не пляма
 void vertex() {
 	float birth = MODEL_MATRIX[0].x;
@@ -66,6 +68,7 @@ void vertex() {
 	vec3 ax = r * cos(an) + up * sin(an), ay = up * cos(an) - r * sin(an);
 	sunv = vec3(dot(war_sun, ax), dot(war_sun, ay), dot(war_sun, INV_VIEW_MATRIX[2].xyz));
 	if (low > 0.5 && cd.w < 0.5) sunv.x = -sunv.x;         // картинку віддзеркалено
+	vec3 bd = c - war_boom.xyz; glow = war_boom.w * exp(-dot(bd, bd) / 60.0);
 	VERTEX = (VIEW_MATRIX * vec4(at, 1.0)).xyz;
 	NORMAL = vec3(0.0, 0.0, 1.0);
 }
@@ -75,7 +78,8 @@ void fragment() {
 	vec3 w = sunv * sunv, sg = step(0.0, sunv);
 	float key = w.x * mix(t.g, t.r, sg.x) + w.y * mix(k6.r, t.b, sg.y) + w.z * mix(k6.b * 1.35, k6.g, sg.z);
 	float up_l = mix(t.b, k6.g, 0.35);
-	ALBEDO = col * (war_sun_c * key * 0.74 + war_sky_c * (0.45 + 0.75 * up_l)) * mix(0.35, 1.0, lit) + col * vec3(0.10, 0.075, 0.05) * (1.0 - lit);
+	ALBEDO = col * (war_sun_c * key * 0.74 + war_sky_c * (0.45 + 0.75 * up_l)) * mix(0.35, 1.0, lit) + col * vec3(0.10, 0.075, 0.05) * (1.0 - lit)
+		+ col * vec3(1.9, 1.02, 0.42) * glow * (0.35 + 0.65 * t.a);
 	ALPHA = t.a * a * smoothstep(-0.05, clamp(thick * 0.22, 0.12, 1.4), at.y - textureLod(hmap, (at.xz + 450.0) / 900.0, 0.0).r);
 	if (hot > 0.5) {
 		vec2 q = UV * 2.0 - 1.0; float d = length(q), an = atan(q.y, q.x), s = hot * 31.0;

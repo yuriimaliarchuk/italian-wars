@@ -24,5 +24,6 @@
 		{"type": "gendarmes", "x": 215, "y": 130, "stance": "advance", "xp": 1, "name": "Іспанська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"]},
 		{"type": "general", "name": "Ерцгерцог Альбрехт", "x": 30, "y": 185, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 	],
-	"goal": {"x": 62, "y": 0, "r": 28, "name": "Висока дюна", "owner": -1, "limit": 440}
+	"goal": {"x": 62, "y": 0, "r": 28, "name": "Висока дюна", "owner": -1, "limit": 440},
+	"goals": [{"x": -86, "y": 0, "r": 26, "name": "Пляж", "owner": -1, "w": 0.25}]
 }

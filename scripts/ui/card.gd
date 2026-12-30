@@ -175,6 +175,9 @@ func refresh() -> void:
 	%Picture.modulate.a = 0.3 if dead else 1.0
 	%Men.text = str(main.n)
 	%State.text = ("у групі %d" % view.hand.squad_of(g) if view.hand.squad_of(g) > 0 else "нема") if gone else g.state_label()
+	if g.saved > 0:                  # вийшли строєм: люди цілі
+		%Men.text = str(g.saved)
+		%State.text = "вийшли"
 	_state(g.engaged or dead)
 	var v: float = 0.0 if dead else (g.resolve_share() if Gfx.simple else g.spirit_share())
 	_bar(%Spirit, v, Style.bar_color(v), 0.0 if dead else view.hurt.trail(g))

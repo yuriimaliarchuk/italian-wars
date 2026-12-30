@@ -10,7 +10,15 @@ var sh := Shared.new()
 var glist: Array = []              # частини, поруч із якими ворог
 
 
+var _jobs: Array = []
+
 func _men_step() -> void:
+	men_head()
+	men_think()
+	men_tail()
+
+
+func men_head() -> void:
 	sh.tick += 1
 	if war.combat.bodies.is_empty():
 		war.combat.bodies.resize(400 * 400)
@@ -40,9 +48,19 @@ func _men_step() -> void:
 	_crowds(jobs)
 	for b in jobs:
 		_prepare(b)
-	war.nat.step(jobs, glist, sh.tick, sh.where.size(), sh.bodies)
+	_jobs = jobs
+
+
+## Лише читає частини, а рахує на копіях: у цей час бій можна читати (pump.gd).
+func men_think() -> void:
+	war.nat.think(_jobs, glist, sh.tick, sh.where.size(), sh.bodies)
+
+
+func men_tail() -> void:
+	war.nat.settle()
 	_apply_native()
-	_land(war.nat.fly_all(jobs, war.TICK), jobs)
+	_land(war.nat.fly_all(_jobs, war.TICK), _jobs)
+	_jobs = []
 
 
 ## Де тісно й треба розминатись: хто перебігає врозсип, хто тікає, хто йде крізь своїх — і ті, крізь кого йдуть.
@@ -342,6 +360,7 @@ func _apply_native() -> void:
 ## Куди прилетіли кулі й ядра за цей тик: [частина, номер, формація-стрілець, рід, швидкість xyz, модуль, чи насмерть].
 func _land(h: PackedFloat32Array, jobs: Array) -> void:
 	var dead: Array = []
+	var plowed := {}        # у кого ядро врізалось цього тика: лише для картинки й звуку
 	for i in range(0, h.size(), 9):
 		var kind := int(h[i + 3])
 		if h[i] >= 0.0 and not war.works.is_empty():
@@ -358,6 +377,9 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 		var b = jobs[int(h[i])]
 		var by = war.by_id.get(int(h[i + 2]))
 		var v := Vector3(h[i + 4], 0, h[i + 6])
+		if kind == 1 and not plowed.has(b):
+			plowed[b] = true
+			war.events.append({"k": "plow", "b": b, "p": b.pos[int(h[i + 1])], "dir": Vector2(v.x, v.z).normalized()})
 		if kind == 1:
 			b.shake = minf(0.7, b.shake + 0.012)
 			b.vel[int(h[i + 1])] += Vector2(-v.z, v.x).normalized() * (1.0 if Dice.r.randf() < 0.5 else -1.0) * float(war.B["JOLT_BALL"]) * Dice.r.randf()

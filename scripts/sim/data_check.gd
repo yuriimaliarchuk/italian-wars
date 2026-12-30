@@ -8,8 +8,8 @@ const FILES := ["balance", "formations", "battles", "doctrines"]
 const Lib := preload("res://scripts/sim/library.gd")
 const U := preload("res://scripts/data_util.gd")
 # ключі, які гра розуміє: решта — майже завжди одрук. Ключі з «_» попереду — нотатки для людей
-static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather", "spirit", "name", "desc", "sides", "hints", "army0", "army1", "goal", "works0", "works1", "deploy0", "deploy1", "powder_blast", "balance"] + Lib.FIELD
-static var KNOW_MAP: Array = ["base", "name", "desc", "goal"] + Lib.FIELD
+static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather", "spirit", "name", "desc", "sides", "hints", "army0", "army1", "goal", "goals", "works0", "works1", "deploy0", "deploy1", "powder_blast", "balance"] + Lib.FIELD
+static var KNOW_MAP: Array = ["base", "name", "desc", "goal", "goals"] + Lib.FIELD
 const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "tongue", "set", "doctrine", "perks"]
 const Doctrine := preload("res://scripts/sim/doctrine.gd")
 const KNOW_UNIT := ["base", "kin", "staff", "tongue", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "eras", "card", "counter", "file"]
@@ -191,9 +191,13 @@ static func _battle(w: String, b: Dictionary, forms: Dictionary, balance: Dictio
 			say(w, "«%s» — це два написи: для першої сторони й для другої" % q)
 	if not b.has("name"):
 		say(w, "нема «name»")
-	if b.has("goal"):
+	if b.has("goals") and not b.has("goal"):
+		say(w, "«goals» — це додаткові мети; спершу потрібна головна, «goal»")
+	for g in ([b["goal"]] if b.has("goal") else []) + (b["goals"] if b.get("goals") is Array else []):
 		for k in ["x", "y", "r"]:
-			num(w + ", goal", b["goal"], k, -300, 300)
+			num(w + ", мета «%s»" % g.get("name", "?"), g, k, -300, 300)
+		if g.has("w"):
+			num(w + ", мета «%s»" % g.get("name", "?"), g, "w", 0.1, 1)
 	if not balance.is_empty():
 		for k in b.get("balance", {}):
 			if not balance.has(k):
