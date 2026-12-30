@@ -264,7 +264,7 @@ func _wounds(dt: float) -> void:
 	for k in _hurt:
 		if _hurt[k] != Vector2.ZERO:
 			l.append(Vector4(town_at(k).x, town_at(k).y, _hurt[k].x, _hurt[k].y))
-			big.append(0.6 if war.small(k) else 1.0)
+			big.append(0.55 if war.small(k) else 0.78)
 	var f := PackedVector3Array()
 	for q in war.s["sites"]:
 		var age := float(war.s["turn"] - q["turn"]) / 24.0
@@ -666,14 +666,14 @@ func _works(t: String) -> void:
 	var k := size_at(c)
 	for i in 5:
 		var a := PI * (0.76 + i * 0.09)
-		var p := to_screen(c + Vector2.from_angle(a) * (55.0 + 6.0 * (i % 2)) * (0.6 if war.small(t) else 1.0))
+		var p := to_screen(c + Vector2.from_angle(a) * (55.0 + 6.0 * (i % 2)) * (0.55 if war.small(t) else 0.78))
 		piece(_life, TENT, Rect2(p - Vector2(9, 12) * k, Vector2(18, 18) * k))
 	var guns: bool = war.at(t).any(func(a): return a["side"] != war.owner(t) and a["squads"].any(func(q): return war.troop(q)["type"] == "battery"))
 	if not guns:
 		return
 	for i in 2:
 		var a := 0.42 if i == 0 else 2.75
-		var p := to_screen(c + Vector2.from_angle(a) * 41.0 * (0.6 if war.small(t) else 1.0))
+		var p := to_screen(c + Vector2.from_angle(a) * 41.0 * (0.55 if war.small(t) else 0.78))
 		var to := (spot(t) + Vector2(0, -8) * k - p).normalized()
 		for j in 3:
 			var g := p + Vector2((j - 1) * 6.0, 0) * k
