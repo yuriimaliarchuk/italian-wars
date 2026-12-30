@@ -69,13 +69,15 @@ var rain := 0.0                 # 0…1
 var fog := 0.0
 var night := 0.0                 # 0 день … 1 ніч: б'ються при смолоскипах
 var mud := 0.0                  # розкисла земля
+const SKY_SOON := 30.0          # за скільки секунд до зміни її видно на небі (на годиннику гравця — хвилина)
+var sky_said := ""
 var weather: Array = []         # [[мить, дощ, туман, ніч], …]
 var works: Array = []           # {kind: wall|hedge|stakes|gabions, a, b, side}
 var goal := {}                  # {x, y, r, name, owner, now, p, score, limit}
 var ransom := [0, 0]
 var why_end := ""
 var lost_t := [0.0, 0.0]        # скільки секунд сторона безнадійно слабша (battle._hopeless)
-static var weather_pick := ""   # меню: "" — як у битві, clear, rain, fog, change, dusk, night
+static var weather_pick := ""   # меню: "" — як у битві, clear, rain, fog, change, dusk, night, chance (як випаде, з зерна бою)
 const WEATHERS := {"clear": [[0, 0, 0]], "rain": [[0, 0.9, 0.25]], "fog": [[0, 0, 1], [150, 0, 0.9], [230, 0, 0.15]], "change": [[0, 0, 0], [50, 0, 0.1], [75, 1, 0.3], [150, 0.9, 0.3], [190, 0, 0.1], [260, 0, 0]], "dusk": [[0, 0, 0, 0.1], [70, 0, 0.05, 0.4], [150, 0, 0.1, 1]], "night": [[0, 0, 0.05, 1]]}
 
 var sea: Array = []              # [x краю води спершу, x наприкінці, за скільки секунд]. Вода — ліворуч від x
@@ -157,6 +159,47 @@ func setup(k: String, dice := -1) -> void:
 
 
 ## Саме поле, без військ: рельєф, рови, гаї, хати, укриття, погода, мета. Редактор карт кличе це на кожну правку.
+## Погода «як випаде»: ясно, туман, що розходиться, або дощ, що зривається й минає. Береться з зерна бою своїми костями, тож запис бою грає ту саму.
+func _chance() -> Array:
+	var r := RandomNumberGenerator.new()
+	r.seed = dice_seed * 7 + 3
+	var k := r.randf()
+	var t := r.randf_range(45.0, 130.0)
+	if k < 0.30:
+		return [[0, 0, 0]]
+	if k < 0.58:
+		return [[0, 0, r.randf_range(0.55, 1.0)], [t, 0, 0.5], [t + 60.0, 0, 0.05]]
+	var hard := r.randf_range(0.5, 1.0)
+	var long := r.randf_range(40.0, 110.0)
+	var out := [[0, 0, 0], [t, 0, 0.05], [t + 18.0, hard, 0.2], [t + 18.0 + long, hard * 0.9, 0.2], [t + 50.0 + long, 0, 0.05]]
+	if k > 0.88:         # злива налітає двічі
+		out.append_array([[t + 110.0 + long, 0, 0.05], [t + 130.0 + long, 0.8, 0.25]])
+	return out
+
+
+## Яка погода буде за скільки секунд: [дощ, туман, ніч].
+func weather_at(at: float) -> Array:
+	if weather.is_empty():
+		return [rain, fog, night]
+	var i := 0
+	while i + 1 < weather.size() and float(weather[i + 1][0]) <= at:
+		i += 1
+	var a: Array = weather[i]
+	var z: Array = weather[mini(i + 1, weather.size() - 1)]
+	var k := clampf((at - float(a[0])) / maxf(1.0, float(z[0]) - float(a[0])), 0.0, 1.0)
+	return [lerpf(float(a[1]), float(z[1]), k), lerpf(float(a[2]), float(z[2]), k), lerpf(_nt(a), _nt(z), k)]
+
+
+## Куди йде погода: "" або gather — збирається на дощ, ease — ущухає, lift — туман рідшає, sink — сідає.
+func weather_turn() -> String:
+	var q := weather_at(t + SKY_SOON)
+	if rain < 0.15 and float(q[0]) >= 0.3: return "gather"
+	if rain >= 0.3 and float(q[0]) < 0.3: return "ease"
+	if fog > 0.35 and float(q[1]) <= 0.35: return "lift"
+	if fog <= 0.35 and float(q[1]) > 0.35: return "sink"
+	return ""
+
+
 func sketch(from: Dictionary) -> void:
 	spec = from
 	sea = spec.get("sea", [])
@@ -164,7 +207,7 @@ func sketch(from: Dictionary) -> void:
 	if spec.has("ditch"):
 		var d: Dictionary = spec["ditch"]
 		ditch = [Vector2(d["ax"], d["ay"]), Vector2(d["bx"], d["by"]), float(d["w"])]
-	weather = WEATHERS[weather_pick] if WEATHERS.has(weather_pick) else spec.get("weather", [])
+	weather = _chance() if weather_pick == "chance" else (WEATHERS[weather_pick] if WEATHERS.has(weather_pick) else spec.get("weather", []))
 	rain = 0.0
 	fog = 0.0
 	mud = 0.0

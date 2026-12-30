@@ -6,6 +6,9 @@ const Gfx := preload("res://scripts/view/gfx.gd")
 var _works: Node3D
 var _rain: MultiMeshInstance3D
 var _rain_mat: ShaderMaterial
+var _gloom := -1.0                # наскільки затягло небо; −1 — ще не рахували
+var _gloom0 := 0.0
+var _wet := -1.0
 var env: Environment
 var day := {}
 var _goal: MeshInstance3D
@@ -134,7 +137,18 @@ func frame_weather() -> void:
 	env.ambient_light_energy = day["amb"] * (1.0 - 0.25 * rn)
 	if env.adjustment_enabled:
 		env.adjustment_saturation = day["sat"] * (1.0 - 0.3 * rn - 0.2 * fg)
-	(day["sun"] as DirectionalLight3D).light_energy = day["power"] * (1.0 - 0.72 * maxf(rn, fg * 0.85))
+	# хмари збираються ще до дощу; земля мокне й сохне поволі, разом із багном
+	_gloom = move_toward(_gloom, maxf(rn, 0.55 if sim.weather_turn() == "gather" else 0.0), get_process_delta_time() * 0.05) if _gloom >= 0.0 else rn
+	(day["sun"] as DirectionalLight3D).light_energy = day["power"] * (1.0 - 0.72 * maxf(maxf(rn, fg * 0.85), _gloom * 0.55))
+	if env.sky != null and env.sky.sky_material is ShaderMaterial and absf(_gloom - _gloom0) > 0.004:
+		_gloom0 = _gloom
+		if not day.has("over"):
+			day["over"] = env.sky.sky_material.get_shader_parameter("over")
+		env.sky.sky_material.set_shader_parameter("over", lerpf(float(day["over"]) if day["over"] != null else 0.0, 1.0, _gloom))
+	var wet := clampf(maxf(rn * 0.8, sim.mud * 1.2), 0.0, 1.0)
+	if absf(wet - _wet) > 0.01:
+		_wet = wet
+		RenderingServer.global_shader_parameter_set("war_wet", wet)
 	if rn > 0.02 and _rain == null:
 		var q := QuadMesh.new()
 		_rain_mat = _shader_mat("rain")

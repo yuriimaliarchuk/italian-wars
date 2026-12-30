@@ -5,6 +5,7 @@ uniform sampler2D macro : source_color, filter_linear, repeat_disable;   // rgb 
 uniform sampler2D detail : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D detail_n : filter_linear_mipmap_anisotropic, repeat_enable;
 uniform sampler2D wear : filter_linear, repeat_disable;      // витоптане, кров
+global uniform float war_wet;          // 0 суха, 1 розкисла
 uniform bool strip = false;          // смуга рову: колір із вершин
 varying vec3 wp;
 varying float sunny;      // тінь хмари велика й м'яка: досить рахувати у вершинах
@@ -31,10 +32,12 @@ void fragment() {
 	float bl = smoothstep(0.14, 0.80, wr.g * (0.35 + a.g * 1.0 + (b.r - 0.5) * 0.9));
 	ALBEDO = mix(ALBEDO, vec3(0.060, 0.010, 0.008) * (0.6 + d * 0.8), bl * 0.68);
 	ALBEDO = lit_field(ALBEDO) * sunny;
+	float pool = war_wet * smoothstep(0.62, 0.40, a.g * 0.5 + e.g * 0.5) * (0.35 + 0.65 * mud);          // калюжі в низинках, найбільше на витоптаному
+	ALBEDO *= 1.0 - 0.26 * war_wet - 0.22 * pool;
 	vec4 n1 = texture(detail_n, wp.xz / 2.6);
 	vec2 nn = mix(n1.ba, n1.rg, edge) - 0.5;
 	vec3 wn = normalize(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	wn = normalize(wn + vec3(nn.x, 0.0, nn.y) * 1.3 * (1.0 - far));
 	NORMAL = normalize((VIEW_MATRIX * vec4(wn, 0.0)).xyz);
-	ROUGHNESS = 0.95 - 0.40 * bl; SPECULAR = 0.15;
+	ROUGHNESS = mix(0.95 - 0.40 * bl - 0.18 * war_wet, 0.10, pool * 0.85); SPECULAR = 0.15;
 }

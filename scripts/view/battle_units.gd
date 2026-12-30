@@ -545,6 +545,19 @@ var _eye := Vector3.INF
 var _was := {}                  # матеріал → {параметр: останнє значення}
 
 
+## Сліди бою на людях. Кров — від часу в рубанині й утрат, сажа — від вистріляних набоїв, багно — від дощу. Лише показ.
+func _stain(v: Dictionary, m: ShaderMaterial, b) -> void:
+	var dt: float = sim.t - float(v.get("stain_t", sim.t))
+	v["stain_t"] = sim.t
+	if dt < 0.0:         # повтор відмотали
+		v["gore"] = 0.0
+	elif b.contact:
+		v["gore"] = minf(0.80, float(v.get("gore", 0.0)) + dt * 0.013)
+	_put(m, "gore", float(v.get("gore", 0.0)))
+	_put(m, "soot", 0.0 if b.ammo0 <= 0 or b.role == "gun" else clampf(1.0 - float(b.ammo) / b.ammo0, 0.0, 1.0))
+	_put(m, "mire", sim.mud)
+
+
 ## Параметр шейдера — на відеокарту, лише коли він змінився: загонів сотні, а міняється за кадр кілька чисел.
 func _put(m: ShaderMaterial, k: String, x) -> void:
 	var c = _was.get(m)
@@ -564,12 +577,17 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 	var jump: bool = eye.distance_to(_eye) > 6.0      # камера перескочила — оновити всіх одразу
 	_eye = eye
 	var turn := _tact
+	var dt := get_process_delta_time()
 	for v in vis:
 		var b = v["b"]
 		turn += 1
 		# далекі — картинки: дрібниці в них можна освіжати через три кадри на четвертий
-		if b.n == 0 or not jump and v["lod"] == 4 and turn % 4 != 0:
+		# ближчі, коли кадрів удосталь, — через один: плавність тримає положення бійців, а не ці числа
+		v["dt"] = float(v.get("dt", 0.0)) + dt
+		if b.n == 0 or not jump and (turn % 4 != 0 if v["lod"] == 4 else dt < 0.021 and turn % 2 != 0):
 			continue
+		_vdt = minf(v["dt"], 0.2)         # скільки часу минуло саме для цього загону
+		v["dt"] = 0.0
 		# камера рушила, а бій іще не порахував нового тику (чи стоїть пауза)
 		if jump or turn % 4 == 0 and eye.distance_to(v.get("eye", Vector3.INF)) > 1.5:
 			_pour(v, eye)
@@ -582,25 +600,26 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		var idle: bool = live and b.f.order in ["idle", "hold"] and b.f.moved < 0.1 and not b.near and b.aim == Vector2.ZERO and b.react == "" and b.drift.length_squared() < 0.05 and not bool(v.get("foe_near", true))
 		if clock > float(v.get("look_t", 0.0)):
 			v["look_t"] = clock + 1.5 + randf()
+			_stain(v, um, b)
 			var foe = sim.ai.nearest_foe(b.f)
 			if foe != null:
 				v["gaze"] = Vector2((foe.c - b.c).angle(), Vector2(v.get("gaze", Vector2.ZERO)).y)
 			v["foe_near"] = foe != null and foe.c.distance_to(b.c) < 170.0 and not sim.phase.deploying
-		v["rest"] = clampf(float(v.get("rest", 0.0)) + get_process_delta_time() * (0.022 if idle else -0.9), 0.0, 1.0)
+		v["rest"] = clampf(float(v.get("rest", 0.0)) + _vdt * (0.022 if idle else -0.9), 0.0, 1.0)
 		_put(um, "repose", v["rest"])
 		# швейцарці й ландскнехти перед боєм ставали на коліна й молились
 		if sim.phase.deploying and b.f.def.get("staff", "") in ["swiss", "landsknecht"] and b.role != "cav":
-			v["pray"] = move_toward(float(v.get("pray", 0.0)), 1.0, get_process_delta_time() * 0.22)
+			v["pray"] = move_toward(float(v.get("pray", 0.0)), 1.0, _vdt * 0.22)
 			_put(um, "prayer", v["pray"])
 		elif float(v.get("pray", 0.0)) > 0.0:
-			v["pray"] = move_toward(v["pray"], 0.0, get_process_delta_time() * 0.4)
+			v["pray"] = move_toward(v["pray"], 0.0, _vdt * 0.4)
 			_put(um, "prayer", v["pray"])
 		_put(um, "fear", fr)
 		_put(um, "dread", _dread(v, b, live))
 		if b.role == "pike":
 			_put(v["mats"][2], "dread", v["dread"])
 		var g: Vector2 = v.get("gaze", Vector2.ZERO)
-		g.y = move_toward(g.y, 0.85 if live and bool(v.get("foe_near", false)) and not b.contact else 0.0, get_process_delta_time() * 0.6)
+		g.y = move_toward(g.y, 0.85 if live and bool(v.get("foe_near", false)) and not b.contact else 0.0, _vdt * 0.6)
 		v["gaze"] = g
 		_put(um, "gaze", g)
 		if b.role == "pike":
@@ -611,16 +630,16 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 			v["rk0"] = v["rk1"]
 			v["rkt"] = 0.0
 		v["rk1"] = rk
-		v["rkt"] = minf(1.0, float(v.get("rkt", 1.0)) + get_process_delta_time() * 1.6)
+		v["rkt"] = minf(1.0, float(v.get("rkt", 1.0)) + _vdt * 1.6)
 		_put(um, "aim_rank", Vector3(float(v.get("rk0", rk)), rk, smoothstep(0.0, 1.0, float(v["rkt"]))))
 		if b.role in ["shot", "musket"]:
 			# три ряди разом: за мить до залпу перший стає на коліно, другий пригинається
 			var ready: bool = b.fire_t < 1.3 or sim.t - b.last_fire < 0.5
-			v["low"] = move_toward(float(v.get("low", 0.0)), 1.0 if ready else 0.0, get_process_delta_time() * 1.3)
-			v["down"] = move_toward(float(v.get("down", b.drill_n)), float(b.drill_n), get_process_delta_time() * 1.4)
+			v["low"] = move_toward(float(v.get("low", 0.0)), 1.0 if ready else 0.0, _vdt * 1.3)
+			v["down"] = move_toward(float(v.get("down", b.drill_n)), float(b.drill_n), _vdt * 1.4)
 			# інший порядок вогню: спершу всі підводяться, тоді стають по-новому
 			var way: int = v.get_or_add("way", b.drill_m)
-			v["way_k"] = move_toward(float(v.get("way_k", 1.0)), 1.0 if way == b.drill_m else 0.0, get_process_delta_time() * 2.5)
+			v["way_k"] = move_toward(float(v.get("way_k", 1.0)), 1.0 if way == b.drill_m else 0.0, _vdt * 2.5)
 			if v["way_k"] <= 0.0:
 				v["way"] = b.drill_m
 			var kn: float = v["way_k"]
@@ -660,14 +679,17 @@ func _dread(v: Dictionary, b, live: bool) -> float:
 			var l := d.length()
 			if l < 60.0 and o.face.dot(d / maxf(l, 0.1)) > 0.7 and l - b.hd - o.blocks[0].hd < 24.0:
 				to = 1.0
-	v["dread"] = move_toward(float(v.get("dread", 0.0)), to, get_process_delta_time() * (1.6 if to > 0.0 else 1.1))
+	v["dread"] = move_toward(float(v.get("dread", 0.0)), to, _vdt * (1.6 if to > 0.0 else 1.1))
 	return v["dread"]
 
 
 ## Числа частини симуляція міняє 10 разів на секунду; картинка веде їх плавно.
+var _vdt := 0.016
+
+
 func _ease(v: Dictionary, k: String, to: float) -> float:
 	var x := float(v.get("e_" + k, to))
-	x = lerpf(x, to, 1.0 - exp(-get_process_delta_time() * 7.0))
+	x = lerpf(x, to, 1.0 - exp(-_vdt * 7.0))
 	v["e_" + k] = x
 	return x
 
@@ -755,6 +777,7 @@ func frame_units(alpha: float) -> void:
 	RenderingServer.global_shader_parameter_set("war_now", clock)
 	if Gfx.full:
 		_frame_units3d(alpha, get_viewport().get_camera_3d().position if get_viewport().get_camera_3d() != null else Vector3.ZERO)
+	_vdt = get_process_delta_time()
 	for v in ([] if Gfx.full else vis):
 		var b = v["b"]
 		if b.n == 0:
