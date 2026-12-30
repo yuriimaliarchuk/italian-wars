@@ -132,6 +132,7 @@ static func _forms(d: Dictionary) -> void:
 					num(wm + ", " + id, at[id], "x", -200, 200)
 					num(wm + ", " + id, at[id], "y", -200, 200)
 					num(wm + ", " + id, at[id], "cols", 1, 400, false)
+					num(wm + ", " + id, at[id], "gap", 1, 5, false)
 
 
 ## Одна битва з редактора: що саме завадить її почати.

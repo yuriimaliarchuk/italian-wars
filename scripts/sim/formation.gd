@@ -479,7 +479,8 @@ func _raw_rects(w: float) -> Array:
 				out.append([o, q[1] * b.sp / 2.0 * 0.7, q[2] * b.spy / 2.0])
 			continue
 		var cl := clampi(int(round(float(a["cols"]) * w)), 1, b.n)
-		out.append([Vector2(float(a["x"]) * w, float(a["y"]) / w), cl * b.sp / 2.0, ceili(float(b.n) / cl) * b.spy / 2.0])
+		var g := float(a.get("gap", 1.0))
+		out.append([Vector2(float(a["x"]) * w, float(a["y"]) / w), cl * b.sp / b.gap * g / 2.0, ceili(float(b.n) / cl) * b.spy / b.gap * g / 2.0])
 	return out
 
 
@@ -500,11 +501,12 @@ func spots(w: float) -> PackedVector2Array:
 			continue
 		var cl := clampi(int(round(float(a["cols"]) * w)), 1, b.n)
 		var rk := ceili(float(b.n) / cl)
+		var g := float(a.get("gap", 1.0))
 		var o := Vector2(float(a["x"]) * w, float(a["y"]) / w) - pv
 		for i in int(b.n):
 			var r: int = i / cl
 			var row: int = mini(cl, b.n - r * cl)
-			out.append(o + Vector2((i % cl - (row - 1) / 2.0) * b.sp, ((rk - 1) / 2.0 - r) * b.spy))
+			out.append(o + Vector2((i % cl - (row - 1) / 2.0) * b.sp, ((rk - 1) / 2.0 - r) * b.spy) / b.gap * g + b.astray(i, r, g))
 	return out
 
 
@@ -553,6 +555,11 @@ func evolving() -> float:
 
 func md() -> Dictionary:
 	return def["modes"][mode]
+
+
+## Чи схована ця частина всередині зімкненого шикування. "out" — хто лишається зовні й діє, як завжди (стрільці швейцарців).
+func shut(b) -> bool:
+	return md().get("closed", false) and not b.id in md().get("out", [])
 
 
 func men() -> int:

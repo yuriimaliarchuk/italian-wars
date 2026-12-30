@@ -194,7 +194,7 @@ func _prepare(b) -> void:
 func _aim_strays(b) -> void:
 	b.j_has_foe = false
 	var f = b.f
-	if not b.contact or not f.active() or f.order in ["move", "give"] or b.role in ["pike", "gun", "lightgun"] or f.md().get("closed", false):
+	if not b.contact or not f.active() or f.order in ["move", "give"] or b.role in ["pike", "gun", "lightgun"] or f.shut(b):
 		return
 	var best = null
 	var bd := INF

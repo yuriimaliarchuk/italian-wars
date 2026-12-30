@@ -135,7 +135,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -4822,3 +4822,26 @@ func _marsh() -> void:
 	for f in s.forms: x[f.name] = f.c.x
 	ok(x["Ельзасці Ізенбурга"] * x["Кіннота Лаферте"] > 0.0 and x["Фландрська кіннота"] * x["Кіннота Гассіона"] > 0.0, "Рокруа: Ізенбург навпроти Лаферте, фландрці навпроти Гассіона")
 	Battle.BATTLES.erase("_m")
+
+
+## Склад формацій — за джерелами: швейцарці мають жменьку стрільців зовні квадрата, терції — мушкети з 1590-х, гасконці — свій рід.
+func _true_ranks() -> void:
+	var s = duel({"type": "battaglia", "x": 0, "y": 200}, {"type": "tercio", "x": 0, "y": 200}, 0.2)
+	var f = s.forms[0]
+	var shots: Array = f.blocks.filter(func(b): return b.is_shooter())
+	var share: float = shots.reduce(func(a, b): return a + b.n, 0) / float(f.men())
+	ok(shots.size() == 2 and share > 0.05 and share < 0.12, "швейцарці: стрільців %.0f%%" % (share * 100.0))
+	ok(shots.all(func(b): return not f.shut(b)) and f.shut(f.blocks.filter(func(b): return b.role == "halberd")[0]), "стрільці зовні, алебарди всередині")
+	# підходить ворог: постріляли й сховались, а квадрат б'ється
+	s = duel({"type": "battaglia", "x": 0, "y": 30}, {"type": "battaglia", "x": 0, "y": 90, "mode": "ram"}, 0.2, func(q):
+		q.order_hold(q.forms[0])
+		q.order_attack(q.forms[2], q.forms[0], true))
+	f = s.forms[0]
+	shots = f.blocks.filter(func(b): return b.is_shooter())
+	var hid := false
+	while s.t < 70.0 and f.active():
+		s.tick()
+		hid = hid or shots.any(func(b): return b.react == "shelter")
+	ok(shots.any(func(b): return b.ammo < b.ammo0) and hid, "стріляють і ховаються за піки (лишилось набоїв %s, ховались: %s)" % [shots.map(func(b): return b.ammo), hid])
+	f.set_mode("hedgehog")
+	ok(shots.all(func(b): return f.shut(b)), "в їжаку — всередині")
