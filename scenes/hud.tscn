@@ -226,7 +226,8 @@ script = ExtResource("power")
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(152, 152)
-tooltip_text = "Клік — перенести камеру"
+tooltip_text = "Клік — перенести камеру
+Права кнопка — інший вигляд карти (проба)"
 script = ExtResource("mini")
 
 [node name="Clock" type="BoxContainer" parent="Left/V"]
