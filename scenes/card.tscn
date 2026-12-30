@@ -173,6 +173,19 @@ vertical_alignment = 1
 clip_text = true
 mouse_filter = 2
 
+[node name="Lost" type="Label" parent="Body/Main/Low"]
+unique_name_in_owner = true
+visible = false
+layout_mode = 0
+offset_left = 26.0
+offset_top = 0.0
+offset_right = 60.0
+offset_bottom = 15.0
+theme_override_font_sizes/font_size = 11
+theme_override_colors/font_color = Color(0.72, 0.13, 0.1, 1)
+vertical_alignment = 1
+mouse_filter = 2
+
 [node name="Spirit" type="ColorRect" parent="Body/Main/Low"]
 unique_name_in_owner = true
 layout_mode = 0

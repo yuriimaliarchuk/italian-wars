@@ -280,6 +280,9 @@ func _plate(font: Font, r: Rect2, f, k: float, team: Color, on: bool) -> void:
 		draw_circle(Vector2(x + i * 3.6 * k, p.position.y + 3.6 * k), 1.5 * k, Style.PAPER if share * 6.0 > i + 0.15 else Color(Style.PAPER, 0.25))
 	var v: float = f.resolve_share() if Gfx.simple else f.spirit_share()
 	draw_rect(Rect2(x - 1.4 * k, p.position.y + 7.0 * k, 21 * k, 4.6 * k), Color(0.05, 0.035, 0.02, 0.8))
+	var w: float = view.hurt.trail(f)        # щойно втрачений дух ще світиться: видно, кого б'ють просто зараз
+	if w > v:
+		draw_rect(Rect2(x - 1.4 * k, p.position.y + 7.0 * k, 21 * k * w, 4.6 * k), Style.LOST)
 	draw_rect(Rect2(x - 1.4 * k, p.position.y + 7.0 * k, 21 * k * v, 4.6 * k), Style.bar_color(v).lightened(0.15))
 	_order(Vector2(p.end.x - 6 * k, p.get_center().y), f, k * 0.82, team)
 	var gr: int = view.hand.squad_of(f)
