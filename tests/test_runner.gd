@@ -168,7 +168,7 @@ func _ready() -> void:
 	await _group(_recalls)
 	await _group(_steps)
 	await _group(_omens)
-	for fn in [_rain_numbers, _low_mud, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+	for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -1728,7 +1728,7 @@ func _stand(pike: Dictionary) -> void:
 
 ## Рукави самі йдуть у рукопашну; у їжаку й без ініціативи стоять; від кінноти ховаються.
 func _initiative(pike: Dictionary) -> void:
-	var swiss := {"type": "battaglia", "x": 0, "y": -20, "mode": "ram"}
+	var swiss := {"type": bare(), "x": 0, "y": -20, "mode": "ram"}
 	var res := {}
 	for how in ["free", "stay", "hedgehog"]:
 		var s = duel(pike, swiss, 18.0, func(q):

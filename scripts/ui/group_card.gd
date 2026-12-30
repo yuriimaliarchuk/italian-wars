@@ -26,7 +26,7 @@ static func title_of(list: Array) -> String:
 		var roles := {}
 		for b in f.orig:
 			roles[b.role] = true
-		kinds[roles.keys()[0] if roles.size() == 1 and not cav.call(f) else (f.unit if MANY.has(f.unit) else f.type)] = true
+		kinds[roles.keys()[0] if roles.size() == 1 and not cav.call(f) else (f.unit if f.type != "part" and MANY.has(f.unit) else f.type)] = true
 	if kinds.size() == 1 and MANY.has(kinds.keys()[0]):
 		return MANY[kinds.keys()[0]]
 	if l.all(cav):
