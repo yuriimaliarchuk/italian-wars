@@ -332,7 +332,7 @@ func _cav_score(f, o) -> float:
 		s += 40.0
 	if o.mode in ["front", "salvo"]:
 		s += 30.0
-	if o.mode == "hedgehog" and not (f.blocks[0].pistol and f.blocks[0].ammo > 0):
+	if o.mode in ["hedgehog", "wall"] and not (f.blocks[0].pistol and f.blocks[0].ammo > 0):
 		s -= 70.0
 	if war.path_ditch(f.c, o.c):
 		s -= 40.0
