@@ -10,6 +10,7 @@ const Card := preload("res://scenes/card.tscn")
 const GroupCard := preload("res://scripts/ui/group_card.gd")
 const Cursors := preload("res://scripts/ui/cursors.gd")
 const Gfx := preload("res://scripts/view/gfx.gd")
+const RIGHT := 404.0             # ширина дошки наказів
 const SPEEDS := [0.5, 1.0, 2.0, 4.0]
 
 var view: BattleView
@@ -40,6 +41,7 @@ func _ready() -> void:
 	for i in SPEEDS.size():
 		var b: Button = %Speeds.get_child(i)
 		b.pressed.connect(func(): view.speed = SPEEDS[i]; view.paused = false)
+	%Compass.go.connect(_steer)
 	%Hold.pressed.connect(func(): _each(func(f): view.sim.cmd("order_hold", [f])))
 	%Charge.pressed.connect(func(): view.hand.order_charge())
 	%Give.pressed.connect(func(): view.hand.give_ground())
@@ -74,6 +76,16 @@ func _ready() -> void:
 		Deploys.forget(view.sim, view.player_side)
 		again.emit())
 	%Start.pressed.connect(func(): view.begin(); refresh())
+
+
+## Кружало руху: те саме, що клавіші ' / L ; Backspace.
+func _steer(what: String) -> void:
+	match what:
+		"fwd": view.hand.step(4.0)
+		"back": view.hand.step(-4.0)
+		"left": view.hand.rotate_sel(-0.2)
+		"right": view.hand.rotate_sel(0.2)
+		"halt": view.hand.halt()
 
 
 func bind(v) -> void:
@@ -379,7 +391,7 @@ func _process(_d: float) -> void:
 	%Replay.visible = view.film.replaying
 	$Bottom.visible = not view.film.replaying
 	%Paper.visible = panel.visible and not view.film.replaying      # нікого не вибрано — і паперу нема
-	%Paper.offset_left = -panel.size.x - 22.0      # папір лише під кнопками, решта — поле
+	_lay()
 	if view.film.replaying:
 		var last: int = view.film.rec.frames.size() * 2
 		_bar_self = true
@@ -396,7 +408,10 @@ func _process(_d: float) -> void:
 			for i in range(maxi(0, n - 4), n):
 				_log_line(s.log[i])
 	%Pause.disabled = s.phase.deploying
-	%Pause.text = "Далі" if view.paused else "Пауза"
+	if %Pause.busy != view.paused:
+		%Pause.busy = view.paused
+		%Pause.tooltip_text = "Далі  [P]" if view.paused else "Пауза  [P]"
+		%Pause.queue_redraw()
 	for i in SPEEDS.size():
 		%Speeds.get_child(i).button_pressed = view.speed == SPEEDS[i]
 	while not view.film.replaying and _seen_log < s.log.size():
@@ -423,9 +438,20 @@ func _process(_d: float) -> void:
 		%Stats.tooltip_text = _explain(f)
 		var why: String = f.woes()
 		%Why.text = ("Гнітить: " + why) if why != "" else "Зараз: " + (f.resolve_note() if Gfx.simple else f.spirit_note()).trim_suffix(".")
-		%Why.add_theme_color_override("font_color", Color("#a33327") if why != "" and f.spirit_share() < 0.6 else Color("#2a1d12", 0.8))
+		%Why.add_theme_color_override("font_color", Color("#ff9a80") if why != "" and f.spirit_share() < 0.6 else Color("#c9ae7c"))
 		%Why.tooltip_text = %Stats.tooltip_text
 
+
+
+## Дошка карток — за їхньою шириною, від радара й до місця наказів; далі картки гортаються.
+## Місце праворуч тримаємо завжди, щоб картки не стрибали під мишею, коли когось вибрали.
+func _lay() -> void:
+	var need: Vector2 = cards.get_combined_minimum_size()
+	var x: float = %Left.size.x + 2.0
+	var room := size.x - x - RIGHT - 22.0
+	%Scroll.custom_minimum_size = Vector2(minf(need.x + 8.0, room), need.y + (10.0 if need.x + 8.0 > room else 0.0))
+	$Bottom.offset_left = x
+	$Bottom.offset_right = x
 
 
 ## Підказка під рядком загону: що означають числа й решта подробиць, яким не місце на екрані.

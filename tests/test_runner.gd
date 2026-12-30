@@ -2345,6 +2345,31 @@ func _field_look() -> void:
 	v.hand.select([])
 	hud._process(0.05)
 	ok(had and not hud.get_node("%Paper").visible, "нікого не вибрано — паперу під наказами нема")
+	# кружало руху робить те саме, що клавіші, а дошки не налазять одна на одну
+	var f0 = v.sim.forms.filter(func(q): return q.side == v.player_side and not q.is_guns())[0]
+	v.hand.select([f0])
+	hud._process(0.05)
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var wheel: Control = hud.get_node("%Compass")
+	var press := func(p: Vector2) -> void:
+		for down in [true, false]:
+			var ev := InputEventMouseButton.new()
+			ev.button_index = MOUSE_BUTTON_LEFT
+			ev.pressed = down
+			ev.position = p
+			wheel._gui_input(ev)
+	var mid: Vector2 = wheel.size / 2.0
+	press.call(mid + Vector2(0, -mid.y * 0.7))
+	var ahead: float = (f0.dest - f0.c).dot(f0.face)
+	press.call(mid)
+	ok(f0.order != "move" and ahead > 2.0, "кружало: угору — крок уперед, посередині — стій (крок %.1f м)" % ahead)
+	var base: Vector2 = f0.face
+	press.call(mid + Vector2(mid.x * 0.7, 0))
+	ok(base.angle_to(f0.dest_face) > 0.1, "кружало: праворуч — поворот праворуч")
+	press.call(mid)
+	var rects: Array = ["%Left", "Bottom", "%Paper"].map(func(n): return hud.get_node(n).get_global_rect())
+	ok(not rects[0].intersects(rects[1]) and not rects[1].intersects(rects[2]) and rects.all(func(r): return hud.get_global_rect().grow(0.5).encloses(r)), "радар, картки й накази стоять поруч і не вилазять за екран")
 	var hue := func() -> Color:
 		v.scene._goal_t = 0.0
 		v.scene.frame_goal(0.0)

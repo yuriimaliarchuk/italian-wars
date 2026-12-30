@@ -5,8 +5,7 @@ extends RefCounted
 
 const S := preload("res://scripts/ui/style.gd")
 const Look := preload("res://scripts/ui/skin.gd")
-const WOOD := preload("res://assets/campaign/ui_wood.webp")
-const FRAME := preload("res://assets/campaign/ui_frame.png")
+const Plank := preload("res://scripts/ui/board.gd")
 const ROUND := preload("res://assets/campaign/ui_round.png")
 const MEDAL := preload("res://assets/campaign/ui_medal.png")
 const SIGNS := preload("res://assets/campaign/ui_icons.png")
@@ -15,46 +14,15 @@ const CREAM := Color("#f0dfb4")
 const SOFT := Color("#c9ae7c")
 const FONT := preload("res://scenes/theme.tres")
 
-static var _frame: StyleBoxTexture
-
-
-static func frame() -> StyleBoxTexture:
-	if _frame == null:
-		_frame = StyleBoxTexture.new()
-		_frame.texture = FRAME
-		_frame.set_texture_margin_all(44)
-	return _frame
-
-
 static func icon(on: CanvasItem, what: String, r: Rect2, tint := Color.WHITE) -> void:
 	on.draw_texture_rect_region(SIGNS, r, Rect2(maxi(0, ICONS.find(what)) * 96, 0, 96, 96), tint)
 
 
-## Дошка (або аркуш) у латунній рамці.
-class Board extends PanelContainer:
-	var paper := false
-
-	func _init(on_paper := false, pad := 16) -> void:
+## Дошка та сама, що в бою: scripts/ui/board.gd.
+class Board extends "res://scripts/ui/board.gd":
+	func _init(on_paper := false, p := 16) -> void:
 		paper = on_paper
-		var e := StyleBoxEmpty.new()
-		e.set_content_margin_all(pad)
-		add_theme_stylebox_override("panel", e)
-		mouse_filter = MOUSE_FILTER_STOP
-		texture_repeat = TEXTURE_REPEAT_ENABLED
-		resized.connect(queue_redraw)
-
-	func _draw() -> void:
-		var r := Rect2(Vector2(3, 3), size - Vector2(6, 6))
-		draw_rect(Rect2(Vector2(0, 5), size).grow(-1), Color(0, 0, 0, 0.35))
-		if paper:
-			draw_rect(r, S.PAPER)
-			for i in 14:
-				draw_rect(r.grow(-i), Color(0.42, 0.27, 0.10, 0.10 - i * 0.007), false, 1.0)
-		else:
-			draw_texture_rect(WOOD, r, true)
-			for i in 18:                          # до країв темніше
-				draw_rect(r.grow(-i), Color(0.05, 0.02, 0.0, 0.22 - i * 0.012), false, 1.0)
-		draw_style_box(CampaignUi.frame(), Rect2(Vector2.ZERO, size))
+		pad = p
 
 
 ## Кругла латунна кнопка зі значком.
