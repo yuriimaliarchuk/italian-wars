@@ -104,6 +104,7 @@ func nearest_foe(f, skip_guns := true):
 			for a in war.forms:
 				if a != f and a.side == f.side and a.active() and a.type != "part" and not a.is_cav() and a.target == o:
 					d += 70.0
+		d += 90.0 * war.soil.marsh(o.c)      # хай сам вилізе
 		if d < bd:
 			bd = d
 			best = o
@@ -134,7 +135,7 @@ func _ai_mode(f, m: String, wait := 7.0) -> void:
 
 func _go(f, to: Vector2, look: Vector2, run := false) -> void:
 	f.order = "move"
-	f.dest = to
+	f.dest = war.soil.dry(f, to)
 	f.dest_face = look
 	f.run = run
 	f.target = null
@@ -318,6 +319,7 @@ func _cav_score(f, o) -> float:
 	var s: float = 40.0 - f.c.distance_to(o.c) * 0.25
 	if not war.known(o):
 		return -200.0
+	s -= 110.0 * war.soil.marsh(o.c)      # у трясовину кінноту не ведуть, хоч яка ласа ціль
 	if o.is_gen:
 		return s + 8.0
 	for w in war.works:

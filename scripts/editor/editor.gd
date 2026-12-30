@@ -16,10 +16,10 @@ const Battle := preload("res://scripts/sim/battle.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const DRAFT := "user://maps_draft.json"      # незбережене: лишається й після падіння гри
 const TOOLS := [
-	["Земля", [["hill", "Пагорб"], ["ridge", "Гряда"], ["ravine", "Яр"], ["ditch", "Рів"], ["sea", "Море"], ["forest", "Гай"]]],
+	["Земля", [["hill", "Пагорб"], ["ridge", "Гряда"], ["ravine", "Яр"], ["ditch", "Рів"], ["sea", "Море"], ["forest", "Гай"], ["marsh", "Болото"]]],
 	["Забудова", [["village", "Село"], ["house", "Хата"], ["church", "Церква"], ["wall", "Мур"], ["hedge", "Живопліт"], ["gabions", "Тури"], ["stakes", "Кілки"], ["goal", "Мета"]]],
 ]
-const WHAT := {"hill": MapField.LAND, "ravine": MapField.LAND, "ditch": MapField.LAND, "sea": MapField.LAND, "forest": MapField.LAND, "village": MapField.LAND,
+const WHAT := {"hill": MapField.LAND, "ravine": MapField.LAND, "ditch": MapField.LAND, "sea": MapField.LAND, "forest": MapField.LAND, "marsh": MapField.LAND, "village": MapField.LAND,
 	"house": MapField.THINGS, "work": MapField.THINGS, "prop": MapField.THINGS, "goal": 0, "aim": 0, "unit": MapField.ARMY}
 
 static var doc                  # переживає пробний бій: вертаєшся до того самого місця

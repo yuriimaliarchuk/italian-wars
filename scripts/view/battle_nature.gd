@@ -242,6 +242,7 @@ func _paint_macro() -> void:
 
 
 func _show_macro() -> void:
+	_show_low()
 	if macro == null:
 		macro = ImageTexture.create_from_image(_macro_im)
 	else:
@@ -305,6 +306,10 @@ func _draw_macro() -> void:
 			if not sim.ditch.is_empty():
 				var dd: float = sim.seg_dist(p, sim.ditch[0], sim.ditch[1]) / float(sim.ditch[2])
 				g *= clampf(dd - 1.7, 0.0, 1.0)
+			var bog: float = sim.soil.marsh(p)
+			if bog > 0.0:
+				c = c.lerp(Color("#4a4a2a"), bog * 0.8)
+				g *= 1.0 - 0.7 * bog
 			if sim.in_forest(p):
 				c = c.lerp(Color("#2f3820"), 0.75)
 			# схили світліші згори й темніші знизу: пагорб видно й здалеку
@@ -341,6 +346,32 @@ func _wear() -> ImageTexture:
 	return wear_tex
 
 
+var low_tex: ImageTexture        # де вода збирається: та сама сітка, за якою багно в'яже ноги (battle_soil.gd)
+
+func _show_low() -> void:
+	var n: int = sim.soil.N
+	var im := Image.create(n, n, false, Image.FORMAT_RG8)
+	im.fill(Color(0.5, 0.0, 0.0))
+	var bog: bool = not sim.spec.get("marshes", []).is_empty()
+	if not sim.soil.grid.is_empty() or bog:
+		for j in n:
+			for i in n:
+				var p: Vector2 = (Vector2(i, j) / (n - 1.0) - Vector2(0.5, 0.5)) * sim.HALF * 2.0
+				im.set_pixel(i, j, Color(0.5 if sim.soil.grid.is_empty() else sim.soil.grid[j * n + i] / 2.0, _bog(p) if bog else 0.0, 0.0))
+	if low_tex == null:
+		low_tex = ImageTexture.create_from_image(im)
+	else:
+		low_tex.set_image(im)
+
+
+## Те саме болото, лише край ширший: картинка робить із нього мокру луку.
+func _bog(p: Vector2) -> float:
+	var k := 0.0
+	for m in sim.spec["marshes"]:
+		k = maxf(k, 1.0 - smoothstep(float(m["r"]) * 0.65, float(m["r"]) * 1.20, p.distance_to(Vector2(m["x"], m["y"]))))
+	return k
+
+
 func _ground_mat(strip := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
@@ -350,6 +381,7 @@ func _ground_mat(strip := false) -> ShaderMaterial:
 	m.set_shader_parameter("stuff", Gfx.soft(GROUND2))
 	m.set_shader_parameter("stuff_n", Gfx.soft(GROUND2_N))
 	m.set_shader_parameter("lane", lane)
+	m.set_shader_parameter("low", low_tex)
 	m.set_shader_parameter("strip", strip)
 	m.set_shader_parameter("wear", _wear())
 	return m
@@ -581,11 +613,60 @@ func _woods() -> void:
 	(low.surface_get_material(1) as ShaderMaterial).set_shader_parameter("tone", Color("#3f4a2c"))
 	_scatter_mm(low, bush)
 	_stones(rng)
+	_reeds(rng)
 	_farms(rng)
 	_beyond(rng)
 
 
 ## Каміння на полі, гніздами й поодинці: наполовину в землі й не вище коліна, тож ходити не заважає.
+## Очерет на болоті: високі снопи смугами й гніздами, тож болото впізнають і здалеку. Посередині лишаються вікна води.
+func _reeds(rng: RandomNumberGenerator) -> void:
+	if sim.spec.get("marshes", []).is_empty():
+		return
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	for i in 11:
+		var a := TAU * i / 11.0 + 0.3 * sin(i * 5.1)
+		var foot := Vector3(cos(a), 0, sin(a)) * 0.34 * fposmod(i * 0.618, 1.0)
+		var tip := foot + Vector3(cos(a) * 0.30, 0.78 + 0.22 * fposmod(i * 0.37, 1.0), sin(a) * 0.30)
+		var side := Vector3(-sin(a), 0, cos(a)) * 0.045
+		var low := Color(0.27, 0.34, 0.13)
+		var top := Color(0.70, 0.66, 0.36)
+		var mid := foot.lerp(tip, 0.55) + Vector3(0, 0.07, 0)
+		for q in [[foot - side, low], [foot + side, low], [mid + side, low.lerp(top, 0.5)], [foot - side, low], [mid + side, low.lerp(top, 0.5)], [mid - side, low.lerp(top, 0.5)], [mid - side, low.lerp(top, 0.5)], [mid + side, low.lerp(top, 0.5)], [tip, top]]:
+			st.set_color(q[1])
+			st.set_normal(Vector3(0, 1, 0))
+			st.add_vertex(q[0])
+		if i % 4 == 0:           # брунатна китиця
+			var h := tip + Vector3(0, 0.02, 0)
+			for u in [Vector3(0.04, 0, 0), Vector3(0, 0, 0.04)]:
+				for v in [h - u, h + u, h + Vector3(0, 0.17, 0) + u, h - u, h + Vector3(0, 0.17, 0) + u, h + Vector3(0, 0.17, 0) - u]:
+					st.set_color(Color(0.20, 0.11, 0.05))
+					st.set_normal(Vector3(0, 1, 0))
+					st.add_vertex(v)
+	var m := StandardMaterial3D.new()
+	m.vertex_color_use_as_albedo = true
+	m.vertex_color_is_srgb = true
+	m.cull_mode = BaseMaterial3D.CULL_DISABLED
+	m.roughness = 0.9
+	st.set_material(m)
+	var nz := FastNoiseLite.new()
+	nz.seed = 31
+	nz.frequency = 0.055
+	var items: Array = []
+	for w in sim.spec["marshes"]:
+		var r := float(w["r"]) * 1.06
+		for i in int(r * r * 2.2):
+			var p := Vector2(w["x"], w["y"]) + Vector2.from_angle(rng.randf() * TAU) * sqrt(rng.randf()) * r
+			var k: float = sim.soil.marsh(p)
+			if k < 0.12 or nz.get_noise_2d(p.x, p.y) < 0.02 + 0.10 * k or maxf(absf(p.x), absf(p.y)) > 330.0:
+				continue
+			var s := rng.randf_range(1.5, 2.4) * (0.65 + 0.35 * k)
+			items.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(rng.randf_range(1.0, 1.7), s, rng.randf_range(1.0, 1.7))), to3(p, -0.05)))
+	if not items.is_empty():
+		_scatter_mm(st.commit(), items)
+
+
 func _stones(rng: RandomNumberGenerator) -> void:
 	var st := SurfaceTool.new()
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)

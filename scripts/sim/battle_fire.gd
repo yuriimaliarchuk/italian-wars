@@ -485,7 +485,7 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 	acc *= clampf(1.0 + (war.height(b.c) - war.height(tg.c)) * 0.04, 0.8, 1.25)
 	if war.in_forest(tg.c):
 		acc *= 0.5
-	acc *= 1.0 - 0.45 * war.rain
+	acc *= 1.0 - float(war.B["ACC_RAIN"]) * war.rain
 	acc *= 1.0 - 0.35 * war.night
 	acc *= 1.0 - war.cover_at(tg.c + tg.face * tg.hd * 0.9, b.c)
 	# рідкий стрій — у нього важче влучити
@@ -534,6 +534,11 @@ func _fire_queue() -> void:
 ## вирішують самі. Дим не заступає кулю, а заважає цілитись.
 const TRIES := 9
 
+## Скільки пострілів не вийде: ґніт і порох мокнуть.
+func misfire() -> float:
+	return float(war.B["MISFIRE"]) + float(war.B["MISFIRE_RAIN"]) * war.rain
+
+
 func _bullets(b, tg, who: Array, fear: float) -> void:
 	var s := PackedFloat32Array()
 	var v0: float = float(war.B["SPEED_BALL_MUSKET"] if b.role == "musket" else (war.B["SPEED_BALL_PISTOL"] if b.pistol else war.B["SPEED_BALL_SHOT"]))
@@ -543,7 +548,7 @@ func _bullets(b, tg, who: Array, fear: float) -> void:
 	for i in who:
 		if i >= b.n or tg.n == 0:
 			break
-		if Dice.r.randf() < float(war.B["MISFIRE"]) + 0.45 * war.rain:
+		if Dice.r.randf() < misfire():
 			continue
 		var m: int = war.combat._pick(tg, b.pos[i])
 		if not b.pistol:

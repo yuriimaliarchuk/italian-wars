@@ -194,6 +194,11 @@ func _forest(o: Dictionary) -> void:
 	_num("Розмір", o["r"], 6, 90, 1, MapField.LAND, func(x): o["r"] = x, " м")
 
 
+func _marsh(o: Dictionary) -> void:
+	_num("Розмір", o["r"], 12, 90, 1, MapField.LAND, func(x): o["r"] = x, " м")
+	_small("Мокре й без дощу. Кіннота й гармати майже не проходять, піхота йде вдвічі повільніше, стрій розладнується. Комп'ютер його обходить. Кілька поруч зливаються в одне.")
+
+
 func _work(o: Dictionary) -> void:
 	_pick("Що це", Doc.WORKS.values(), Doc.WORKS.keys(), o["kind"], MapField.THINGS, func(x): o["kind"] = x)
 	_small({"wall": "Добре закриває від куль.", "gabions": "Закривають від куль, поставлені для гармат.", "hedge": "Трохи закриває від куль.", "stakes": "Спиняють кіннотний удар."}.get(o["kind"], ""))
@@ -285,7 +290,7 @@ func _far(s: Dictionary) -> void:
 	_pick("Обрій", FAR.values(), FAR.keys(), near, MapField.LAND, func(x): s["peaks"] = x)
 
 
-const WORDS := {"lanes": "дороги", "peaks": "обрій", "hills": "пагорби", "ravines": "яри", "ditch": "рів", "sea": "море", "villages": "села", "forests": "гаї", "works": "укриття", "props": "речі"}
+const WORDS := {"lanes": "дороги", "peaks": "обрій", "hills": "пагорби", "ravines": "яри", "ditch": "рів", "sea": "море", "villages": "села", "forests": "гаї", "marshes": "болота", "works": "укриття", "props": "речі"}
 
 ## Лише поле: без військ і сторін.
 func _field_only() -> void:

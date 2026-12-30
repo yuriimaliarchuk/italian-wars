@@ -556,7 +556,7 @@ func _stain(v: Dictionary, m: ShaderMaterial, b) -> void:
 		v["gore"] = minf(0.80, float(v.get("gore", 0.0)) + dt * 0.013)
 	_put(m, "gore", float(v.get("gore", 0.0)))
 	_put(m, "soot", 0.0 if b.ammo0 <= 0 or b.role == "gun" else clampf(1.0 - float(b.ammo) / b.ammo0, 0.0, 1.0))
-	_put(m, "mire", sim.mud)
+	_put(m, "mire", clampf(sim.soil.mud(b.c), 0.0, 1.0))
 
 
 ## Параметр шейдера — на відеокарту, лише коли він змінився: загонів сотні, а міняється за кадр кілька чисел.

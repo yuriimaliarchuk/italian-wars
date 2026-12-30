@@ -518,6 +518,9 @@ func _process(_d: float) -> void:
 	if now: info.text = "%d:%02d%s" % [int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""] + _field_note(s) \
 		+ "   ·   бійців %d   ·   FPS %d" % [s.forms.reduce(func(a, f): return a + f.men(), 0), Engine.get_frames_per_second()]
 	%Deploy.visible = s.phase.deploying
+	if now and s.phase.deploying:
+		var om: String = s.omen()
+		%Omen.text = "Погода:\n" + om
 	%Replay.visible = view.film.replaying
 	$Bottom.visible = not view.film.replaying
 	%Paper.visible = panel.visible and not view.film.replaying      # нікого не вибрано — і паперу нема

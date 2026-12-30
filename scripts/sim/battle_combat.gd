@@ -138,23 +138,24 @@ func _clash(att, vict) -> void:
 				_crash(x, y, 0.85)
 				return
 			var fm: float = war.steady.formed(att)
+			var rush: float = war.soil.rush(att)      # у багні не розженешся
 			att.formed_k = fm
 			x.j_mass = (1.15 if not x.pistol else 0.92) * lerpf(0.55, 1.0, fm)
-			att.charge_t = float(war.B["CHARGE_TIME"]) * lerpf(0.45, 1.0, fm)
+			att.charge_t = float(war.B["CHARGE_TIME"]) * lerpf(0.45, 1.0, fm) * rush
 			att.clash_t = war.t
-			_crash(x, y, 0.6 + 0.6 * fm)
-			_shock(x, y, lerpf(0.55, 1.12, fm) * (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1))
-			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * lerpf(0.6, 1.08, fm) * float(att.md()["push"]))
-			vict.unnerve(9.0 * lerpf(0.5, 1.1, fm), "charge")
+			_crash(x, y, (0.6 + 0.6 * fm) * rush)
+			_shock(x, y, lerpf(0.55, 1.12, fm) * (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1) * rush)
+			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * lerpf(0.6, 1.08, fm) * float(att.md()["push"]) * rush)
+			vict.unnerve(9.0 * lerpf(0.5, 1.1, fm) * rush, "charge")
 			war.tell(att, ("%s: зімкнений удар по %s" if fm > 0.72 else "%s: врізались урозсип, удар по %s слабкий") % [att.name, _part_name(y)])
 		elif not att.is_cav() and spd > 1.2 and x.role == "pike":
 			att.charge_t = 3.0
 			_crash(x, y, 0.55 if att.run else 0.35)
-			_shock(x, y, (2.3 if att.run else 1.5) * float(att.md()["push"]))
+			_shock(x, y, (2.3 if att.run else 1.5) * float(att.md()["push"]) * war.soil.rush(att))
 			_shock(y, x, 0.9)
 		elif not att.is_cav() and spd > 1.2:
 			_crash(x, y, 0.45 if att.run else 0.25)
-			_shock(x, y, 1.7 if att.run else 1.1)
+			_shock(x, y, (1.7 if att.run else 1.1) * war.soil.rush(att))
 			y.shake = minf(0.8, y.shake + 0.10 * float(att.md()["push"]) * (1.5 if att.run else 1.0) * x.order)
 		if sh == "rear":
 			vict.unnerve(14.0, "rear")
