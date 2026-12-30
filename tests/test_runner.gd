@@ -4818,4 +4818,7 @@ func _marsh() -> void:
 	s.setup("rocroi", 1)
 	var left = s.side_forms(0).filter(func(f): return f.name == "Кіннота Лаферте")[0]
 	ok(s.soil.marsh(Vector2(-235, 10)) > 0.9 and left.c.x < 0.0 and s.forms.all(func(f): return s.soil.marsh(f.c) == 0.0), "Рокруа: болото з боку Лаферте, і ніхто в ньому не стоїть")
+	var x := {}
+	for f in s.forms: x[f.name] = f.c.x
+	ok(x["Ельзасці Ізенбурга"] * x["Кіннота Лаферте"] > 0.0 and x["Фландрська кіннота"] * x["Кіннота Гассіона"] > 0.0, "Рокруа: Ізенбург навпроти Лаферте, фландрці навпроти Гассіона")
 	Battle.BATTLES.erase("_m")

@@ -23,8 +23,8 @@
 		{"type": "tercio", "x": 15, "y": 100, "name": "Терція Веландії", "morale": 122, "stance": "advance", "xp": 3},
 		{"type": "tercio", "x": -20, "y": 165, "name": "Італійці Строцці", "morale": 108, "stance": "advance", "xp": 1},
 		{"type": "battery", "x": 60, "y": 110, "stance": "hold", "xp": 2},
-		{"type": "reiters", "x": 150, "y": 120, "name": "Ельзасці Ізенбурга", "mode": "battle", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2},
-		{"type": "gendarmes", "x": -145, "y": 120, "name": "Фландрська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1},
+		{"type": "reiters", "x": -145, "y": 120, "name": "Ельзасці Ізенбурга", "mode": "battle", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2},
+		{"type": "gendarmes", "x": 150, "y": 120, "name": "Фландрська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1},
 		{"type": "general", "x": 0, "y": 200, "name": "Франсіско де Мело", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 	],
 	"goal": {"x": 0, "y": 0, "r": 28, "name": "Дорога на Рокруа", "owner": -1, "limit": 460}
