@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Малює стратегічну карту з data/campaigns/milan.json: python3 tools/campaign_map.py
 assets/campaign/land.webp    — рельєф, поля, гаї, річки, озера, море (папір і акварель)
-assets/campaign/zones.png    — червоний: чия земля (номер міста × 8), зелений: висота (для зимового снігу), синій: суходіл
+assets/campaign/zones.png    — червоний: чия земля (номер міста × 4), зелений: висота (для зимового снігу), синій: суходіл
 assets/campaign/pieces.png   — міста чотирьох розмірів, табір облоги, корабель, роза вітрів; клітинка 256; далі клуб диму, схрещені мечі, полум'я
 assets/campaign/scene_*.webp — картинки до подій: бій, взяте місто, полонені, пожежа, платня. Солдати попереду — силуети з ui/cards
 Лише картинки до подій: python3 tools/campaign_map.py scenes
@@ -284,15 +284,15 @@ c *= (1 + (noise(3, 2) - .5) * .07 + (noise(160, 3) - .5) * .16)[..., None]
 c = mix(c, c * np.array([1.03, .985, .90]), np.ones((H, W)))
 Image.fromarray(np.clip(c, 0, 255).astype("uint8")).save(OUT + "land.webp", quality=90, method=6)
 # ---- чия земля ----
-sites = [(px((t["x"], t["y"])), 31 if "gate" in t else i) for i, t in enumerate(D["towns"])]
+sites = [(px((t["x"], t["y"])), 63 if "gate" in t else i) for i, t in enumerate(D["towns"])]
 ids = {t["id"]: i for i, t in enumerate(D["towns"])}
 # сусіди, яких у грі нема: Савоя, Вале, Граубюнден, Ферара, Венеція, Тоскана — нічия земля; Дофіне, Прованс і Романья — продовження своїх
-sites += [(px(p), 31) for p in [(215, 150), (330, 40), (480, 60), (330, 250), (820, 40), (930, 60), (240, 400), (1170, 420), (1010, 640), (900, 560), (1250, 250), (1400, 150), (1090, 640), (980, 760), (1240, 330)]]
+sites += [(px(p), 63) for p in [(215, 150), (330, 40), (480, 60), (330, 250), (820, 40), (930, 60), (240, 400), (1170, 420), (1010, 640), (900, 560), (1250, 250), (1400, 150), (1090, 640), (980, 760), (1240, 330)]]
 sites += [(px(p), ids[k]) for p, k in [((-80, 330), "hrenobl"), ((-100, 60), "hrenobl"), ((60, 160), "hrenobl"), ((-40, 560), "ambren"), ((100, 640), "ambren"), ((180, 760), "ambren"), ((1190, 540), "bolonia"), ((1300, 640), "bolonia"), ((1090, -20), "trento"), ((1120, 60), "trento")]]
-wa, wb = noise(120, 3) - .5, noise(120, 3) - .5
-_, near = cKDTree(np.array([q[0] for q in sites])).query(np.stack([xx + wa * 120 * S, yy + wb * 120 * S], -1))
+wa, wb = noise(70, 3) - .5, noise(70, 3) - .5
+_, near = cKDTree(np.array([q[0] for q in sites])).query(np.stack([xx + wa * 56 * S, yy + wb * 56 * S], -1))
 idx = np.array([q[1] for q in sites])[near]
-zones = np.stack([idx * 8, np.clip(h / .8 * 255, 0, 255), (~sea) * 255], -1).astype("uint8")
+zones = np.stack([idx * 4, np.clip(h / .8 * 255, 0, 255), (~sea) * 255], -1).astype("uint8")
 Image.fromarray(zones).save(OUT + "zones.png", optimize=True)
 
 # ================= фігурки =================

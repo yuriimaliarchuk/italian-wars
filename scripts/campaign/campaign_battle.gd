@@ -30,6 +30,9 @@ static func spec(c) -> Dictionary:
 	if f["ambush"]:
 		out["spirit"] = [0, -Deeds.num(c, "ambush_spirit")]
 		out["weather"] = [[0, 0, 0.6], [90, 0, 0.35], [200, 0, 0.0]]
+	if f.get("ford", false):                # щойно з броду: мокрі, стрій розтягнутий
+		out["spirit"][1] -= Deeds.num(c, "ford_spirit")
+		if out["desc"] == "": out["desc"] = "Наступ через річку: хто йшов, щойно з переправи, і дух у нього нижчий."
 	return Lib.field(out["map"]).merged(out, true)
 
 
@@ -138,7 +141,7 @@ static func odds(c) -> float:
 	var help := func(i: int) -> float: return c.sum(Deeds.aid_squads(c, i)) * Deeds.num(c, "aid_worth")
 	var walk: float = 1.0 if Deeds.has_foot(c, c.army(f["att"])["squads"] + Deeds.aid_squads(c, 0)) else Deeds.num(c, "footless")
 	# home_worth міряли справжніми боями (README, «Автобій проти поля»); бій змінився — переміряти
-	var r: float = walk * (c.power(c.army(f["att"])) * (0.85 if f["ambush"] else 1.0) + help.call(0)) / maxf(0.1, Deeds.num(c, "home_worth") * c.power(b) * ((1.25 if b["mode"] == "camp" else 1.15) if b["still"] > 0 and not f["sortie"] else 1.0) + help.call(1))
+	var r: float = walk * (c.power(c.army(f["att"])) * (0.85 if f["ambush"] else 1.0) + help.call(0)) * (Deeds.num(c, "ford") if f.get("ford", false) else 1.0) / maxf(0.1, Deeds.num(c, "home_worth") * c.power(b) * ((1.25 if b["mode"] == "camp" else 1.15) if b["still"] > 0 and not f["sortie"] else 1.0) + help.call(1))
 	return 1.0 / (1.0 + pow(r, -3.0))
 
 

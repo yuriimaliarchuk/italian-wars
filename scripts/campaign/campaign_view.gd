@@ -656,7 +656,7 @@ func _show_lists() -> void:
 		_line("%s — %s. Сила %d, платня %d, кроків %d" % [war.called(a), war.title(a["at"]), roundi(war.power(a)), _pay_of(a), a["moves"]], a["at"], S.RED if a["squads"].any(func(q): return q["owed"] > 0) else S.INK, a["id"])
 	_text(_side, "Міста", 17)
 	for k in war.towns:
-		if war.owner(k) == me():
+		if war.owner(k) == me() and not war.small(k):
 			var t: Dictionary = war.s["towns"][k]
 			_line("%s. Дохід %d, мури %d%s" % [war.title(k), int(war.towns[k]["gold"]), war.walls(k), ", в облозі" if t["siege"] > 0 else (", пограбоване" if t["looted"] > 0 else "")], k, S.RED if t["siege"] > 0 else S.INK, -2)
 
@@ -733,6 +733,7 @@ func _time_for(id: String) -> bool:
 		"late": return war.s["late"][me()] > 0
 		"siege": return mine.any(func(a): return war.owner(a["at"]) == 1 - me())
 		"besieged": return war.towns.keys().any(func(k): return war.owner(k) == me() and not war.known_foe(k, me()).is_empty())
+		"ford": return war.s["turn"] >= 1 and mine.any(func(a): return war.small(a["at"]) or war.ways[a["at"]].any(func(w): return war.small(w[0])))
 		"near": return war.s["turn"] >= 1 and mine.size() > 1
 		"raid": return war.s["turn"] >= 2 and mine.any(func(a): return war.ways[a["at"]].any(func(w): return Deeds.why_not_raid(war, a, w[0]) == ""))
 		"winter": return war.road_shut("pass")
@@ -880,7 +881,10 @@ func _show_town(k: String) -> void:
 	_row.add_child(v)
 	_text(v, war.title(k), 21, Ui.CREAM)
 	_text(v, war.d["sides"][o]["name"] if o >= 0 else "Нейтральне", 14, Ui.SOFT)
-	if o >= 0:
+	if war.small(k):
+		_text(v, "Мале місце: пройшов — твоє" if war.open_place(k) else "Замок. Мури %d" % war.walls(k), 15, Ui.CREAM)
+		if war.ways[k].any(func(w): return w[1] == "river"): _text(v, "Переправа: наступати через річку важче", 14, Ui.SOFT)
+	elif o >= 0:
 		_text(v, "Дохід %d%s" % [int(war.towns[k]["gold"]), " — пограбоване" if t["looted"] > 0 else ""], 15, Color("#ff9c80") if t["looted"] > 0 else Ui.CREAM)
 		_text(v, "Мури %d%s" % [war.walls(k), ", городяни вірні" if t["loyal"] > 0 else ""], 15, Ui.CREAM)
 	if t["siege"] > 0:
@@ -1092,7 +1096,7 @@ func _sure(what: String, yes: Callable) -> void:
 func _end_text() -> String:
 	var foe := 1 - me()
 	var sum := func(what: String) -> Array: return war.s.get("tally", {}).get(what, [0, 0])
-	var own: int = war.towns.keys().filter(func(k): return war.owner(k) == me()).size()
+	var own: int = war.towns.keys().filter(func(k): return war.owner(k) == me() and not war.small(k)).size()
 	var men := func(side: int) -> int: return war.armies(side).reduce(func(n, a): return n + a["squads"].reduce(func(x, q): return x + Bridge.men(war, q), 0), 0)
 	return "%s\n\nВійна тривала від осені 1521-го, ходів: %d.\nБитв виграно: %d, програно: %d.\nМіст узято: %d, утрачено: %d. Зараз наших: %d.\nВояків лишилось: у нас %d, у ворога %d." % [
 		war.s["log"][-1]["text"], war.s["turn"], sum.call("won")[me()], sum.call("won")[foe], sum.call("took")[me()], sum.call("took")[foe], own, men.call(me()), men.call(foe)]
@@ -1125,7 +1129,7 @@ func _offer() -> void:
 	if f.has("left"):
 		_dialog("Поле покинуто: %s" % war.title(f["at"]), "Військо лишилось без наказів. Кінець бою вирішать капітани.", [["Дізнатись, чим скінчилось", func(): Bridge.auto(war, 0 if mine else 1); _done()]], [a, b], "fight")
 		return
-	var more := "\nЗасідка! Хто йшов — розгублений." if f["ambush"] else ("\nТой, хто обороняється, окопався." if b["still"] > 0 and not f["sortie"] else "")
+	var more := "\nЗасідка! Хто йшов — розгублений." if f["ambush"] else ("\nНаступ через річку: дух у того, хто йшов, нижчий." if f.get("ford", false) else "") + ("\nТой, хто обороняється, окопався." if b["still"] > 0 and not f["sortie"] else "")
 	if mine and not Deeds.has_foot(war, a["squads"] + Deeds.aid_squads(war, 0)):
 		more += "\nПіхоти в нас нема: іти на їхні лави буде нікому."
 	var l := [["Дати бій", func(): fight.emit(), "", false, "fight"], ["Порахувати без бою", func(): Bridge.auto(war); _done(), "", false, "lists"]]

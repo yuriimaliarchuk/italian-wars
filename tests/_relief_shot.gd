@@ -23,7 +23,7 @@ func _ready() -> void:
 		print("на Retina вікно рельєфу ", v.map.relief.world.size)
 	var only := ""
 	for a in OS.get_cmdline_user_args(): if a.begins_with("--only="): only = a.substr(7)
-	for q in [["whole", v.map._rest(), 1.0], ["mid", Vector2(700, 330), 1.8], ["alps", Vector2(560, 230), 3.0], ["coast", Vector2(640, 560), 3.0]]:
+	for q in [["whole", v.map._rest(), 1.0], ["mid", Vector2(700, 330), 1.8], ["center", Vector2(750, 345), 3.4], ["alps", Vector2(560, 230), 3.0], ["coast", Vector2(640, 560), 3.0]]:
 		if only == "" or q[0] in only.split(","):
 			go(q[1], q[2])
 			await snap(q[0])

@@ -218,7 +218,7 @@ class Radar extends Control:
 		for k in war.towns:
 			var o := war.owner(k)
 			var c := at(map.town_at(k))
-			var r := 3.6 if k in war.d["goal"]["towns"] else 2.4
+			var r := 3.6 if k in war.d["goal"]["towns"] else (1.0 if war.small(k) else 2.4)
 			_over.draw_rect(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0).grow(1.0), S.INK)
 			_over.draw_rect(Rect2(c - Vector2(r, r), Vector2(r, r) * 2.0), Color(war.d["sides"][o]["color"]).lightened(0.15) if o >= 0 else Color("#a79c80"))
 		for q in map.marks():

@@ -1,13 +1,13 @@
 shader_type canvas_item;
 // Стратегічна карта: намальована земля + барви володінь уздовж меж, зимовий сніг, тіні хмар, бліки на морі, темніші краї листа.
 uniform sampler2D zones : filter_nearest, repeat_disable;      // r — номер міста × 8, g — висота, b — суходіл
-uniform vec4 owner[32] : source_color;                          // барва господаря; a = 0 — нічия земля
-uniform vec3 eyes[40];                                       // де видно: x, y у точках світу, z — радіус
+uniform vec4 owner[64] : source_color;                          // барва господаря; a = 0 — нічия земля
+uniform vec3 eyes[64];                                       // де видно: x, y у точках світу, z — радіус
 uniform float winter = 0.0;
 uniform float autumn = 0.0;
 uniform float zoom = 1.0;
 
-vec4 who(vec2 uv) { return owner[int(texture(zones, uv).r * 255.0 / 8.0 + 0.5)]; }
+vec4 who(vec2 uv) { return owner[int(texture(zones, uv).r * 255.0 / 4.0 + 0.5)]; }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -37,7 +37,7 @@ void fragment() {
 			vec2 d = vec2(cos(a), sin(a)) / vec2(2040.0, 1000.0);
 			for (int k = 1; k <= 3; k++) {
 				vec3 q = texture(zones, UV + d * (float(k) * 6.0 + n * 2.0)).rgb;
-				if (q.b > 0.5 && distance(owner[int(q.r * 255.0 / 8.0 + 0.5)], me) > 0.02) { near += (4.0 - float(k)) / 5.3; break; }
+				if (q.b > 0.5 && distance(owner[int(q.r * 255.0 / 4.0 + 0.5)], me) > 0.02) { near += (4.0 - float(k)) / 5.3; break; }
 			}
 			if (distance(who(UV + d / zoom), me) > 0.02) line = 1.0;
 		}
@@ -54,7 +54,7 @@ void fragment() {
 	float see = 0.0;
 	float wob = (noise(w / 38.0) - 0.5) * 46.0 + (n - 0.5) * 14.0;
 	vec2 at = w + vec2(-330.0, -80.0);
-	for (int i = 0; i < 40; i++) if (eyes[i].z > 0.0) see = max(see, smoothstep(eyes[i].z + 26.0, eyes[i].z - 26.0, distance(at, eyes[i].xy) + wob));
+	for (int i = 0; i < 64; i++) if (eyes[i].z > 0.0) see = max(see, smoothstep(eyes[i].z + 26.0, eyes[i].z - 26.0, distance(at, eyes[i].xy) + wob));
 	if (see < 1.0) {
 		vec2 e = vec2(1.6) / vec2(2040.0, 1000.0);
 		float a = dot(texture(TEXTURE, UV + vec2(e.x, 0.0)).rgb, vec3(0.333)), b = dot(texture(TEXTURE, UV + vec2(0.0, e.y)).rgb, vec3(0.333));

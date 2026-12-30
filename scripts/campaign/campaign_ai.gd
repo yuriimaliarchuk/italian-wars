@@ -14,7 +14,7 @@ static func _holds(c, a: Dictionary) -> float:
 
 static func declines(c, a: Dictionary, b: Dictionary) -> bool:
 	var k: String = b["at"]
-	return _holds(c, b) + Deeds.aid_power(c, b["side"], k, b["id"]) < Deeds.push(c, a, k) * (0.72 if c.fits(b, b["at"]) else 0.8)
+	return _holds(c, b) + Deeds.aid_power(c, b["side"], k, b["id"]) < Deeds.push(c, a, k) * (Deeds.num(c, "ford") if c.s["fight"].get("ford", false) else 1.0) * (0.72 if c.fits(b, b["at"]) else 0.8)
 
 
 ## Платня вже пішла сама; тут борги тим, хто от-от піде, і найм.
@@ -52,11 +52,11 @@ static func act(c, a: Dictionary) -> void:
 		if far[k].has("full"):
 			continue
 		var turns: float = ceilf(float(far[k]["cost"]) / float(c.d["points"]))
-		var w := _worth(c, a, k, turns, mine, urge) + (0.5 if k in goal["towns"] else 0.0)
+		var w := _worth(c, a, k, turns, mine, urge, c.way(far[k]["from"], k) == "river") + (0.5 if k in goal["towns"] else 0.0)
 		if w > top:
 			top = w
 			best = k
-	var threat: Array = c.armies(1 - side).filter(func(b): return not b["shut"] and c.sees(side, b) and c.hops(b["at"], a["at"]) <= 2)
+	var threat: Array = c.armies(1 - side).filter(func(b): return not b["shut"] and c.sees(side, b) and c.hops(b["at"], a["at"]) <= 3)
 	if best == "":
 		_raid(c, a)
 		if threat.any(func(b): return c.power(b) > mine * 0.8):
@@ -92,12 +92,25 @@ static func _bold(a: Dictionary) -> float:
 	return maxf(RASH, BOLD - ITCH * int(a["still"]))
 
 
-static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge: bool) -> float:
+## Стати на переправі: за річкою видно ворога, не набагато дужчого, і він мусить іти через нас.
+static func _gate(c, a: Dictionary, k: String, mine: float) -> float:
+	for w in c.ways[k]:
+		if w[1] != "river":
+			continue
+		for b in c.armies(1 - a["side"]):
+			if not b["shut"] and c.sees(a["side"], b) and c.hops(b["at"], w[0]) <= 1 and c.hops(b["at"], w[0]) < c.hops(b["at"], k):
+				var p: float = c.power(b)
+				if p < mine * 1.2 and p > mine * 0.6:
+					return 1.6
+	return 0.0
+
+
+static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge: bool, ford := false) -> float:
 	var side: int = a["side"]
 	var w := -1.3 * turns
 	var foe: Dictionary = c.known_foe(k, side)
 	if not foe.is_empty():
-		var r: float = Deeds.push(c, a, k) / maxf(0.1, _holds(c, foe) + Deeds.aid_power(c, 1 - side, k, foe["id"]))
+		var r: float = Deeds.push(c, a, k) / maxf(0.1, _holds(c, foe) + Deeds.aid_power(c, 1 - side, k, foe["id"])) * (Deeds.num(c, "ford") if ford else 1.0)
 		if urge and turns <= 1.0:
 			w += 9.0                                # платити нема чим: бій або підуть
 		elif r < _bold(a):
@@ -106,7 +119,11 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 			w += 3.0 + minf(2.0, r - 1.0)
 			if c.owner(k) == side:
 				w += 2.0                            # зняти облогу зі свого міста
-	if c.owner(k) == 1 - side:
+	if c.small(k):
+		if c.owner(k) == 1 - side:           # село саме по собі не варте походу; замок — трохи, бо заступає дорогу
+			w += 0.2 if c.open_place(k) else 1.4 - 0.35 * c.walls(k) + 0.8 * int(c.s["towns"][k]["siege"])
+		w += _gate(c, a, k, mine)
+	elif c.owner(k) == 1 - side:
 		w += 2.0 + float(c.towns[k]["gold"]) * 0.35 - 0.35 * c.walls(k) + 0.8 * int(c.s["towns"][k]["siege"])
 	elif c.owner(k) == side:
 		w += 0.2 + float(c.towns[k]["gold"]) * 0.05
@@ -115,7 +132,7 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 	# ближче до діла: армія в глибокому тилу лише проїдає платню
 	var front := 9
 	for x in c.towns:
-		if c.owner(x) == 1 - side:
+		if c.owner(x) == 1 - side and not c.small(x):
 			front = mini(front, c.hops(k, x))
 	w -= 0.4 * front
 	# не ставати там, де назавтра дістане хтось дужчий

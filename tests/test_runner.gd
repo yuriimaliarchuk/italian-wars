@@ -4498,7 +4498,7 @@ func _campaign() -> void:
 	# рух
 	var a := c.at("milan", 0)[0] as Dictionary
 	var r := c.reach(a)
-	ok(r.has("paviia") and not r.has("neapol") and c.go(a, "paviia") and a["at"] == "paviia" and a["moves"] == 2, "кампанія: армія йде дорогою й витрачає кроки")
+	ok(r.has("paviia") and not r.has("neapol") and c.go(a, "paviia") and a["at"] == "paviia" and a["moves"] == 1, "кампанія: армія йде дорогою й витрачає кроки")
 	c.s["turn"] = 8
 	ok(c.road_shut("pass") and not c.road_shut("hill"), "кампанія: взимку перевали закриті")
 	c.s["turn"] = 0
@@ -4541,7 +4541,7 @@ func _campaign() -> void:
 	var was: Array = a["squads"].duplicate()
 	Bridge.take(c, sim)
 	ok(absf(float(was[1]["part"]) - (432.0 + 100.0 * 0.2) / 532.0) < 0.01, "кампанія: втрати вертаються на карту, частина поранених одужує (%.3f)" % was[1]["part"])
-	ok(a["at"] == "milan" and b["at"] == "lodi" and c.s["fight"].is_empty(), "кампанія: відбитий вертається, звідки прийшов")
+	ok(a["at"] == "marinjano" and b["at"] == "lodi" and c.s["fight"].is_empty(), "кампанія: відбитий вертається, звідки прийшов")
 	ok(was[1]["owed"] == 1, "кампанія: після бою найманці тихішають")
 	c.s["ask"] = []
 	# облога
@@ -4591,6 +4591,23 @@ func _campaign_deeds() -> void:
 	c = fresh.call(); a = c.at("milan", 0)[0]
 	ok(not c.reach(a).has("mantuia") and Deeds.set_mode(c, a, "march") and a["moves"] == 5 and not Deeds.may_mode(c, a, "camp"), "вчинки: марш-кидок — п'ять кроків, і другого режиму вже не візьмеш")
 	ok(Deeds.spirit(c, a) < 0.0, "вчинки: на марші люди втомлені")
+	# малі місця: порожнє береш проходом, замок спиняє, через річку важче
+	c = fresh.call(); col = c.at("bolonia", 1)[0]
+	c.s["armies"] = [col]; col["at"] = "piachentsa"; col["moves"] = 3
+	c.s["towns"]["piachentsa"]["owner"] = 1; c.s["towns"]["lodi"]["owner"] = 1; c.look()
+	ok(c.go(col, "lodi") and c.owner("kodono") == 1 and col["at"] == "lodi", "вчинки: застава дорогою міняє господаря, і походу це не спиняє")
+	col["at"] = "marinjano"; col["moves"] = 3; col["mode"] = ""
+	ok(not c.reach(col).get("paviia", {"from": ""})["from"] == "binasko", "вчинки: замок заступає дорогу")
+	ok(c.go(col, "binasko") and c.owner("binasko") == 0 and col["moves"] == 0, "вчинки: замок проходом не візьмеш")
+	c.finish(1)
+	ok(c.owner("binasko") == 1 and c.s["ask"].is_empty(), "вчинки: замок здається після облоги, без контрибуцій")
+	c = fresh.call(); a = c.at("milan", 0)[0]; col = c.at("bolonia", 1)[0]
+	col["at"] = "piachentsa"; a["at"] = "kodono"; a["moves"] = 3; c.look()
+	ok(c.go(a, "piachentsa") and c.s["fight"]["ford"], "вчинки: удар через річку")
+	var wet := Bridge.odds(c)
+	ok(Bridge.spec(c)["spirit"][1] < 0, "вчинки: після переправи дух нижчий")
+	c.s["fight"]["ford"] = false
+	ok(Bridge.odds(c) > wet, "вчинки: через річку шанси гірші")
 	# плюндрування
 	c = fresh.call(); les = c.at("parma", 0)[0]
 	col = c.at("bolonia", 1)[0]
@@ -4602,7 +4619,7 @@ func _campaign_deeds() -> void:
 	# підмога
 	c = fresh.call(); a = c.at("milan", 0)[0]; les = c.at("parma", 0)[0]; col = c.at("bolonia", 1)[0]
 	col["at"] = "piachentsa"; c.look()
-	a["at"] = "lodi"; a["moves"] = 3
+	a["at"] = "lodi"; a["moves"] = 3; les["at"] = "fiorentsuola"
 	ok(c.go(a, "piachentsa") and c.s["fight"]["aid"][0]["army"] == les["id"], "вчинки: армія із сусіднього міста йде на поміч")
 	Battle.BATTLES[Bridge.KEY] = Bridge.spec(c)
 	var sim = Battle.new()

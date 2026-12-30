@@ -7,7 +7,7 @@ uniform sampler2D slope : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D ground : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D zones : filter_nearest, repeat_disable;
-uniform vec4 owner[32] : source_color;
+uniform vec4 owner[64] : source_color;
 uniform float tall = 9.5;
 uniform float near = 1.0;                    // наближення: тонші межі зблизька
 varying vec2 at;
@@ -26,7 +26,7 @@ void vertex() {
 	VERTEX.y = high * tall;
 }
 
-vec4 who(vec2 uv) { return owner[int(texture(zones, uv).r * 255.0 / 8.0 + 0.5)]; }
+vec4 who(vec2 uv) { return owner[int(texture(zones, uv).r * 255.0 / 4.0 + 0.5)]; }
 
 void fragment() {
 	vec2 uv = (at - FROM) / WIDE;
@@ -63,7 +63,7 @@ void fragment() {
 			vec2 d = vec2(cos(a), sin(a)) / WIDE;
 			for (int k = 1; k <= 3; k++) {
 				vec3 q = texture(zones, uv + d * (float(k) * 6.0 + n * 2.0)).rgb;
-				if (q.b > 0.5 && distance(owner[int(q.r * 255.0 / 8.0 + 0.5)], me) > 0.02) { edge += (4.0 - float(k)) / 5.3; break; }
+				if (q.b > 0.5 && distance(owner[int(q.r * 255.0 / 4.0 + 0.5)], me) > 0.02) { edge += (4.0 - float(k)) / 5.3; break; }
 			}
 			if (distance(who(uv + d * 1.5 / near), me) > 0.02) seam = 1.0;
 		}
@@ -103,7 +103,7 @@ void fragment() {
 	// згарища й облогові рови
 	float glow = 0.0;
 	for (int i = 0; i < hurts; i++) {
-		vec2 d = at - hurt[i].xy;
+		vec2 d = (at - hurt[i].xy) / max(big[i], 0.1);
 		float r = length(d);
 		if (r > 90.0) continue;
 		float dry = 1.0 - water;

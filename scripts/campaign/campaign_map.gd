@@ -138,7 +138,7 @@ func _cold() -> float:
 ## Стан війни змінився: перефарбувати володіння, послати фігурки на нові місця.
 func refresh() -> void:
 	var dye := PackedColorArray()
-	dye.resize(32)
+	dye.resize(64)
 	dye.fill(Color(0, 0, 0, 0))
 	var i := 0
 	for k in war.towns:
@@ -237,7 +237,7 @@ func _see(dt: float) -> void:
 		var l := PackedVector3Array()
 		for k in war.towns:
 			l.append(Vector3(war.towns[k]["x"], war.towns[k]["y"], _eye[k] if _eye[k] > 2.0 else 0.0))
-		while l.size() < 40:
+		while l.size() < 64:
 			l.append(Vector3.ZERO)
 		_land.material.set_shader_parameter("eyes", l)
 		if relief != null: relief.eyes(l)
@@ -260,15 +260,17 @@ func _wounds(dt: float) -> void:
 	if not stir:
 		return
 	var l := PackedVector4Array()
+	var big := PackedFloat32Array()
 	for k in _hurt:
 		if _hurt[k] != Vector2.ZERO:
 			l.append(Vector4(town_at(k).x, town_at(k).y, _hurt[k].x, _hurt[k].y))
+			big.append(0.6 if war.small(k) else 1.0)
 	var f := PackedVector3Array()
 	for q in war.s["sites"]:
 		var age := float(war.s["turn"] - q["turn"]) / 24.0
 		if age < 1.0:
 			f.append(Vector3(town_at(q["at"]).x - 46.0, town_at(q["at"]).y - 4.0, 1.0 - age))
-	relief.wounds(l, f)
+	relief.wounds(l, f, big)
 
 
 var _sites_key := -1
@@ -363,6 +365,12 @@ func scale_at(p: Vector2) -> float:
 	return scale_now() if relief == null else relief.to_screen(p).z
 
 
+## Розмір фігурок і табличок: зблизька ростуть удвічі повільніше за землю, тож між містами з'являється місце.
+func size_at(p: Vector2) -> float:
+	var k := scale_at(p)
+	return k if relief == null or k < 1.2 else 1.2 + (k - 1.2) * 0.4
+
+
 func trace(l: PackedVector2Array) -> PackedVector2Array:
 	var out := PackedVector2Array()
 	for p in l:
@@ -371,7 +379,7 @@ func trace(l: PackedVector2Array) -> PackedVector2Array:
 
 
 func _nearest() -> float:
-	return 2.6 if relief == null else 3.4
+	return 2.6 if relief == null else 4.6
 
 
 func _place() -> void:
@@ -510,11 +518,11 @@ func _hit(p: Vector2) -> String:
 		if not _show[id].get("see", false):
 			continue
 		var f := _foot(id)
-		var k := scale_at(_show[id]["pos"])
+		var k := size_at(_show[id]["pos"])
 		if Rect2(f + Vector2(-19, -58) * k, Vector2(38, 60) * k).has_point(p):
 			return _show[id]["at"]
 	for t in war.towns:
-		if (spot(t) - p).length() < 24.0 * scale_at(town_at(t)):
+		if (spot(t) - p).length() < (15.0 if war.small(t) else 24.0) * size_at(town_at(t)):
 			return t
 	return ""
 
@@ -569,7 +577,7 @@ func _draw_all() -> void:
 	_sites()
 	_sea_name(to_screen(Vector2(610, 700)), "Лігурійське море", 21 * k)
 	_sea_name(to_screen(Vector2(1330, 420)), "Адріатика", 18 * k)
-	_piece(SHIP, to_screen(Vector2(742, 640)), 50 * scale_at(Vector2(742, 640)))
+	_piece(SHIP, to_screen(Vector2(742, 640)), 50 * size_at(Vector2(742, 640)))
 	if relief == null:
 		_piece(ROSE, to_screen(Vector2(790, 712)), 66 * k, Color(1, 1, 1, 0.85))
 	for i in war.d["roads"].size():
@@ -578,16 +586,17 @@ func _draw_all() -> void:
 	var order: Array = war.towns.keys()
 	order.sort_custom(func(a, b): return war.towns[a]["y"] < war.towns[b]["y"])
 	for t in order:
-		_town(t, scale_at(town_at(t)))
+		_town(t, size_at(town_at(t)))
 	for t in order:
-		_smoke(t, scale_at(town_at(t)))
+		_smoke(t, size_at(town_at(t)))
 	var ids: Array = _show.keys()
 	ids.sort_custom(func(a, b): return _show[a]["pos"].y < _show[b]["pos"].y)
 	for id in ids:
 		if _show[id].get("see", false):
-			_army(id, scale_at(_show[id]["pos"]))
+			_army(id, size_at(_show[id]["pos"]))
+	order = order.filter(func(t): return war.small(t)) + order.filter(func(t): return not war.small(t))
 	for t in order:                          # назви понад усім: місто має читатись, хто б біля нього не стояв
-		_name(t, scale_at(town_at(t)))
+		_name(t, size_at(town_at(t)))
 	for t in flash:
 		var q: float = flash[t][1]
 		var c := spot(t)
@@ -618,7 +627,7 @@ func _draw_life() -> void:
 		var town: Dictionary = war.s["towns"][t]
 		if town["looted"] > 0 or town["siege"] > 0 or not war.sees_town(human, t):
 			continue
-		var k := scale_at(town_at(t))
+		var k := size_at(town_at(t)) * (0.6 if war.small(t) else 1.0)
 		var c := spot(t)
 		for n in 4:
 			var life := fposmod(_t * 0.09 + n / 4.0 + float(war.towns[t]["x"]) * 0.1, 1.0)
@@ -654,17 +663,17 @@ func _draw_life() -> void:
 ## Облога: намети табору, а як є гармати — дві батареї за турами, що б'ють по мурах.
 func _works(t: String) -> void:
 	var c := town_at(t)
-	var k := scale_at(c)
+	var k := size_at(c)
 	for i in 5:
 		var a := PI * (0.76 + i * 0.09)
-		var p := to_screen(c + Vector2.from_angle(a) * (55.0 + 6.0 * (i % 2)))
+		var p := to_screen(c + Vector2.from_angle(a) * (55.0 + 6.0 * (i % 2)) * (0.6 if war.small(t) else 1.0))
 		piece(_life, TENT, Rect2(p - Vector2(9, 12) * k, Vector2(18, 18) * k))
 	var guns: bool = war.at(t).any(func(a): return a["side"] != war.owner(t) and a["squads"].any(func(q): return war.troop(q)["type"] == "battery"))
 	if not guns:
 		return
 	for i in 2:
 		var a := 0.42 if i == 0 else 2.75
-		var p := to_screen(c + Vector2.from_angle(a) * 41.0)
+		var p := to_screen(c + Vector2.from_angle(a) * 41.0 * (0.6 if war.small(t) else 1.0))
 		var to := (spot(t) + Vector2(0, -8) * k - p).normalized()
 		for j in 3:
 			var g := p + Vector2((j - 1) * 6.0, 0) * k
@@ -704,7 +713,7 @@ func _sites() -> void:
 	for q in war.s["sites"]:
 		var age: int = war.s["turn"] - q["turn"]
 		if age < 24:
-			_piece(SWORDS, to_screen(town_at(q["at"]) + Vector2(-46, -4)), 26 * scale_at(town_at(q["at"])), Color(1, 1, 1, 0.85 * (1.0 - age / 24.0)))
+			_piece(SWORDS, to_screen(town_at(q["at"]) + Vector2(-46, -4)), 26 * size_at(town_at(q["at"])), Color(1, 1, 1, 0.85 * (1.0 - age / 24.0)))
 
 
 ## Дим облоги білий і рідкий, над спаленим — темний і густий; перший час видно й вогонь.
@@ -749,7 +758,7 @@ static func piece(on: CanvasItem, i: int, r: Rect2, tint := Color.WHITE) -> void
 func _road(i: int) -> void:
 	var kind: String = war.d["roads"][i].get("kind", "")
 	var way_i := bend(i)
-	var k := scale_at(way_i[8])
+	var k := size_at(way_i[8])
 	var l := trace(way_i)
 	if war.road_shut(kind):                  # перевал під снігом
 		_dots(l, 9.0 * k, 2.2 * k, Color(0.25, 0.35, 0.5, 0.8))
@@ -803,14 +812,21 @@ func _plan(k: float) -> void:
 	_dots(l, 11.0 * k, 3.0 * k, S.RED.lightened(0.15) if red else S.GOLD.lightened(0.25), 26.0 * k)
 
 
+## Завширшки малюнок міста, у точках світу.
+func wide(t: String) -> float:
+	return (34.0 if war.open_place(t) else 40.0) if war.small(t) else [54.0, 62.0, 74.0, 92.0][look_of(t)]
+
+
 func look_of(t: String) -> int:
+	if war.small(t):
+		return 0 if war.open_place(t) else 1
 	return 3 if t == "milan" else (2 if t in war.d["goal"]["towns"] or int(war.towns[t]["walls"]) >= 8 else (1 if int(war.towns[t]["walls"]) >= 4 or war.owner(t) < 0 else 0))
 
 
 func _town(t: String, k: float) -> void:
 	var c := spot(t)
 	var q := look_of(t)
-	var w: float = [54.0, 62.0, 74.0, 92.0][q] * k
+	var w := wide(t) * k
 	if way.has(t) and not way[t].has("full"):
 		var red: bool = war.owner(t) == 1 - war.s["human"] or not war.known_foe(t, war.s["human"]).is_empty()
 		var col := S.RED.lightened(0.1) if red else S.GOLD.lightened(0.2)
@@ -824,7 +840,7 @@ func _town(t: String, k: float) -> void:
 	var town: Dictionary = war.s["towns"][t]
 	var clear := war.sees_town(war.s["human"], t)
 	_piece(q, c + Vector2(-w * 0.02, -w * 0.10), w, Color(0.80, 0.70, 0.55, 0.62) if not clear else (Color(0.62, 0.55, 0.5) if town["looted"] > 0 else Color.WHITE))
-	if war.owner(t) >= 0 and clear:           # чий прапор над вежею
+	if war.owner(t) >= 0 and clear and not (war.open_place(t) and scale_now() < 1.0):           # чий прапор над вежею
 		var top := c + Vector2([-0.09, 0.0, 0.0, -0.13][q], [-0.25, -0.24, -0.30, -0.36][q]) * w
 		_ink.draw_line(top + Vector2(0, 7) * k, top - Vector2(0, 13) * k, S.INK, 1.4 * k, true)
 		flag(_ink, Rect2(top + Vector2(0, -13) * k, Vector2(13, 8.5) * k), war.d["sides"][war.owner(t)]["flag"])
@@ -836,10 +852,13 @@ func _town(t: String, k: float) -> void:
 func _name(t: String, k: float) -> void:
 	var c := spot(t)
 	var key: bool = t in war.d["goal"]["towns"]
-	var w: float = [54.0, 62.0, 74.0, 92.0][look_of(t)] * k
+	var w := wide(t) * k
+	var little: bool = war.small(t)
+	if little and scale_now() < 1.7 and t != over and not way.has(t) and war.s["towns"][t]["siege"] == 0:
+		return                               # здалеку назви застав лише рябіли б
 	if relief != null and k > 1.2:           # зблизька табличка росте повільніше за місто
-		k = 1.2 + (k - 1.2) * 0.3
-	var h := int((17.0 if key else 13.5) * maxf(k, 0.85))
+		k = 1.2 + (k - 1.2) * 0.6
+	var h := int((17.0 if key else (11.0 if little else 13.5)) * maxf(k, 0.85))
 	var f: Font = _bold if key else _font
 	var text: String = war.towns[t].get("gate", war.title(t))
 	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, h).x
@@ -866,7 +885,7 @@ func _foot(id: int) -> Vector2:
 	var here: Array = war.at(q["at"]).filter(func(a): return war.sees(war.s["human"], a)).map(func(a): return a["id"])
 	var i := here.find(id)
 	var side := 0.0 if q["line"].size() > 0 else 34.0 - i * 40.0 + (here.size() - 1) * 12.0
-	return to_screen(q["pos"] + Vector2(side, 6.0 if side == 0.0 else 8.0))
+	return to_screen(q["pos"] + Vector2(side, 6.0 if side == 0.0 else 8.0) * size_at(q["pos"]) / scale_at(q["pos"]))
 
 
 ## Хто в армії головний: за ним і силует.

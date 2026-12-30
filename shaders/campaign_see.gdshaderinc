@@ -1,6 +1,7 @@
 // Спільне для об'ємної карти: шум, туман невідомого, пора року.
-uniform vec3 eyes[40];                       // де видно: x, y у точках світу, z — радіус
+uniform vec3 eyes[64];                       // де видно: x, y у точках світу, z — радіус
 uniform vec4 hurt[12];                       // рани землі: x, y міста, z — облога 0…1, w — згарище 0…1
+uniform float big[12];                       // розмах тих ран: мале місце — 0.6
 uniform int hurts = 0;
 uniform vec3 fields[8];                      // де бились: x, y, z — свіжість 0…1
 uniform float winter = 0.0;
@@ -18,7 +19,7 @@ float noise(vec2 p) {
 float seen(vec2 at) {
 	float s = 0.0;
 	float wob = (noise(at / 38.0) - 0.5) * 46.0 + (noise(at / 9.0) - 0.5) * 14.0;
-	for (int i = 0; i < 40; i++) if (eyes[i].z > 0.0) s = max(s, smoothstep(eyes[i].z + 26.0, eyes[i].z - 26.0, distance(at, eyes[i].xy) + wob));
+	for (int i = 0; i < 64; i++) if (eyes[i].z > 0.0) s = max(s, smoothstep(eyes[i].z + 26.0, eyes[i].z - 26.0, distance(at, eyes[i].xy) + wob));
 	return s;
 }
 // край намальованого світу: далі самий папір

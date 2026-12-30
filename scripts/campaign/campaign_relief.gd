@@ -254,14 +254,16 @@ func eyes(l: PackedVector3Array) -> void:
 
 
 ## Рани війни: облоги й згарища (Vector4: місце, облога, вогонь) та недавні поля битв (Vector3: місце, свіжість).
-func wounds(l: PackedVector4Array, fields: PackedVector3Array) -> void:
+func wounds(l: PackedVector4Array, fields: PackedVector3Array, big := PackedFloat32Array()) -> void:
 	_stir = 0.4
 	var n := mini(l.size(), 12)
 	l.resize(12)
+	big.resize(12)
 	fields.resize(8)
 	for m in [land, tree]:
 		m.set_shader_parameter("hurt", l)
 		m.set_shader_parameter("hurts", n)
+		m.set_shader_parameter("big", big)
 		m.set_shader_parameter("fields", fields)
 
 

@@ -7,7 +7,7 @@ extends RefCounted
 const U := preload("res://scripts/data_util.gd")
 const Ai := preload("res://scripts/campaign/campaign_ai.gd")
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
-const VERSION := 3               # стан інакший — давній запис не читаємо
+const VERSION := 4               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"
 const MONTHS := ["", "січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"]
 const WEAK := 0.15               # лишилось менше — загону більше нема
@@ -101,6 +101,28 @@ func title(k: String) -> String:
 
 func owner(k: String) -> int:
 	return s["towns"][k]["owner"]
+
+
+## Мале місце: застава, переправа, замок. Грошей не дає, військо там не гоїться.
+func small(k: String) -> bool:
+	return towns[k].get("small", false)
+
+
+## Мале місце без мурів: чиє військо пройшло, того й воно.
+func open_place(k: String) -> bool:
+	return small(k) and int(towns[k]["walls"]) == 0
+
+
+func way(a: String, b: String) -> String:
+	for w in ways[a]:
+		if w[0] == b:
+			return w[1]
+	return ""
+
+
+func _claim(k: String, side: int) -> void:
+	if open_place(k) and owner(k) == 1 - side:
+		s["towns"][k]["owner"] = side
 
 
 func army(id: int) -> Dictionary:
@@ -253,7 +275,7 @@ func reach(a: Dictionary, points := -1) -> Dictionary:
 	while not line.is_empty():
 		line.sort_custom(func(x, y): return best[x] < best[y])
 		var k: String = line.pop_front()
-		if k != a["at"] and (not known_foe(k, a["side"]).is_empty() or owner(k) == 1 - a["side"]):
+		if k != a["at"] and (not known_foe(k, a["side"]).is_empty() or owner(k) == 1 - a["side"] and not open_place(k)):
 			continue
 		for w in ways[k]:
 			if road_shut(w[1]) or not may_enter(w[0], a["side"]):
@@ -380,6 +402,8 @@ func go(a: Dictionary, k: String) -> bool:
 		if not s["fight"].is_empty():
 			s["fight"]["was"] = was
 		return true
+	for q in road:                           # застави дорогою міняють господаря
+		_claim(q, a["side"])
 	_enter(a, k)
 	return true
 
@@ -395,6 +419,7 @@ func _enter(a: Dictionary, k: String) -> void:
 			b["moves"] = mini(b["moves"], a["moves"])
 			a["squads"] = []
 			break
+	_claim(k, a["side"])
 	if owner(k) == 1 - a["side"]:
 		a["moves"] = 0
 	_sweep()
@@ -415,7 +440,7 @@ func sortie(a: Dictionary) -> bool:
 
 
 func _meet(a: Dictionary, foe: Dictionary, k: String, from: String, out: bool, trap := false) -> void:
-	s["fight"] = {"att": a["id"], "def": foe["id"], "at": k, "from": from, "sortie": out, "ambush": trap,
+	s["fight"] = {"att": a["id"], "def": foe["id"], "at": k, "from": from, "sortie": out, "ambush": trap, "ford": not out and way(from, k) == "river",
 		"aid": [Deeds.aid(self, a["side"], k, a["id"]), Deeds.aid(self, foe["side"], k, foe["id"])]}
 	# самі гармати, без піхоти й кіннотників, — здобич, а не військо: беруть без бою
 	for i in 2:
@@ -450,7 +475,7 @@ func can_decline() -> bool:
 
 ## Чи сховається армія за мурами цього міста: велику воно не прогодує.
 func fits(a: Dictionary, k: String) -> bool:
-	return owner(k) == a["side"] and a["squads"].size() <= int(d["most_inside"])
+	return owner(k) == a["side"] and int(towns[k]["walls"]) > 0 and a["squads"].size() <= int(d["most_inside"])
 
 
 ## У своєму місті зачиняються за мурами, у полі — відходять, гублячи обоз і відсталих.
@@ -647,7 +672,7 @@ func begin(side: int) -> void:
 		_grumble(x[0], x[1])
 	for a in armies(side):
 		Deeds.paid(self, a)
-		if owner(a["at"]) == side and not a["shut"]:
+		if owner(a["at"]) == side and not a["shut"] and not small(a["at"]):
 			for q in a["squads"]:
 				if q["owed"] == 0:
 					q["part"] = minf(1.0, float(q["part"]) + 0.08)
@@ -711,15 +736,17 @@ func finish(side: int) -> void:
 			t["siege"] = 0
 			t["loyal"] = 0
 			news.append({"at": k, "kind": "fall"})
-			Deeds.mark(self, a, "besieger")
-			_count("took", side)
-			tell("Місто %s здалося. Тепер це %s." % [title(k), d["sides"][side]["name"]], -1, k, "fall")
+			if not small(k):
+				Deeds.mark(self, a, "besieger")
+				_count("took", side)
+			tell(("Замок %s здався. Тепер там %s." if small(k) else "Місто %s здалося. Тепер це %s.") % [title(k), d["sides"][side]["name"]], -1, k, "fall")
 			for b in inside:            # вийшли без зброї й обозу
 				_lose(b, 0.4)
 				b["shut"] = false
 				_retreat(b)
 			look()
-			Deeds.captured(self, a, k)
+			if not small(k):
+				Deeds.captured(self, a, k)
 	_sweep()
 
 
