@@ -48,8 +48,8 @@ void fragment() {
 	float road = smoothstep(0.25, 0.60, cov.g + (n2 - 0.5) * 0.12);
 	c = mix(c, vec3(0.47, 0.36, 0.21) * (0.9 + 0.2 * n2), road * 0.88);
 	// сніг: на вершинах завжди, узимку сходить нижче
-	float line = mix(0.40, 0.09, winter) + (n - 0.5) * 0.09 + (noise(at / 34.0) - 0.5) * 0.08;
-	float snow = smoothstep(line, line + 0.10, high) * smoothstep(0.10, 0.55, flatness);
+	float line = mix(0.26, 0.09, winter) + (n - 0.5) * 0.09 + (noise(at / 34.0) - 0.5) * 0.08;
+	float snow = smoothstep(line, line + 0.10, high) * smoothstep(-0.05, 0.40, flatness);
 	snow = max(snow, winter * smoothstep(0.52, 0.72, n) * 0.35);
 	snow *= 1.0 - road * 0.5;
 	c = mix(c, vec3(0.80, 0.83, 0.88), snow * 0.94);
@@ -75,7 +75,7 @@ void fragment() {
 	float rough = 0.95, spec = 0.15;
 	vec3 nn = vec3(tilt.x, sqrt(max(0.05, 1.0 - dot(tilt, tilt))), tilt.y);
 	// вода
-	float sea = step(0.98, s.b) * step(high, 0.0005);
+	float sea = 1.0 - step(0.5, texture(zones, uv).b);          # за краєм світу море триває
 	if (water > 0.0) {
 		float deep = 1.0 - cov.b;
 		vec3 w = mix(vec3(0.085, 0.185, 0.19), vec3(0.020, 0.070, 0.105), smoothstep(0.1, 0.95, deep) * sea + (1.0 - sea) * 0.35);
@@ -101,13 +101,13 @@ void fragment() {
 	float see = seen(at) * shown;
 	if (see < 1.0) {
 		vec3 paper = PAPER * PAPER * (0.92 + 0.10 * noise(at / 60.0) + 0.05 * n2);
-		paper = mix(paper, mix(vec3(0.25, 0.32, 0.29), vec3(0.17, 0.235, 0.23), 1.0 - cov.b), sea * 0.85 * shown);
+		paper = mix(paper, mix(vec3(0.25, 0.32, 0.29), vec3(0.17, 0.235, 0.23), 1.0 - cov.b), sea * 0.85);
 		paper = mix(paper, vec3(0.20, 0.13, 0.07), (road * 0.45 + (water - sea) * 0.35 + smoothstep(0.80, 0.96, cov.b) * sea * 0.7 + sea * 0.35 * smoothstep(0.75, 0.95, sin(cov.b * 26.0)) * cov.b) * shown);
 		paper = mix(paper, me.rgb * 0.7, me.a * (0.08 + 0.35 * clamp(edge / 2.2, 0.0, 1.0)) * (1.0 - sea) * shown);
 		c = mix(paper, c, see);
 		c = mix(c, vec3(0.16, 0.09, 0.04), smoothstep(0.0, 0.5, see) * smoothstep(1.0, 0.5, see) * 0.35);
 		rough = mix(0.95, rough, see); spec = mix(0.1, spec, see);
-		nn = normalize(mix(vec3(nn.x * 0.8 * shown, nn.y, nn.z * 0.8 * shown), nn, see));
+		nn = normalize(mix(vec3(nn.x * 0.6 * shown, nn.y, nn.z * 0.6 * shown), nn, see));
 	}
 	ALBEDO = c;
 	ROUGHNESS = rough;

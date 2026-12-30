@@ -4,7 +4,7 @@ uniform float winter = 0.0;
 uniform float autumn = 0.0;
 const vec2 WIDE = vec2(2040.0, 1000.0);
 const vec2 FROM = vec2(-330.0, -80.0);
-const vec3 PAPER = vec3(0.725, 0.63, 0.455);
+const vec3 PAPER = vec3(0.635, 0.565, 0.445);
 
 float hash(vec2 p) { p = fract(p * vec2(0.1031, 0.1130)); p += dot(p, p.yx + 33.33); return fract((p.x + p.y) * p.x * 7.13); }
 float noise(vec2 p) {

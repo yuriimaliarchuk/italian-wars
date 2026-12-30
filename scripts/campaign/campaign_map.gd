@@ -608,6 +608,7 @@ func _draw_life() -> void:
 func _wagon(p: Vector2, to: float, k: float) -> void:
 	if k < 1.1:                              # здалеку — сама цятка
 		return
+	k = 1.1 + (k - 1.1) * 0.35               # зблизька віз росте повільніше за місто
 	var side := 1.0 if to >= 0.0 else -1.0
 	var jolt := sin(_t * 8.0 + p.x) * 0.25
 	var at := func(x: float, y: float) -> Vector2: return p + Vector2(x * side, y + jolt) * k
