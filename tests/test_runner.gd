@@ -4712,6 +4712,18 @@ func _campaign_screen() -> void:
 	var names: Array = v._ask.find_children("*", "Label", true, false).map(func(l): return l.text)
 	ok(names.find(c.called(a)) >= 0 and names.find(c.called(a)) < names.find(c.called(b)), "екран: у вікні бою ми ліворуч, хоч нападає ворог")
 	ok(root.get_global_rect().encloses(v._ask.get_global_rect()), "екран: найбільше вікно бою влазить (%s)" % v._ask.size)
+	# самі гармати без прикриття — здобич: ні бою на нуль секунд, ні втечі цілими
+	var lone := Campaign.new()
+	lone.start("milan", 0, dice)
+	var hunter: Dictionary = lone.armies(0)[0]
+	var prey: Dictionary = lone.armies(1)[0]
+	lone.s["armies"] = [hunter, prey]
+	hunter["at"] = "lodi"
+	prey["at"] = "kremona"
+	prey["squads"] = [lone.squad("puhy")]
+	var guns_id: int = prey["squads"][0]["id"]
+	lone._meet(hunter, prey, "kremona", "lodi", false)
+	ok(lone.s["fight"].is_empty() and not lone.s["armies"].any(func(x): return x["squads"].any(func(q): return q["id"] == guns_id)), "кампанія: самі гармати без прикриття захоплюють без бою")
 	# об'ємна карта: клацання влучає в місто з будь-якого наближення, коліщатко тримає місце під курсором
 	var was_solid := CampaignMap.solid
 	CampaignMap.solid = true

@@ -417,6 +417,15 @@ func sortie(a: Dictionary) -> bool:
 func _meet(a: Dictionary, foe: Dictionary, k: String, from: String, out: bool, trap := false) -> void:
 	s["fight"] = {"att": a["id"], "def": foe["id"], "at": k, "from": from, "sortie": out, "ambush": trap,
 		"aid": [Deeds.aid(self, a["side"], k, a["id"]), Deeds.aid(self, foe["side"], k, foe["id"])]}
+	# самі гармати, без піхоти й кіннотників, — здобич, а не військо: беруть без бою
+	for i in 2:
+		var x: Dictionary = [foe, a][i]
+		if x["squads"].all(func(q): return troop(q)["type"] == "battery") and Deeds.aid_squads(self, 1 - i).is_empty():
+			var none := {}
+			for q in x["squads"]: none[q["id"]] = 0.0
+			tell("%s: гармати без прикриття захоплено." % title(k), -1, k, "fight")
+			finish_fight(1 - i, none)
+			return
 	news.append({"at": k, "kind": "fight"})
 	if foe["side"] != s["human"] and not trap and can_decline() and Ai.declines(self, a, foe):
 		decline()

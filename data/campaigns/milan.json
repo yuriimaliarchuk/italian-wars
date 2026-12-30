@@ -54,7 +54,7 @@
 		"ambush_spirit": 14,
 		"aid": 4,
 		"aid_worth": 1.0,
-		"home_worth": 1.2,
+		"home_worth": 0.88,
 		"footless": 0.5
 	},
 	"traits": {
@@ -85,7 +85,7 @@
 		{"side": 0, "at": "milan", "lead": "Лотрек", "squads": [{"troop": "swiss", "name": "Швейцарці з Берна", "xp": 2}, {"troop": "swiss", "name": "Швейцарці з Цюриха", "xp": 1}, {"troop": "gendarmes", "name": "Жандарми Лотрека", "xp": 2}, {"troop": "hasconci", "xp": 1}, {"troop": "puhy", "xp": 1}]},
 		{"side": 0, "at": "parma", "lead": "Лескен", "squads": [{"troop": "lands", "name": "Чорна смуга", "xp": 3}, {"troop": "gendarmes", "name": "Жандарми Лескена", "xp": 2}, {"troop": "hasconci", "xp": 1}]},
 		{"side": 1, "at": "bolonia", "lead": "Просперо Колонна", "squads": [{"troop": "colunela", "name": "Іспанці Пескари", "xp": 2}, {"troop": "colunela", "xp": 1}, {"troop": "arkebuzy", "name": "Аркебузири Пескари", "xp": 2}, {"troop": "lands", "xp": 1}, {"troop": "lehki", "name": "Кіннота Колонни", "xp": 1}, {"troop": "puhy", "xp": 1}]},
-		{"side": 1, "at": "mantuia", "lead": "Маркіз Пескара", "squads": [{"troop": "lands", "xp": 1}, {"troop": "lehki", "name": "Мантуанська кіннота", "xp": 1}, {"troop": "arkebuzy", "xp": 1}]}
+		{"side": 1, "at": "mantuia", "lead": "Маркіз Пескара", "squads": [{"troop": "lands", "xp": 1}, {"troop": "lands", "xp": 1}, {"troop": "lehki", "name": "Мантуанська кіннота", "xp": 1}, {"troop": "arkebuzy", "xp": 1}]}
 	],
 	"roads": [
 		{"a": "hrenobl", "b": "turyn", "kind": "pass"},
