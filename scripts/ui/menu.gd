@@ -14,6 +14,9 @@ const DataCheck := preload("res://scripts/sim/data_check.gd")
 static var _tab := "italy"
 
 
+const DARK := preload("res://scenes/theme_wood.tres")
+
+
 func _ready() -> void:
 	Battle.load_data()
 	%Template.hide()
@@ -97,6 +100,7 @@ func refill() -> void:
 		var ok := DataCheck.map(d, Battle.FORMS).is_empty()
 		for s in 2:
 			var b: Button = c.get_node("M/V/Side%d" % s)
+			b.theme = DARK
 			b.text = "Грати за: " + str(d["sides"][s])
 			b.disabled = not ok
 			b.tooltip_text = "" if ok else DataCheck.map(d, Battle.FORMS)[0]

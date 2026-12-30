@@ -1,5 +1,5 @@
 extends Control
-## Смуга переваги сил: ліворуч свої, праворуч ворог. Рахує людей разом із духом.
+## Смуга переваги сил: знизу свої, згори ворог. Рахує людей разом із духом.
 
 const Style := preload("res://scripts/ui/style.gd")
 var view: BattleView
@@ -13,10 +13,9 @@ func _process(d: float) -> void:
 
 
 func _draw() -> void:
-	var h := 12.0
-	var y := (size.y - h) / 2.0
-	draw_rect(Rect2(0, y, size.x, h), Color("#a8281e"))
-	draw_rect(Rect2(0, y, size.x * _v, h), Color("#4f8a42"))
-	draw_line(Vector2(size.x / 2.0, y - 3), Vector2(size.x / 2.0, y + h + 3), Style.INK, 1.5)
-	draw_line(Vector2(size.x * _v, y), Vector2(size.x * _v, y + h), Style.PAPER, 3.0)
-	draw_rect(Rect2(0, y, size.x, h), Style.INK, false, 1.5)
+	var y := size.y * (1.0 - _v)
+	draw_rect(Rect2(Vector2.ZERO, size), Color("#a8281e"))
+	draw_rect(Rect2(0, y, size.x, size.y - y), Color("#4f8a42"))
+	draw_line(Vector2(-2, size.y / 2.0), Vector2(size.x + 2, size.y / 2.0), Style.INK, 1.5)
+	draw_line(Vector2(0, y), Vector2(size.x, y), Style.PAPER, 3.0)
+	draw_rect(Rect2(Vector2.ZERO, size), Style.INK, false, 1.5)

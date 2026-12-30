@@ -1,8 +1,10 @@
-[gd_scene load_steps=12 format=3]
+[gd_scene load_steps=13 format=3]
 
-[ext_resource type="Script" path="res://scripts/ui/frame.gd" id="frame_gd"]
+[ext_resource type="Script" path="res://scripts/ui/board.gd" id="board"]
 [ext_resource type="PackedScene" path="res://scenes/debug.tscn" id="dbg"]
-[ext_resource type="Theme" path="res://scenes/theme.tres" id="theme"]
+[ext_resource type="Theme" path="res://scenes/theme_wood.tres" id="theme"]
+[ext_resource type="Theme" path="res://scenes/theme.tres" id="paper"]
+[ext_resource type="Script" path="res://scripts/ui/compass.gd" id="compass"]
 [ext_resource type="Script" path="res://scripts/ui/hud.gd" id="hud"]
 [ext_resource type="Script" path="res://scripts/ui/overlay.gd" id="overlay"]
 [ext_resource type="Script" path="res://scripts/ui/diagram.gd" id="diagram"]
@@ -24,11 +26,6 @@ corner_radius_bottom_left = 4
 [sub_resource type="StyleBoxEmpty" id="rim"]
 content_margin_left = 4.0
 content_margin_right = 4.0
-
-[sub_resource type="StyleBoxEmpty" id="clear"]
-content_margin_left = 8.0
-content_margin_right = 8.0
-content_margin_bottom = 6.0
 
 [sub_resource type="StyleBoxFlat" id="topbar"]
 content_margin_left = 12.0
@@ -55,107 +52,56 @@ anchor_bottom = 1.0
 mouse_filter = 2
 script = ExtResource("overlay")
 
-[node name="Top" type="PanelContainer" parent="."]
+[node name="Top" type="HBoxContainer" parent="."]
+mouse_filter = 2
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0
-anchor_top = 0
-anchor_right = 1
-anchor_bottom = 0
-offset_left = 0
-offset_top = 0
-offset_right = 0
-offset_bottom = 36
+anchor_right = 1.0
+offset_left = 10.0
+offset_top = 6.0
+offset_right = -10.0
+offset_bottom = 38.0
+
+[node name="Plate" type="PanelContainer" parent="Top"]
+layout_mode = 2
 theme_override_styles/panel = SubResource("topbar")
 
-[node name="H" type="HBoxContainer" parent="Top"]
-layout_mode = 2
-theme_override_constants/separation = 8
-
-[node name="Info" type="Label" parent="Top/H"]
+[node name="Info" type="Label" parent="Top/Plate"]
 unique_name_in_owner = true
+layout_mode = 2
+theme_override_colors/font_color = Color(0.937, 0.886, 0.753, 1)
+
+[node name="Gap" type="Control" parent="Top"]
+mouse_filter = 2
 layout_mode = 2
 size_flags_horizontal = 3
-clip_text = true
-theme_override_colors/font_color = Color(0.937, 0.886, 0.753, 1)
-text_overrun_behavior = 3
 
-[node name="Power" type="Control" parent="Top/H"]
-unique_name_in_owner = true
-layout_mode = 2
-custom_minimum_size = Vector2(230, 0)
-tooltip_text = "Перевага сил: ліворуч твої, праворуч ворог. Рахує людей разом із духом."
-script = ExtResource("power")
-
-[node name="Gap" type="Control" parent="Top/H"]
-layout_mode = 2
-custom_minimum_size = Vector2(12, 0)
-
-[node name="Pause" type="Button" parent="Top/H"]
-unique_name_in_owner = true
-layout_mode = 2
-focus_mode = 0
-custom_minimum_size = Vector2(84, 0)
-text = "Пауза"
-
-[node name="Speeds" type="HBoxContainer" parent="Top/H"]
-unique_name_in_owner = true
-layout_mode = 2
-
-[node name="S0" type="Button" parent="Top/H/Speeds"]
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-custom_minimum_size = Vector2(42, 0)
-text = "½"
-
-[node name="S1" type="Button" parent="Top/H/Speeds"]
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-custom_minimum_size = Vector2(42, 0)
-text = "1×"
-
-[node name="S2" type="Button" parent="Top/H/Speeds"]
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-custom_minimum_size = Vector2(42, 0)
-text = "2×"
-
-[node name="S3" type="Button" parent="Top/H/Speeds"]
-layout_mode = 2
-focus_mode = 0
-toggle_mode = true
-custom_minimum_size = Vector2(42, 0)
-text = "4×"
-
-[node name="Morale" type="Button" parent="Top/H"]
+[node name="Morale" type="Button" parent="Top"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 text = "Дух"
 
-[node name="Window" type="Button" parent="Top/H"]
+[node name="Window" type="Button" parent="Top"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 tooltip_text = "На весь екран чи у вікні  [F11, або Alt+Enter]"
 text = "Екран"
 
-[node name="HelpBtn" type="Button" parent="Top/H"]
+[node name="HelpBtn" type="Button" parent="Top"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 text = "Керування"
 
-[node name="Again" type="Button" parent="Top/H"]
+[node name="Again" type="Button" parent="Top"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
 text = "Спочатку"
 
-[node name="Menu" type="Button" parent="Top/H"]
+[node name="Menu" type="Button" parent="Top"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
@@ -180,19 +126,6 @@ scroll_active = false
 theme_override_styles/normal = SubResource("logbg")
 theme_override_font_sizes/normal_font_size = 11
 
-[node name="Mini" type="Control" parent="."]
-unique_name_in_owner = true
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 1.0
-anchor_right = 1.0
-offset_left = -184.0
-offset_top = 44.0
-offset_right = -12.0
-offset_bottom = 216.0
-tooltip_text = "Клік — перенести камеру"
-script = ExtResource("mini")
-
 [node name="Deploy" type="PanelContainer" parent="."]
 unique_name_in_owner = true
 layout_mode = 1
@@ -204,6 +137,8 @@ offset_top = 46.0
 offset_right = 270.0
 offset_bottom = 50.0
 grow_horizontal = 2
+script = ExtResource("board")
+pad = 20
 
 [node name="H" type="HBoxContainer" parent="Deploy"]
 layout_mode = 2
@@ -238,59 +173,163 @@ theme_override_font_sizes/font_size = 20
 tooltip_text = "Enter"
 text = "До бою!"
 
-[node name="Paper" type="PanelContainer" parent="."]
-unique_name_in_owner = true
-script = ExtResource("frame_gd")
-layout_mode = 1
-anchors_preset = -1
-anchor_left = 1
-anchor_top = 1
-anchor_right = 1
-anchor_bottom = 1
-offset_left = -508
-offset_top = -151
-
 [node name="Bottom" type="PanelContainer" parent="."]
-mouse_filter = 2
-theme_override_styles/panel = SubResource("clear")
+script = ExtResource("board")
+pad = 13
 layout_mode = 1
 anchors_preset = -1
-anchor_left = 0
-anchor_top = 1
-anchor_right = 1
-anchor_bottom = 1
-offset_left = 0
-offset_top = -150
-offset_right = 0
-offset_bottom = 0
+anchor_top = 1.0
+anchor_bottom = 1.0
+grow_vertical = 0
 
-[node name="Row" type="HBoxContainer" parent="Bottom"]
-mouse_filter = 2
-layout_mode = 2
-theme_override_constants/separation = 10
-
-[node name="Scroll" type="ScrollContainer" parent="Bottom/Row"]
+[node name="Scroll" type="ScrollContainer" parent="Bottom"]
 unique_name_in_owner = true
 mouse_filter = 2
 theme_override_styles/panel = SubResource("rim")
 layout_mode = 2
-size_flags_horizontal = 3
 vertical_scroll_mode = 0
 
-[node name="Cards" type="HBoxContainer" parent="Bottom/Row/Scroll"]
+[node name="Cards" type="HBoxContainer" parent="Bottom/Scroll"]
 unique_name_in_owner = true
 mouse_filter = 2
 size_flags_vertical = 8
 layout_mode = 2
 theme_override_constants/separation = 5
+theme = ExtResource("paper")
 
-[node name="Panel" type="HBoxContainer" parent="Bottom/Row"]
+[node name="Left" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("board")
+pad = 18
+layout_mode = 1
+anchors_preset = -1
+anchor_top = 1.0
+anchor_bottom = 1.0
+grow_vertical = 0
+
+[node name="V" type="VBoxContainer" parent="Left"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="H" type="HBoxContainer" parent="Left/V"]
+layout_mode = 2
+theme_override_constants/separation = 5
+
+[node name="Power" type="Control" parent="Left/V/H"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(13, 0)
+tooltip_text = "Перевага сил: знизу твої, згори ворог. Рахує людей разом із духом."
+script = ExtResource("power")
+
+[node name="Mini" type="Control" parent="Left/V/H"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(152, 152)
+tooltip_text = "Клік — перенести камеру"
+script = ExtResource("mini")
+
+[node name="Clock" type="BoxContainer" parent="Left/V"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_constants/separation = 4
+
+[node name="Pause" type="Button" parent="Left/V/Clock"]
+unique_name_in_owner = true
+layout_mode = 2
+custom_minimum_size = Vector2(30, 30)
+tooltip_text = "Пауза  [P]"
+script = ExtResource("icon")
+kind = "pause"
+
+[node name="Speeds" type="GridContainer" parent="Left/V/Clock"]
+unique_name_in_owner = true
+layout_mode = 2
+columns = 4
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 4
+
+[node name="S0" type="Button" parent="Left/V/Clock/Speeds"]
+layout_mode = 2
+toggle_mode = true
+custom_minimum_size = Vector2(30, 30)
+theme_override_font_sizes/font_size = 13
+tooltip_text = "Швидкість ½×  [Ctrl+T]"
+script = ExtResource("icon")
+text = "½"
+
+[node name="S1" type="Button" parent="Left/V/Clock/Speeds"]
+layout_mode = 2
+toggle_mode = true
+custom_minimum_size = Vector2(30, 30)
+theme_override_font_sizes/font_size = 13
+tooltip_text = "Швидкість 1×  [Ctrl+T]"
+script = ExtResource("icon")
+text = "1"
+
+[node name="S2" type="Button" parent="Left/V/Clock/Speeds"]
+layout_mode = 2
+toggle_mode = true
+custom_minimum_size = Vector2(30, 30)
+theme_override_font_sizes/font_size = 13
+tooltip_text = "Швидкість 2×  [Ctrl+T]"
+script = ExtResource("icon")
+text = "2"
+
+[node name="S3" type="Button" parent="Left/V/Clock/Speeds"]
+layout_mode = 2
+toggle_mode = true
+custom_minimum_size = Vector2(30, 30)
+theme_override_font_sizes/font_size = 13
+tooltip_text = "Швидкість 4×  [Ctrl+T]"
+script = ExtResource("icon")
+text = "4"
+
+[node name="Paper" type="PanelContainer" parent="."]
+unique_name_in_owner = true
+script = ExtResource("board")
+pad = 18
+layout_mode = 1
+anchors_preset = -1
+anchor_left = 1.0
+anchor_top = 1.0
+anchor_right = 1.0
+anchor_bottom = 1.0
+grow_horizontal = 0
+grow_vertical = 0
+
+[node name="Panel" type="VBoxContainer" parent="Paper"]
 unique_name_in_owner = true
 size_flags_vertical = 8
 layout_mode = 2
+theme_override_constants/separation = 2
+
+[node name="FormName" type="Label" parent="Paper/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+mouse_filter = 0
+theme_override_font_sizes/font_size = 15
+text_overrun_behavior = 3
+clip_text = true
+
+[node name="Stats" type="Label" parent="Paper/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+clip_text = true
+
+[node name="Why" type="Label" parent="Paper/Panel"]
+unique_name_in_owner = true
+layout_mode = 2
+theme_override_font_sizes/font_size = 13
+clip_text = true
+text_overrun_behavior = 3
+
+[node name="Row" type="HBoxContainer" parent="Paper/Panel"]
+layout_mode = 2
 theme_override_constants/separation = 8
 
-[node name="Diagram" type="Control" parent="Bottom/Row/Panel"]
+[node name="Diagram" type="Control" parent="Paper/Panel/Row"]
 unique_name_in_owner = true
 visible = false
 editor_description = "Жива схема формації згори. Прибрана з екрана: усе видно на полі. Увімкнути — поставити visible."
@@ -299,57 +338,36 @@ custom_minimum_size = Vector2(112, 112)
 clip_contents = true
 script = ExtResource("diagram")
 
-[node name="V" type="VBoxContainer" parent="Bottom/Row/Panel"]
+[node name="V" type="VBoxContainer" parent="Paper/Panel/Row"]
 layout_mode = 2
-custom_minimum_size = Vector2(292, 0)
-theme_override_constants/separation = 4
+custom_minimum_size = Vector2(264, 0)
+theme_override_constants/separation = 2
 
-[node name="FormName" type="Label" parent="Bottom/Row/Panel/V"]
-unique_name_in_owner = true
-layout_mode = 2
-mouse_filter = 0
-theme_override_font_sizes/font_size = 15
-text_overrun_behavior = 3
-clip_text = true
-
-[node name="Stats" type="Label" parent="Bottom/Row/Panel/V"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-clip_text = true
-
-[node name="Why" type="Label" parent="Bottom/Row/Panel/V"]
-unique_name_in_owner = true
-layout_mode = 2
-theme_override_font_sizes/font_size = 13
-clip_text = true
-text_overrun_behavior = 3
-
-[node name="R1" type="HBoxContainer" parent="Bottom/Row/Panel/V"]
+[node name="R1" type="HBoxContainer" parent="Paper/Panel/Row/V"]
 layout_mode = 2
 theme_override_constants/separation = 4
 
-[node name="Modes" type="HBoxContainer" parent="Bottom/Row/Panel/V/R1"]
+[node name="Modes" type="HBoxContainer" parent="Paper/Panel/Row/V/R1"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 3
 theme_override_constants/separation = 4
 
-[node name="Group" type="Button" parent="Bottom/Row/Panel/V/R1"]
+[node name="Group" type="Button" parent="Paper/Panel/Row/V/R1"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Група"
 script = ExtResource("icon")
 kind = "group"
 key = "G"
 
-[node name="Merge" type="Button" parent="Bottom/Row/Panel/V/R1"]
+[node name="Merge" type="Button" parent="Paper/Panel/Row/V/R1"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Злити поріділі загони  [M]
 Два побиті загони того самого роду стають одним. Досвідченіші йдуть у перші ряди, дух трохи вищає.
 Вибери два чи більше, або один — пару знайде сам."
@@ -357,124 +375,130 @@ script = ExtResource("icon")
 kind = "merge"
 key = "M"
 
-[node name="Orders" type="HBoxContainer" parent="Bottom/Row/Panel/V"]
+[node name="Orders" type="HFlowContainer" parent="Paper/Panel/Row/V"]
+unique_name_in_owner = true
 layout_mode = 2
-theme_override_constants/separation = 4
+custom_minimum_size = Vector2(264, 84)
+theme_override_constants/h_separation = 4
+theme_override_constants/v_separation = 3
 
-[node name="Hold" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Hold" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Стояти й тримати місце  [H]. Просто скасувати наказ — Backspace"
 script = ExtResource("icon")
 kind = "hold"
 key = "H"
 
-[node name="Give" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Give" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "."
 script = ExtResource("icon")
 kind = "give"
 key = "J"
 
-[node name="Work" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Work" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "."
 script = ExtResource("icon")
 kind = "work"
 key = "O"
 
-[node name="Run" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Run" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Біг"
 script = ExtResource("icon")
 kind = "run"
 key = "R"
 
-[node name="Charge" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Charge" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Атакувати, бігом  [F]
 Стрільці, поки є набої, стають на постріл і б'ють указаного ворога. Врукопаш — коли набої скінчились."
 script = ExtResource("icon")
 kind = "charge"
 key = "F"
 
-[node name="Fire" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Fire" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Вогонь"
 script = ExtResource("icon")
 kind = "fire"
 key = "Y"
 
-[node name="Shell" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Shell" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Чим стріляти"
 script = ExtResource("icon")
 kind = "shell"
 key = "\\"
 
-[node name="Skirm" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Skirm" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Перестрілка"
 script = ExtResource("icon")
 kind = "skirm"
 key = "T"
 
-[node name="Auto" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Auto" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Самостійність"
 script = ExtResource("icon")
 kind = "auto"
 key = "U"
 
-[node name="Free" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Free" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Ініціатива"
 script = ExtResource("icon")
 kind = "free"
 key = "I"
 
-[node name="Gap" type="Control" parent="Bottom/Row/Panel/V/Orders"]
-layout_mode = 2
-size_flags_horizontal = 3
-
-[node name="Split" type="Button" parent="Bottom/Row/Panel/V/Orders"]
+[node name="Split" type="Button" parent="Paper/Panel/Row/V/Orders"]
 unique_name_in_owner = true
 layout_mode = 2
 focus_mode = 0
-custom_minimum_size = Vector2(37, 34)
+custom_minimum_size = Vector2(40, 40)
 tooltip_text = "Роз'єднати"
 script = ExtResource("icon")
 kind = "split"
 key = "B"
+
+[node name="Compass" type="Control" parent="Paper/Panel/Row"]
+unique_name_in_owner = true
+layout_mode = 2
+size_flags_vertical = 8
+custom_minimum_size = Vector2(98, 98)
+script = ExtResource("compass")
 
 [node name="Replay" type="PanelContainer" parent="."]
 unique_name_in_owner = true
@@ -484,7 +508,10 @@ anchors_preset = -1
 anchor_top = 1.0
 anchor_right = 1.0
 anchor_bottom = 1.0
-offset_top = -54.0
+offset_left = 202.0
+offset_top = -62.0
+script = ExtResource("board")
+pad = 13
 
 [node name="H" type="HBoxContainer" parent="Replay"]
 layout_mode = 2
@@ -513,7 +540,7 @@ tooltip_text = "Перемотка"
 [node name="RKeys" type="Label" parent="Replay/H"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "P — пауза · F11 чи Alt+Enter — на весь екран · K — сховати панелі · N — гравюра"
+text = "P — пауза · F11 чи Alt+Enter — на весь екран · K — сховати панелі · Shift+K — вища панель · N — гравюра"
 
 [node name="RExit" type="Button" parent="Replay/H"]
 unique_name_in_owner = true
@@ -530,10 +557,15 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -300
-offset_top = -190
-offset_right = 300
-offset_bottom = 150
+offset_left = -440.0
+offset_top = -20.0
+offset_right = 440.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("board")
+paper = true
+pad = 22
 
 [node name="T" type="RichTextLabel" parent="Help"]
 layout_mode = 2
@@ -569,10 +601,15 @@ anchor_left = 0.5
 anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
-offset_left = -300
-offset_top = -230
-offset_right = 300
-offset_bottom = 150
+offset_left = -320.0
+offset_top = -20.0
+offset_right = 320.0
+offset_bottom = -20.0
+grow_horizontal = 2
+grow_vertical = 2
+script = ExtResource("board")
+paper = true
+pad = 22
 
 [node name="V" type="VBoxContainer" parent="Result"]
 layout_mode = 2
@@ -582,6 +619,7 @@ theme_override_constants/separation = 10
 unique_name_in_owner = true
 layout_mode = 2
 horizontal_alignment = 1
+theme_override_colors/font_color = Color(0.165, 0.114, 0.07, 1)
 theme_override_font_sizes/font_size = 34
 
 [node name="ResText" type="RichTextLabel" parent="Result/V"]
@@ -627,3 +665,5 @@ offset_left = 8.0
 offset_top = 56.0
 offset_right = 466.0
 offset_bottom = 120.0
+theme = ExtResource("paper")
+
