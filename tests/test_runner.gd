@@ -2487,6 +2487,27 @@ func _field_look() -> void:
 	press.call(mid)
 	var rects: Array = ["%Left", "Bottom", "%Paper"].map(func(n): return hud.get_node(n).get_global_rect())
 	ok(not rects[0].intersects(rects[1]) and not rects[1].intersects(rects[2]) and rects.all(func(r): return hud.get_global_rect().grow(0.5).encloses(r)), "радар, картки й накази стоять поруч і не вилазять за екран")
+	# мінікарта: горизонталі лежать на своїй висоті, клік переносить камеру
+	var mini: MiniMap = hud.get_node("%Mini")
+	var rings: Dictionary = MiniMap._Land.contours(v.sim)
+	var dots := 0
+	var off := 0.0
+	for h in rings:
+		for ring in rings[h]:
+			for q in ring:
+				dots += 1
+				off = maxf(off, absf(v.sim.height(q) - h))
+	ok(v.sim.spec.get("hills", []).is_empty() or dots > 50 and off < 0.8, "мінікарта: горизонталі лежать на своїй висоті (точок %d, похибка до %.2f м)" % [dots, off])
+	var looks: Vector2 = v.lens.target
+	var tap := func(b: int, at: Vector2) -> void:
+		var ev := InputEventMouseButton.new()
+		ev.button_index = b
+		ev.pressed = true
+		ev.position = at
+		mini._gui_input(ev)
+	tap.call(MOUSE_BUTTON_LEFT, mini.size * 0.25)
+	ok(v.lens.target.distance_to(looks) > 1.0, "мінікарта: клік переносить камеру")
+	v.lens.target = looks
 	# низька панель — проба: нижча, усі накази на місці, і вертається така сама
 	var count := func() -> int: return hud.get_node("%Paper").find_children("*", "Button", true, false).filter(func(b): return b.is_visible_in_tree()).size()
 	var tall: float = hud.get_node("%Paper").size.y
