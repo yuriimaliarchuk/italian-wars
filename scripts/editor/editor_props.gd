@@ -268,7 +268,16 @@ func _unit(o: Dictionary) -> void:
 	ed._button(_v, "Зробити окремим родом війська…", "Новий файл у data/units: з'явиться в списку ліворуч і годиться для інших битв", ed.unit_as_new)
 
 
-const WORDS := {"lanes": "дороги", "hills": "пагорби", "ravines": "яри", "ditch": "рів", "sea": "море", "villages": "села", "forests": "гаї", "works": "укриття", "props": "речі"}
+const FAR := {1.0: "Гори", 0.45: "Пагорби", 0.15: "Рівнина"}
+
+## Що видно за краєм поля.
+func _far(s: Dictionary) -> void:
+	var now: float = s.get("peaks", 1.0)
+	var near: float = FAR.keys().reduce(func(a, b): return b if absf(b - now) < absf(a - now) else a)
+	_pick("Обрій", FAR.values(), FAR.keys(), near, MapField.LAND, func(x): s["peaks"] = x)
+
+
+const WORDS := {"lanes": "дороги", "peaks": "обрій", "hills": "пагорби", "ravines": "яри", "ditch": "рів", "sea": "море", "villages": "села", "forests": "гаї", "works": "укриття", "props": "речі"}
 
 ## Лише поле: без військ і сторін.
 func _field_only() -> void:
@@ -276,6 +285,7 @@ func _field_only() -> void:
 	_head("Поле")
 	_text("Назва", s["name"], 0, func(x): s["name"] = x if x != "" else "Поле")
 	_text("Нотатка", s.get("desc", ""), 0, func(x): s["desc"] = x, true)
+	_far(s)
 	_small("Це місцевість без битви. Військо тут можна поставити лише на пробу: у файл поля воно не пишеться.")
 	if ed.doc.key != "":
 		var on: Array = Lib.users(ed.doc.key)
@@ -312,6 +322,7 @@ func _battle() -> void:
 	_num("Рік", s.get("year", 1520), 1490, 1650, 1, MapField.ARMY, func(x): s["year"] = x)
 	_small("Від року залежить, як вишикувані й озброєні загони.")
 	_pick("Час дня", MOODS.values(), MOODS.keys(), s.get("mood", "overcast"), MapField.SKY, func(x): s["mood"] = x)
+	_far(s)
 	var sky = null
 	for k in SKIES:
 		if JSON.stringify(s.get("weather", [])) == JSON.stringify(_sky(k)):

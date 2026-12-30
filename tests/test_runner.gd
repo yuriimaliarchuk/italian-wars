@@ -2482,6 +2482,17 @@ func _field_look() -> void:
 	press.call(mid)
 	var rects: Array = ["%Left", "Bottom", "%Paper"].map(func(n): return hud.get_node(n).get_global_rect())
 	ok(not rects[0].intersects(rects[1]) and not rects[1].intersects(rects[2]) and rects.all(func(r): return hud.get_global_rect().grow(0.5).encloses(r)), "радар, картки й накази стоять поруч і не вилазять за екран")
+	# картинка: фактури зі зменшеними копіями, обрій знає свою висоту, сонце сильніше за небо, найкраща сходинка дає чотири шари тіні
+	if v.Gfx.full and v.nature.sun != null:
+		var na = v.nature
+		var im: Image = v.Gfx.soft(na.GROUND2).get_image()
+		ok(im == null or im.has_mipmaps(), "картинка: фактура землі має зменшені копії")
+		var gap := 0.0
+		for i in range(0, na._rise.size(), 97):
+			gap = maxf(gap, absf(na.hill_at(Vector2(na._rise[i].x, na._rise[i].z)) - na._rise[i].y))
+		ok(na._rise.size() > 1000 and gap < 1.0, "картинка: ліси й села стоять на пагорбах, а не висять (похибка %.2f м)" % gap)
+		ok(na.MOODS.values().all(func(q): return q["sun"][2] > q["amb"] * 2.5), "картинка: сонце сильніше за розсіяне світло в кожної години")
+		ok(na.quality.STEPS[0][2] == 4 and na.quality.STEPS[1].size() == 3, "картинка: розкіш лише на найвищій сходинці")
 	# мінікарта: горизонталі лежать на своїй висоті, клік переносить камеру
 	var mini: MiniMap = hud.get_node("%Mini")
 	var rings: Dictionary = MiniMap._Land.contours(v.sim)

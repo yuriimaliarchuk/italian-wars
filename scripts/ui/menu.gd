@@ -52,7 +52,7 @@ func _ready() -> void:
 		_look())
 	%Quality.pressed.connect(func():
 		Gfx.quality = {"auto": "high", "high": "fast"}.get(Gfx.quality, "auto")
-		Quality.step = 0
+		Quality.step = Quality.first()
 		Gfx.save()
 		Snd.play("click")
 		_look())

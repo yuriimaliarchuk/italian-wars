@@ -7,7 +7,7 @@ const Sculpt := preload("res://scripts/view/soldier_mesh.gd")
 const UNITS := preload("res://assets/battle/units.png")
 const RIDERS := preload("res://assets/battle/riders.png")
 const CORPSES := preload("res://assets/battle/corpses.png")
-const SMOKE := preload("res://assets/battle/smoke.png")
+const SMOKE := preload("res://assets/battle/smoke6.png")
 const ROW := {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "gun": 0, "lightgun": 0}
 const HORSE := preload("res://assets/anim/horse.res")     # рухи коня, запікає tools/bake_horse.py
 const MEN := preload("res://assets/anim/men.res")     # записані рухи, запікає tools/bake_anims.gd
@@ -178,7 +178,8 @@ func build_units() -> void:
 				standards[s].scale = Vector3.ONE * 0.86
 				add_child(standards[s])
 	puff_mat = _shader_mat("puff")
-	puff_mat.set_shader_parameter("tex", SMOKE)
+	puff_mat.set_shader_parameter("tex", Gfx.soft(SMOKE))
+	puff_mat.set_shader_parameter("hmap", relief.hmap)
 	puffs = _mm(QuadMesh.new(), puff_mat, PUFFS, false, 30)
 	for i in PUFFS:
 		puffs.set_instance_transform(i, Transform3D(Basis(Vector3(-999, 0, 0), Vector3.UP, Vector3.BACK), Vector3.ZERO))
@@ -484,7 +485,7 @@ func _far_mat(v: Dictionary) -> ShaderMaterial:
 	if FAR_PICS.has(kind):
 		var horse: bool = kind in ["gendarme", "reiter"]
 		v["far"].set_shader_parameter("size", Vector2(80, 72) * 0.0475 if horse else Vector2(48, 56) * 0.05)
-		v["far"].set_shader_parameter("atlas", FAR_PICS[kind])
+		v["far"].set_shader_parameter("atlas", Gfx.soft(FAR_PICS[kind]))
 		v["far"].set_shader_parameter("kind", {"pike": 0, "shot": 1, "sword": 2, "halberd": 3, "gun": 4, "gendarme": 5, "reiter": 6}[kind])
 	return v["far"]
 
