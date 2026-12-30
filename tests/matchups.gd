@@ -29,6 +29,7 @@ func _table() -> void:
 		for a in WHO:
 			if a == "battery": continue
 			for b in WHO:
+				if arg.has("only") and a != arg["only"] and b != arg["only"]: continue      # змінився один рід — досить його рядка й стовпчика
 				i += 1
 				if i % int(arg["part"].get_slice("/", 1)) != int(arg["part"].get_slice("/", 0)): continue
 				var sum := 0.0

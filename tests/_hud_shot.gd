@@ -13,6 +13,11 @@ func _ready() -> void:
 	var hud = m.get_node("%Hud")
 	v.hand.select(v.hand.my_forms())
 	await _snap("deploy")
+	v.hand.select([v.hand.my_forms()[0]])
+	hud.lay_low(true)
+	await _snap("lowdeploy")
+	print("накази, розстановка, низька ", hud.get_node("%Paper").size)
+	hud.lay_low(false)
 	v.begin()
 	v.set_process(false)
 	RenderingServer.render_loop_enabled = false

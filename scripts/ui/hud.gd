@@ -49,7 +49,6 @@ func _ready() -> void:
 	%Run.pressed.connect(func(): view.hand.toggle_run())
 	%Auto.pressed.connect(func(): view.hand.toggle_auto())
 	%Free.pressed.connect(func(): view.hand.toggle_free())
-	%Serry.pressed.connect(func(): view.hand.toggle_serry())
 	%Skirm.pressed.connect(func(): view.hand.toggle_skirmish())
 	%Group.pressed.connect(func(): view.hand.toggle_group())
 	%Window.pressed.connect(func(): Gfx.toggle_window())
@@ -93,8 +92,7 @@ func lay_low(on: bool) -> void:
 	%Compass.visible = not on
 	var v: Control = %Orders.get_parent()
 	var r1: Control = %Modes.get_parent()
-	for b in [%Serry, %Split]:                       # два накази — до шикувань, решта тоді в один рядок
-		b.reparent(r1 if on else %Orders, false)
+	%Split.reparent(r1 if on else %Orders, false)      # до шикувань: решта наказів тоді влазить в один рядок
 	%Orders.custom_minimum_size = Vector2(351, 36) if on else Vector2(264, 84)
 	v.custom_minimum_size.x = 351 if on else 264
 	for b in %Orders.get_children() + r1.get_children():
@@ -233,7 +231,7 @@ func _say(text: String, color: String) -> void:
 const SKIRM := "Перестрілка: %s  [T]\nТак — стрільці не чекають ворога впритул: рукави ховаються за піки, окремі загони відбігають і стріляють знову.\nНаказ «стояти» [H] для окремого загону важливіший."
 
 ## Кнопки, що є не в кожного загону.
-const CAN := ["Fire", "Shell", "Skirm", "Auto", "Free", "Serry", "Charge", "Give"]
+const CAN := ["Fire", "Shell", "Skirm", "Auto", "Free", "Charge", "Give"]
 
 
 ## Чи вміє загін таке взагалі. Дивимось на склад на початок бою (orig).
@@ -243,7 +241,6 @@ static func can(f, what: String) -> bool:
 		"Shell": return f.orig.any(func(b): return b.role in ["gun", "lightgun"])
 		"Skirm": return f.orig.any(func(b): return b.role in ["shot", "musket"] or b.pistol)
 		"Free": return f.orig.size() > 1
-		"Serry": return f.orig.any(func(b): return b.role == "pike")
 		"Give", "Auto": return not f.is_guns() and not f.is_cav()          # самостійність нічого не міняє ні кінноті, ні гарматам
 	return not f.is_guns()
 
@@ -334,13 +331,6 @@ func refresh() -> void:
 		%Free.off = not who["Free"].free
 		%Free.tooltip_text = "Ініціатива: %s  [I]\nТак — у бою рукави, мечники й вільні піки самі йдуть у рукопашну на поміч." % ("так" if who["Free"].free else "ні")
 		%Free.disabled = who["Free"].blocks.size() < 2
-	if who.has("Serry"):
-		var se = who["Serry"]
-		%Serry.disabled = view.sim.serry.share(se) < 0.0
-		%Serry.off = se.serry < 0
-		%Serry.toggle_mode = true
-		%Serry.set_pressed_no_signal(se.serry > 0)
-		%Serry.tooltip_text = "Зімкнений стрій: %s  [.]\nЗімкнені піки тиснуть сильніше й спиняють кінноту, але повзуть, втомлюються, не біжать, і ядра беруть більше людей.\nСамі змикаються, коли ворог уже близько, і можуть не встигнути. Натискай по колу: самі → зімкнутись зараз → не змикатись." % {0: "самі вирішують", 1: "зімкнутись зараз", -1: "не змикатись"}[se.serry]
 	var gr: int = view.hand.squad_of(f)
 	var full: bool = gr > 0 and view.hand.squad(gr).filter(func(g): return g.active()).all(func(g): return g in view.hand.selected)
 	%Group.disabled = not full and view.hand.selected.size() + view.hand.parts.size() < 2
@@ -354,7 +344,7 @@ func refresh() -> void:
 	%Give.tooltip_text = "Поволі відступати  [J]\nКрок за кроком назад, лицем до ворога, не перестаючи битись. Натисни вдруге, щоб стати."
 	%Work.disabled = view.sim.land.work_kinds(f).is_empty()
 	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.land.works_left(view.player_side)]
-	for b in [%Shell, %Split, %Serry, %Skirm, %Fire, %Free, %Group, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
+	for b in [%Shell, %Split, %Skirm, %Fire, %Free, %Group, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
 		b.queue_redraw()
 
 
@@ -472,10 +462,6 @@ func _process(_d: float) -> void:
 		_seen_log += 1
 	if now and panel.visible and (not view.hand.selected.is_empty() or not view.hand.parts.is_empty()):
 		var f = view.hand.selected[0] if view.hand.parts.is_empty() else view.hand.parts[0].f
-		var close: float = view.sim.serry.share(f)
-		if absf(%Serry.fill - close) > 0.01:
-			%Serry.fill = close
-			%Serry.queue_redraw()
 		var am: int = f.ammo_left() if view.hand.parts.is_empty() else (view.hand.parts[0].ammo if view.hand.parts[0].is_shooter() else -1)
 		var pb = null if view.hand.parts.is_empty() else view.hand.parts[0]
 		var bond: float = f.bond_share() if pb == null else clampf(pb.coh / maxf(0.01, pb.coh0), 0.0, 1.0)
