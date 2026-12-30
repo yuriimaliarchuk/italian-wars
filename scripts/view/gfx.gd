@@ -59,3 +59,19 @@ static func is_full() -> bool:
 static func apply_window() -> void:
 	if DisplayServer.get_name() != "headless" and screen != is_full():
 		DisplayServer.window_set_mode(DisplayServer.WINDOW_MODE_FULLSCREEN if screen else DisplayServer.WINDOW_MODE_WINDOWED)
+
+
+static var _soft := {}
+
+## Та сама картинка зі зменшеними копіями (mipmaps): без них фактура здалеку рябить і мерехтить.
+## Робимо самі, бо налаштування імпорту в git не лежать, і в кожного на комп'ютері вони свої.
+static func soft(t: Texture2D) -> Texture2D:
+	if not _soft.has(t):
+		_soft[t] = t
+		var im := t.get_image()
+		if im != null and not im.is_empty() and not im.has_mipmaps():
+			if im.is_compressed():
+				im.decompress()
+			im.generate_mipmaps()
+			_soft[t] = ImageTexture.create_from_image(im)
+	return _soft[t]

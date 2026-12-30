@@ -1,0 +1,53 @@
+extends Node
+## Оглядини: ті самі точки в кожній битві, щоб порівнювати картинку «було — стало».
+## --battle=ceresole --t=55 --views=far,mid,near,sun --out=/tmp/look_a → /tmp/look_a_ceresole_far.png. --hud — із панеллю.
+const VIEWS := {          # відстань, нахил, поворот від «своєї» сторони, за ким дивимось
+	"far": [170.0, 0.55, 0.0, "field"],
+	"mid": [70.0, 0.35, 0.35, "own"],
+	"near": [22.0, 0.18, -0.5, "own"],
+	"sun": [95.0, 0.16, INF, "own"],          # проти сонця: промені, довгі тіні, дим
+	"side": [48.0, 0.22, 1.35, "foe"],
+	"high": [260.0, 0.95, 0.0, "field"],
+}
+
+func _ready() -> void:
+	var a := {"battle": "ceresole", "t": "55", "views": "far,mid,near,sun", "out": "/tmp/look"}
+	for q in OS.get_cmdline_user_args():
+		var kv := q.trim_prefix("--").split("=")
+		a[kv[0]] = kv[1] if kv.size() > 1 else ""
+	seed(7)                       # та сама вдача — той самий бій у кожному прогоні
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	if m.view == null:
+		m.start(a["battle"], 0)
+	await get_tree().process_frame
+	var v = m.view
+	v.sim.ai_sides = [true, true]
+	v.set_process(false)
+	v.begin()
+	RenderingServer.render_loop_enabled = false
+	while v.sim.t < float(a["t"]) and not v.sim.done:
+		v._process(0.05)
+	m.get_node("%Hud").visible = a.has("hud")
+	for n: String in a["views"].split(","):
+		var q: Array = VIEWS[n]
+		var side: int = v.player_side if q[3] != "foe" else 1 - v.player_side
+		var list: Array = v.sim.forms.filter(func(f): return f.side == side and f.active() and f.blocks.size() > 1)
+		list.sort_custom(func(x, y): return absf(x.c.x) < absf(y.c.x))
+		v.lens.target = Vector2.ZERO if q[3] == "field" or list.is_empty() else list[0].c
+		v.lens.dist = q[0]
+		v.lens.pitch = q[1]
+		var home: float = 0.0 if v.player_side == 0 else PI
+		if is_inf(q[2]):
+			var to: Vector3 = v.scene.day["sun"].global_basis.z          # звідки світить
+			v.lens.yaw = atan2(-to.x, -to.z) + 0.25
+		else:
+			v.lens.yaw = home + q[2]
+		for i in 6: v._process(0.0001)
+		RenderingServer.render_loop_enabled = true
+		for i in 5: await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png("%s_%s_%s.png" % [a["out"], a["battle"], n])
+		RenderingServer.render_loop_enabled = false
+	print("LOOK готово ", a["battle"])
+	get_tree().quit()

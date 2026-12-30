@@ -75,7 +75,7 @@ void fragment() {
 	float rough = 0.95, spec = 0.15;
 	vec3 nn = vec3(tilt.x, sqrt(max(0.05, 1.0 - dot(tilt, tilt))), tilt.y);
 	// вода
-	float sea = 1.0 - step(0.5, texture(zones, uv).b);          # за краєм світу море триває
+	float sea = step(texture(zones, uv).b, 0.5);      // за краєм світу море триває
 	if (water > 0.0) {
 		float deep = 1.0 - cov.b;
 		vec3 w = mix(vec3(0.085, 0.185, 0.19), vec3(0.020, 0.070, 0.105), smoothstep(0.1, 0.95, deep) * sea + (1.0 - sea) * 0.35);

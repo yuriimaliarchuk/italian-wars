@@ -7,22 +7,22 @@ uniform vec3 low = vec3(0.74, 0.69, 0.58);      // світло біля обр�
 uniform sampler2D noise : filter_linear_mipmap, repeat_enable;
 void sky() {
 	vec3 d = EYEDIR; float up = max(d.y, 0.0), mu = max(dot(d, LIGHT0_DIRECTION), 0.0);
-	vec3 zen = vec3(0.13, 0.21, 0.34), hor = vec3(0.56, 0.60, 0.62);
+	vec3 zen = vec3(0.10, 0.22, 0.46), hor = vec3(0.62, 0.72, 0.82);
 	vec3 c = mix(hor, zen, 1.0 - exp(-up * 3.4));
 	c = mix(c, low, exp(-up * 7.0) * (0.35 + 0.65 * pow(mu, 2.0)) * 0.7);
-	c += vec3(1.0, 0.82, 0.55) * (pow(mu, 9.0) * 0.14 + pow(mu, 90.0) * 0.35);
+	c += vec3(1.0, 0.80, 0.52) * (pow(mu, 6.0) * 0.22 + pow(mu, 60.0) * 0.6);
 	if (d.y > 0.01) {
 		vec2 uv = d.xz / (d.y + 0.16) * 0.17 + vec2(0.2, 0.1);
 		float a = texture(noise, uv).r * 0.6 + texture(noise, uv * 2.7 + 0.3).r * 0.28 + texture(noise, uv * 7.1).r * 0.12;
 		float lit = texture(noise, uv + LIGHT0_DIRECTION.xz * 0.02).r;
 		float k = smoothstep(0.36, 0.60, a) * smoothstep(0.01, 0.16, d.y);
-		vec3 cl = mix(vec3(0.36, 0.39, 0.43), vec3(0.88, 0.86, 0.82), clamp(0.55 + (a - lit) * 2.4 + 0.3, 0.0, 1.0));
+		vec3 cl = mix(vec3(0.42, 0.47, 0.55), vec3(1.08, 1.05, 1.0), clamp(0.55 + (a - lit) * 2.4 + 0.3, 0.0, 1.0));
 		c = mix(c, cl + pow(mu, 8.0) * 0.25, k * 0.94);
 		// суцільна пелена: темні пасма, світліше до обрію, сонце лише вгадується
 		vec2 uw = d.xz / (d.y + 0.22) * 0.10;
 		float s1 = texture(noise, uw + 0.13).r, s2 = texture(noise, uw * 3.1 - 0.2).r, s3 = texture(noise, uw * 8.0).r;
 		float str = s1 * 0.55 + s2 * 0.30 + s3 * 0.15;
-		vec3 ov = mix(vec3(0.27, 0.295, 0.325), vec3(0.54, 0.555, 0.565), smoothstep(0.30, 0.68, str));
+		vec3 ov = mix(vec3(0.24, 0.27, 0.32), vec3(0.72, 0.75, 0.78), smoothstep(0.30, 0.68, str));
 		ov = mix(ov, low * 0.92, exp(-up * 9.0) * 0.75) + pow(mu, 5.0) * vec3(0.16, 0.14, 0.10);
 		c = mix(c, ov, over * smoothstep(0.0, 0.05, d.y));
 	}

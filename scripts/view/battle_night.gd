@@ -95,16 +95,23 @@ func frame_weather() -> void:
 	if not scene.day.has("suncol"):
 		scene.day["suncol"] = sn.light_color
 		scene.day["glow"] = scene.env.glow_enabled
+		scene.day["exp"] = scene.env.tonemap_exposure
 		scene.day["adj"] = scene.env.adjustment_enabled
 	sn.light_energy *= lerpf(1.0, MOON, nt)
 	sn.light_color = (scene.day["suncol"] as Color).lerp(Color("#ff9a5c"), clampf(1.0 - absf(nt - 0.4) * 3.0, 0.0, 1.0) * 0.6).lerp(Color("#8fa6e6"), smoothstep(0.45, 0.9, nt))
 	scene.env.ambient_light_energy *= lerpf(1.0, 0.85, nt)
+	if Gfx.full:                 # око звикає до темряви: стрій видно й здалеку
+		scene.env.tonemap_exposure = lerpf(scene.day["exp"], 2.15, smoothstep(0.4, 1.0, nt))
 	# нічне небо майже чорне й само нічого не освітить: частину світла дає місячна синь, щоб стрій було видно й здалеку
 	if Gfx.full:
 		scene.env.ambient_light_color = Color("#6d86c4")
 		scene.env.ambient_light_sky_contribution = lerpf(1.0, 0.45, smoothstep(0.35, 0.9, nt))
 	scene.env.fog_light_color = scene.env.fog_light_color.lerp(Color("#10162a"), nt * 0.95)
-	units.puff_mat.set_shader_parameter("lit", lerpf(1.0, 0.16, nt))
+	units.puff_mat.set_shader_parameter("lit", 1.0 - nt)
+	var sc := sn.light_color.srgb_to_linear() * sn.light_energy
+	var am: float = scene.env.ambient_light_energy * lerpf(1.0, 0.12, nt)
+	RenderingServer.global_shader_parameter_set("war_sun_c", Vector3(sc.r, sc.g, sc.b) * (0.5 if Gfx.full else 1.0))
+	RenderingServer.global_shader_parameter_set("war_sky_c", Vector3(0.52, 0.62, 0.78) * am)
 	var dim: float = 1.2 / maxf(0.5, scene.env.tonemap_exposure) * lerpf(1.0, 0.32, nt) if Gfx.full else 1.0
 	for w in flat_mats:
 		var fm = w.get_ref()
@@ -124,10 +131,9 @@ func frame_weather() -> void:
 			sk.sky_energy_multiplier = lerpf(1.0, 0.06, step)
 			sk.ground_energy_multiplier = lerpf(1.0, 0.06, step)
 		if Gfx.full:
-			scene.env.glow_enabled = step > 0.2
-			scene.env.glow_intensity = 0.55
-			scene.env.glow_bloom = 0.03
-			scene.env.glow_hdr_threshold = 1.1
+			scene.env.glow_intensity = lerpf(0.22, 0.55, step)
+			scene.env.glow_bloom = 0.03 * step
+			scene.env.glow_hdr_threshold = lerpf(1.5, 1.1, step)
 		else:
 			# пласкі бійці світла не ловлять: темніє вся картинка
 			scene.env.adjustment_enabled = step > 0.0 or scene.day["adj"]

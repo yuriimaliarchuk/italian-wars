@@ -3,6 +3,7 @@ render_mode skip_vertex_transform, cull_front;
 // Полеглий: падає або летить по дузі, лягає й лишається на полі. Матриця екземпляра — дані, як у corpse.gdshader.
 #include "soldier_pose.gdshaderinc"
 #include "soldier_look.gdshaderinc"
+global uniform vec3 war_sky_c;
 uniform vec3 side_a : source_color = vec3(0.6, 0.15, 0.12);
 uniform vec3 side_b : source_color = vec3(0.17, 0.33, 0.66);
 uniform int kind = 0;
@@ -134,6 +135,6 @@ void vertex() {
 void fragment() {
 	float ro, me; // порох темний: світлий вибілював червону попону до рожевої
 	vec3 c = look(ro, me);
-	{ float lie = min(1.0, v_dust * 10.0); c = mix(c, mix(vec3(dot(c, vec3(0.33))), c, 0.35) * 0.62, lie); }          // полеглий тьмяніє, щойно ліг: живих видно одразу
-	ALBEDO = mix(c * mix(1.0, 0.80, min(1.0, v_dust * 5.0)), vec3(0.075, 0.060, 0.040), v_dust); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.3;
+	{ float lie = min(1.0, v_dust * 10.0); c = mix(c, mix(vec3(dot(c, vec3(0.33))), c, 0.45) * 0.95 + vec3(0.012, 0.011, 0.008), lie); }          // полеглий тьмяніє, щойно ліг: живих видно одразу
+	ALBEDO = mix(c * mix(1.0, 0.80, min(1.0, v_dust * 5.0)), vec3(0.075, 0.060, 0.040), v_dust); ROUGHNESS = ro; METALLIC = me * 0.5; SPECULAR = 0.3; EMISSION = ALBEDO * 0.22 * war_sky_c;
 }

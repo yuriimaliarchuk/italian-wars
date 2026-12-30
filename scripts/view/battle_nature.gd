@@ -6,6 +6,8 @@ const Gfx := preload("res://scripts/view/gfx.gd")
 const Sculpt := preload("res://scripts/view/soldier_mesh.gd")
 const GROUND := preload("res://assets/battle/ground.png")
 const GROUND_N := preload("res://assets/battle/ground_n.png")
+const GROUND2 := preload("res://assets/battle/ground2.png")          # щебінь, глина, солома, плями (tools/gen_ground.py)
+const GROUND2_N := preload("res://assets/battle/ground2_n.png")
 const LEAVES := preload("res://assets/battle/leaves.png")
 var mac := 600
 var sun: DirectionalLight3D
@@ -63,6 +65,8 @@ func _show_heights() -> void:
 
 var _lay: Array = []             # усе, що залежить від рельєфу: земля, рів, обрій, дерева
 var _macro_im: Image
+var _lane_im: Image              # де від дороги ця точка: r — скільки метрів убік (±8), g — наскільки дорога тут є, b — висохле
+var lane: ImageTexture
 var _terrain: Array = []         # готові точки рельєфу з фонового потоку
 var stop := false                # фонова робота вже нікому не потрібна
 
@@ -93,6 +97,7 @@ func adopt(from: ViewNature) -> void:
 	relief.hi_map = from.relief.hi_map
 	_show_heights()
 	_macro_im = from._macro_im
+	_lane_im = from._lane_im
 	_show_macro()
 	_relay(from._terrain)
 
@@ -117,12 +122,13 @@ func relight() -> void:
 
 ## Погода й година дня: у кожної битви своя (ключ mood у battles.json). Без ключа — похмурий день.
 ## sun: [висота, напрям, сила, колір]; fog: [колір, густина, над землею]; over — скільки неба затягнуто; clouds — тіні хмар на полі.
+## Сонце сильне, розсіяне світло слабке й холодне: на цьому тримається об'єм. shade — колір тіней, light — світлих місць (_grade).
 const MOODS := {
-	"overcast": {"sun": [-34.0, -52.0, 1.40, "#f1ead9"], "sky": 0.86, "low": "#a2a8ab", "tint": "#c6ccd4", "fog": ["#50585f", 0.00095, 0.0], "amb": 0.89, "sat": 0.89, "con": 1.12, "exp": 1.30, "clouds": 0.51},
-	"morning": {"sun": [-15.0, -64.0, 1.65, "#ffdcb0"], "sky": 0.45, "low": "#d8c3a2", "tint": "#eee9e6", "fog": ["#7d796f", 0.0012, 0.03], "amb": 0.94, "sat": 0.91, "con": 1.10, "exp": 1.43, "clouds": 0.27},
-	"evening": {"sun": [-13.0, 58.0, 1.77, "#ffc68c"], "sky": 0.35, "low": "#dfb283", "tint": "#eee2d8", "fog": ["#6f655b", 0.0010, 0.015], "amb": 0.80, "sat": 0.95, "con": 1.12, "exp": 1.21, "clouds": 0.33},
-	"dusk": {"sun": [-16.0, 62.0, 1.89, "#ffc492"], "sky": 0.45, "low": "#dfb283", "tint": "#f0e4da", "fog": ["#6f665f", 0.0009, 0.0], "amb": 1.11, "sat": 0.86, "con": 1.06, "exp": 1.89, "clouds": 0.21},
-	"clear": {"sun": [-38.0, -52.0, 1.83, "#ffeed6"], "sky": 0.0, "low": "#bdb094", "tint": "#ffffff", "fog": ["#69737b", 0.0008, 0.0], "amb": 1.00, "sat": 0.91, "con": 1.12, "exp": 1.14, "clouds": 0.42},
+	"overcast": {"sun": [-31.0, -52.0, 2.35, "#fff1de"], "sky": 0.60, "low": "#b9c0c4", "tint": "#d2dae6", "fog": ["#7d8c9c", 0.00060, 0.0], "amb": 0.81, "sat": 1.00, "con": 1.14, "exp": 1.32, "clouds": 0.85, "haze": 0.0, "shade": "#0a1016", "light": "#fffaf0"},
+	"morning": {"sun": [-16.0, -64.0, 3.30, "#ffcf96"], "sky": 0.18, "low": "#f0cfa0", "tint": "#f2eeee", "fog": ["#94a2b2", 0.00075, 0.03], "amb": 0.78, "sat": 1.04, "con": 1.14, "exp": 1.12, "clouds": 0.55, "haze": 0.0013, "shade": "#0a1018", "light": "#fff6e4"},
+	"evening": {"sun": [-12.0, 58.0, 3.60, "#ffc488"], "sky": 0.15, "low": "#f2b677", "tint": "#f0e2da", "fog": ["#a39a98", 0.00090, 0.015], "amb": 0.81, "sat": 1.05, "con": 1.13, "exp": 1.18, "clouds": 0.45, "haze": 0.0011, "shade": "#0c1019", "light": "#fff2dc"},
+	"dusk": {"sun": [-13.0, 62.0, 3.40, "#ffba85"], "sky": 0.25, "low": "#eda671", "tint": "#efdcd6", "fog": ["#978d92", 0.00085, 0.0], "amb": 0.86, "sat": 1.02, "con": 1.14, "exp": 1.30, "clouds": 0.40, "haze": 0.0011, "shade": "#0d101b", "light": "#fff0de"},
+	"clear": {"sun": [-33.0, -52.0, 3.30, "#ffe6c0"], "sky": 0.0, "low": "#d6d3c2", "tint": "#ffffff", "fog": ["#90a4b6", 0.00070, 0.0], "amb": 0.75, "sat": 1.04, "con": 1.13, "exp": 0.96, "clouds": 0.62, "haze": 0.0, "shade": "#091018", "light": "#fffaee"},
 }
 
 
@@ -170,11 +176,12 @@ func _light() -> void:
 	if float(mo["fog"][2]) > 0.0:      # туман лежить у низинах
 		env.fog_height = -1.0
 		env.fog_height_density = mo["fog"][2]
-	env.fog_aerial_perspective = 0.55
+	env.fog_aerial_perspective = 0.75
 	env.fog_sky_affect = 0.0
 	env.adjustment_enabled = true
 	env.adjustment_saturation = mo["sat"]
 	env.adjustment_contrast = mo["con"]
+	env.adjustment_color_correction = _grade(Color(mo["shade"]), Color(mo["light"]))
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -183,6 +190,7 @@ func _light() -> void:
 	sun.light_energy = mo["sun"][2]
 	sun.light_color = Color(mo["sun"][3])
 	sun.light_angular_distance = 0.0
+	RenderingServer.global_shader_parameter_set("war_sun", sun.basis.z)
 	sun.shadow_enabled = true
 	sun.shadow_blur = 0.8
 	sun.shadow_normal_bias = 1.6
@@ -193,9 +201,38 @@ func _light() -> void:
 	sun.directional_shadow_blend_splits = true
 	sun.directional_shadow_max_distance = 260.0
 	add_child(sun)
+	# серпанок, у якому сонце малює промені (лише на найкращій сходинці)
+	env.volumetric_fog_density = mo["haze"]
+	env.volumetric_fog_albedo = Color(mo["sun"][3]).lerp(Color.WHITE, 0.5)
+	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_length = 420.0
+	env.volumetric_fog_detail_spread = 1.6
+	env.volumetric_fog_ambient_inject = 0.25
+	env.volumetric_fog_sky_affect = 0.0
+	env.volumetric_fog_temporal_reprojection_enabled = true
+	env.glow_enabled = true
+	env.glow_intensity = 0.22
+	env.glow_bloom = 0.0
+	env.glow_hdr_threshold = 1.5
 	quality = Quality.new(get_viewport(), sun, env)
+	quality.haze = mo["haze"]
+	quality.apply()
 	if get_viewport() is Window:
 		(get_viewport() as Window).size_changed.connect(quality.apply)
+
+
+## Колірна обробка, як у кіно: тіні трохи в синь, світла трохи в тепло, середина не міняється.
+static func _grade(shade: Color, light: Color) -> GradientTexture1D:
+	var g := Gradient.new()
+	g.set_color(0, shade)
+	g.set_color(1, light)
+	for x in [0.12, 0.30, 0.55, 0.80]:
+		var warm := lerpf(-1.0, 1.0, x) * 0.012
+		g.add_point(x, Color(x + warm, x, x - warm * 1.4))
+	var t := GradientTexture1D.new()
+	t.gradient = g
+	t.width = 256
+	return t
 
 
 ## Карта кольорів поля: луки, витоптане, лани по краях, рів. a — скільки тут трави.
@@ -209,10 +246,15 @@ func _show_macro() -> void:
 		macro = ImageTexture.create_from_image(_macro_im)
 	else:
 		macro.set_image(_macro_im)
+	if lane == null:
+		lane = ImageTexture.create_from_image(_lane_im)
+	else:
+		lane.set_image(_lane_im)
 
 
 func _draw_macro() -> void:
 	var im := Image.create(mac, mac, false, Image.FORMAT_RGBA8)
+	var ln_im := Image.create(mac, mac, false, Image.FORMAT_RGB8)
 	var a := FastNoiseLite.new()
 	a.seed = 7
 	a.frequency = 0.010
@@ -234,21 +276,25 @@ func _draw_macro() -> void:
 			var v := a.get_noise_2d(p.x, p.y)
 			var w := b.get_noise_2d(p.x, p.y)
 			var u := d.get_noise_2d(p.x, p.y)
-			var c := Color("#39432a").lerp(Color("#595b38"), clampf(0.42 + v * 0.9 + w * 0.5, 0.0, 1.0))
-			c = c.lerp(Color("#2c351f"), clampf(u * 1.5 - 0.10, 0.0, 0.34))            # темні куртини густої трави
-			c = c.lerp(Color("#6b6743"), clampf(-w * 1.3 - u * 1.1 - 0.46, 0.0, 0.45))      # суха, вигоріла
+			var c := Color("#48522d").lerp(Color("#686b3c"), clampf(0.42 + v * 1.1 + w * 0.5, 0.0, 1.0))
+			c = c.lerp(Color("#343f20"), clampf(u * 1.5 + v * 0.4 - 0.10, 0.0, 0.40))            # темні куртини густої трави
+			var dry := clampf(-w * 1.5 - u * 1.0 - v * 1.1 - 0.32, 0.0, 0.85)
+			c = c.lerp(Color("#83774a"), dry)      # суха, вигоріла: гривками, більше на вигорілих боках
 			var g := clampf(0.90 + v * 0.35 + w * 0.40 + u * 0.25, 0.0, 1.0)
 			if maxf(absf(p.x), absf(p.y)) > 300.0:
 				var cell := Vector2(floorf(p.x / 70.0 + v), floorf(p.y / 55.0))
 				var hsh := fposmod(sin(cell.dot(Vector2(12.9, 78.2))) * 43758.5, 1.0)
 				c = c.lerp([Color("#77704a"), Color("#414c30"), Color("#54483a"), Color("#5f6340")][int(hsh * 4.0) % 4], 0.6)
 				g = [0.75, 0.9, 0.12, 0.8][int(hsh * 4.0) % 4]
+			var near := [8.0, 0.0]          # найближча дорога: відступ і чи вона є
 			for ln in lanes:
 				var q := p.rotated(float(ln[0]))
-				var off := absf(q.y - float(ln[1]) - sin(q.x * float(ln[3])) * float(ln[2]) - v * 14.0)
-				var trk := (1.0 - smoothstep(1.2, 3.4, off + w * 1.6)) * clampf(0.75 + u * 1.2, 0.0, 1.0)
-				c = c.lerp(Color("#574b36"), trk * 0.8)
-				g *= 1.0 - trk * 0.85
+				var way := q.y - float(ln[1]) - sin(q.x * float(ln[3])) * float(ln[2]) - v * 14.0
+				var trk := (1.0 - smoothstep(1.4, 3.8, absf(way) + w * 1.6)) * clampf(0.75 + u * 1.2, 0.0, 1.0)
+				c = c.lerp(Color("#5e4f36"), trk * 0.75)
+				g *= 1.0 - trk * 0.75
+				if absf(way) < absf(near[0]):
+					near = [way, clampf(0.85 + u * 1.0, 0.0, 1.0)]
 			if not sim.sea.is_empty():
 				# мокрий пісок біля води, сухий на пляжі, у дюнах — жмути очерету
 				var sx: float = p.x - float(sim.sea[1])
@@ -283,7 +329,9 @@ func _draw_macro() -> void:
 				c = c.lerp(Color("#8a6f47"), dirt)
 				g *= 1.0 - dirt
 			im.set_pixel(i, j, Color(c, g))
+			ln_im.set_pixel(i, j, Color(0.5 + float(near[0]) / 16.0, near[1], dry))
 	_macro_im = im
+	_lane_im = ln_im
 
 
 func _wear() -> ImageTexture:
@@ -297,8 +345,11 @@ func _ground_mat(strip := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
 	m.set_shader_parameter("macro", macro)
-	m.set_shader_parameter("detail", GROUND)
-	m.set_shader_parameter("detail_n", GROUND_N)
+	m.set_shader_parameter("detail", Gfx.soft(GROUND))
+	m.set_shader_parameter("detail_n", Gfx.soft(GROUND_N))
+	m.set_shader_parameter("stuff", Gfx.soft(GROUND2))
+	m.set_shader_parameter("stuff_n", Gfx.soft(GROUND2_N))
+	m.set_shader_parameter("lane", lane)
 	m.set_shader_parameter("strip", strip)
 	m.set_shader_parameter("wear", _wear())
 	return m
@@ -322,7 +373,9 @@ func _land(ready: Array = []) -> void:
 	hz.seed = 3
 	hz.frequency = 0.0016
 	hz.fractal_octaves = 5
-	var na := 260
+	var na := HILL_N
+	_rise.clear()
+	var peaks: float = sim.spec.get("peaks", 1.0)          # 1 — гори, як в Італії; 0,15 — рівнина
 	var radii := [430.0, 470.0, 540.0, 640.0, 780.0, 960.0, 1200.0, 1500.0, 1900.0, 2400.0, 3000.0]
 	for r in radii.size():
 		for k in na + 1:
@@ -332,7 +385,7 @@ func _land(ready: Array = []) -> void:
 			var p: Vector2 = dir * float(radii[r]) * lerpf(sq, 1.0, clampf(r / 4.0, 0.0, 1.0))
 			var edge := ground(p.clamp(Vector2(-440, -440), Vector2(440, 440)))
 			var far := clampf((float(radii[r]) - 470.0) / 1500.0, 0.0, 1.0)
-			var h := edge * (1.0 - far) - (3.0 if r == 0 else 0.0) + far * (40.0 + 330.0 * maxf(0.0, hz.get_noise_2d(p.x, p.y) + 0.35)) + absf(hz.get_noise_2d(p.y * 3.0, p.x * 3.0)) * 34.0 * minf(1.0, far * 5.0)
+			var h := edge * (1.0 - far) - (3.0 if r == 0 else 0.0) + far * (40.0 + 330.0 * maxf(0.0, hz.get_noise_2d(p.x, p.y) + 0.35)) * peaks + absf(hz.get_noise_2d(p.y * 3.0, p.x * 3.0)) * 34.0 * minf(1.0, far * 5.0)
 			var c := Color("#5b6440").lerp(Color("#3c4830"), clampf(0.5 + hz.get_noise_2d(p.x * 5.0, p.y * 5.0) * 1.6, 0.0, 1.0)).lerp(Color("#6d7478"), smoothstep(110.0, 230.0, h))
 			if not sim.sea.is_empty():
 				c = c.lerp(Color("#7a7052"), 0.6 * (1.0 - far))
@@ -340,6 +393,7 @@ func _land(ready: Array = []) -> void:
 					h = -30.0 * clampf((float(sim.sea[1]) - p.x) / 200.0, 0.0, 1.0)
 			st.set_color(c)
 			st.add_vertex(Vector3(p.x, h, p.y))
+			_rise.append(Vector3(p.x, h, p.y))
 	for r in radii.size() - 1:
 		for k in na:
 			var o := r * (na + 1) + k
@@ -350,15 +404,35 @@ func _land(ready: Array = []) -> void:
 	mi.mesh = st.commit()
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/hills.gdshader")
-	m.set_shader_parameter("detail", GROUND)
+	m.set_shader_parameter("detail", Gfx.soft(GROUND))
 	mi.material_override = m
 	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(mi)
 
 
+var _rise := PackedVector3Array()     # точки обрію: кільце за кільцем, по HILL_N + 1
+
+## Яка висота далеких пагорбів у цій точці.
+func hill_at(p: Vector2) -> float:
+	var n := HILL_N + 1
+	var u := fposmod(p.angle(), TAU) / TAU * HILL_N
+	var k := mini(int(u), HILL_N - 1)
+	var l := p.length()
+	var was := Vector3.ZERO
+	for r in _rise.size() / n:
+		var a := _rise[r * n + k].lerp(_rise[r * n + k + 1], u - k)
+		var d := Vector2(a.x, a.z).length()
+		if d >= l:
+			var wd := Vector2(was.x, was.z).length()
+			return lerpf(was.y, a.y, clampf((l - wd) / maxf(0.1, d - wd), 0.0, 1.0)) if r > 0 else a.y
+		was = a
+	return was.y
+
+
 ## Кільце трави довкола точки, куди дивимось.
 ## Кільце порізане на вісім скибок: ті, що за спиною камери, не малюються.
 const SLICES := 8
+const HILL_N := 260
 
 
 func _grass_ring(cell: float, radius: float, inner: float, tall: float, blades := 13, wide := 1.0, flower := false) -> void:
@@ -424,16 +498,16 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	rng.seed = 31 + kind
 	var s = Sculpt.new()
 	# 3 — береза: висока, з білим стовбуром і рідкою кроною вгорі
-	s.brush(0, Color("#c9c5b6") if kind == 3 else Color("#4a3b2c"), 0.0, 0.0, 1.0)
+	s.brush(0, Color("#8d887a") if kind == 3 else Color("#4a3b2c"), 0.0, 0.0, 1.0)
 	var top := 9.0 if kind == 1 else (11.5 if kind == 3 else 4.6)
-	s.lathe(Vector3(0, -0.4, 0), Vector3(rng.randf_range(-0.2, 0.2), top, 0.1), [[0, 0.42], [0.12, 0.27], [0.6, 0.19], [1, 0.06]] if kind != 3 else [[0, 0.24], [0.1, 0.17], [0.6, 0.12], [1, 0.03]], 9 if kind < 2 else 4)
+	s.lathe(Vector3(0, -0.4, 0), Vector3(rng.randf_range(-0.2, 0.2), top, 0.1), [[0, 0.42], [0.12, 0.27], [0.6, 0.19], [1, 0.06]] if kind != 3 else [[0, 0.24], [0.1, 0.17], [0.6, 0.12], [1, 0.03]], 9 if kind < 2 else (4 if kind < 4 else 3))
 	var puffs: Array = []
 	if kind == 3:
 		for i in 8:
 			var a := i * 2.4
 			puffs.append([Vector3(cos(a) * (1.35 - i * 0.12), 5.2 + i * 0.92, sin(a) * (1.35 - i * 0.12)), 1.35 - absf(i - 2.5) * 0.09])
 	elif kind != 1:
-		for i in (9 if kind == 0 else 6):
+		for i in (9 if kind == 0 else (3 if kind == 4 else 6)):
 			var a := i * 2.4
 			var tip := Vector3(cos(a) * rng.randf_range(1.2, 2.5), rng.randf_range(4.0, 6.9), sin(a) * rng.randf_range(1.2, 2.5))
 			var root := rng.randf_range(2.2, 3.8)
@@ -454,11 +528,11 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	st.begin(Mesh.PRIMITIVE_TRIANGLES)
 	var mid := Vector3(0, 5.2 if kind != 3 else 8.4, 0)
 	for p in puffs:
-		for i in ([7, 6, 3, 3][kind]):
+		for i in ([7, 6, 3, 3, 2][kind]):
 			var dir := Vector3(rng.randfn(), rng.randfn() * 0.8, rng.randfn()).normalized()
 			var c: Vector3 = p[0] + dir * float(p[1]) * rng.randf_range(0.25, 0.75)
 			var b := Basis.looking_at(Vector3(rng.randfn(), rng.randfn() * 0.6, rng.randfn()).normalized(), Vector3(0.1, 1, 0).normalized())
-			var sz: float = p[1] * rng.randf_range(0.75, 1.05) * (1.35 if kind == 2 else (0.95 if kind == 3 else 1.0))
+			var sz: float = p[1] * rng.randf_range(0.75, 1.05) * (1.35 if kind == 2 else 1.75 if kind == 4 else (0.95 if kind == 3 else 1.0))
 			var qs := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
 			for t in [0, 1, 2, 0, 2, 3]:
 				var q: Vector2 = qs[t]
@@ -471,8 +545,8 @@ func _tree_mesh(kind: int) -> ArrayMesh:
 	st.commit(me)
 	var lm := ShaderMaterial.new()
 	lm.shader = load("res://shaders/leaves.gdshader")
-	lm.set_shader_parameter("tex", LEAVES)
-	lm.set_shader_parameter("tone", [Color("#4f5b3a"), Color("#3e5038"), Color("#3f4b31"), Color("#5a6644")][kind])
+	lm.set_shader_parameter("tex", Gfx.soft(LEAVES))
+	lm.set_shader_parameter("tone", [Color("#5d6b38"), Color("#46573a"), Color("#52602f"), Color("#69753f"), Color("#4b5a2e")][kind])
 	me.surface_set_material(1, lm)
 	return me
 
@@ -482,7 +556,7 @@ func _woods() -> void:
 	rng.seed = 6
 	var kinds: Array = [[], [], [], []]
 	for q in sim.trees:
-		kinds[3 if fposmod(float(q["p"].x) * 7.31 + float(q["p"].y) * 3.17, 1.0) < 0.45 else 0].append(Transform3D(Basis(Vector3.UP, float(q["p"].x)).scaled(Vector3.ONE * float(q["s"])), to3(q["p"], -0.1)))
+		kinds[3 if fposmod(float(q["p"].x) * 7.31 + float(q["p"].y) * 3.17, 1.0) < 0.18 else 0].append(Transform3D(Basis(Vector3.UP, float(q["p"].x)).scaled(Vector3.ONE * float(q["s"])), to3(q["p"], -0.1)))
 	for g in 34:
 		var a := rng.randf() * TAU
 		var c := Vector2(cos(a), sin(a)) * rng.randf_range(320, 425)
@@ -508,6 +582,7 @@ func _woods() -> void:
 	_scatter_mm(low, bush)
 	_stones(rng)
 	_farms(rng)
+	_beyond(rng)
 
 
 ## Каміння на полі, гніздами й поодинці: наполовину в землі й не вище коліна, тож ходити не заважає.
@@ -554,14 +629,14 @@ func _belts(rng: RandomNumberGenerator) -> void:
 	var nz := FastNoiseLite.new()
 	nz.seed = 77
 	nz.frequency = 0.006
-	for i in 4200:
+	for i in 7500:
 		var a := rng.randf() * TAU
 		var dir := Vector2(cos(a), sin(a))
 		var p := dir * (rng.randf_range(318.0, 436.0) / maxf(absf(dir.x), absf(dir.y)))
-		if nz.get_noise_2d(p.x, p.y) < 0.02 or relief.shore(p):
+		if nz.get_noise_2d(p.x, p.y) < -0.02 or relief.shore(p):
 			continue
 		var s := rng.randf_range(0.75, 1.55)
-		(birch if rng.randf() < 0.42 else items).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.25), s * rng.randf_range(0.85, 1.35), s * rng.randf_range(0.8, 1.25))), to3(p, -0.4)))
+		(birch if rng.randf() < 0.12 else items).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.25), s * rng.randf_range(0.85, 1.35), s * rng.randf_range(0.8, 1.25))), to3(p, -0.4)))
 	for q in [[2, items], [3, birch]]:
 		_scatter_mm(_tree_mesh(q[0]), q[1])
 		(get_child(get_child_count() - 1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # тіні з-за краю поля ніхто не бачить
@@ -588,6 +663,61 @@ func _farms(rng: RandomNumberGenerator) -> void:
 			rs.append(Transform3D(b, to3(p, 6.0)))
 	_scatter_mm(wall, ws)
 	_scatter_mm(roof, rs)
+
+
+## За краєм поля світ не кінчається: ліси на пагорбах там, де їх малює hills.gdshader, і кілька сіл із дзвіницями.
+func _beyond(rng: RandomNumberGenerator) -> void:
+	var im := GROUND.get_image()
+	if im == null or im.is_empty() or _rise.is_empty():
+		return
+	if im.is_compressed():
+		im.decompress()
+	var w := im.get_width()
+	var tex := func(p: Vector2, s: float) -> float: return im.get_pixel(posmod(int(p.x / s * w), w), posmod(int(p.y / s * w), w)).b
+	var wood: Array = []
+	for i in 26000:
+		var p := Vector2.from_angle(rng.randf() * TAU) * (470.0 + 930.0 * pow(rng.randf(), 1.4))
+		if relief.shore(p) or tex.call(p, 900.0) * 0.6 + tex.call(p, 170.0) * 0.4 < 0.535:
+			continue
+		var s := rng.randf_range(1.0, 1.9) * (1.0 + p.length() / 2600.0)
+		wood.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.15), s)), Vector3(p.x, hill_at(p) - 0.6, p.y)))
+	if not wood.is_empty():
+		_far_mm(_tree_mesh(4), wood)
+	var wall := BoxMesh.new()
+	wall.size = Vector3(10, 7, 7)
+	wall.material = _mat("#b9aa8b")
+	var roof := PrismMesh.new()
+	roof.size = Vector3(11, 3.6, 8.4)
+	roof.material = _mat("#8a5238")
+	var spire := CylinderMesh.new()
+	spire.top_radius = 0.0
+	spire.bottom_radius = 3.6
+	spire.height = 9.0
+	spire.radial_segments = 4
+	spire.material = _mat("#6d4434")
+	var ws: Array = []
+	var rs: Array = []
+	var ts: Array = []
+	for g in 7:
+		var c := Vector2.from_angle(TAU * (g + rng.randf() * 0.7) / 7.0) * rng.randf_range(520.0, 900.0)
+		if relief.shore(c):
+			continue
+		var tower := Vector3(c.x, hill_at(c), c.y)
+		ws.append(Transform3D(Basis.IDENTITY.scaled(Vector3(0.52, 3.2, 0.74)), tower + Vector3(0, 10.0, 0)))
+		ts.append(Transform3D(Basis(Vector3.UP, PI / 4.0), tower + Vector3(0, 25.5, 0)))
+		for i in rng.randi_range(9, 18):
+			var p := c + Vector2(rng.randfn(), rng.randfn()) * 30.0
+			var b := Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.8, 1.35))
+			ws.append(Transform3D(b, Vector3(p.x, hill_at(p) + 2.4, p.y)))
+			rs.append(Transform3D(b, Vector3(p.x, hill_at(p) + 2.4 + b.y.length() * 5.2, p.y)))
+	for q in [[wall, ws], [roof, rs], [spire, ts]]:
+		if not q[1].is_empty():
+			_far_mm(q[0], q[1])
+
+
+func _far_mm(mesh: Mesh, items: Array) -> void:
+	_scatter_mm(mesh, items)
+	(get_child(get_child_count() - 1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 const Quality := preload("res://scripts/view/quality.gd")
