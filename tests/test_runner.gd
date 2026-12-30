@@ -135,7 +135,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -157,7 +157,7 @@ func _ready() -> void:
 	await _group(_recalls)
 	await _group(_steps)
 	await _group(_omens)
-	for fn in [_pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+	for fn in [_rain_numbers, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -4647,3 +4647,30 @@ func _many_goals() -> void:
 	ok(d.at(r) == Vector2(100, 20) and float(d.of(r)["r"]) == 30.0, "її тягнуть і міняють, як головну")
 	d.remove(["goal"])
 	ok(d.spec["goal"]["x"] == 100.0 and not d.spec.has("goals") and d.spec["goal"].has("limit"), "без головної головною стає друга")
+
+
+## Числа дощу лежать у balance.json, і кожне справді щось міняє.
+func _rain_numbers() -> void:
+	var s = duel({"type": "battery", "x": 0, "y": 100}, {"type": "arquebus", "x": 0, "y": 60}, 0.1)
+	var foot = s.forms.filter(func(f): return f.type == "arquebus")[0]
+	var horse = s.forms.filter(func(f): return f.is_cav())[0]
+	s.rain = 1.0
+	s.mud = 1.0
+	ok(absf(s.fire.misfire() - 0.37) < 0.001, "у зливу не стріляє 37%% (%.0f%%)" % (s.fire.misfire() * 100.0))
+	var was: Dictionary = s.B.duplicate()
+	var see := func(k: String, what: Callable) -> void:
+		var a: float = what.call()
+		s.B[k] = float(was[k]) * 0.5
+		var b: float = what.call()
+		s.B[k] = was[k]
+		ok(b > a + 0.0001, "%s щось міняє (%.3f → %.3f)" % [k, a, b])
+	see.call("RELOAD_RAIN", func(): return -s.fire._reload(foot.blocks[0]))
+	see.call("MISFIRE_RAIN", func(): return -s.fire.misfire())
+	for k in ["SLOW_RAIN_FOOT", "SLOW_MUD_FOOT"]: see.call(k, func(): return s.crowd.base_speed(foot))
+	for k in ["SLOW_RAIN_HORSE", "SLOW_MUD_HORSE"]: see.call(k, func(): return s.crowd.base_speed(horse))
+	s.rain = 0.0
+	s.mud = 0.0
+	ok(absf(s.fire.misfire() - float(was["MISFIRE"])) < 0.0001 and s.crowd.base_speed(foot) == float(was["SPEED_FOOT"]), "у суху погоду — нічого")
+	for f in ["battle_fire", "battle_guns", "battle_men"]:
+		var bare: Array = Array(FileAccess.get_file_as_string("res://scripts/sim/%s.gd" % f).split("\n")).filter(func(l): return RegEx.create_from_string("[0-9]\\.[0-9]+ \\* war\\.(rain|mud)").search(l) != null)
+		ok(bare.is_empty(), "%s: чисел дощу в коді нема %s" % [f, bare])
