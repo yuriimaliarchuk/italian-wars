@@ -304,7 +304,7 @@ func plan(to: String) -> PackedVector2Array:
 
 func scale_now() -> float:
 	var room := size - Vector2(pad.x + pad.z, pad.y + pad.w)
-	return maxf(0.2, minf(room.x / VIEW.size.x, room.y / VIEW.size.y)) * _zoom * (1.0 if relief == null else 0.92)
+	return maxf(0.2, minf(room.x / VIEW.size.x, room.y / VIEW.size.y)) * _zoom * (1.0 if relief == null else 0.98)
 
 
 func lens() -> Transform2D:
@@ -350,6 +350,7 @@ func _place() -> void:
 	for q in 2:
 		var lo: float = WORLD.position[q] + c[q] / k
 		var hi: float = WORLD.end[q] - (size[q] - c[q]) / k
+		if relief != null: hi += 90.0         # край світу там сходить у чистий папір
 		_mid[q] = clampf(_mid[q], lo, hi) if lo < hi else (lo + hi) / 2.0
 	var m := lens()
 	_land.position = m * WORLD.position
@@ -443,7 +444,7 @@ func show_town(k: String) -> void:
 
 ## Середина всієї карти. Об'ємну зсунуто трохи нижче: інакше Тоскана ховається за дошкою.
 func _rest() -> Vector2:
-	return VIEW.get_center() + (Vector2.ZERO if relief == null else Vector2(0, 94))
+	return VIEW.get_center() + (Vector2.ZERO if relief == null else Vector2(0, 74))
 
 
 func whole() -> void:
