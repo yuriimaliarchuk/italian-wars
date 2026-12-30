@@ -376,6 +376,9 @@ func _move(f, dt: float) -> void:
 			for b in f.blocks:
 				if b.role == "pike":
 					b.shake += 0.05 * ro * (1.0 - b.shake) * dt
+		soil.wade(f, dt)
+		if f.is_cav() and soil.marsh(f.c) > 0.3:
+			f.moved = minf(f.moved, 0.8)            # з болота не вдариш
 		if not works.is_empty() and over_work(f.c, f.blocks[0].hd + 2.0):
 			spd *= 0.45
 		f.fatigue = minf(100.0, f.fatigue + dt * (0.2 * rain + 0.25 * soil.mud(f.c)))

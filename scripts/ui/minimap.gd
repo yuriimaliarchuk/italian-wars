@@ -146,6 +146,14 @@ class _Land extends Control:
 			for rd in v.get("roads", []):
 				var d := Vector2.from_angle(deg_to_rad(float(rd))) * float(v["r"]) * 4.6
 				draw_dashed_line(map._at(o - d), map._at(o + d), Color(LINE.darkened(0.1), 0.9), 1.4, 4.0, true, true)
+		for h in s.spec.get("marshes", []):
+			var o: Vector2 = map._at(Vector2(h["x"], h["y"]))
+			var r: float = float(h["r"]) * k
+			draw_circle(o, r, Color(WATER.darkened(0.15), 0.22))
+			for i in range(int(-r / 3.0), int(r / 3.0) + 1):
+				var w := sqrt(maxf(0.0, r * r - i * i * 9.0))
+				if w > 2.0:
+					draw_dashed_line(o + Vector2(-w, i * 3.0), o + Vector2(w, i * 3.0), Color(WATER.darkened(0.35), 0.95), 0.9, 3.0 + absf(i % 2), true, true)
 		for h in s.spec.get("forests", []):
 			var o: Vector2 = map._at(Vector2(h["x"], h["y"]))
 			draw_circle(o, float(h["r"]) * k, Color(WOOD_INK, 0.20))

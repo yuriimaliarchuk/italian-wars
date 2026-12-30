@@ -74,9 +74,38 @@ func mud(p: Vector2) -> float:
 	return war.mud * low(p) if war.mud > 0.0 else 0.0
 
 
+## Болото: 0 — сухо, 1 — посередині. Мокре завжди, хоч який день.
+func marsh(p: Vector2) -> float:
+	var k := 0.0
+	for m in war.spec.get("marshes", []):
+		k = maxf(k, 1.0 - smoothstep(float(m["r"]) * 0.80, float(m["r"]) * 1.05, p.distance_to(Vector2(m["x"], m["y"]))))
+	return k
+
+
+## Найближче сухе місце: туди комп'ютер веде замість трясовини.
+func dry(f, p: Vector2) -> Vector2:
+	for turn in 3:
+		for m in war.spec.get("marshes", []):
+			var c := Vector2(m["x"], m["y"])
+			var r: float = float(m["r"]) * 1.05 + minf(f.half, 30.0) + 4.0
+			if p.distance_to(c) < r:
+				p = c + (p - c if p.distance_to(c) > 1.0 else Vector2(-signf(c.x), 0.0)).normalized() * r
+	return p
+
+
+## Стрій у трясовині розпадається, люди втомлюються.
+func wade(f, dt: float) -> void:
+	if not war.spec.has("marshes"):
+		return
+	for b in f.blocks:
+		if b.n > 0:
+			b.shake += float(war.B["MARSH_SHAKE"]) * marsh(b.c) * (1.0 - b.shake) * dt
+	f.fatigue = minf(100.0, f.fatigue + float(war.B["MARSH_TIRE"]) * marsh(f.c) * dt * float(f.moved > 0.1 or f.engaged))
+
+
 ## Що лишається від удару з розгону: останні тридцять метрів кінь місив багно.
 func rush(f) -> float:
 	var m := 0.0
 	for d in [0.0, 15.0, 30.0]:
-		m += mud(f.c - f.face * d) / 3.0
+		m += (mud(f.c - f.face * d) + 1.2 * marsh(f.c - f.face * d)) / 3.0
 	return 1.0 - float(war.B["CHARGE_MUD"]) * smoothstep(0.35, 1.2, m)

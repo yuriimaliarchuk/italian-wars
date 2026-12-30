@@ -9,7 +9,7 @@ uniform sampler2D stuff : filter_linear_mipmap_anisotropic, repeat_enable;      
 uniform sampler2D stuff_n : filter_linear_mipmap_anisotropic, repeat_enable;      // rg щебінь, ba глина
 uniform sampler2D lane : filter_linear, repeat_disable;      // r — відступ від дороги, g — чи вона є, b — висохле
 uniform sampler2D wear : filter_linear, repeat_disable;      // витоптане, кров
-uniform sampler2D low : filter_linear, repeat_disable;       // r — у скільки разів тут мокріше, ніж на рівному, навпіл (battle_soil.gd)
+uniform sampler2D low : filter_linear, repeat_disable;       // r — у скільки разів тут мокріше, ніж на рівному, навпіл; g — болото (battle_soil.gd)
 global uniform float war_wet;          // 0 суха, 1 розкисла
 uniform bool strip = false;          // смуга рову: колір із вершин
 varying vec3 wp;
@@ -75,10 +75,23 @@ void fragment() {
 	ALBEDO = lit_field(ALBEDO) * sunny;
 	// калюжі й темна земля — там, де багно справді в'яже ноги: у низинах і ярах, а не на горбах; трохи — на витоптаному й у коліях
 	float lw = texture(low, ((at + 300.0) / 600.0 * 150.0 + 0.5) / 151.0).r * 2.0, wet = clamp(war_wet * lw, 0.0, 1.4);
+	float bog = texture(low, ((at + 300.0) / 600.0 * 150.0 + 0.5) / 151.0).g;
 	float pool = min(1.0, wet * smoothstep(0.62, 0.40, a.g * 0.5 + e.g * 0.5 - 0.16 * smoothstep(1.1, 1.8, lw)) * (0.10 + 0.90 * smoothstep(1.05, 1.6, lw) + 0.40 * max(mud, rut)));
 	float mire = war_wet * smoothstep(1.12, 1.65, lw);          // глибоке багно: трави вже не видно
 	ALBEDO = mix(ALBEDO, lit_field(vec3(0.085, 0.058, 0.032) * (0.55 + 0.9 * d)) * sunny, mire * (0.50 + 0.35 * e.g));
 	ALBEDO *= 1.0 - 0.30 * min(wet, 1.2) - 0.24 * pool;
+	// болото: чорна вода вікнами між купинами, край рваний; мокре й без дощу
+	float open = 0.0;
+	if (bog > 0.0) {
+		float rag = (b.r - 0.5) * 0.45 + (big.b - 0.5) * 0.55 + (e.r - 0.5) * 0.35, soft = smoothstep(0.02, 0.55, bog + rag * 0.6);
+		bog = smoothstep(0.30, 0.72, bog + rag);
+		open = bog * smoothstep(0.50, 0.40, texture(stuff, at / 21.0 + 0.3).a * 0.60 + e.g * 0.40);
+		// довкола — мокра лука, далі купини з осокою, між ними вода, у якій видно небо
+		ALBEDO = mix(ALBEDO, lit_field(mix(vec3(0.050, 0.070, 0.022), vec3(0.130, 0.150, 0.048), g)) * sunny, soft * 0.75);
+		ALBEDO = mix(ALBEDO, lit_field(mix(vec3(0.050, 0.046, 0.020), vec3(0.120, 0.115, 0.042), d)) * sunny, bog * 0.55);
+		ALBEDO = mix(ALBEDO, vec3(0.022, 0.030, 0.026), open);
+		pool = max(pool, open);
+	}
 	// нормалі: травинка, грудка, горбик
 	vec4 n1 = texture(detail_n, at / 2.6), n2 = texture(stuff_n, at / 3.4);
 	vec2 near_n = mix(mix(n1.ba, n2.ba, 0.6), n2.rg, stone), nn = (mix(near_n, n1.rg, edge) - 0.5) * 1.5 * (1.0 - fade);

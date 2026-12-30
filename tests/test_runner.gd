@@ -135,7 +135,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -4756,3 +4756,66 @@ func _omens_told() -> void:
 		b.tick()
 	ok(JSON.stringify(a.Tape.state(a)) == JSON.stringify(b.Tape.state(b)), "прогноз на бій не впливає")
 	Battle.BATTLES.erase("_o")
+
+
+## Болото: мокре й без дощу, коні в ньому майже стоять, стрій розпадається, а комп'ютер його обходить.
+func _marsh() -> void:
+	var set_up := func(bogs: Array, a0: Array, a1: Array, ai: Array) -> Object:
+		Battle.BATTLES["_m"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "marshes": bogs, "army0": a0, "army1": a1}
+		seed(dice)
+		var s = Battle.new()
+		s.ai_sides = ai
+		s.setup("_m", dice)
+		return s
+	var bog := [{"x": 0, "y": 0, "r": 45}]
+	var s = set_up.call(bog, [{"type": "battaglia", "x": 0, "y": 200}, {"type": "gendarmes", "x": 150, "y": 200}, {"type": "battery", "x": -150, "y": 200}], [{"type": "battaglia", "x": 0, "y": 250}], [false, false])
+	var share: Array = []
+	for f in s.side_forms(0).slice(0, 3):
+		var dry_v: float = s.crowd.base_speed(f)
+		f.c = Vector2.ZERO
+		share.append(s.crowd.base_speed(f) / dry_v)
+	ok(s.mud == 0.0 and share[0] > 0.45 and share[0] < 0.55 and share[1] < 0.2 and share[2] < 0.2, "без дощу: піхота %.2f, кіннота %.2f, гармати %.2f від звичайної швидкості" % share)
+	var pike = s.side_forms(0)[0]
+	pike.auto = false
+	s.order_hold(pike)
+	for b in pike.blocks:
+		b.snap()
+		b.shake = 0.0
+	for i in 200: s.soil.wade(pike, 0.05)
+	ok(pike.blocks[0].shake > 0.4, "стрій у трясовині розладнується (струс %.2f)" % pike.blocks[0].shake)
+	# гравець послав кінноту на той бік: дорога сама йде довкола
+	var h = s.side_forms(0)[1]
+	h.c = Vector2(0, 110)
+	h.blocks[0].snap()
+	s.order_move(h, Vector2(0, -110))
+	var worst := 0.0
+	var from: float = s.t
+	while s.t < from + 90.0 and h.c.distance_to(Vector2(0, -110)) > 12.0:
+		s.tick()
+		worst = maxf(worst, s.soil.marsh(h.c))
+	ok(h.c.y < -90.0 and worst < 0.35, "кіннота обходить (дійшла до %.0f за %.0f с, найглибше %.2f)" % [h.c.y, s.t - from, worst])
+	# комп'ютер: ворог стоїть у болоті, поруч другий на сухому
+	s = set_up.call(bog, [{"type": "gendarmes", "x": -20, "y": 170, "stance": "advance"}, {"type": "battaglia", "x": 200, "y": 200}], [{"type": "arquebus", "x": 0, "y": 0, "stance": "hold"}, {"type": "battaglia", "x": -200, "y": 250}], [true, false])
+	h = s.side_forms(0)[0]
+	worst = 0.0
+	while s.t < 80.0 and h.active():
+		s.tick()
+		worst = maxf(worst, s.soil.marsh(h.c))
+	ok(worst < 0.35, "комп'ютер не веде кінноту в болото, навіть коли там стрільці (найглибше %.2f, проїхали %.0f м)" % [worst, h.c.distance_to(Vector2(-20, 170))])
+	ok(s.soil.dry(h, Vector2(5, 3)).length() > 60.0 and s.soil.dry(h, Vector2(200, 0)) == Vector2(200, 0), "наказ у трясовину — до краю, на сухе — як є")
+	h.c = Vector2.ZERO
+	ok(s.soil.rush(h) < 0.7, "з болота удару нема (%.2f)" % s.soil.rush(h))
+	# редактор
+	var d = load("res://scripts/editor/map_doc.gd").new()
+	var r: Array = d.add("marsh", Vector2(50, 0))
+	d.pull(r, "r", Vector2(100, 0))
+	d.shift(r, Vector2(0, 30))
+	ok(r == ["marsh", 0] and d.at(r) == Vector2(50, 30) and float(d.of(r)["r"]) == 50.0 and d.title(r, {}) == "Болото" and d.all().has(r), "редактор: поставити, розтягнути, перенести")
+	d.remove(r)
+	ok(d.all().is_empty(), "редактор: прибрати")
+	# Рокруа: болото на лівому крилі французів, навпроти Лаферте
+	s = Battle.new()
+	s.setup("rocroi", 1)
+	var left = s.side_forms(0).filter(func(f): return f.name == "Кіннота Лаферте")[0]
+	ok(s.soil.marsh(Vector2(-235, 10)) > 0.9 and left.c.x < 0.0 and s.forms.all(func(f): return s.soil.marsh(f.c) == 0.0), "Рокруа: болото з боку Лаферте, і ніхто в ньому не стоїть")
+	Battle.BATTLES.erase("_m")

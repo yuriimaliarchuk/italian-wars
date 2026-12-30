@@ -2,12 +2,12 @@ extends RefCounted
 ## Те, що правлять у редакторі: битва або саме поле. Самі дані (словник, як у data/battles), дії над ними й «скасувати».
 ## Нічого не знає ні про картинку, ні про кнопки, тож перевіряється тестами без вікна.
 ##
-## Річ на карті називаємо масивом: ["hill", i], ["ravine", i], ["village", i], ["house", село, хата], ["forest", i],
+## Річ на карті називаємо масивом: ["hill", i], ["ravine", i], ["village", i], ["house", село, хата], ["forest", i], ["marsh", i],
 ## ["work", i], ["prop", i], ["unit", сторона, i], ["ditch"], ["sea"], ["goal"], ["aim", i] — додаткові мети.
 
 const Lib := preload("res://scripts/sim/library.gd")
 const EDGE := 295.0
-const LISTS := {"hill": "hills", "ravine": "ravines", "village": "villages", "forest": "forests", "work": "works", "prop": "props", "aim": "goals"}
+const LISTS := {"hill": "hills", "ravine": "ravines", "village": "villages", "forest": "forests", "marsh": "marshes", "work": "works", "prop": "props", "aim": "goals"}
 const ONE := ["ditch", "sea", "goal"]
 const WORKS := {"wall": "Мур", "hedge": "Живопліт", "gabions": "Тури", "stakes": "Кілки"}
 const NATIONS := {
@@ -150,7 +150,7 @@ func all() -> Array:
 	for i in spec.get("villages", []).size():
 		for j in spec["villages"][i]["houses"].size():
 			out.append(["house", i, j])
-	for k in ["aim", "prop", "work", "ravine", "forest", "village", "hill"]:
+	for k in ["aim", "prop", "work", "ravine", "forest", "marsh", "village", "hill"]:
 		for i in spec.get(LISTS[k], []).size():
 			out.append([k, i])
 	for k in ONE:
@@ -250,7 +250,7 @@ func handles(r: Array) -> Array:
 				out = [["a", a], ["b", b], ["r", (a + b) / 2.0 + (b - a).normalized().orthogonal() * float(o["r"])]]
 			else:
 				out = [["r", at(r) + Vector2(o["r"], 0)]]
-		"village", "forest", "goal", "aim":
+		"village", "forest", "marsh", "goal", "aim":
 			out = [["r", at(r) + Vector2(o["r"], 0)]]
 		"ditch", "work":
 			out = [["a", Vector2(o["ax"], o["ay"])], ["b", Vector2(o["bx"], o["by"])]]
@@ -271,7 +271,7 @@ func pull(r: Array, h: String, p: Vector2) -> void:
 	p = p.clamp(Vector2(-EDGE, -EDGE), Vector2(EDGE, EDGE))
 	match h:
 		"r":
-			var lim: Array = {"hill": [12, 160], "village": [14, 70], "forest": [6, 90], "goal": [10, 60], "aim": [10, 60]}[r[0]]
+			var lim: Array = {"hill": [12, 160], "village": [14, 70], "forest": [6, 90], "marsh": [12, 90], "goal": [10, 60], "aim": [10, 60]}[r[0]]
 			var d := at(r).distance_to(p)
 			if o.has("x2"):
 				d = Geometry2D.get_closest_point_to_segment_uncapped(p, Vector2(o["x"], o["y"]), Vector2(o["x2"], o["y2"])).distance_to(p)
@@ -352,7 +352,7 @@ func _push(k: String, o) -> Array:
 	return [k, spec[LISTS[k]].size() - 1]
 
 
-## Поставити нову річ у точку p. what: hill, ridge, ravine, ditch, village, house, church, forest, sea, goal,
+## Поставити нову річ у точку p. what: hill, ridge, ravine, ditch, village, house, church, forest, marsh, sea, goal,
 ## wall|hedge|gabions|stakes, prop:назва, unit0:рід, unit1:рід.
 func add(what: String, p: Vector2) -> Array:
 	p = p.clamp(Vector2(-EDGE, -EDGE), Vector2(EDGE, EDGE)).round()
@@ -382,6 +382,8 @@ func add(what: String, p: Vector2) -> Array:
 			return _push("ravine", {"pts": [[p.x - 60, p.y - 12], [p.x, p.y + 8], [p.x + 60, p.y - 6]], "w": 9, "d": 3.5})
 		"forest":
 			return _push("forest", {"x": p.x, "y": p.y, "r": 30})
+		"marsh":
+			return _push("marsh", {"x": p.x, "y": p.y, "r": 32})
 		"village":
 			var r := _push("village", {"x": p.x, "y": p.y, "r": 30, "roads": [], "houses": []})
 			settle(r, 6)
@@ -455,6 +457,8 @@ func warnings(sim) -> Array[String]:
 			var dry: Array = spec.get("ravines", [])
 			if dry.any(func(q): return sim.line_dist(p, q["pts"]) < float(q["w"])):
 				out.append(who + ": стоїть у яру")
+			elif sim.soil.marsh(p) > 0.3:
+				out.append(who + ": стоїть у болоті")
 			elif not sim.sea.is_empty() and p.x < maxf(sim.sea[0], sim.sea[1]) + 12.0:
 				out.append(who + ": стоїть у воді")
 			elif sim.over_ditch(p, 1.0):
@@ -477,4 +481,4 @@ func title(r: Array, forms: Dictionary) -> String:
 		"work": return WORKS.get(o["kind"], o["kind"])
 		"prop": return str(o[0])
 		"goal", "aim": return str(o["name"])
-	return {"ravine": "Яр", "village": "Село", "forest": "Гай", "ditch": "Рів", "sea": "Море"}[r[0]]
+	return {"ravine": "Яр", "village": "Село", "forest": "Гай", "marsh": "Болото", "ditch": "Рів", "sea": "Море"}[r[0]]

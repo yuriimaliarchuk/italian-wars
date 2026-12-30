@@ -149,7 +149,7 @@ static func map(spec: Dictionary, forms: Dictionary) -> Array[String]:
 
 ## Земля, забудова, укриття: числа на місці й у розумних межах.
 static func _field(w: String, d: Dictionary) -> void:
-	for q in [["hills", ["x", "y", "r", "h"]], ["forests", ["x", "y", "r"]], ["villages", ["x", "y", "r"]], ["works", ["ax", "ay", "bx", "by"]], ["ravines", ["w", "d"]]]:
+	for q in [["hills", ["x", "y", "r", "h"]], ["forests", ["x", "y", "r"]], ["marshes", ["x", "y", "r"]], ["villages", ["x", "y", "r"]], ["works", ["ax", "ay", "bx", "by"]], ["ravines", ["w", "d"]]]:
 		var l = d.get(q[0], [])
 		if not l is Array:
 			say(w, "«%s» має бути списком [ … ]" % q[0])
