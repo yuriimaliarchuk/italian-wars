@@ -3,7 +3,7 @@ extends WarState
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
-const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot", "evolve", "serry"]
+const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot", "evolve", "serry", "soil"]
 
 func _init() -> void:
 	combat = WarCombat.new(self)
@@ -27,6 +27,7 @@ func _init() -> void:
 	afoot = WarAfoot.new(self)
 	evolve = WarEvolve.new(self)
 	serry = WarSerry.new(self)
+	soil = WarSoil.new(self)
 
 
 func tick() -> void:
@@ -377,7 +378,7 @@ func _move(f, dt: float) -> void:
 					b.shake += 0.05 * ro * (1.0 - b.shake) * dt
 		if not works.is_empty() and over_work(f.c, f.blocks[0].hd + 2.0):
 			spd *= 0.45
-		f.fatigue = minf(100.0, f.fatigue + dt * (0.2 * rain + 0.25 * mud))
+		f.fatigue = minf(100.0, f.fatigue + dt * (0.2 * rain + 0.25 * soil.mud(f.c)))
 		for b in f.blocks:
 			if b.in_ditch:
 				spd *= float(B["DITCH_SPEED"])

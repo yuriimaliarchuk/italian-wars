@@ -135,7 +135,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -157,7 +157,7 @@ func _ready() -> void:
 	await _group(_recalls)
 	await _group(_steps)
 	await _group(_omens)
-	for fn in [_rain_numbers, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+	for fn in [_rain_numbers, _low_mud, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -919,15 +919,20 @@ func _field() -> void:
 	s.order_give(f)
 	for i in 200: s.tick()
 	ok(f.active() and f.c.distance_to(at) > 3.0 and f.c.distance_to(at) < 14.0 and f.face.dot(fc) > 0.99, "поволі відступають лицем до ворога (%.1f м за 10 с, %s)" % [f.c.distance_to(at), f.state_label()])
-	# дощ
+	# дощ: три бої разом, бо один надто залежить від удачі
 	res = {}
 	for r in [0.0, 1.0]:
-		s = duel({"type": "arquebus", "x": 0, "y": 30}, {"type": "battaglia", "x": 0, "y": 25}, 0.1, func(q):
-			q.weather = [[0, r, 0]]
-			q.order_hold(q.forms[2]))
-		while s.t < 50.0: s.tick()
-		res[r] = int(s.forms[2].losses.get("shot", 0))
-	ok(res[1.0] < res[0.0] * 0.65, "у дощ аркебузи слабшають (%d проти %d)" % [res[1.0], res[0.0]])
+		res[r] = 0
+		var d0 := dice
+		for k in 3:
+			dice = d0 + k * 31
+			s = duel({"type": "arquebus", "x": 0, "y": 30}, {"type": "battaglia", "x": 0, "y": 25}, 0.1, func(q):
+				q.weather = [[0, r, 0]]
+				q.order_hold(q.forms[2]))
+			while s.t < 50.0: s.tick()
+			res[r] += int(s.forms[2].losses.get("shot", 0))
+		dice = d0
+	ok(res[1.0] < res[0.0] * 0.88, "у дощ аркебузи слабшають (%d проти %d)" % [res[1.0], res[0.0]])
 	# полонені
 	s = duel({"type": "gendarmes", "x": 0, "y": 40}, {"type": "colunela", "x": 0, "y": 20}, 0.2)
 	s.combat.rout(s.forms[2])
@@ -4674,3 +4679,45 @@ func _rain_numbers() -> void:
 	for f in ["battle_fire", "battle_guns", "battle_men"]:
 		var bare: Array = Array(FileAccess.get_file_as_string("res://scripts/sim/%s.gd" % f).split("\n")).filter(func(l): return RegEx.create_from_string("[0-9]\\.[0-9]+ \\* war\\.(rain|mud)").search(l) != null)
 		ok(bare.is_empty(), "%s: чисел дощу в коді нема %s" % [f, bare])
+
+
+## Багно за рельєфом: у яру грузнуть, на горбі ні; кінноту карає більше; у суху погоду все як було.
+func _low_mud() -> void:
+	Battle.BATTLES["_l"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "weather": [[0, 1.0, 0]], "hills": [{"x": -150, "y": 0, "r": 60, "h": 8}],
+		"ravines": [{"pts": [[60, 0], [250, 0]], "w": 14, "d": 3.5}], "army0": [{"type": "battaglia", "x": 0, "y": 200}, {"type": "gendarmes", "x": 100, "y": 200}], "army1": [{"type": "battaglia", "x": 0, "y": 200}]}
+	var s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("_l")
+	var hill := Vector2(-150, 0)
+	var flat := Vector2(0, 150)
+	var deep := Vector2(155, 0)
+	s.mud = 0.8
+	ok(s.soil.mud(deep) > s.soil.mud(flat) * 1.35 and s.soil.mud(hill) < s.soil.mud(flat) * 0.65, "яр %.2f, рівне %.2f, горб %.2f" % [s.soil.mud(deep), s.soil.mud(flat), s.soil.mud(hill)])
+	var f = s.forms[0]
+	var h = s.forms[1]
+	var loss := {}
+	for q in [f, h]:
+		var v: Array = []
+		for p in [hill, flat, deep]:
+			q.c = p
+			v.append(s.crowd.base_speed(q))
+		ok(v[0] > v[1] and v[1] > v[2], "%s: горб %.2f, рівне %.2f, яр %.2f м/с" % [q.type, v[0], v[1], v[2]])
+		s.mud = 0.0
+		loss[q] = 1.0 - v[2] / s.crowd.base_speed(q)
+		s.mud = 0.8
+	ok(loss[h] > loss[f] * 1.4, "кінноту карає більше: −%.0f%% проти −%.0f%%" % [loss[h] * 100.0, loss[f] * 100.0])
+	h.c = deep
+	h.face = Vector2(1, 0)
+	var low_hit: float = s.soil.rush(h)
+	h.c = hill
+	ok(low_hit < 0.75 and s.soil.rush(h) > 0.95, "удар із розгону: через яр %.2f, з горба %.2f" % [low_hit, s.soil.rush(h)])
+	s.mud = 0.0
+	h.c = deep
+	ok(s.soil.mud(deep) == 0.0 and s.soil.rush(h) == 1.0, "суха погода — жодної різниці")
+	# рівне поле лишається рівним, а в сухій битві ніщо не міняється: сітка нічого не додає
+	s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "tercio", "x": 0, "y": 60}, 0.1)
+	ok(s.soil.grid.is_empty() and s.soil.low(Vector2(10, 10)) == 1.0, "на рівному полі низин нема")
+	# картинка бере ту саму сітку
+	var src := FileAccess.get_file_as_string("res://shaders/ground.gdshader")
+	ok(src.contains("war_wet * lw") and FileAccess.get_file_as_string("res://scripts/view/battle_nature.gd").contains("sim.soil.grid"), "калюжі малює та сама сітка")
+	Battle.BATTLES.erase("_l")

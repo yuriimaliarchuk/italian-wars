@@ -41,6 +41,7 @@ var steady: WarSteady
 var afoot: WarAfoot
 var evolve: WarEvolve
 var serry: WarSerry
+var soil: WarSoil
 
 var key := ""
 var dice_seed := 0               # з нього починаються всі кості бою
@@ -293,6 +294,7 @@ func _ground_cache() -> void:
 	if sketchy:
 		_hg = PackedFloat32Array()
 		_hg.resize(HGRID * HGRID)
+		soil.build()
 		return
 	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch"), spec.get("sea")])
 	if not _hcache.has(id):
@@ -303,6 +305,7 @@ func _ground_cache() -> void:
 				h[j * HGRID + i] = height_exact(Vector2(i, j) / (HGRID - 1.0) * HALF * 2.0 - Vector2(HALF, HALF))
 		_hcache[id] = h
 	_hg = _hcache[id]
+	soil.build()
 
 
 ## Хати села: стоять уздовж вулиць, кожна трохи інакша, але завжди ті самі.

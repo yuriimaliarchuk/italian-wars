@@ -242,6 +242,7 @@ func _paint_macro() -> void:
 
 
 func _show_macro() -> void:
+	_show_low()
 	if macro == null:
 		macro = ImageTexture.create_from_image(_macro_im)
 	else:
@@ -341,6 +342,22 @@ func _wear() -> ImageTexture:
 	return wear_tex
 
 
+var low_tex: ImageTexture        # де вода збирається: та сама сітка, за якою багно в'яже ноги (battle_soil.gd)
+
+func _show_low() -> void:
+	var n: int = sim.soil.N
+	var im := Image.create(n, n, false, Image.FORMAT_RG8)
+	im.fill(Color(0.5, 0.0, 0.0))
+	if not sim.soil.grid.is_empty():
+		for j in n:
+			for i in n:
+				im.set_pixel(i, j, Color(sim.soil.grid[j * n + i] / 2.0, 0.0, 0.0))
+	if low_tex == null:
+		low_tex = ImageTexture.create_from_image(im)
+	else:
+		low_tex.set_image(im)
+
+
 func _ground_mat(strip := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
@@ -350,6 +367,7 @@ func _ground_mat(strip := false) -> ShaderMaterial:
 	m.set_shader_parameter("stuff", Gfx.soft(GROUND2))
 	m.set_shader_parameter("stuff_n", Gfx.soft(GROUND2_N))
 	m.set_shader_parameter("lane", lane)
+	m.set_shader_parameter("low", low_tex)
 	m.set_shader_parameter("strip", strip)
 	m.set_shader_parameter("wear", _wear())
 	return m
