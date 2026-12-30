@@ -46,8 +46,6 @@ func _ready() -> void:
 		"ширше": _wide.bind(1.5),
 		"глибше": _wide.bind(0.66),
 		"стрій": _modes,
-		"щільніше": _serry.bind(1),
-		"вільніше": _serry.bind(-1),
 		"відокремити й повести": _split,
 		"вернути в стрій": _rejoin,
 		"злити два загони": _merge,
@@ -487,17 +485,7 @@ func _modes(u: String) -> String:
 
 
 ## Зімкнутись: далекий ворог, піки мають стати плече до плеча. Не змикатись: піхота впритул, а стрій лишається похідним.
-func _serry(u: String, v: int) -> String:
-	var s = field(u, "battaglia", 0.0, -250.0 if v > 0 else 15.0)
-	var f = s.forms[0]
-	if s.serry.share(f) < 0.0:
-		return "·"
-	s.cmd("order_serry", [f, v])
-	if v > 0:
-		var t0 := wait(s, 60.0, func(): return s.serry.share(f) > 0.95)
-		return "НІ за хвилину зімкнуто на %d%%" % (s.serry.share(f) * 100) if t0 < 0.0 else "+ зімкнулись за %.0f с" % t0
-	wait(s, 20.0, func(): return false)
-	return "НІ зімкнулись самі" if s.serry.share(f) > 0.1 else "+"
+
 
 
 func _split(u: String) -> String:

@@ -10,7 +10,7 @@
 	"army0": [
 		{"type": "dutch", "doctrine": "dutch", "perks": ["countermarch", "line", "shelter"], "x": -62, "y": 95, "name": "Гвардія Моріца", "stance": "advance", "xp": 2},
 		{"type": "dutch", "doctrine": "dutch", "perks": ["countermarch", "line", "shelter"], "x": 0, "y": 95, "name": "Фризи", "stance": "advance", "xp": 2},
-		{"type": "dutch", "doctrine": "dutch", "perks": ["countermarch", "wall", "shelter"], "x": 62, "y": 95, "name": "Англійці Віра", "color": "#b8402e", "flag": ["#f2ead6", "#b8402e", "cross"], "stance": "advance", "xp": 2},
+		{"type": "dutch", "doctrine": "dutch", "perks": ["countermarch", "line", "shelter"], "x": 62, "y": 95, "name": "Англійці Віра", "color": "#b8402e", "flag": ["#f2ead6", "#b8402e", "cross"], "stance": "advance", "xp": 2},
 		{"type": "reiters", "x": 150, "y": 120, "name": "Кірасири Республіки", "mode": "battle", "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"], "stance": "advance", "xp": 1}
 	],
 	"army1": [

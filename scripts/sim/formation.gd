@@ -133,6 +133,8 @@ var wide := 1.0                 # ширина строю відносно зв�
 var serry := 0                  # зімкнений стрій: 0 — самі, 1 — наказано, −1 — заборонено (battle_serry.gd)
 var serry_t := 0.0
 var serry_on := false
+var halted: Array = []             # піки спинились на марші перед кіннотою: [куди йшли, лице, подальший шлях] (battle_serry._halt_march)
+var halted_t := 0.0
 var free := true                # частини діють самі (battle_react.gd)
 var routed := false
 var gone := false
@@ -755,6 +757,8 @@ func state_label() -> String:
 		return "не йдуть!"
 	if breaking:
 		return "відриваються"
+	if not halted.is_empty() and not engaged:
+		return "проти коней"
 	if serry_on and not engaged and blocks.any(func(b): return b.role == "pike" and b.serr > 0.02 and b.serr < 0.95):
 		return "змикаються"
 	if order == "give":

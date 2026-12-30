@@ -31,7 +31,7 @@ func _ready() -> void:
 				s.tick()
 			match k:
 				"крізь своїх", "гай": s.order_move(f, Vector2(0, -45), Vector2(0, -1))
-				"перебудова": s.order_mode(f, "wall")
+				"перебудова": s.order_mode(f, f.menu_modes()[1])
 				"втеча крізь резерв":
 					f = s.forms[1]
 					g = s.forms[0]
