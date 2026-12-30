@@ -59,8 +59,7 @@ func _draw() -> void:
 		draw_rect(r, Color(1, 0.95, 0.7, 0.8), false, 1.5)
 	var font := get_theme_font("font", "Label")
 	_banners(font)
-	if not view.sim.goal.is_empty():
-		var g: Dictionary = view.sim.goal
+	for g in view.sim.goals:
 		var gs: Vector2 = view.lens.on_screen(Vector2(g["x"], g["y"]) + Vector2(0, float(g["r"])).rotated(-view.lens.yaw), 0.3)
 		if gs.x > -5000 and gs.y > 60 and gs.y < size.y - 150:
 			var gt := str(g["name"]) + ("  %d%%" % int(float(g["p"]) * 100.0) if float(g["p"]) > 0.01 else "")

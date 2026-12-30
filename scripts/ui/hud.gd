@@ -45,6 +45,7 @@ func _ready() -> void:
 	%Hold.pressed.connect(func(): _each(func(f): view.sim.cmd("order_hold", [f])))
 	%Charge.pressed.connect(func(): view.hand.order_charge())
 	%Give.pressed.connect(func(): view.hand.give_ground())
+	%Leave.pressed.connect(func(): view.hand.leave_field())
 	%Work.pressed.connect(func(): view.hand.put_work())
 	%Run.pressed.connect(func(): view.hand.toggle_run())
 	%Auto.pressed.connect(func(): view.hand.toggle_auto())
@@ -65,6 +66,7 @@ func _ready() -> void:
 			view.film.seek(int(v)))
 	%HelpBtn.pressed.connect(func(): %Help.visible = not %Help.visible)
 	%Help.hide()
+	_make_arrays()
 	%Morale.pressed.connect(func():
 		Gfx.simple = not Gfx.simple
 		Gfx.save()
@@ -75,6 +77,44 @@ func _ready() -> void:
 		Deploys.forget(view.sim, view.player_side)
 		again.emit())
 	%Start.pressed.connect(func(): view.begin(); refresh())
+
+
+const ARRAYS := {"line": ["Одна лінія", "Піки посередині, стрільці на крилах, кіннота скраю."], "two": ["Дві лінії в шаховому порядку", "Друга стоїть навпроти проміжків: закриє прорив або змінить перших."],
+	"echelon": ["Уступами", "Одне крило б'є першим, решта підходить по черзі. Натисни ще раз — почне інше крило."], "column": ["Колона", "Один за одним: для маршу, мосту чи удару в одне місце."]}
+var _arrays: PanelContainer
+
+## Готові шикування кількох загонів: смужка над панеллю, коли вибрано хоч два. Миша над кнопкою — видно, де хто стане.
+func _make_arrays() -> void:
+	_arrays = PanelContainer.new()
+	_arrays.set_script(preload("res://scripts/ui/board.gd"))
+	_arrays.pad = 10
+	_arrays.name = "Arrays"
+	var h := HBoxContainer.new()
+	h.add_theme_constant_override("separation", 4)
+	_arrays.add_child(h)
+	for i in ViewHand.ARRAYS.size():
+		var k: String = ViewHand.ARRAYS[i]
+		var b := Icon.new()
+		b.kind = k
+		b.key = "ZXCV"[i]
+		b.tooltip_text = "%s  [Alt+%s]\n%s\nХто б'ється, лишається на місці." % [ARRAYS[k][0], "ZXCV"[i], ARRAYS[k][1]]
+		b.pressed.connect(func(): view.hand.order_array(k))
+		b.mouse_entered.connect(func(): view.hand.peek = k)
+		b.mouse_exited.connect(func(): if view.hand.peek == k: view.hand.peek = "")
+		h.add_child(b)
+	_arrays.hide()
+	add_child(_arrays)
+	move_child(_arrays, %Paper.get_index() + 1)
+
+
+func _place_arrays() -> void:
+	var on: bool = panel.visible and not view.film.replaying and view.hand.selected.size() > 1 and view.hand.can_array()
+	if _arrays.visible and not on:
+		view.hand.peek = ""
+	_arrays.visible = on
+	if on:
+		_arrays.reset_size()
+		_arrays.position = Vector2(%Paper.position.x + %Paper.size.x - _arrays.size.x, %Paper.position.y - _arrays.size.y - 2.0)
 
 
 ## Низька панель (вибрав Юрій 30.12.2026): радар менший, час збоку, накази у два рядки, кружало мале. Поле відкрите більше.
@@ -361,10 +401,14 @@ func refresh() -> void:
 	%Work.visible = set_up and view.sim.spec.has("works%d" % view.player_side)
 	if set_up:
 		%Give.hide()
+	%Leave.visible = not set_up and not piece and not f.is_gen
+	%Leave.toggle_mode = true
+	%Leave.set_pressed_no_signal(f.leaving)
+	%Leave.tooltip_text = "Вийти з бою: %s  [Shift+J]\nЗагін іде за свій край поля й більше не вернеться, зате люди цілі. Зчеплений спершу відривається. Будь-який інший наказ або ще раз — лишаються." % ("так" if f.leaving else "ні")
 	%Give.tooltip_text = "Поволі відступати  [J]\nКрок за кроком назад, лицем до ворога, не перестаючи битись. Натисни вдруге, щоб стати."
 	%Work.disabled = view.sim.land.work_kinds(f).is_empty()
 	%Work.tooltip_text = "Укриття: %s  [O]\nКілки гублять кінноту, тури й мури спиняють кулі. Лишилось: %d." % [{"": "нема", "stakes": "кілки", "gabions": "тури"}[f.work], view.sim.land.works_left(view.player_side)]
-	for b in [%Shell, %Split, %Skirm, %Fire, %Free, %Group, %Charge, %Hold, %Run, %Auto, %Give, %Work, %Merge]:
+	for b in [%Shell, %Split, %Skirm, %Fire, %Free, %Group, %Charge, %Hold, %Run, %Auto, %Give, %Leave, %Work, %Merge]:
 		b.queue_redraw()
 
 
@@ -406,12 +450,17 @@ func _field_note(s) -> String:
 		out += "   ·   ніч"
 	if s.fog > 0.35:
 		out += "   ·   туман" + (", рідшає" if turn == "lift" else "")
-	if not s.goal.is_empty():
-		var own: int = s.goal["now"]
-		if own >= 0 and own != int(s.goal["owner"]):
-			out += "   ·   %s: %s, ще %d с" % [s.goal["name"], "наші" if own == view.player_side else "ворог", int(_sec(maxf(0.0, float(s.B["GOAL_WIN"]) * (3.5 if int(s.goal["owner"]) < 0 else 1.0) - float(s.goal["score"]))))]
-			if s.goal.get("hot", false):
-				out += " (стоїть: за неї б'ються)"
+	# тримають чужу чи нічию мету: скільки ще до перемоги. Кілька мет разом — швидше
+	for side in 2:
+		var held: Array = s.goals.filter(func(g): return int(g["now"]) == side and int(g["owner"]) != side)
+		if held.is_empty():
+			continue
+		var pace := 0.0
+		for g in held:
+			pace += float(g["w"]) / s.land.goal_need(g)
+		out += "   ·   %s: %s, ще %d с" % [" і ".join(held.map(func(g): return g["name"])), "наші" if side == view.player_side else "ворог", int(_sec(maxf(0.0, (1.0 - s.land.goal_share(side)) / pace)))]
+		if held.any(func(g): return g.get("hot", false)):
+			out += " (стоїть: за неї б'ються)" if held.size() == 1 else " (за них б'ються)"
 	return out
 
 
@@ -447,6 +496,8 @@ func _process(_d: float) -> void:
 	$Bottom.visible = not view.film.replaying
 	%Paper.visible = panel.visible and not view.film.replaying      # нікого не вибрано — і паперу нема
 	_lay()
+	if now:
+		_place_arrays()
 	if view.film.replaying:
 		var last: int = view.film.rec.frames.size() * 2
 		_bar_self = true
@@ -532,7 +583,7 @@ func _show_result() -> void:
 	var me: int = view.player_side
 	Snd.play("win" if s["winner"] == view.player_side else "lose")
 	%ResTitle.text = "Нічия" if s["winner"] < 0 else ("Перемога!" if s["winner"] == me else "Поразка")
-	var bb: String = {"goal": "[b]Утримано: %s.[/b]\n\n" % str(view.sim.goal.get("name", "")), "yield": "[b]Військо розбите, рештки відступають.[/b]\n\n", "time": "[b]%s, війська розходяться.[/b]\n\n" % ("Глупа ніч" if view.sim.night > 0.5 else "Сутеніє")}.get(s["why"], "")
+	var bb: String = {"goal": "[b]Утримано: %s.[/b]\n\n" % " і ".join(view.sim.goals.filter(func(g): return int(g["now"]) == int(s["winner"]) and int(g["owner"]) != int(s["winner"])).map(func(g): return str(g["name"]))), "yield": "[b]Військо розбите, рештки відступають.[/b]\n\n", "time": "[b]%s, війська розходяться.[/b]\n\n" % ("Глупа ніч" if view.sim.night > 0.5 else "Сутеніє")}.get(s["why"], "")
 	for side in [me, 1 - me]:
 		var d: Dictionary = s["sides"][side]
 		bb += "[b]%s[/b]: втрати %d із %d\n" % [view.sim.spec["sides"][side], d["down"], d["start"]]
@@ -542,6 +593,9 @@ func _show_result() -> void:
 		for k in ks:
 			parts.append("%s %d" % [CAUSES.get(k, k), d["by"][k]])
 		bb += "[color=#6a5236]%s[/color]\n" % ", ".join(parts)
+		var out: int = d["forms"].reduce(func(a, r): return a + int(r["saved"]), 0)
+		if out > 0:
+			bb += "Вийшли з бою строєм: %d\n" % out
 		if d["taken"] > 0:
 			bb += "Взяли в полон %d, викуп %d дукатів\n" % [d["taken"], d["ransom"]]
 		var fl: Array = d["flags"]

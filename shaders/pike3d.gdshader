@@ -25,6 +25,7 @@ void vertex() {
 	float lean = m_lean(MODEL_MATRIX, alpha), sp = length(m_vel(MODEL_MATRIX, alpha)) * 20.0, st = min(sp, 5.0) * 0.007;
 	float turn = -m_roll(MODEL_MATRIX, alpha), g = m_gait(MODEL_MATRIX, alpha) + cd.w * 6.0;
 	Pose hv = heft(0, 0, cd, lean, turn, now); b = hv.r * b + hv.o; d = hv.r * d;
+	hv = blown(p, vec2(cos(cd.x), sin(cd.x)), cd.w, now); b = hv.r * b + hv.o; d = hv.r * d;
 	d = normalize(d + vec3(st * sin(g), st * 0.6 * abs(cos(g)), 0.0) - vec3(0.0, 0.0, 0.10 * lean) * max(0.0, d.y));
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
 	float size = tall(cd.w, 0);

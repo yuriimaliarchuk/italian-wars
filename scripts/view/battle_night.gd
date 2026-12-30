@@ -214,26 +214,46 @@ func frame_night(alpha: float) -> void:
 			l.light_energy = 3.4 * nt * (0.88 + 0.12 * sin(clock * 9.0 + float(spots[i][2]) * 2.3))
 
 
-## Залп освітлює стрільців і дим.
-func night_flash(p: Vector2, power: float) -> void:
-	if sim.night < 0.25 or not Gfx.full:
+## Залп освітлює стрільців, землю й дим. Уночі — далеко й надовго, удень — коротким теплим відблиском поруч.
+const FLASHES := 12
+const DAY_FLASH := 11.0       # сонце сильне: щоб спалах було видно вдень, він мусить бути яскравіший
+var _boom := Vector4.ZERO
+
+func flash(p: Vector2, power: float) -> void:
+	if not Gfx.full:
 		return
+	var dark: float = clampf(sim.night, 0.0, 1.0)
+	var far := lens.cam.position.distance_to(to3(p))
+	if far > (400.0 if dark >= 0.25 else 170.0):
+		return
+	if power >= _boom.w:
+		var c := to3(p, 2.2)
+		_boom = Vector4(c.x, c.y, c.z, power)
 	var l: OmniLight3D = null
 	for q in _flash:
 		if not q.visible:
 			l = q
 	if l == null:
-		if _flash.size() >= 8:
+		if _flash.size() >= FLASHES:
 			return
 		l = OmniLight3D.new()
-		l.light_color = Color("#ffc27a")
+		l.light_color = Color("#ffca8c")
 		l.omni_attenuation = 1.0
+		l.light_specular = 0.6
 		add_child(l)
 		_flash.append(l)
 	l.show()
-	l.omni_range = 14.0 + 10.0 * power
-	l.position = to3(p, 2.6)
-	l.light_energy = 5.0 * power * sim.night
+	l.omni_range = lerpf(9.0 + 4.0 * power, 14.0 + 10.0 * power, dark)
+	l.position = to3(p, lerpf(1.9, 2.6, dark))
+	l.light_energy = power * lerpf(DAY_FLASH, 5.0, dark)
 	var tw := create_tween()
-	tw.tween_property(l, "light_energy", 0.0, 0.22)
+	tw.tween_property(l, "light_energy", 0.0, lerpf(0.16, 0.22, dark))
 	tw.tween_callback(l.hide)
+
+
+## Відблиск у диму гасне за ту саму мить.
+func frame_flash(delta: float) -> void:
+	if _boom.w <= 0.0:
+		return
+	_boom.w = maxf(0.0, _boom.w - delta * 14.0)
+	RenderingServer.global_shader_parameter_set("war_boom", _boom)

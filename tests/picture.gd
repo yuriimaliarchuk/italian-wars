@@ -38,7 +38,7 @@ func run(k: String, from: float, to: float) -> void:
 	v.sim.ai_sides = [true, true]
 	v.begin()
 	v.set_process(false)
-	v.pump.stop()
+	v.pump.finish()
 	while v.sim.t < from and not v.sim.done:
 		v.sim.tick()
 		v.sim.events.clear()

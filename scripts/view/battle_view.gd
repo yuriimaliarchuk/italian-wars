@@ -61,7 +61,8 @@ func start(key: String, side: int) -> void:
 	sim = Battle.new()
 	sim.launch(key, side)
 	sim.record(side)
-	pump = Pump.new(_tick)
+	pump = Pump.new([sim.head, sim.think, _tail])
+	sim.before_cmd = pump.finish
 	nature.build_world()
 	units.build_units()
 	lens.build_camera()
@@ -105,12 +106,13 @@ func begin() -> void:
 
 var tape_path := ""
 var pump                        # рахує тик на своєму потоці (pump.gd)
+const LEAD := 3.0               # за скільки кадрів до строку братись за тик: довга середина йде, доки малюються кадри
 var _step := 0.0                # на скільки бій просунувся за кадр: щоб передбачити наступний
 
 
-## Один тик бою із записом. Може йти не в головному потоці: картинки тут не чіпати.
-func _tick() -> void:
-	sim.tick()
+## Кінець тика із записом. Іде не в головному потоці: картинки тут не чіпати.
+func _tail() -> void:
+	sim.tail()
 	if film.rec != null and not sim.done:
 		film.rec.add()
 
@@ -135,6 +137,7 @@ func _exit_tree() -> void:
 		get_tree().process_frame.disconnect(_sim_wait)
 		RenderingServer.frame_pre_draw.disconnect(_sim_go)
 	if pump != null:
+		sim.before_cmd = Callable()
 		pump.close()
 	save_tape()
 	if sim != null:
@@ -163,7 +166,9 @@ func _input(_ev: InputEvent) -> void:
 func _sim_go() -> void:
 	if pump == null or paused or film.replaying or sim.phase.deploying or not is_processing():
 		return
-	if _acc + _step >= sim.TICK:
+	# кінець тика кладемо саме до строку: доти в бійців місця старого тика, і картинка з боєм не розходиться
+	var due: float = sim.TICK - _acc
+	if _step >= due or not pump.begun() and _step * LEAD >= due:
 		pump.go()
 
 
@@ -185,7 +190,7 @@ func _process(delta: float) -> void:
 	_sim_wait()
 	if sim.phase.deploying:
 		clock += delta
-	elif paused and pump.ready:      # паузу натиснули, коли тик уже пораховано: показати його, щоб картинка й бій не розійшлись
+	elif paused and pump.begun():      # паузу натиснули, коли тик уже пораховано: показати його, щоб картинка й бій не розійшлись
 		pump.take()
 		_acc -= sim.TICK
 		fx.consume()
@@ -220,6 +225,7 @@ func _process(delta: float) -> void:
 			nature.adapt(delta)
 	night.frame_weather()
 	night.frame_night(clampf(_acc / sim.TICK, 0.0, 1.0))
+	night.frame_flash(delta)
 	scene.frame_goal(delta)
 	fx.frame_shots()
 	scars.frame_scars(delta, not paused and not sim.phase.deploying)

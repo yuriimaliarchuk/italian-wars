@@ -17,6 +17,7 @@ func can_replay() -> bool:
 func start_replay() -> void:
 	if not can_replay():
 		return
+	view.pump.finish()
 	hand.selected = []
 	hand.parts = []
 	hand.marks = []

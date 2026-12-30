@@ -236,14 +236,14 @@ const ALARM := 0.35        # яку частку строку ворог уже 
 
 ## Ворог узяв мету й тримає: хтось вільний мусить її відбити. Інакше комп'ютер бився з найближчим і програвав село, не глянувши в його бік.
 func _retake(side: int, foot: Array) -> void:
-	if not _losing_goal(side):
+	var g := _losing_goal(side)
+	if g.is_empty():
 		return
-	var need: float = float(war.B["GOAL_WIN"]) * (3.5 if int(war.goal["owner"]) < 0 else 1.0)
-	var share: float = float(war.goal["score"]) / need
+	var share: float = war.land.goal_share(1 - side)
 	var gone: int = foot.filter(func(f): return f.duty == "retake").size()
 	if share < ALARM or gone >= (1 if share < 0.65 else 2):
 		return
-	var p := Vector2(war.goal["x"], war.goal["y"])
+	var p := Vector2(g["x"], g["y"])
 	var best = null
 	for f in foot:
 		if f.engaged or f.balk or not f.duty in ["", "reserve", "wait"] or f.morale < f.morale0 * 0.45:
@@ -252,18 +252,25 @@ func _retake(side: int, foot: Array) -> void:
 			best = f
 	if best != null:
 		_set_duty(best, "retake")
-		war.tell(best, "%s: ідуть відбивати «%s»" % [best.name, war.goal["name"]])
+		war.tell(best, "%s: ідуть відбивати «%s»" % [best.name, g["name"]])
 
 
-func _losing_goal(side: int) -> bool:
-	return not war.goal.is_empty() and int(war.goal["now"]) == 1 - side and int(war.goal["owner"]) != 1 - side
+## Котру мету відбивати: чужу в наших руках ворог не рахує, а з решти — ту, що дала йому найбільше. Нема такої — порожньо.
+func _losing_goal(side: int) -> Dictionary:
+	var best := {}
+	var most := -1.0
+	for g in war.goals:
+		if int(g["now"]) == 1 - side and int(g["owner"]) != 1 - side and float(g["w"]) * float(g["score"]) > most:
+			best = g
+			most = float(g["w"]) * float(g["score"])
+	return best
 
 
 ## Хто з ворогів стоїть на меті.
-func _holder(side: int):
-	var p := Vector2(war.goal["x"], war.goal["y"])
+func _holder(side: int, g: Dictionary):
+	var p := Vector2(g["x"], g["y"])
 	var best = null
-	var bd: float = float(war.goal["r"]) + 45.0
+	var bd: float = float(g["r"]) + 45.0
 	for o in war.forms:
 		if o.side != side and o.active() and not o.is_gen and not o.is_guns() and war.known(o) and o.c.distance_to(p) < bd:
 			bd = o.c.distance_to(p)
@@ -343,12 +350,13 @@ func _ai(f, dt: float) -> void:
 			else:
 				war.ai._go(f, pt, (foe.c - pt).normalized())
 		"retake":
-			if not _losing_goal(f.side):
+			var g := _losing_goal(f.side)
+			if g.is_empty():
 				_set_duty(f, "")
 				return
 			war.ai._ai_mode(f, "battle")
-			var foe = _holder(f.side)
-			var p := Vector2(war.goal["x"], war.goal["y"])
+			var foe = _holder(f.side, g)
+			var p := Vector2(g["x"], g["y"])
 			if foe != null:
 				war.ai._hit(f, foe, f.c.distance_to(foe.c) - foe.body - f.body < 40.0 and f.fatigue < 70.0)
 			elif f.c.distance_to(p) > 10.0:
