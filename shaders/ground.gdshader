@@ -50,6 +50,7 @@ void fragment() {
 	float edge = smoothstep(0.18, 0.58, grass * (1.0 - 0.75 * steep) + (big.b - 0.5) * 0.65 + (hg - 0.45) * 0.55);
 	float stone = clamp(steep * 1.1 + smoothstep(0.58, 0.80, sp.a) * 0.55 + bed * 0.35 + (s1.r - 0.45) * 0.9, 0.0, 1.0);
 	stone = smoothstep(0.35, 0.75, stone);
+	if (strip) stone *= 1.0 - 0.85 * COLOR.a;          // викинута з рову земля — без щебеневих смуг
 	float fade = smoothstep(25.0, 190.0, dist);
 	float g = mix(hg, 0.42, fade * 0.3), d = mix(a.g * 0.5 + s1.g * 0.5, 0.55, fade * 0.3);
 	// трава: корінь темний, вістря жовтіше; суха — з соломою
