@@ -343,7 +343,7 @@ godot --headless --fixed-fps 30 --path . res://tests/picture.tscn -- --full [--b
 - `scripts/campaign/campaign_relief.gd` — сцена у власному вікні (`SubViewport`), камера, сонце, ліси; на час бою спить. `campaign_map.gd` питає в неї, де що на екрані: `to_screen`, `from_screen`, `scale_at`. Малюєш щось нове на карті — лише через них, а не через `lens()`.
 - Шейдери: `campaign_relief` (земля й вода), `campaign_tree`, `campaign_mist`, спільне — `campaign_see.gdshaderinc`.
 - Дані: `python3 tools/campaign_relief.py` (дві хвилини, потрібні numba й scipy). Гори «вимиває» вода від річок і доріг, тож дорога завжди лежить у долині. Міняв міста чи дороги в `milan.json` — спершу `campaign_map.py`, тоді цей.
-- Швидкість: камера стоїть — рельєф малюється кожен третій кадр; бракує кадрів дві секунди — сам дешевшає (`_ease`). На Mac ще не міряно.
+- Швидкість: камера стоїть — рельєф малюється кожен третій кадр; бракує кадрів дві секунди — сам дешевшає (`_ease`). Юрій перевірив у себе 30.12.2026: усе гаразд.
 - Кадри: `tests/_relief_shot.tscn` (`-- --only=whole,winter`, `-- --flat` — ті самі місця на пласкій).
 
 **Де що.** Усі числа, міста, дороги й війська — `data/campaigns/milan.json`. Правила — `scripts/campaign/campaign.gd` (стан — один словник `s`, його й записуємо в `user://campaign.json`), учинки (полонені, грабунок, режими, підмога, вдача, туман) — `campaign_deeds.gd`, їхні числа — `"deeds"` і `"traits"` у тому ж JSON, комп'ютер — `campaign_ai.gd`, місток до бою й автобій — `campaign_battle.gd`, екран — `campaign_view.gd`.
