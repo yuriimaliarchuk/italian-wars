@@ -8,7 +8,15 @@ varying float v_seed;
 varying vec3 v_tint;
 varying vec3 v_side;        // барва війська: шарф, перо, попона
 varying float v_part;       // котра кістка: 0 тулуб, 1 голова
+uniform float gore = 0.0;          // яку частку загону вже забризкало кров'ю
+uniform float soot = 0.0;          // скільки пороху вже спалили: чорні руки й щоки стрільців
+uniform float mire = 0.0;          // наскільки розкисла земля: багно до колін і вище
 float h31(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
+float blot(vec3 p) {
+	vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
+	return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
+		mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
+}
 vec3 own_cloth(float s) {
 	float k = fract(s * 19.0);
 	return k < 0.28 ? vec3(0.105, 0.068, 0.040) : (k < 0.50 ? vec3(0.170, 0.132, 0.082) : (k < 0.68 ? vec3(0.050, 0.050, 0.055) : (k < 0.84 ? vec3(0.090, 0.092, 0.060) : vec3(0.200, 0.185, 0.150))));
@@ -103,5 +111,14 @@ vec3 look(out float rough, out float metal) {
 		metal = 0.62; rough = clamp(rough, 0.30, 0.52);
 		// шарф пов'язано й поверх лат
 		if (v_part < 0.5 && pat < 4 && v_obj.y > 0.92 && v_obj.y < 1.48) { c = mix(c, v_side * (0.55 + 0.35 * n), sash); metal *= 1.0 - sash; rough = mix(rough, 0.9, sash); } }
+	// сліди бою: хто рубався — у крові, хто стріляв — у сажі, хто ходив розкислим полем — у багні
+	if (mire > 0.01 && high < 1.0) c = mix(c, vec3(0.060, 0.043, 0.026), mire * 0.85 * (1.0 - smoothstep(0.12, 0.42 + 0.45 * fract(v_seed * 67.0), high + 0.16 * (blot(v_obj * 11.0) - 0.5))));
+	if (soot > 0.01 && pat < 4 && v_metal < 0.5 && v_col.r > v_col.b * 1.25 && v_col.r > 0.6 && v_col.a < 0.3) c *= 1.0 - 0.72 * soot * smoothstep(0.18, 0.50, blot(v_obj * 26.0 + v_seed * 31.0));
+	float hurt = clamp((gore - fract(v_seed * 83.0)) * 3.0, 0.0, 1.0);
+	if (hurt > 0.0 && pat != 8) {
+		float bl = smoothstep(0.66 - 0.15 * hurt, 0.71 - 0.13 * hurt, blot(v_obj * vec3(8.0, 6.0, 8.0) + v_seed * 47.0) * 0.72 + blot(v_obj * 27.0) * 0.28);
+		bl *= mix(0.15, 1.0, smoothstep(0.35, 0.95, high));          // чоботи — в багні, а не в крові
+		c = mix(c, vec3(0.062, 0.006, 0.005), bl * 0.88); metal *= 1.0 - 0.7 * bl; rough = mix(rough, 0.45, bl);
+	}
 	return c;
 }

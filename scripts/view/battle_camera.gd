@@ -82,7 +82,20 @@ var _zoom_at := Vector2.ZERO
 var _dt := 0.016                # згладжений час кадру: один довгий кадр не смикає камеру
 
 
+const HIGH := Vector2(235.0, 320.0)       # з якої віддалі починається вигляд полководця й де він уже повний
+var _low := 0.62                # нахил, з яким дивились знизу
+var _fly := {}                  # перехід, що триває: to, dist, pitch, up
+var _back := [Vector2.ZERO, 170.0, 0.62]
+
+
 func glide(m: Vector2, turn: float, dt: float) -> void:
+	if not _fly.is_empty():
+		var q := 1.0 - exp(-clampf(dt, 0.004, 0.05) * 7.0)
+		target = target.lerp(_fly["to"], q)
+		dist = lerpf(dist, _fly["dist"], q)
+		pitch = lerpf(pitch, _fly["pitch"], q)
+		if absf(dist - _fly["dist"]) < 1.0 or m != Vector2.ZERO or _zoom != 0.0:
+			_fly = {}
 	_dt = lerpf(_dt, clampf(dt, 0.004, 0.05), 0.15)
 	var k := 1.0 - exp(-_dt * (11.0 if m != Vector2.ZERO else 15.0))
 	_cam_v = _cam_v.lerp(m * (18.0 + dist * 0.8), k)
@@ -118,10 +131,32 @@ func pan(v: Vector2) -> void:
 func zoom_at(screen: Vector2, k: float) -> void:
 	var w := pick(screen)
 	var d0 := dist
+	if dist < HIGH.x:
+		_low = pitch
 	dist = clampf(dist / k, 7.0, 380.0)
+	if dist > HIGH.x or d0 > HIGH.x:          # угорі камера сама хилиться просто вниз: поле читається, мов мапа
+		pitch = lerpf(_low, 1.28, smoothstep(HIGH.x, HIGH.y, dist))
 	if k > 1.0:
 		target = target.lerp(w, 1.0 - dist / d0)
 		pitch = lerpf(pitch, 0.30 if dist < 30.0 else pitch, 0.12)
+
+
+## 0 — уся битва згори, ще раз 0 — назад, де були. Летить, а не стрибає.
+func general_view() -> void:
+	if height() > 0.5 or not _fly.is_empty():
+		if _fly.is_empty() or _fly["up"]:
+			_fly = {"to": _back[0], "dist": _back[1], "pitch": _back[2], "up": false}
+			return
+	if height() < 0.5:
+		_back = [target, dist, pitch]
+	_low = _back[2]
+	follow = null
+	_fly = {"to": target * 0.25, "dist": 372.0, "pitch": 1.28, "up": true}
+
+
+## Наскільки ми вже «полководець»: 0 — видно людей, 1 — самі прямокутники (overlay._map).
+func height() -> float:
+	return smoothstep(HIGH.x + 20.0, HIGH.y, dist)
 
 
 ## Точка землі під курсором.

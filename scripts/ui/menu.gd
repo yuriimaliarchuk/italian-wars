@@ -65,7 +65,7 @@ func _ready() -> void:
 		_look())
 	Cursors.refresh()
 	%Weather.pressed.connect(func():
-		var ks: Array = [""] + Battle.WEATHERS.keys()
+		var ks: Array = [""] + Battle.WEATHERS.keys() + ["chance"]
 		Battle.weather_pick = ks[(ks.find(Battle.weather_pick) + 1) % ks.size()]
 		Snd.play("click")
 		_look())
@@ -135,4 +135,4 @@ func _look() -> void:
 	%Quality.text = "Якість: %s" % Quality.NAMES.get(Gfx.quality, "сама")
 	%Morale.text = "Бойовий дух: %s" % ("однією смужкою" if Gfx.simple else "дух і згуртованість")
 	%Look.text = "Картинка: %s" % ("проста, спрайти" if not Gfx.full else ("гравюра" if Gfx.ink else "повна, об'ємна"))
-	%Weather.text = "Погода: %s" % {"": "як у битві", "clear": "ясно", "rain": "дощ", "fog": "ранковий туман", "change": "мінлива", "dusk": "вечір і ніч", "night": "ніч"}[Battle.weather_pick]
+	%Weather.text = "Погода: %s" % {"": "як у битві", "clear": "ясно", "rain": "дощ", "fog": "ранковий туман", "chance": "як випаде", "change": "мінлива", "dusk": "вечір і ніч", "night": "ніч"}[Battle.weather_pick]

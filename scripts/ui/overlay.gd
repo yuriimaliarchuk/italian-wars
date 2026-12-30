@@ -14,6 +14,7 @@ var _spots: Array = []          # [Rect2, загін] — щоб вибират�
 var _spot := {}                 # id загону → де зараз стоїть його прапор
 var _lift := {}                 # id загону → на скільки точок піднятий, щоб не лізти на сусідній
 var _dt := 0.0
+var _high := 0.0                # 0 — звичайний вигляд, 1 — вигляд полководця
 
 
 func _process(d: float) -> void:
@@ -40,6 +41,9 @@ func _draw() -> void:
 	_spots = []
 	if view == null or view.sim == null:
 		return
+	_high = view.lens.height()
+	if _high > 0.0:
+		_map()
 	_lines()
 	_sways()
 	for m in view.hand.marks:
@@ -68,10 +72,25 @@ func _draw() -> void:
 		# у кого саме влучить наказ
 		var h = view.hand.hover
 		_note(font, get_local_mouse_position() + Vector2(18, 26), "%s · %s, %d" % [h.f.name, str(view.sim.FORMS["_parts"][h.role]["name"]).to_lower(), h.n] if view.sim.FORMS["_parts"].has(h.role) and h.f.blocks.size() > 1 else "%s, %d" % [h.f.name, h.n], Color(0.29, 0.13, 0.1, 0.92))
+		_guess(font, h.f)
 	else:
 		var f = banner_at(get_local_mouse_position())
 		if f != null and get_viewport().gui_get_hovered_control() == null:
 			_note(font, get_local_mouse_position() + Vector2(18, 26), "%s, %d · %s" % [f.name, f.men(), f.state_label()], Color(0.08, 0.055, 0.035, 0.88))
+			if f.side != view.player_side:
+				_guess(font, f)
+
+
+## Під назвою ворога — чого чекати, якщо кинути на нього вибраних.
+func _guess(font: Font, foe) -> void:
+	if view.sim.phase.deploying:
+		return
+	var us: Array = view.hand.selected.duplicate()
+	for b in view.hand.parts:
+		if not b.f in us: us.append(b.f)
+	var g := Forecast.look(view.sim, us, foe)
+	if not g.is_empty():
+		_note(font, get_local_mouse_position() + Vector2(18, 48), str(g["word"]) + (": " + g["why"] if g["why"] != "" else ""), Color(0.08, 0.055, 0.035, 0.92), g["col"])
 
 
 ## Поки тягнуть лінію: скільки людей у ряд і скільки рядів вийде в кожного загону.
@@ -87,19 +106,20 @@ func _depth_note(font: Font) -> void:
 			_note(font, s - Vector2(font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x / 2.0, 0), txt, Color(0.08, 0.055, 0.035, 0.8))
 
 
-func _note(font: Font, at: Vector2, txt: String, bg: Color) -> void:
+func _note(font: Font, at: Vector2, txt: String, bg: Color, ink := Style.PAPER) -> void:
 	var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13).x
 	at.x = minf(at.x, size.x - tw - 14)
 	draw_rect(Rect2(at - Vector2(6, 15), Vector2(tw + 12, 21)), bg)
-	draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Style.PAPER)
+	draw_string(font, at, txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 13, ink)
 
 
 # ---------- Хто куди ----------
 
 ## Кома перемикає: свої вибрані й ті, що б'ються; усі, кого видно; нічого. Пробіл — показати всіх, доки тримаєш.
 func _lines() -> void:
-	var all: bool = Gfx.lines == 1 or view.hand.show_all()
-	if Gfx.lines == 2 and not view.hand.show_all():
+	var top: bool = _high > 0.5          # згори — накази всіх своїх, грубими стрілками
+	var all: bool = Gfx.lines == 1 or view.hand.show_all() or top
+	if Gfx.lines == 2 and not top and not view.hand.show_all():
 		return
 	var n := {}
 	for f in view.sim.forms:
@@ -107,26 +127,26 @@ func _lines() -> void:
 			continue
 		var mine: bool = f.side == view.player_side
 		var sel: bool = f in view.hand.selected
-		if not mine and not all:
+		if not mine and (not all or top and Gfx.lines != 1 and not view.hand.show_all()):
 			continue
 		var foe = f.target if f.order == "attack" else null
-		if Gfx.full and mine and (sel or all):
+		if Gfx.full and mine and (sel or all) and not top:
 			pass             # шлях своїх лежить стрічкою на траві (battle_ground.show_ways)
 		elif f.order == "move" and (sel or all and mine):
 			var pts: Array = [f.c] + f.route + [f.dest]
 			for w in f.path:
 				pts.append(w[0])
 			for i in pts.size() - 1:
-				_arc_line(pts[i], pts[i + 1], Color(1.0, 0.93, 0.62, (0.45 if all else 0.12 + 0.45 * view.hand.fresh)), 1.6, 0.0, false)
+				_arc_line(pts[i], pts[i + 1], Color(1.0, 0.93, 0.62, (0.45 if all else 0.12 + 0.45 * view.hand.fresh) + 0.45 * _high), 1.6 + 2.0 * _high, 0.0, false)
 		elif foe != null and foe.active() and view.shown(foe) and not f.engaged:
 			# кілька загонів б'ють одного — лінії розходяться віялом
 			var k: int = n.get(foe, 0)
 			n[foe] = k + 1
 			var to: Vector2 = foe.c if f.tpart == null else f.tpart.c
 			var col := Color(1.0, 0.62, 0.20) if mine else Color(0.95, 0.22, 0.14)
-			_arc_line(f.c, to, Color(col, 0.5 if sel else 0.22), 1.8 if sel else 1.2, 0.03 + 0.03 * k, not f.close_in or not f.moved > 0.0)
+			_arc_line(f.c, to, Color(col, (0.5 if sel else 0.22) + 0.4 * _high), (1.8 if sel else 1.2) + 2.0 * _high, 0.03 + 0.03 * k, not f.close_in or not f.moved > 0.0)
 		# хто в кого стріляє — лише коли гравець сам попросив показати все: постріли й так видно
-		if all:
+		if all and (not top or view.hand.show_all()):
 			for b in f.blocks:
 				if b.is_shooter() and b.n > 0 and view.sim.t - b.last_fire < 5.0 and b.target != null and b.target.n > 0 and view.shown(b.target.f):
 					_arc_line(b.c, b.target.c, Color(1.0, 0.95, 0.75, 0.5) if mine else Color(1.0, 0.45, 0.35, 0.5), 1.2, 0.04, true)
@@ -192,6 +212,45 @@ func _sways() -> void:
 	for k in _sway.keys():
 		if not best.has(k):
 			_sway.erase(k)
+
+
+# ---------- Вигляд полководця ----------
+
+## З найвищої камери людей не видно, тож кожна частина — прямокутник, як на старих схемах битв: суцільний — піки й зброя
+## ближнього бою, зі світлою серединою — стрільці, навскоси поділений — кіннота, з ядром — гармати. Товстий край — фронт.
+func _map() -> void:
+	draw_rect(Rect2(Vector2.ZERO, size), Color(0.80, 0.70, 0.50, 0.20 * _high))          # поле блідне, мов папір
+	for f in view.sim.forms:
+		if not f.active() or f.men() == 0 or not view.shown(f):
+			continue
+		var on: bool = f in view.hand.selected
+		var dye: Color = view.units.side_color(f.side).lerp(Color("#d8c9a4"), 0.12)
+		for b in f.blocks:
+			if b.n == 0:
+				continue
+			var r: Vector2 = b.face.orthogonal()
+			var hw: float = maxf(b.hw, 3.0) + 0.8
+			var hd: float = maxf(b.hd, 2.6) + 0.8
+			var q := PackedVector2Array()
+			for k: Vector2 in [Vector2(-1, 1), Vector2(1, 1), Vector2(1, -1), Vector2(-1, -1)]:
+				q.append(view.lens.on_screen(b.c + r * hw * k.x + b.face * hd * k.y, 0.5))
+			if q[0].x < -5000 or q[1].x < -5000 or q[2].x < -5000 or q[3].x < -5000 or absf((q[1] - q[0]).cross(q[2] - q[0])) < 6.0:
+				continue
+			var a := 0.92 * _high
+			draw_colored_polygon(q, Color(dye, a))
+			var pale := Color(0.93, 0.87, 0.72, a)
+			var mid := (q[0] + q[2]) / 2.0
+			if b.role in ["shot", "musket"]:
+				var inn := PackedVector2Array()
+				for p in q: inn.append(mid + (p - mid) * 0.52)
+				draw_colored_polygon(inn, pale)
+			elif b.role == "cav":
+				draw_line(q[0], q[2], pale, 1.8, true)
+			elif b.is_single() or b.role in ["gun", "lightgun"]:
+				draw_circle(mid, clampf(q[0].distance_to(q[1]) * 0.2, 2.0, 5.0), pale)
+			var rim := Color(Style.GOLD if on else Style.INK, _high)
+			for i in 4:
+				draw_line(q[i], q[(i + 1) % 4], rim, (2.6 if on else 1.3) + (1.6 if i == 0 else 0.0), true)
 
 
 # ---------- Прапорці ----------
@@ -285,6 +344,9 @@ func _plate(font: Font, r: Rect2, f, k: float, team: Color, on: bool) -> void:
 		draw_rect(Rect2(x - 1.4 * k, p.position.y + 7.0 * k, 21 * k * w, 4.6 * k), Style.LOST)
 	draw_rect(Rect2(x - 1.4 * k, p.position.y + 7.0 * k, 21 * k * v, 4.6 * k), Style.bar_color(v).lightened(0.15))
 	_order(Vector2(p.end.x - 6 * k, p.get_center().y), f, k * 0.82, team)
+	var br := braced(f)
+	if br > 0.05:
+		_brace(Vector2(p.position.x - 9 * k, p.get_center().y), br, k)
 	var gr: int = view.hand.squad_of(f)
 	if gr > 0:         # номер групи — його клавіша
 		var g := Vector2(p.end.x + 8 * k, p.get_center().y)
@@ -295,6 +357,30 @@ func _plate(font: Font, r: Rect2, f, k: float, team: Color, on: bool) -> void:
 		var tw := font.get_string_size(txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11).x
 		draw_rect(Rect2(p.position.x, p.end.y + 2, tw + 8, 14), Color(0.08, 0.055, 0.035, 0.72))
 		draw_string(font, Vector2(p.position.x + 4, p.end.y + 13), txt, HORIZONTAL_ALIGNMENT_LEFT, -1, 11, Style.PAPER if f.side == view.player_side else Color("#ffb8a4"))
+
+
+## Наскільки піки вже вперлись проти кінноти: 0 — ні, 1 — готові. Те саме число, від якого залежить, чи спиниться кінь.
+static func braced(f) -> float:
+	var v := 0.0
+	for b in f.blocks:
+		if b.role == "pike" and b.n > 0:
+			v = maxf(v, b.brace)
+	return v
+
+
+## Значок «уперлись»: три піки навскоси від землі. Поки стають — блідий і росте, готові — золотий.
+func _brace(o: Vector2, v: float, k: float) -> void:
+	var done: bool = v > 0.85
+	k *= 1.25
+	o.x -= 2.0 * k
+	draw_circle(o, 7.8 * k, Style.GOLD if done else Style.INK)
+	draw_circle(o, 6.7 * k, Color("#27401d") if done else Color("#3a342b"))
+	var col := Color("#fff3c9") if done else Color(Style.PAPER, 0.7)
+	for i in 2:
+		var a := o + Vector2(-4.6 + i * 4.2, 3.0) * k
+		var z := a + Vector2(4.4, -6.2) * k * (0.35 + 0.65 * v)
+		draw_line(a, z, col, 1.7 * k, true)
+	draw_line(o + Vector2(-5.2, 3.6) * k, o + Vector2(4.8, 3.6) * k, col, 1.4 * k, true)
 
 
 func _pennants(font: Font) -> void:
