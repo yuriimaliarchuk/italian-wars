@@ -76,6 +76,8 @@ void fragment() {
 	// калюжі й темна земля — там, де багно справді в'яже ноги: у низинах і ярах, а не на горбах; трохи — на витоптаному й у коліях
 	float lw = texture(low, ((at + 300.0) / 600.0 * 150.0 + 0.5) / 151.0).r * 2.0, wet = clamp(war_wet * lw, 0.0, 1.4);
 	float pool = min(1.0, wet * smoothstep(0.62, 0.40, a.g * 0.5 + e.g * 0.5 - 0.16 * smoothstep(1.1, 1.8, lw)) * (0.10 + 0.90 * smoothstep(1.05, 1.6, lw) + 0.40 * max(mud, rut)));
+	float mire = war_wet * smoothstep(1.12, 1.65, lw);          // глибоке багно: трави вже не видно
+	ALBEDO = mix(ALBEDO, lit_field(vec3(0.085, 0.058, 0.032) * (0.55 + 0.9 * d)) * sunny, mire * (0.50 + 0.35 * e.g));
 	ALBEDO *= 1.0 - 0.30 * min(wet, 1.2) - 0.24 * pool;
 	// нормалі: травинка, грудка, горбик
 	vec4 n1 = texture(detail_n, at / 2.6), n2 = texture(stuff_n, at / 3.4);
