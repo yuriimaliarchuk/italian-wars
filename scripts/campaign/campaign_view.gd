@@ -165,6 +165,7 @@ func _ready() -> void:
 	add_child(shade)
 	_ask = Ui.Board.new(true, 26)
 	_ask.hide()
+	_ask.resized.connect(_mid_ask)          # рядки переносяться не одразу: вікно росте — лишається посередині
 	_ask.visibility_changed.connect(func():
 		shade.visible = _ask.visible
 		map.frozen = _ask.visible
@@ -235,6 +236,13 @@ func _button(to: Node, t: String, do: Callable, tip := "", off := false) -> Butt
 	b.focus_mode = FOCUS_NONE
 	b.pressed.connect(func(): Snd.play("click"); do.call())
 	to.add_child(b)
+	return b
+
+
+## Кнопка рішення: темне дерево, латунний обідок.
+func _plank(to: Node, t: String, do: Callable, tip := "", off := false) -> Button:
+	var b := _button(to, t, do, tip, off)
+	b.theme = Ui.DARK
 	return b
 
 
@@ -515,9 +523,9 @@ func _show_info(a: Dictionary, q: Dictionary, mine: bool, card: Control) -> void
 		var h := HBoxContainer.new()
 		v.add_child(h)
 		if q["owed"] > 0:
-			_button(h, "Сплатити %d" % war.debt(q), func(): war.settle(me(), q); _done(), "", war.s["gold"][me()] < war.debt(q)).size_flags_horizontal = SIZE_EXPAND_FILL
+			_plank(h, "Сплатити %d" % war.debt(q), func(): war.settle(me(), q); _done(), "", war.s["gold"][me()] < war.debt(q)).size_flags_horizontal = SIZE_EXPAND_FILL
 		if a["squads"].size() > 1:
-			_button(h, "Розпустити", func(): _sure("Розпустити загін «%s»? Назад не вернеться." % q["name"], func(): war.dismiss(a, q); _chosen = -1; _done()), "Менше платні. Борг пропадає разом із ним.").size_flags_horizontal = SIZE_EXPAND_FILL
+			_plank(h, "Розпустити", func(): _sure("Розпустити загін «%s»? Назад не вернеться." % q["name"], func(): war.dismiss(a, q); _chosen = -1; _done()), "Менше платні. Борг пропадає разом із ним.").size_flags_horizontal = SIZE_EXPAND_FILL
 	_info.show()
 	await get_tree().process_frame
 	if not is_instance_valid(card) or not _info.visible:
@@ -532,7 +540,12 @@ func _show_info(a: Dictionary, q: Dictionary, mine: bool, card: Control) -> void
 func _gather() -> void:
 	_events = []
 	for q in war.s["log"].filter(func(x): return x["n"] > war.s["mark"] and x["side"] in [-1, me()]):
-		_events.append({"kind": q["kind"] if q["kind"] != "" else "lists", "title": {"fire": "Пожежа", "fall": "Місто здалося", "fight": "Битва", "pay": "Платня", "gold": "Скарбниця", "move": "Рух"}.get(q["kind"], "Звістка"), "lines": [[q["text"], q["at"], -1]]})
+		var kind: String = q["kind"] if q["kind"] != "" else "lists"
+		var same := _events.filter(func(e): return e["kind"] == kind and (kind == "lists" or e["lines"][0][1] == q["at"]))
+		if not same.is_empty():                # один бій — один значок: хто переміг, хто втік, кого втрачено
+			same[0]["lines"].append([q["text"], q["at"], -1])
+			continue
+		_events.append({"kind": kind, "title": {"fire": "Пожежа", "fall": "Місто здалося", "fight": "Битва", "pay": "Платня", "gold": "Скарбниця", "move": "Рух"}.get(q["kind"], "Звістка"), "lines": [[q["text"], q["at"], -1]]})
 	var last := {}
 	for q in war.s["moves"]:
 		last[q["who"]] = q["at"]
@@ -603,11 +616,11 @@ func _show_page() -> void:
 			_picture([_open["kind"]])
 			for q in _open["lines"]:
 				_line(q[0], q[1], S.INK, q[2])
-			_button(_side, "Прочитано", func(): _drop(_open))
+			_plank(_side, "Прочитано", func(): _drop(_open))
 		"news": _show_news()
 		"lists": _show_lists()
 	if _page in ["news", "lists"]:
-		_button(_side, "Закрити", func(): _turn_page(_page))
+		_plank(_side, "Закрити", func(): _turn_page(_page))
 	_settle()
 
 
@@ -625,7 +638,7 @@ func _picture(kinds: Array) -> void:
 	for k in ["fire", "fall", "fight", "pay"]:       # найгучніше
 		if k in kinds:
 			var pic := TextureRect.new()
-			pic.texture = load("res://assets/campaign/scene_%s.webp" % {"fall": "town"}.get(k, k))
+			pic.texture = Ui.scene({"fall": "town"}.get(k, k))
 			pic.custom_minimum_size = Vector2(0, 122)
 			pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -753,8 +766,8 @@ func _hint() -> void:
 		_para(v, text, 15).custom_minimum_size.x = 350
 		var h := HBoxContainer.new()
 		v.add_child(h)
-		_button(h, "Зрозуміло", func(): war.s["tips"].append(q["id"]); _done()).size_flags_horizontal = SIZE_EXPAND_FILL
-		_button(h, "Без підказок", func(): war.s["quiet"] = true; _done(), "Вернути можна кнопкою «?» угорі праворуч")
+		_plank(h, "Зрозуміло", func(): war.s["tips"].append(q["id"]); _done()).size_flags_horizontal = SIZE_EXPAND_FILL
+		_plank(h, "Без підказок", func(): war.s["quiet"] = true; _done(), "Вернути можна кнопкою «?» угорі праворуч")
 		_tip.show()
 		_tip.reset_size()
 		await get_tree().process_frame
@@ -849,10 +862,10 @@ func _show_town(k: String) -> void:
 		pic.draw_rect(Rect2(0, 0, pic.size.x, 70), Color("#c7d3cd"))
 		pic.draw_colored_polygon(PackedVector2Array([Vector2(0, 78), Vector2(40, 52), Vector2(78, 70), Vector2(120, 44), Vector2(160, 66), Vector2(196, 50), Vector2(196, 138), Vector2(0, 138)]), Color("#9aa883"))
 		pic.draw_rect(Rect2(0, 92, pic.size.x, 46), Color("#a8a567"))
-		pic.draw_texture_rect_region(CampaignMap.PIECES, Rect2(8, -22, 180, 180), Rect2(map.look_of(k) * 256, 0, 256, 256), Color(0.6, 0.5, 0.45) if t["looted"] > 0 else Color.WHITE)
+		CampaignMap.piece(pic, map.look_of(k), Rect2(8, -22, 180, 180), Color(0.6, 0.5, 0.45) if t["looted"] > 0 else Color.WHITE)
 		if t["looted"] > 0:
 			for i in 3:
-				pic.draw_texture_rect_region(CampaignMap.PIECES, Rect2(46 + i * 34, 66 + (i % 2) * 8, 34, 34), Rect2(CampaignMap.FLAME * 256, 0, 256, 256))
+				CampaignMap.piece(pic, CampaignMap.FLAME, Rect2(46 + i * 34, 66 + (i % 2) * 8, 34, 34))
 		if o >= 0:
 			CampaignMap.flag(pic, Rect2(8, 8, 42, 27), war.d["sides"][o]["flag"])
 		pic.draw_rect(Rect2(Vector2.ONE, pic.size - Vector2(2, 2)), S.INK, false, 3.0)
@@ -905,8 +918,9 @@ func _dialog(title: String, body: String, l: Array, foes: Array = [], scene := "
 	_ask.add_child(v)
 	if scene != "":
 		var pic := TextureRect.new()
-		pic.texture = load("res://assets/campaign/scene_%s.webp" % scene)
-		pic.custom_minimum_size = Vector2(560, 200)
+		pic.texture = Ui.scene(scene)
+		pic.flip_h = scene == "fight" and me() == 1      # на картині ліворуч синій прапор
+		pic.custom_minimum_size = Vector2(560, 200 if foes.is_empty() else 132)
 		pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
 		pic.draw.connect(func():
@@ -920,29 +934,43 @@ func _dialog(title: String, body: String, l: Array, foes: Array = [], scene := "
 	p.custom_minimum_size.x = 540
 	p.visible = body != ""
 	for q in l:
-		var b := _button(v, q[0], q[1], "", q.size() > 3 and q[3])
-		b.custom_minimum_size.y = 36
+		var b := _plank(v, q[0], q[1], "", q.size() > 3 and q[3])
+		b.custom_minimum_size.y = 40
+		if q.size() > 4:                       # значок ліворуч: рішення видно, ще не прочитавши
+			b.draw.connect(func():
+				var w := b.size.y - 4.0
+				b.draw_texture_rect_region(Ui.ROUND, Rect2(8, 2, w, w), Rect2(128 if b.is_hovered() and not b.disabled else 0, 0, 128, 128))
+				Ui.icon(b, q[4], Rect2(8 + w * 0.2, 2 + w * 0.2, w * 0.6, w * 0.6), Color(1, 1, 1, 0.4 if b.disabled else 1.0)))
+			b.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 		if q.size() > 2 and q[2] != "":        # під назвою — що з цього вийде
-			b.custom_minimum_size.y = 52
+			b.custom_minimum_size.y = 54
 			b.text = ""
 			var c := VBoxContainer.new()
 			c.mouse_filter = MOUSE_FILTER_IGNORE
 			c.alignment = BoxContainer.ALIGNMENT_CENTER
 			c.add_theme_constant_override("separation", 0)
 			c.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
+			c.offset_left = 60.0 if q.size() > 4 else 0.0
 			b.add_child(c)
-			_text(c, q[0], 16).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			_text(c, q[2], 13, DIM).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_text(c, q[0], 17, Color(Ui.CREAM, 0.45 if b.disabled else 1.0)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+			_text(c, q[2], 13, Color(Ui.SOFT, 0.5 if b.disabled else 1.0)).horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_ask.show()
 	_ask.reset_size()
 	await get_tree().process_frame                # поки рядки не перенеслись, висоти не знаємо
 	_ask.reset_size()
-	_ask.position = ((size - _ask.size) / 2.0).max(Vector2(10, 10))
+	_mid_ask()
+
+
+func _mid_ask() -> void:
+	_ask.position = ((size - _ask.size) / 2.0).max(Vector2(4, 4))
 
 
 ## Хто проти кого: смуга сил, полководці, усі загони й підмога, що в дорозі.
 func _versus(to: Node, l: Array) -> void:
 	var p := Bridge.odds(war)
+	if l[0]["side"] != me():               # ми — завжди ліворуч, як і на картині
+		l = [l[1], l[0]]
+		p = 1.0 - p
 	var bar := Control.new()
 	bar.custom_minimum_size = Vector2(0, 16)
 	bar.draw.connect(func():
@@ -972,11 +1000,12 @@ func _versus(to: Node, l: Array) -> void:
 		n.add_theme_constant_override("separation", 0)
 		row.add_child(n)
 		_text(n, war.called(a), 17)
-		_text(n, "%d вояків, сила %d" % [a["squads"].reduce(func(x, q): return x + Bridge.men(war, q), 0), roundi(war.power(a))], 13, DIM)
+		_text(n, "%s · %d вояків, сила %d" % ["наступає" if a["id"] == war.s["fight"]["att"] else "боронить", a["squads"].reduce(func(x, q): return x + Bridge.men(war, q), 0), roundi(war.power(a))], 13, DIM)
 		_faces(v, a["squads"], a["side"])
-		var more := Deeds.aid_squads(war, i)
+		var who := 0 if a["id"] == war.s["fight"]["att"] else 1
+		var more := Deeds.aid_squads(war, who)
 		if not more.is_empty():
-			var from := war.army(war.s["fight"]["aid"][i]["army"])
+			var from := war.army(war.s["fight"]["aid"][who]["army"])
 			_text(v, "Підмога в дорозі: %s" % war.called(from), 13, S.GREEN if a["side"] == me() else S.RED)
 			_faces(v, more, a["side"])
 
@@ -998,12 +1027,22 @@ func _sure(what: String, yes: Callable) -> void:
 	_dialog("Певен?", what, [["Так", func(): _ask.hide(); yes.call()], ["Ні", func(): _shut()]])
 
 
+## Чим скінчилась війна — кількома числами.
+func _end_text() -> String:
+	var foe := 1 - me()
+	var sum := func(what: String) -> Array: return war.s.get("tally", {}).get(what, [0, 0])
+	var own: int = war.towns.keys().filter(func(k): return war.owner(k) == me()).size()
+	var men := func(side: int) -> int: return war.armies(side).reduce(func(n, a): return n + a["squads"].reduce(func(x, q): return x + Bridge.men(war, q), 0), 0)
+	return "%s\n\nВійна тривала від осені 1521-го, ходів: %d.\nБитв виграно: %d, програно: %d.\nМіст узято: %d, утрачено: %d. Зараз наших: %d.\nВояків лишилось: у нас %d, у ворога %d." % [
+		war.s["log"][-1]["text"], war.s["turn"], sum.call("won")[me()], sum.call("won")[foe], sum.call("took")[me()], sum.call("took")[foe], own, men.call(me()), men.call(foe)]
+
+
 ## Чи чекає щось на рішення: бій або кінець війни.
 func _offer() -> void:
 	_ask.hide()
 	if war.s["over"] != -2:
 		var o: int = war.s["over"]
-		_dialog("Перемога!" if o == me() else ("Нічия" if o < 0 else "Поразка"), war.s["log"][-1]["text"], [["До меню", func(): leave.emit()]])
+		_dialog("Перемога!" if o == me() else ("Нічия" if o < 0 else "Поразка"), _end_text(), [["Глянути на карту", func(): _ask.hide(), "", false, "all"], ["До меню", func(): leave.emit(), "", false, "menu"]], [], "town" if o == me() else "fire")
 		return
 	if not war.s["ask"].is_empty():
 		_choice(war.s["ask"][0])
@@ -1020,11 +1059,11 @@ func _offer() -> void:
 		_dialog("Поле покинуто: %s" % war.title(f["at"]), "Військо лишилось без наказів. Кінець бою вирішать капітани.", [["Дізнатись, чим скінчилось", func(): Bridge.auto(war, 0 if mine else 1); _done()]], [a, b], "fight")
 		return
 	var more := "\nЗасідка! Хто йшов — розгублений." if f["ambush"] else ("\nТой, хто обороняється, окопався." if b["still"] > 0 and not f["sortie"] else "")
-	var l := [["Дати бій", func(): fight.emit()], ["Порахувати без бою", func(): Bridge.auto(war); _done()]]
+	var l := [["Дати бій", func(): fight.emit(), "", false, "fight"], ["Порахувати без бою", func(): Bridge.auto(war); _done(), "", false, "lists"]]
 	if not mine and war.can_decline():
-		l.append(["Зачинитись у місті" if war.fits(b, f["at"]) else "Відійти (загубимо обоз і відсталих)", func(): war.decline(); _done()])
+		l.append(["Зачинитись у місті" if war.fits(b, f["at"]) else "Відійти (загубимо обоз і відсталих)", func(): war.decline(); _done(), "", false, "fall" if war.fits(b, f["at"]) else "march"])
 	if mine and f.has("was"):
-		l.append(["Передумати", func(): war.call_off(); refresh()])
+		l.append(["Передумати", func(): war.call_off(); refresh(), "", false, "minus"])
 	_dialog("Бій: %s" % war.title(f["at"]), "На око: %s.%s" % [said, more], l, [a, b], "fight")
 
 
@@ -1040,15 +1079,15 @@ func _choice(q: Dictionary) -> void:
 	if q["kind"] == "town":
 		var t: String = q["at"]
 		_dialog("Місто %s взято" % war.title(t), "Ворота відчинено, магістрат чекає з ключами. Військо теж чекає.", [
-			["Взяти контрибуцію", pick.call("tribute"), "+%d до скарбниці, місто платитиме далі" % Deeds.town_gold(war, t, "tribute")],
-			["Віддати на грабунок", pick.call("sack"), "+%d і всі борги цієї армії прощено, але %d ходів без доходу" % [Deeds.town_gold(war, t, "sack"), int(war.d["deeds"]["sack_turns"])]],
-			["Помилувати", pick.call("spare"), "Ні дуката, зате городяни боронитимуть мури: +2 до облоги"]], [], "town")
+			["Взяти контрибуцію", pick.call("tribute"), "+%d до скарбниці, місто платитиме далі" % Deeds.town_gold(war, t, "tribute"), false, "gold"],
+			["Віддати на грабунок", pick.call("sack"), "+%d і всі борги цієї армії прощено, але %d ходів без доходу" % [Deeds.town_gold(war, t, "sack"), int(war.d["deeds"]["sack_turns"])], false, "raid"],
+			["Помилувати", pick.call("spare"), "Ні дуката, зате городяни боронитимуть мури: +2 до облоги", false, "goal"]], [], "town")
 		return
 	var by := roundi(Deeds.recruit_share(war, q) * 100.0)
 	_dialog("Полонені", "Поле за нами. %s питає, що робити з полоненими." % war.called(war.army(q["army"])), [
-		["Відпустити за викуп", pick.call("ransom"), "+%d нам, половину цього втратить ворог; частина людей до нього вернеться" % q["worth"]],
-		["Переманити на службу", pick.call("recruit"), "Пошарпані найманці цієї армії поповняться на %d%%" % by if by > 0 else "Нема кого поповнювати: наймані загони повні", by <= 0],
-		["Стратити", pick.call("kill"), "Ворог два місяці битиметься зі страхом, але помститься за першої нагоди"]], [], "spoils")
+		["Відпустити за викуп", pick.call("ransom"), "+%d нам, половину втратить ворог; частина людей до нього вернеться" % q["worth"], false, "pay"],
+		["Переманити на службу", pick.call("recruit"), "Пошарпані найманці цієї армії поповняться на %d%%" % by if by > 0 else "Нема кого поповнювати: наймані загони повні", by <= 0, "camp"],
+		["Стратити", pick.call("kill"), "Ворог два місяці битиметься зі страхом, але помститься за першої нагоди", false, "fight"]], [], "spoils")
 
 
 ## Бій розв'язано (на полі чи без нього).

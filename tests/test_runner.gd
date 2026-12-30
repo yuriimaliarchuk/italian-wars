@@ -4460,7 +4460,7 @@ func _campaign() -> void:
 			else: Bridge.auto(c)
 			fine = fine and c.s["gold"].min() >= 0 and c.s["armies"].all(func(x): return not x["squads"].is_empty() and x["squads"].size() <= c.d["most_squads"])
 		ok(c.s["over"] != -2 and fine, "кампанія: війна комп'ютера проти комп'ютера доходить кінця (%d кроків)" % steps)
-	_campaign_deeds()
+	await _campaign_deeds()
 
 
 func _campaign_deeds() -> void:
@@ -4561,3 +4561,67 @@ func _campaign_deeds() -> void:
 	a["squads"][0]["owed"] = 1
 	ok(absf(c.power_parts(a).reduce(func(n, q): return n + q[1], 0.0) - c.power(a)) < 0.6, "вчинки: доданки сили сходяться з силою")
 	c.d["tips"].map(func(q): ok(q.has("id") and q["text"].length() < 230, "вчинки: підказка «%s» коротка" % q["title"]))
+	await _campaign_screen()
+
+
+## Екран кампанії: картинки Юрія, новини, вікно бою, підсумок.
+func _campaign_screen() -> void:
+	const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
+	const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
+	const Look := preload("res://scripts/ui/skin.gd")
+	var c := Campaign.new()
+	c.start("milan", 0, dice)
+	var a: Dictionary = c.armies(0)[0]
+	Deeds.set_mode(c, a, "march")
+	a["moves"] = int(c.d["points"])          # пройшла рівно стільки, скільки додав марш
+	a["still"] = 0
+	c.finish(0)
+	ok(a["still"] == 0, "екран: після марш-кидка армія не окопана")
+	# свій малюнок замість намальованого кодом
+	var im := Image.create(1000, 360, false, Image.FORMAT_RGBA8)
+	im.fill(Color.RED)
+	var own := ImageTexture.create_from_image(im)
+	for k in ["campaign/scene_pay", "campaign/town_1", "campaign/icon_raid", "cards/battaglia"]:
+		Look._kept[k] = own
+	ok(CampaignUi.scene("pay") != load("res://assets/campaign/scene_pay.webp") and CampaignUi.scene("pay").get_width() == 1000, "екран: своя сцена заступає намальовану кодом")
+	ok(CampaignMap.role("battaglia") == "battaglia", "екран: свій силует роду йде й на карту")
+	for k in ["campaign/scene_pay", "campaign/town_1", "campaign/icon_raid", "cards/battaglia"]:
+		Look._kept.erase(k)
+	ok(CampaignMap.role("battaglia") == ("battaglia" if Look.tex("cards/battaglia") != null else "pike"), "екран: нема свого — як було")
+	# вікно бою: ми ліворуч, усе влазить
+	c = Campaign.new()
+	c.start("milan", 0, dice)
+	var root := Control.new()
+	root.size = Vector2(1440, 810)
+	add_child(root)
+	var v := CampaignView.new(c)
+	root.add_child(v)
+	a = c.armies(0)[0]
+	var b: Dictionary = c.armies(1)[0]
+	a["at"] = "lodi"
+	b["at"] = "kremona"
+	for q in [a, b]:
+		while q["squads"].size() < int(c.d["most_squads"]): q["squads"].append(c.squad("swiss" if q == a else "lands"))
+	c.s["towns"]["lodi"]["owner"] = 0
+	c._meet(b, a, "lodi", "kremona", false)
+	v.refresh()
+	for i in 6: await get_tree().process_frame
+	var names: Array = v._ask.find_children("*", "Label", true, false).map(func(l): return l.text)
+	ok(names.find(c.called(a)) >= 0 and names.find(c.called(a)) < names.find(c.called(b)), "екран: у вікні бою ми ліворуч, хоч нападає ворог")
+	ok(root.get_global_rect().encloses(v._ask.get_global_rect()), "екран: найбільше вікно бою влазить (%s)" % v._ask.size)
+	# новини з одного місця — один значок
+	c.s["fight"] = {}
+	c.s["mark"] = c.s["n"]
+	c.s["moves"] = []
+	c.tell("Лоді: перемогла Франція.", -1, "lodi", "fight")
+	c.tell("Лотрек: полководця втрачено.", 0, "lodi", "fight")
+	c.tell("Парма: перемогла Імперія.", -1, "parma", "fight")
+	v._gather()
+	ok(v._events.filter(func(e): return e["kind"] == "fight").size() == 2, "екран: одна битва — один значок новини")
+	# підсумок війни
+	c._count("won", 0)
+	c.s["over"] = 0
+	c.tell("Війну скінчено: перемогла Франція.")
+	ok("Битв виграно: 1, програно: 0" in v._end_text(), "екран: після війни є підсумок")
+	root.queue_free()
+	await get_tree().process_frame

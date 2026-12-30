@@ -13,8 +13,23 @@ const ICONS := ["march", "camp", "ambush", "raid", "sortie", "goal", "lists", "h
 const CREAM := Color("#f0dfb4")
 const SOFT := Color("#c9ae7c")
 const FONT := preload("res://scenes/theme.tres")
+const DARK := preload("res://scenes/theme_wood.tres")      # темні кнопки для рішень
 
+
+## Картина події: своя (ui/campaign/scene_<назва>.png) або намальована кодом.
+static func scene(what: String) -> Texture2D:
+	var own := Look.art("scene_" + what)
+	return own if own != null else load("res://assets/campaign/scene_%s.webp" % what)
+
+
+
+## Свій значок — ui/campaign/icon_<назва>.png.
 static func icon(on: CanvasItem, what: String, r: Rect2, tint := Color.WHITE) -> void:
+	what = {"fire": "raid"}.get(what, what)
+	var own := Look.art("icon_" + what, 256)
+	if own != null:
+		on.draw_texture_rect(own, Look.fit(own, r), false, tint)
+		return
 	on.draw_texture_rect_region(SIGNS, r, Rect2(maxi(0, ICONS.find(what)) * 96, 0, 96, 96), tint)
 
 

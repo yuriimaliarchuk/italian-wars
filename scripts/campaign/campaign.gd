@@ -532,6 +532,7 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 	if win < 0:
 		tell("%s: війська розійшлись, ніхто не взяв гору." % where, -1, f["at"], "fight")
 	else:
+		_count("won", (a if win == 1 else b)["side"])
 		tell("%s: перемогла %s." % [where, d["sides"][(a if win == 1 else b)["side"]]["name"]], -1, f["at"], "fight")
 	a["moves"] = 0
 	var fell: float = had[1 if win == 1 else 0] - sum((b if win == 1 else a)["squads"] + help[1 if win == 1 else 0])
@@ -560,6 +561,15 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 		if not hero["squads"].is_empty():
 			Deeds.mark(self, hero, "victor")
 			Deeds.captives(self, hero, beaten["id"], hero["side"], fell, bonus)
+
+
+## Лічба для підсумку війни: виграні битви, взяті міста.
+func _count(what: String, side: int) -> void:
+	if not s.has("tally"):
+		s["tally"] = {}
+	var l: Array = s["tally"].get(what, [0, 0])
+	l[side] += 1
+	s["tally"][what] = l
 
 
 func called(a: Dictionary) -> String:
@@ -656,7 +666,7 @@ func finish(side: int) -> void:
 		for q in a["squads"].filter(func(x): return x["ask"]):
 			tell("%s не дочекались ні платні, ні бою й пішли додому." % q["name"], side, a["at"], "pay")
 			a["squads"].erase(q)
-		a["still"] = int(a["still"]) + 1 if int(a["moves"]) == int(d["points"]) or a["mode"] in ["camp", "ambush"] else 0
+		a["still"] = int(a["still"]) + 1 if int(a["moves"]) == int(d["points"]) and a["mode"] == "" or a["mode"] in ["camp", "ambush"] else 0
 		if a["mode"] == "camp":
 			for q in a["squads"]:
 				if q["owed"] == 0: q["part"] = minf(1.0, float(q["part"]) + 0.05)
@@ -678,6 +688,7 @@ func finish(side: int) -> void:
 			t["loyal"] = 0
 			news.append({"at": k, "kind": "fall"})
 			Deeds.mark(self, a, "besieger")
+			_count("took", side)
 			tell("Місто %s здалося. Тепер це %s." % [title(k), d["sides"][side]["name"]], -1, k, "fall")
 			for b in inside:            # вийшли без зброї й обозу
 				_lose(b, 0.4)

@@ -1,6 +1,9 @@
-[gd_scene load_steps=3 format=3]
+[gd_scene load_steps=7 format=3]
 
-[ext_resource type="Theme" path="res://scenes/theme.tres" id="theme"]
+[ext_resource type="Theme" path="res://scenes/theme_wood.tres" id="theme"]
+[ext_resource type="Theme" path="res://scenes/theme.tres" id="paper"]
+[ext_resource type="Script" path="res://scripts/ui/board.gd" id="board"]
+[ext_resource type="Texture2D" path="res://assets/campaign/ui_wood.webp" id="wood"]
 [ext_resource type="Script" path="res://scripts/ui/menu.gd" id="s"]
 
 [node name="Menu" type="Control"]
@@ -11,12 +14,17 @@ anchor_bottom = 1.0
 theme = ExtResource("theme")
 script = ExtResource("s")
 
-[node name="Bg" type="ColorRect" parent="."]
+[node name="Bg" type="TextureRect" parent="."]
+texture_repeat = 2
 layout_mode = 1
 anchors_preset = 15
 anchor_right = 1.0
 anchor_bottom = 1.0
-color = Color(0.184, 0.122, 0.082, 1)
+mouse_filter = 2
+self_modulate = Color(0.62, 0.55, 0.5, 1)
+texture = ExtResource("wood")
+expand_mode = 1
+stretch_mode = 1
 
 [node name="V" type="VBoxContainer" parent="."]
 layout_mode = 1
@@ -26,15 +34,15 @@ anchor_top = 0.5
 anchor_right = 0.5
 anchor_bottom = 0.5
 offset_left = -690
-offset_top = -390
+offset_top = -400
 offset_right = 690
-offset_bottom = 375
-theme_override_constants/separation = 14
+offset_bottom = 396
+theme_override_constants/separation = 9
 
 [node name="Title" type="Label" parent="V"]
 layout_mode = 2
 theme_override_colors/font_color = Color(0.937, 0.886, 0.753, 1)
-theme_override_font_sizes/font_size = 44
+theme_override_font_sizes/font_size = 38
 text = "Італійські війни"
 horizontal_alignment = 1
 
@@ -52,12 +60,18 @@ layout_mode = 2
 size_flags_horizontal = 4
 theme_override_constants/separation = 8
 
-[node name="Scroll" type="ScrollContainer" parent="V"]
+[node name="Desk" type="PanelContainer" parent="V"]
+script = ExtResource("board")
+pad = 24
+layout_mode = 2
+size_flags_vertical = 3
+
+[node name="Scroll" type="ScrollContainer" parent="V/Desk"]
 layout_mode = 2
 size_flags_vertical = 3
 horizontal_scroll_mode = 0
 
-[node name="List" type="GridContainer" parent="V/Scroll"]
+[node name="List" type="GridContainer" parent="V/Desk/Scroll"]
 unique_name_in_owner = true
 layout_mode = 2
 size_flags_horizontal = 6
@@ -65,43 +79,44 @@ theme_override_constants/h_separation = 12
 theme_override_constants/v_separation = 12
 columns = 4
 
-[node name="Template" type="PanelContainer" parent="V/Scroll/List"]
+[node name="Template" type="PanelContainer" parent="V/Desk/Scroll/List"]
+theme = ExtResource("paper")
 unique_name_in_owner = true
 layout_mode = 2
 custom_minimum_size = Vector2(300, 0)
 
-[node name="M" type="MarginContainer" parent="V/Scroll/List/Template"]
+[node name="M" type="MarginContainer" parent="V/Desk/Scroll/List/Template"]
 layout_mode = 2
 theme_override_constants/margin_left = 8
 theme_override_constants/margin_top = 8
 theme_override_constants/margin_right = 8
 theme_override_constants/margin_bottom = 8
 
-[node name="V" type="VBoxContainer" parent="V/Scroll/List/Template/M"]
+[node name="V" type="VBoxContainer" parent="V/Desk/Scroll/List/Template/M"]
 layout_mode = 2
 theme_override_constants/separation = 6
 
-[node name="Name" type="Label" parent="V/Scroll/List/Template/M/V"]
+[node name="Name" type="Label" parent="V/Desk/Scroll/List/Template/M/V"]
 layout_mode = 2
 autowrap_mode = 3
 custom_minimum_size = Vector2(286, 0)
 theme_override_font_sizes/font_size = 21
 
-[node name="Desc" type="Label" parent="V/Scroll/List/Template/M/V"]
+[node name="Desc" type="Label" parent="V/Desk/Scroll/List/Template/M/V"]
 layout_mode = 2
 size_flags_vertical = 3
 autowrap_mode = 3
 custom_minimum_size = Vector2(286, 0)
 theme_override_font_sizes/font_size = 15
 
-[node name="Side0" type="Button" parent="V/Scroll/List/Template/M/V"]
+[node name="Side0" type="Button" parent="V/Desk/Scroll/List/Template/M/V"]
 layout_mode = 2
 focus_mode = 0
 custom_minimum_size = Vector2(0, 34)
 text = "Грати"
 autowrap_mode = 3
 
-[node name="Side1" type="Button" parent="V/Scroll/List/Template/M/V"]
+[node name="Side1" type="Button" parent="V/Desk/Scroll/List/Template/M/V"]
 layout_mode = 2
 focus_mode = 0
 custom_minimum_size = Vector2(0, 34)

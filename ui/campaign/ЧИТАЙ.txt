@@ -1,0 +1,1 @@
+Сюди — малюнки для карти кампанії: scene_pay.png, town_1.png, icon_march.png… Повний список — docs/РУКАМИ.md

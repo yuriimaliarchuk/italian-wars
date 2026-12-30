@@ -28,6 +28,31 @@ static func first(list: Array) -> Texture2D:
 	return null
 
 
+static var _soft := {}
+
+
+## Свій малюнок для карти кампанії: «scene_pay» → ui/campaign/scene_pay.png. Великий зменшуємо раз і гладко: інакше на екрані рябить.
+static func art(what: String, most := 1200) -> Texture2D:
+	var t := tex("campaign/" + what)
+	if t == null:
+		return null
+	if not _soft.has(t):
+		_soft[t] = t
+		var im := t.get_image()
+		if im != null:
+			im = im.duplicate()
+			if im.is_compressed():
+				im.decompress()
+			im.convert(Image.FORMAT_RGBA8)
+			im.fix_alpha_edges()
+			var k := minf(1.0, float(most) / maxi(im.get_width(), im.get_height()))
+			if k < 1.0:
+				im.resize(maxi(1, roundi(im.get_width() * k)), maxi(1, roundi(im.get_height() * k)), Image.INTERPOLATE_LANCZOS)
+			im.generate_mipmaps()
+			_soft[t] = ImageTexture.create_from_image(im)
+	return _soft[t]
+
+
 const CANVAS := Vector2i(720, 472)      # холст силуету в пам'яті; малюють на 1800×1180 — та сама пропорція
 static var _figures := {}
 

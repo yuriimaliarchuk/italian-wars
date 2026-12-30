@@ -19,6 +19,7 @@ const ROSE := 6
 const PUFF := 7
 const SWORDS := 8
 const FLAME := 9
+const NAMES := ["town_1", "town_2", "town_3", "town_4", "camp", "ship", "rose", "smoke", "swords", "flame"]      # свій малюнок — ui/campaign/<назва>.png
 const SPEED := 230.0             # точок світу за секунду
 const REGIONS := [["А Л Ь П И", 330, 210, 27, -0.42], ["А П Е Н Н І Н И", 800, 560, 19, 0.30], ["П Р О В А Н С", 130, 640, 18, 0.1], ["Т О С К А Н А", 985, 760, 18, 0.0],
 	["В Е Н Е Ц І Я", 1130, 235, 18, 0.0], ["С А В О Й Я", 235, 285, 16, -0.2]]
@@ -500,7 +501,16 @@ func _sea_name(p: Vector2, t: String, h: float) -> void:
 
 
 func _piece(i: int, p: Vector2, w: float, tint := Color.WHITE) -> void:
-	_ink.draw_texture_rect_region(PIECES, Rect2(p - Vector2(w, w) / 2.0, Vector2(w, w)), Rect2(i * 256, 0, 256, 256), tint)
+	piece(_ink, i, Rect2(p - Vector2(w, w) / 2.0, Vector2(w, w)), tint)
+
+
+## Річ на карті: свій малюнок або намальований кодом.
+static func piece(on: CanvasItem, i: int, r: Rect2, tint := Color.WHITE) -> void:
+	var own := Look.art(NAMES[i], 512)
+	if own != null:
+		on.draw_texture_rect(own, Look.fit(own, r), false, tint)
+	else:
+		on.draw_texture_rect_region(PIECES, r, Rect2(i * 256, 0, 256, 256), tint)
 
 
 func _road(i: int, m: Transform2D, k: float) -> void:
@@ -630,7 +640,10 @@ func figure_of(a: Dictionary) -> String:
 	return role(best)
 
 
+## Який силует показати. Є в ui/cards малюнок саме цього роду — він.
 static func role(type: String) -> String:
+	if Look.tex("cards/" + type) != null:
+		return type
 	return {"arquebus": "shot", "gendarmes": "gendarmes", "battery": "gun"}.get(type, "pike")
 
 
