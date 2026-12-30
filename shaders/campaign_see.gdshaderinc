@@ -1,5 +1,8 @@
 // Спільне для об'ємної карти: шум, туман невідомого, пора року.
 uniform vec3 eyes[40];                       // де видно: x, y у точках світу, z — радіус
+uniform vec4 hurt[12];                       // рани землі: x, y міста, z — облога 0…1, w — згарище 0…1
+uniform int hurts = 0;
+uniform vec3 fields[8];                      // де бились: x, y, z — свіжість 0…1
 uniform float winter = 0.0;
 uniform float autumn = 0.0;
 const vec2 WIDE = vec2(2040.0, 1000.0);

@@ -27,6 +27,18 @@ func _ready() -> void:
 		if only == "" or q[0] in only.split(","):
 			go(q[1], q[2])
 			await snap(q[0])
+	if only == "" or "war" in only:          # облога, згарища, поля битв
+		var w = v.war
+		var foe: Dictionary = w.armies(1)[0]
+		foe["at"] = "piachentsa"; w.s["towns"]["piachentsa"]["siege"] = 3
+		if not foe["squads"].any(func(q): return w.troop(q)["type"] == "battery"): foe["squads"].append(w.squad("puhy"))
+		w.s["towns"]["asti"]["siege"] = 1
+		w.s["towns"]["kremona"]["looted"] = 3; w.s["towns"]["lodi"]["looted"] = 1
+		w.s["sites"] = [{"at": "paviia", "turn": 0}, {"at": "parma", "turn": 0}]
+		w.look(); v.refresh(); v.map._sites_key = -1; v.map._hurt.clear()
+		for q in [["war_near", Vector2(790, 370), 3.0], ["war_far", v.map._rest(), 1.0]]:
+			go(q[1], q[2])
+			await snap(q[0])
 	if v.map.relief == null:                 # -- --flat: ті самі місця на пласкій
 		get_tree().quit()
 		return

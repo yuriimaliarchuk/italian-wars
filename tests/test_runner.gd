@@ -4741,6 +4741,21 @@ func _campaign_screen() -> void:
 	var lost: Array = c.towns.keys().filter(func(t): return not Rect2(0, 0, v.map.size.x, v.map.size.y - CampaignView.LOW).has_point(v.map.spot(t) + Vector2(0, 34) * v.map.scale_now()))
 	ok(lost.is_empty(), "об'ємна карта: здалеку видно всі міста з назвами (за дошкою %s)" % [lost.map(func(t): return [t, v.map.spot(t), v.map.size, v.map.pad.w])])
 	ok(v.map.relief.to_screen(Vector2(700, 100)).z < v.map.relief.to_screen(Vector2(700, 500)).z, "об'ємна карта: далеке дрібніше")
+	# рани війни на землі: облога росте й заростає, чужого лиха в тумані не видно
+	var shut: Dictionary = c.s["towns"].duplicate(true)
+	var dark: Array = c.towns.keys().filter(func(t): return not c.sees_town(0, t))
+	c.s["towns"]["paviia"]["siege"] = 2
+	if not dark.is_empty(): c.s["towns"][dark[0]]["looted"] = 3
+	for i in 40: v.map._wounds(0.1)
+	var early: Vector2 = v.map._hurt["paviia"]
+	c.s["towns"]["paviia"]["siege"] = 6
+	for i in 40: v.map._wounds(0.1)
+	var later: Vector2 = v.map._hurt["paviia"]
+	ok(early.x > 0.2 and later.x > early.x and int(v.map.relief.land.get_shader_parameter("hurts")) >= 1, "об'ємна карта: рови ростуть з облогою (%.2f → %.2f)" % [early.x, later.x])
+	ok(dark.is_empty() or v.map._hurt[dark[0]].y == 0.0, "об'ємна карта: згарища в тумані не видно (%s)" % [dark.slice(0, 1)])
+	c.s["towns"] = shut
+	for i in 40: v.map._wounds(0.1)
+	ok(int(v.map.relief.land.get_shader_parameter("hurts")) == 0, "об'ємна карта: облогу знято — рови заросли")
 	v.hide()                                 # бій: рельєф не малюється й тіні лишає бойові
 	var asleep: bool = not v.map.relief.is_processing() and v.map.relief.world.render_target_update_mode == SubViewport.UPDATE_DISABLED
 	v.show()

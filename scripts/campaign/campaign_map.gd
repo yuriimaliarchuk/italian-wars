@@ -46,6 +46,7 @@ var _fall := 0.0
 var _t := 0.0
 var _tick := 0.0
 var _eye := {}                   # місто → радіус, яким його видно зараз (росте й тане)
+var _hurt := {}                   # місто → Vector2(облога, вогонь): як видно зараз, росте й гасне поволі
 var _go: Tween
 var frozen := false              # відкрито вікно: клавіші карти мовчать
 var flash := {}                  # місто → [що, скільки ще світити]
@@ -122,6 +123,7 @@ func _shape() -> void:
 		relief = null
 	_land.visible = relief == null
 	_life.queue_redraw()
+	_hurt.clear()
 	_eye.clear()                             # туман переслати новій землі
 
 
@@ -184,6 +186,7 @@ func _process(dt: float) -> void:
 		stir = true
 		if flash[k][1] <= 0.0: flash.erase(k)
 	_see(dt)
+	if relief != null: _wounds(dt)
 	for q in _show.values():
 		if q["line"].is_empty():
 			continue
@@ -239,6 +242,36 @@ func _see(dt: float) -> void:
 		_land.material.set_shader_parameter("eyes", l)
 		if relief != null: relief.eyes(l)
 
+
+## Рани землі: рови ростуть з облогою, згарище темніє, доки міста не відбудують. Тільки те, що видно й на самій карті.
+func _wounds(dt: float) -> void:
+	var stir := _hurt.is_empty()
+	for k in war.towns:
+		var t: Dictionary = war.s["towns"][k]
+		var want := Vector2(clampf(0.25 + 0.75 * float(t["siege"]) / maxf(1.0, war.walls(k)), 0.0, 1.0) if t["siege"] > 0 else 0.0,
+			minf(1.0, 0.55 + 0.2 * int(t["looted"])) if t["looted"] > 0 and war.sees_town(war.s["human"], k) else 0.0)
+		var now: Vector2 = _hurt.get(k, want)
+		var next := now.move_toward(want, dt * 0.45)
+		if next != now: stir = true
+		_hurt[k] = next
+	if _sites_key != war.s["turn"] * 100 + war.s["sites"].size():
+		_sites_key = war.s["turn"] * 100 + war.s["sites"].size()
+		stir = true
+	if not stir:
+		return
+	var l := PackedVector4Array()
+	for k in _hurt:
+		if _hurt[k] != Vector2.ZERO:
+			l.append(Vector4(town_at(k).x, town_at(k).y, _hurt[k].x, _hurt[k].y))
+	var f := PackedVector3Array()
+	for q in war.s["sites"]:
+		var age := float(war.s["turn"] - q["turn"]) / 24.0
+		if age < 1.0:
+			f.append(Vector3(town_at(q["at"]).x - 46.0, town_at(q["at"]).y - 4.0, 1.0 - age))
+	relief.wounds(l, f)
+
+
+var _sites_key := -1
 
 # ---------- Дороги ----------
 
@@ -571,7 +604,7 @@ func _draw_life() -> void:
 	var human: int = war.s["human"]
 	for i in war.d["roads"].size():
 		var r: Dictionary = war.d["roads"][i]
-		if war.road_shut(r.get("kind", "")) or not war.sees_town(human, r["a"]) or not war.sees_town(human, r["b"]):
+		if war.road_shut(r.get("kind", "")) or war.s["towns"][r["a"]]["siege"] > 0 or war.s["towns"][r["b"]]["siege"] > 0 or not war.sees_town(human, r["a"]) or not war.sees_town(human, r["b"]):
 			continue
 		var l := bend(i)
 		for n in 1 + i % 2:
@@ -592,6 +625,19 @@ func _draw_life() -> void:
 			var p := c + Vector2(-6 + 11 * (n % 2) + life * 16.0, -16.0 - life * 34.0) * k
 			var w := (7.0 + life * 20.0) * k
 			piece(_life, PUFF, Rect2(p - Vector2(w, w) / 2.0, Vector2(w, w)), Color(0.93, 0.91, 0.88, 0.34 * sin(life * PI)))
+	for t in war.towns:
+		if war.s["towns"][t]["siege"] > 0:
+			_works(t)
+	for q in war.s["sites"]:                 # над свіжим полем кружляє вороння
+		if war.s["turn"] - q["turn"] > 2:
+			continue
+		var at := town_at(q["at"]) + Vector2(-46, -4)
+		var k := scale_at(at)
+		for b in 5:
+			var a := _t * (0.5 + b * 0.05) + b * 1.3
+			var p := to_screen(at) + Vector2(cos(a) * (12.0 + b * 2.0), sin(a) * 5.0 - 26.0 - b * 3.0) * k
+			var flap := sin(_t * 6.0 + b * 2.0) * 1.3
+			_life.draw_polyline(PackedVector2Array([p + Vector2(-2.4, -flap) * k, p, p + Vector2(2.4, -flap) * k]), Color(0.06, 0.05, 0.05, 0.9), maxf(1.0, 0.9 * k), true)
 	for n in 4:                              # зграя летить над картою клином, тінь — під нею
 		var way_n := fposmod(_t * (13.0 + n * 2.0) + n * 610.0, 1900.0)
 		var at := Vector2(-250.0 + way_n, 130.0 + n * 150.0 + sin(way_n * 0.006 + n) * 60.0)
@@ -603,6 +649,38 @@ func _draw_life() -> void:
 			var flap := sin(_t * 9.0 + b * 1.7 + n) * 1.6
 			_life.draw_circle(p + Vector2(20, 58) * k, 1.1 * k, Color(0, 0, 0, 0.12))
 			_life.draw_polyline(PackedVector2Array([p + Vector2(-2.6, -flap) * k, p, p + Vector2(2.6, -flap) * k]), Color(0.10, 0.09, 0.08, 0.8), maxf(1.0, 0.8 * k), true)
+
+
+## Облога: намети табору, а як є гармати — дві батареї за турами, що б'ють по мурах.
+func _works(t: String) -> void:
+	var c := town_at(t)
+	var k := scale_at(c)
+	for i in 5:
+		var a := PI * (0.76 + i * 0.09)
+		var p := to_screen(c + Vector2.from_angle(a) * (55.0 + 6.0 * (i % 2)))
+		piece(_life, TENT, Rect2(p - Vector2(9, 12) * k, Vector2(18, 18) * k))
+	var guns: bool = war.at(t).any(func(a): return a["side"] != war.owner(t) and a["squads"].any(func(q): return war.troop(q)["type"] == "battery"))
+	if not guns:
+		return
+	for i in 2:
+		var a := 0.42 if i == 0 else 2.75
+		var p := to_screen(c + Vector2.from_angle(a) * 41.0)
+		var to := (spot(t) + Vector2(0, -8) * k - p).normalized()
+		for j in 3:
+			var g := p + Vector2((j - 1) * 6.0, 0) * k
+			_life.draw_line(g, g + to * 5.5 * k, Color("#2c2a28"), 2.0 * k, true)
+			_life.draw_circle(g, 1.7 * k, Color("#4a2f1a"), true, -1.0, true)
+		for j in 4:                            # тури: плетені кошики із землею
+			var g := p + Vector2((j - 1.5) * 6.0, 1.5) * k + to * 2.5 * k
+			_life.draw_rect(Rect2(g - Vector2(1.9, 2.4) * k, Vector2(3.8, 4.4) * k), Color("#7d6038"))
+			_life.draw_rect(Rect2(g - Vector2(1.9, 2.4) * k, Vector2(3.8, 1.1) * k), Color("#5a4124"))
+		var beat := fposmod(_t * 0.28 + i * 0.5 + c.x * 0.01, 1.0)
+		var gun := p + Vector2((int(_t * 0.28 + i * 0.5 + c.x * 0.01) % 3 - 1) * 6.0, 0) * k + to * 7.0 * k
+		if beat < 0.03:
+			_life.draw_circle(gun, 3.4 * k, Color("#ffd58a"), true, -1.0, true)
+		if beat < 0.6:
+			var w := (6.0 + beat * 34.0) * k
+			piece(_life, PUFF, Rect2(gun + to * beat * 16.0 * k + Vector2(beat * 8.0, -beat * 12.0) * k - Vector2(w, w) / 2.0, Vector2(w, w)), Color(0.93, 0.91, 0.87, 0.85 * (1.0 - beat / 0.6)))
 
 
 func _wagon(p: Vector2, to: float, k: float) -> void:
@@ -750,7 +828,7 @@ func _town(t: String, k: float) -> void:
 		var top := c + Vector2([-0.09, 0.0, 0.0, -0.13][q], [-0.25, -0.24, -0.30, -0.36][q]) * w
 		_ink.draw_line(top + Vector2(0, 7) * k, top - Vector2(0, 13) * k, S.INK, 1.4 * k, true)
 		flag(_ink, Rect2(top + Vector2(0, -13) * k, Vector2(13, 8.5) * k), war.d["sides"][war.owner(t)]["flag"])
-	if town["siege"] > 0:
+	if town["siege"] > 0 and relief == null:
 		for p in [Vector2(-0.55, 0.12), Vector2(0.5, 0.2)]:
 			_piece(TENT, c + p * w, 40 * k)
 

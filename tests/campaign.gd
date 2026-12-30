@@ -1,6 +1,6 @@
 extends Node
 ## Кампанія комп'ютера проти комп'ютера: godot --headless --path . res://tests/campaign.tscn -- --n=40
-## --log — розповісти одну війну хід за ходом; --real=20 — справжні бої з кампанії проти шансів автобою.
+## --log — розповісти одну війну хід за ходом; --real=20 --from=300 — справжні бої з кампанії проти шансів автобою.
 const Battle := preload("res://scripts/sim/battle.gd")
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
 
@@ -31,9 +31,9 @@ func _ready() -> void:
 				stat["fights"] += 1
 				if c.s["fight"]["ambush"]: stat["trap"] += 1
 				for q in c.s["fight"]["aid"]: if not q.is_empty(): stat["aid"] += 1
-				if shown < real:
+				if shown < real and stat["fights"] % 5 == int(arg.get("from", "0")) % 5:      # кожен п'ятий: війни починаються схоже, а перший бій щоразу той самий
 					shown += 1
-					_real(c, sums, shown)
+					_real(c, sums, shown + int(arg.get("from", "0")))
 				else:
 					Bridge.auto(c)
 			else:

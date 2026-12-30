@@ -18,6 +18,11 @@ void vertex() {
 	top = clamp(VERTEX.y / 1.6, 0.0, 1.0);
 	dye = mix(dye, vec3(0.75, 0.79, 0.85), winter * smoothstep(0.35, 0.9, top) * 0.75);
 	dye *= 0.55 + 0.6 * top;
+	for (int i = 0; i < hurts; i++) {        // довкола обложеного міста дерева зрубано, довкола спаленого — обвуглено
+		float r = distance(at, hurt[i].xy);
+		if (hurt[i].z > 0.0 && r < 30.0 + 34.0 * hurt[i].z) VERTEX *= 0.0;
+		dye = mix(dye, vec3(0.035, 0.028, 0.024), hurt[i].w * smoothstep(88.0, 50.0, r + (hash(at) - 0.5) * 30.0));
+	}
 	dye = mix(PAPER * PAPER * (0.62 + 0.3 * top), dye, see);
 }
 
