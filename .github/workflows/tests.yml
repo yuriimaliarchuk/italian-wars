@@ -32,3 +32,26 @@ jobs:
         with:
           name: журнал
           path: /tmp/out.txt
+  # модуль на C++ збирають не на Windows, тож тут дивимось, що там він справді вантажиться й не сипле помилками
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    steps:
+      - uses: actions/checkout@v5
+      - name: Godot 4.4.1
+        run: |
+          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_win64.exe.zip
+          unzip -q g.zip -d "$RUNNER_TEMP/godot"
+          echo "G=$RUNNER_TEMP/godot/Godot_v4.4.1-stable_win64_console.exe" >> "$GITHUB_ENV"
+      - name: Імпорт
+        run: timeout 600 "$G" --headless --path . --import > /dev/null 2>&1 || true
+      - name: Модуль і стрільці
+        run: |
+          timeout 900 "$G" --headless --path . res://tests/test_runner.tscn -- --gunners > out.txt 2>&1 || true
+          grep -aE '^FAIL|ПОМИЛОК|SCRIPT ERROR' out.txt || true
+          echo "рядків про RefCounted: $(grep -ac 'instance binding' out.txt || true)"
+          ! grep -aq 'instance binding' out.txt
+          grep -aq '^ПОМИЛОК: 0' out.txt
