@@ -53,15 +53,18 @@ func put(f, rect: Rect2, foot: Vector2, edge: Color, edge_w: float, white: bool,
 	var pw := maxf(2.2, rect.size.y * 0.07)
 	q["cloth"].transform = Transform3D(Basis.from_scale(Vector3(rect.size.x, rect.size.y, 1.0)), Vector3.ZERO)
 	q["pole"].transform = Transform3D(Basis.from_scale(Vector3(pw, maxf(rect.size.y, foot.y - rect.position.y) + pw * 2.0, 1.0)), Vector3(-pw * 0.6, pw * 2.0, 0.0))
-	var lum: float = 1.15 / maxf(0.5, scene.env.tonemap_exposure)
-	var m: ShaderMaterial = q["cloth_m"]
-	m.set_shader_parameter("kind", 4.0 if white else Look.get(str(f.def["flag"][2]), 0.0))
-	m.set_shader_parameter("edge", edge)
-	m.set_shader_parameter("edge_w", edge_w)
-	m.set_shader_parameter("aspect", rect.size.x / rect.size.y)
-	for k: String in ["cloth_m", "pole_m"]:
-		q[k].set_shader_parameter("lum", lum)
-		q[k].set_shader_parameter("alpha", alpha)
+	var lum: float = snappedf(1.15 / maxf(0.5, scene.env.tonemap_exposure), 0.01)
+	var now := [4.0 if white else Look.get(str(f.def["flag"][2]), 0.0), edge, edge_w, snappedf(rect.size.x / rect.size.y, 0.01), lum, alpha]
+	if q.get("was") != now:          # матеріал чіпаємо, лише коли щось змінилось: прапорів десятки, а кадрів сотня на секунду
+		q["was"] = now
+		var m: ShaderMaterial = q["cloth_m"]
+		m.set_shader_parameter("kind", now[0])
+		m.set_shader_parameter("edge", edge)
+		m.set_shader_parameter("edge_w", edge_w)
+		m.set_shader_parameter("aspect", now[3])
+		for k: String in ["cloth_m", "pole_m"]:
+			q[k].set_shader_parameter("lum", lum)
+			q[k].set_shader_parameter("alpha", alpha)
 	root.visible = true
 	root.set_meta("seen", true)
 	for n: Node3D in [root, q["cloth"], q["pole"]]:

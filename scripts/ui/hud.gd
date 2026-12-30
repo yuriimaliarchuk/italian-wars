@@ -347,12 +347,15 @@ var _replay_log := -1
 ## Погода й мета битви у верхньому рядку.
 func _field_note(s) -> String:
 	var out := ""
+	var turn: String = s.weather_turn()
 	if s.rain > 0.3:
-		out += "   ·   дощ"
+		out += "   ·   дощ" + (", ущухає" if turn == "ease" else "")
+	elif turn == "gather":
+		out += "   ·   хмариться"
 	if s.night > 0.5:
 		out += "   ·   ніч"
 	if s.fog > 0.35:
-		out += "   ·   туман"
+		out += "   ·   туман" + (", рідшає" if turn == "lift" else "")
 	if not s.goal.is_empty():
 		var own: int = s.goal["now"]
 		if own >= 0 and own != int(s.goal["owner"]):
@@ -367,13 +370,27 @@ func _sec(t: float) -> float:
 	return t / float(view.sim.B["PACE"])
 
 
+var _slow := 0.0
+var _was_paused := false
+var _was_sel: Array = []
+var _was_parts: Array = []
+
+
 func _process(_d: float) -> void:
 	Cursors.show(view, self)
 	if view == null or view.sim == null:
 		return
 	var s = view.sim
+	# тексти — шість разів на секунду, а не щокадру: кожна зміна напису перераховує всю панель (на RTX 4070 було 2,5 мс із 8,5)
+	_slow -= _d
+	var now: bool = _slow <= 0.0 or view.paused != _was_paused or view.film.replaying or view.hand.selected != _was_sel or view.hand.parts != _was_parts
+	if now:
+		_slow = 0.16
+		_was_paused = view.paused
+		_was_sel = view.hand.selected.duplicate()
+		_was_parts = view.hand.parts.duplicate()
 	# місця мало, зайве обрізається з кінця: спершу те, від чого залежить бій
-	info.text = "%d:%02d%s" % [int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""] + _field_note(s) \
+	if now: info.text = "%d:%02d%s" % [int(_sec(s.t)) / 60, int(_sec(s.t)) % 60, "   ·   ПАУЗА" if view.paused else ""] + _field_note(s) \
 		+ "   ·   бійців %d   ·   FPS %d" % [s.forms.reduce(func(a, f): return a + f.men(), 0), Engine.get_frames_per_second()]
 	%Deploy.visible = s.phase.deploying
 	%Replay.visible = view.film.replaying
@@ -410,7 +427,7 @@ func _process(_d: float) -> void:
 			continue
 		_log_line(l)
 		_seen_log += 1
-	if panel.visible and (not view.hand.selected.is_empty() or not view.hand.parts.is_empty()):
+	if now and panel.visible and (not view.hand.selected.is_empty() or not view.hand.parts.is_empty()):
 		var f = view.hand.selected[0] if view.hand.parts.is_empty() else view.hand.parts[0].f
 		var close: float = view.sim.serry.share(f)
 		if absf(%Serry.fill - close) > 0.01:
