@@ -135,6 +135,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
+		for fn in [_pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -156,6 +157,7 @@ func _ready() -> void:
 	await _group(_recalls)
 	await _group(_steps)
 	await _group(_omens)
+	for fn in [_pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -4477,3 +4479,171 @@ func _orders() -> void:
 	g.order = "attack"
 	g.in_place = true
 	ok(s._beside(f, f.c + Vector2(0, -130)) != Vector2.INF, "своїх, що стоять і стріляють, обходять")
+
+
+## Тик у три заходи (pump.gd): кадри не чекають найдовшої частини, а бій лишається тим самим, хоч би коли прийшов наказ.
+func _pump_parts() -> void:
+	const Pump := preload("res://scripts/view/pump.gd")
+	var ends: Array = []
+	for how in 2:
+		var s = Battle.new()
+		s.ai_sides = [false, true]
+		s.setup("ceresole", 5)
+		var p = Pump.new([s.head, s.think, s.tail])
+		s.before_cmd = p.finish
+		var free := 0
+		for i in 260:
+			if how == 0:
+				p.go()
+				p.stop()
+				free += int(p.begun() and not p.ready)      # бій можна читати, а тик іще не дорахований
+			if i % 20 == 3:
+				var f = s.side_forms(0)[i / 20 % s.side_forms(0).size()]
+				if how == 0:
+					s.cmd("order_move", [f, f.c + Vector2(0, -30)])      # наказ посеред тика лягає після нього
+					p.take()
+				else:
+					s.tick()
+					s.cmd("order_move", [f, f.c + Vector2(0, -30)])
+			elif how == 0:
+				p.go()
+				p.take()
+			else:
+				s.tick()
+			s.events.clear()
+		if how == 0:
+			ok(free > 200, "доки рахуються бійці, картинка читає бій і не чекає (%d тиків із 260)" % free)
+		ends.append(JSON.stringify(s.Tape.state(s)).md5_text())
+		s.before_cmd = Callable()
+		p.close()
+		s.close()
+	ok(ends[0] == ends[1], "бій від потоків не міняється, і наказ посеред тика теж")
+
+
+## Постріл і ядро: спалах світить і вдень, ядро лишає слід у строю.
+func _blast_feel() -> void:
+	var s = duel({"type": "battery", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 150}, 0.1)
+	s.order_attack(s.forms[0], s.forms[2] if s.forms[2].side == 1 else s.forms[1], false)
+	var plows: Array = []
+	while s.t < 60.0 and plows.is_empty():
+		s.tick()
+		plows = s.events.filter(func(e): return e["k"] == "plow")
+		s.events.clear()
+	ok(not plows.is_empty() and plows[0]["dir"].length() > 0.9, "ядро, що врізалось у стрій, дає подію з напрямом")
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("breitenfeld", 0)
+	var v = m.view
+	v.set_process(false)
+	v.begin()
+	var b = v.sim.forms[0].blocks[0]
+	v.lens.target = b.c
+	v.lens.dist = 40.0
+	for i in 5: v._process(0.0001)
+	v.units.blow(b, b.c, Vector2(0, 1))
+	var mat = v.units.vis.filter(func(q): return q["b"] == b)[0]["mats"][1]
+	ok(mat.get_shader_parameter("burst") != null and absf(mat.get_shader_parameter("burst").x - b.c.x) < 0.01, "сусіди борозни знають, звідки сахатись")
+	v.night.flash(b.c, 1.6)
+	ok(v.sim.night < 0.1 and v.night._flash.any(func(l): return l.visible and l.light_energy > 5.0), "залп і вдень освітлює ряд")
+	m.queue_free()
+	await get_tree().process_frame
+
+
+## Вийти з бою: люди цілі, загону на полі нема; інший наказ — лишаються.
+func _leave_field() -> void:
+	var s = duel({"type": "tercio", "x": 0, "y": 200}, {"type": "battaglia", "x": 0, "y": 230}, 0.5)
+	var f = s.forms[0]
+	s.cmd("order_leave", [f])
+	ok(f.leaving and f.dest.y > 300.0, "ідуть за свій край")
+	for i in 40: s.tick()
+	s.cmd("order_move", [f, Vector2(0, 150)])
+	for i in 40: s.tick()
+	ok(not f.leaving and f.order == "move" and f.dest.y < 160.0, "новий наказ — лишаються")
+	s.cmd("order_leave", [f])
+	var had: int = f.men()
+	while s.t < 200.0 and not f.gone: s.tick()
+	ok(f.gone and f.saved == had and not f.routed and f.state_label() == "вийшли з бою", "за краєм зникають цілі: %d із %d (%s)" % [f.saved, had, f.state_label()])
+	for i in 60: s.tick()
+	var row: Array = s.summary()["sides"][0]["forms"].filter(func(r): return r["saved"] > 0)
+	ok(row.size() == 1 and int(row[0]["down"]) == int(f.losses.values().reduce(func(a, x): return a + x, 0)), "у підсумку — окремо від утрат")
+	# із сутички: спершу відриваються
+	s = duel({"type": "tercio", "x": 0, "y": 200}, {"type": "battaglia", "x": 0, "y": -165, "mode": "ram"}, 0.5, func(q): q.order_attack(q.forms[2] if q.forms[2].side == 1 else q.forms[1], q.forms[0], true))
+	f = s.forms[0]
+	while not f.engaged and s.t < 90.0: s.tick()
+	var in_it: bool = f.engaged
+	s.cmd("order_leave", [f])
+	while s.t < 400.0 and f.active(): s.tick()
+	ok(in_it and (f.saved > 0 or f.routed), "із сутички відриваються й виходять або ламаються (%s, %d людей)" % [f.state_label(), f.saved])
+	s.close()
+
+
+## Готові шикування кількох загонів.
+func _arrays() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("bicocca", 0)
+	var v = m.view
+	v.set_process(false)
+	v.hand.select(v.sim.side_forms(0))
+	for k: String in v.hand.ARRAYS:
+		var plan: Array = v.hand.array_plan(k)
+		var who := {}
+		for p in plan: who[p[0]] = true
+		var hit := 0
+		for i in plan.size():
+			for j in i:
+				# у системі строю: по фронту й углиб
+				var d: Vector2 = plan[i][1] - plan[j][1]
+				var look: Vector2 = plan[i][2]
+				var wide: float = (plan[i][0].width(1.0) + plan[j][0].width(1.0)) / 2.0
+				var deep: float = (plan[i][0].body + plan[j][0].body) * 0.6
+				hit += int(absf(d.dot(look.orthogonal())) < wide - 0.5 and absf(d.dot(look)) < deep and not (plan[i][0].is_gen or plan[j][0].is_gen))
+		ok(who.size() == v.hand.selected.size() and hit == 0, "«%s»: стають усі, ніхто ні на кого (%d із %d, накладок %d)" % [k, who.size(), v.hand.selected.size(), hit])
+	var look0: Vector2 = v.hand.array_plan("two")[0][2]
+	var deep := {}
+	for p in v.hand.array_plan("two"):
+		if v.hand._line_kind(p[0]) in ["foot", "shot"]: deep[roundi(p[1].dot(look0) / 10.0)] = true
+	ok(deep.size() == 2, "дві лінії — дві")
+	var a: Array = v.hand.array_plan("echelon")
+	v.begin()
+	v.hand.order_array("echelon")
+	var b: Array = v.hand.array_plan("echelon")
+	ok((a[0][1] - a[1][1]).dot(a[0][2]) * (b[0][1] - b[1][1]).dot(b[0][2]) < 0.0, "уступи вдруге — іншим крилом")
+	ok(v.sim.side_forms(0).filter(func(f): return f.order == "move").size() >= 4, "наказ пішов")
+	m.queue_free()
+	await get_tree().process_frame
+
+
+## Кілька мет: у одних руках додаються, а головна сама — як раніше.
+func _many_goals() -> void:
+	var when: Array = []
+	for extra in [[], [{"x": 150, "y": 0, "r": 26, "name": "Б", "owner": 1, "w": 0.5}]]:
+		Battle.BATTLES["_g"] = {"name": "", "sides": ["А", "Б"], "hints": ["", ""], "goal": {"x": 0, "y": 0, "r": 26, "name": "А", "owner": 1, "limit": 800}, "goals": extra,
+			"army0": [{"type": "tercio", "x": 0, "y": 5}, {"type": "tercio", "x": 150, "y": 5}], "army1": [{"type": "battaglia", "x": 250, "y": 250}]}
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("_g")
+		while s.t < 300.0 and not s.done: s.tick()
+		ok(s.done and s.winner == 0 and s.why_end == "goal" and s.goals.size() == 1 + extra.size(), "утримали — перемога (%.0f с)" % s.t)
+		when.append(s.t)
+	ok(when[1] < when[0] * 0.85, "дві мети — швидше: %.0f с проти %.0f" % [when[1], when[0]])
+	# комп'ютер відбиває ту, що дала ворогові більше
+	Battle.BATTLES["_g"]["army1"] = [{"type": "battaglia", "x": -100, "y": 150}, {"type": "battaglia", "x": 0, "y": 220}, {"type": "battaglia", "x": 160, "y": 150}]
+	var w = Battle.new()
+	w.ai_sides = [false, false]
+	w.setup("_g")
+	w.goals[1]["now"] = 0
+	w.goals[1]["score"] = 60.0
+	ok(w.plan._losing_goal(1) == w.goals[1] and w.plan._losing_goal(0).is_empty(), "бачать, котру мету програють")
+	# редактор: перша — головна, далі додаткові; прибрали головну — нею стає друга
+	var d = load("res://scripts/editor/map_doc.gd").new()
+	d.add("goal", Vector2(0, 0))
+	var r: Array = d.add("goal", Vector2(100, 0))
+	ok(r == ["aim", 0] and d.spec["goals"].size() == 1 and d.all().has(["aim", 0]), "у редакторі друга мета — додаткова")
+	d.pull(r, "r", Vector2(130, 0))
+	d.shift(r, Vector2(0, 20))
+	ok(d.at(r) == Vector2(100, 20) and float(d.of(r)["r"]) == 30.0, "її тягнуть і міняють, як головну")
+	d.remove(["goal"])
+	ok(d.spec["goal"]["x"] == 100.0 and not d.spec.has("goals") and d.spec["goal"].has("limit"), "без головної головною стає друга")

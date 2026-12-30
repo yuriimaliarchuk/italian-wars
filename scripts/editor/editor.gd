@@ -20,7 +20,7 @@ const TOOLS := [
 	["Забудова", [["village", "Село"], ["house", "Хата"], ["church", "Церква"], ["wall", "Мур"], ["hedge", "Живопліт"], ["gabions", "Тури"], ["stakes", "Кілки"], ["goal", "Мета"]]],
 ]
 const WHAT := {"hill": MapField.LAND, "ravine": MapField.LAND, "ditch": MapField.LAND, "sea": MapField.LAND, "forest": MapField.LAND, "village": MapField.LAND,
-	"house": MapField.THINGS, "work": MapField.THINGS, "prop": MapField.THINGS, "goal": 0, "unit": MapField.ARMY}
+	"house": MapField.THINGS, "work": MapField.THINGS, "prop": MapField.THINGS, "goal": 0, "aim": 0, "unit": MapField.ARMY}
 
 static var doc                  # переживає пробний бій: вертаєшся до того самого місця
 static var _view_at := []       # камера
@@ -463,7 +463,8 @@ func _write_field(k: String, title: String) -> void:
 	d.erase("desc")
 	if Lib.raw["maps"].has(k) and Lib.raw["maps"][k].has("desc"):
 		d["desc"] = Lib.raw["maps"][k]["desc"]
-	d.erase("goal")                 # мета — справа битви
+	d.erase("goal")                 # мети — справа битви
+	d.erase("goals")
 	var err := Lib.save("maps", k, d)
 	if err != OK:
 		note("Не вдалося зберегти: %s" % error_string(err))
@@ -634,7 +635,7 @@ func things_at(p: Vector2, near := 4.0) -> Array:
 				ok = c.distance_to(p) < 6.0 + near * 0.3
 			"prop":
 				ok = c.distance_to(p) < 2.0 + near
-			"goal":
+			"goal", "aim":
 				ok = absf(c.distance_to(p) - float(o["r"])) < near or c.distance_to(p) < near * 2.0
 			"work", "ditch":
 				ok = Battle.seg_dist(p, Vector2(o["ax"], o["ay"]), Vector2(o["bx"], o["by"])) < near + (float(o["w"]) if o.has("w") else 0.0)

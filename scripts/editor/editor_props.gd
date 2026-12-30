@@ -213,6 +213,14 @@ func _goal(o: Dictionary) -> void:
 	_num("Бій триває щонайбільше", float(o.get("limit", 480)) / 60.0, 3, 20, 1, 0, func(x): o["limit"] = x * 60.0, " хв бою")
 
 
+## Додаткова мета. Вага: 100 % — досить самої її, 50 % — удвічі повільніше за головну; мети в одних руках додаються.
+func _aim(o: Dictionary) -> void:
+	_text("Назва", o["name"], 0, func(x): o["name"] = x if x != "" else "Мета")
+	_pick("Чия на початку", ["Нічия"] + ed.doc.spec["sides"], [-1, 0, 1], int(o.get("owner", -1)), 0, func(x): o["owner"] = x)
+	_num("Радіус", o["r"], 10, 60, 1, 0, func(x): o["r"] = x, " м")
+	_num("Вага", float(o.get("w", 0.5)) * 100.0, 10, 100, 5, 0, func(x): o["w"] = x / 100.0, " %")
+
+
 func _prop(o: Array) -> void:
 	while o.size() < 5:
 		o.append(1.0 if o.size() == 4 else 0.0)

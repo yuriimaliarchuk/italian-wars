@@ -56,6 +56,10 @@ war_sky_c={
 "type": "vec3",
 "value": Vector3(0.4, 0.45, 0.55)
 }
+war_boom={
+"type": "vec4",
+"value": Vector4(0, 0, 0, 0)
+}
 war_wet={
 "type": "float",
 "value": 0.0

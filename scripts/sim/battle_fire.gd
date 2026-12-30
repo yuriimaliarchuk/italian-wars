@@ -318,7 +318,7 @@ func _shoot(b, dt: float) -> void:
 		return
 	var d := _edge(b, tg)
 	var musket: bool = b.role == "musket"
-	var reload: float = float(war.B["RELOAD_PISTOL"] if b.pistol else (war.B["RELOAD_MUSKET"] if musket else war.B["RELOAD_SHOT"])) * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+	var reload := _reload(b)
 	if how == "salvo":
 		# сальву бережуть, доки в зоні не буде бодай половина загону
 		# спершу навмання питаємо кожного четвертого
@@ -392,9 +392,11 @@ const KNEEL_RANKS := 5
 const VOLLEY_RANKS := 3        # без контрмаршу стріляють лише перші ряди, і всі разом
 
 
-func _reload_foot(b) -> float:
+## Скільки секунд один боєць заряджає: зброя, капітан, втома, дощ, досвід і муштра.
+func _reload(b) -> float:
 	var f = b.f
-	return float(war.B["RELOAD_MUSKET"] if b.role == "musket" else war.B["RELOAD_SHOT"]) * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + 0.45 * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+	var base: float = war.B["RELOAD_PISTOL"] if b.pistol else (war.B["RELOAD_MUSKET"] if b.role == "musket" else war.B["RELOAD_SHOT"])
+	return base * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + float(war.B["RELOAD_RAIN"]) * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 
 
 ## Рукави однієї формації стріляють разом: хто зарядив раніше, чекає на решту, але не довше за WAVE_WAIT.
@@ -441,11 +443,11 @@ func _drilled(b, tg, rk: int) -> void:
 		b.spent -= 1.0
 		war.skirmish._spend(b)
 	if f.counter:
-		b.fire_t = _reload_foot(b) * rows / rk
+		b.fire_t = _reload(b) * rows / rk
 		b.rot_t = war.t
 		b.turn_back = true          # номери бійців ще потрібні залпові: ряд рушить, коли він відгримить
 	else:
-		b.fire_t = _reload_foot(b)
+		b.fire_t = _reload(b)
 
 
 ## Спершу розвернутись до цілі, потім стріляти.

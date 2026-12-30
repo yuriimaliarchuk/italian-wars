@@ -198,13 +198,13 @@ func _draw() -> void:
 	for w in s.works:
 		if not (s.phase.deploying and int(w["side"]) == 1 - view.player_side):
 			draw_line(_at(w["a"]), _at(w["b"]), Style.INK if w["kind"] == "wall" else (WOOD_INK if w["kind"] == "hedge" else LINE.darkened(0.3)), 1.8 if w["kind"] == "wall" else 1.4, true)
-	var flag := []
-	if not s.goal.is_empty():
-		var gc := Style.INK if int(s.goal["now"]) < 0 else (OURS if int(s.goal["now"]) == view.player_side else FOES)
-		var g := _at(Vector2(s.goal["x"], s.goal["y"]))
-		draw_circle(g, float(s.goal["r"]) * k, Color(gc, 0.22))
-		draw_arc(g, float(s.goal["r"]) * k, 0, TAU, 28, gc, 0.7, true)
-		flag = [g, gc]
+	var flags := []
+	for q in s.goals:
+		var gc := Style.INK if int(q["now"]) < 0 else (OURS if int(q["now"]) == view.player_side else FOES)
+		var g := _at(Vector2(q["x"], q["y"]))
+		draw_circle(g, float(q["r"]) * k, Color(gc, 0.22))
+		draw_arc(g, float(q["r"]) * k, 0, TAU, 28, gc, 0.7, true)
+		flags.append([g, gc, float(q["w"])])
 	if s.phase.deploying:
 		var z: Rect2 = s.phase.deploy_zone(view.player_side)
 		draw_rect(Rect2(_at(z.position), Vector2.ZERO).expand(_at(z.end)), Color(OURS, 0.85), false, 1.4)
@@ -214,13 +214,15 @@ func _draw() -> void:
 	for f in s.forms:
 		if not f.gone and view.shown(f):
 			_sign(f, k)
-	if not flag.is_empty():                   # прапорець мети — поверх загонів
+	for flag: Array in flags:                 # прапорці мет — поверх загонів; додаткова — менша
 		var g: Vector2 = flag[0]
+		draw_set_transform(g * (1.0 - (0.8 if flag[2] < 1.0 else 1.0)), 0.0, Vector2.ONE * (0.8 if flag[2] < 1.0 else 1.0))
 		draw_line(g + Vector2(0, 2), g + Vector2(0, -10), Style.INK, 1.2, true)
 		var cloth := PackedVector2Array([g + Vector2(0, -10), g + Vector2(8, -7.5), g + Vector2(0, -5)])
 		draw_colored_polygon(cloth, Style.PAPER if flag[1] == Style.INK else flag[1].lightened(0.2))
 		cloth.append(cloth[0])
 		draw_polyline(cloth, Style.INK, 0.7, true)
+	draw_set_transform(Vector2.ZERO)
 	var eye := _at(Vector2(view.lens.cam.position.x, view.lens.cam.position.z)).clamp(Vector2(2, 2), size - Vector2(2, 2))
 	var at := _at(view.lens.target)
 	at = eye.move_toward(at, size.x * 0.11)        # короткий кут погляду: довгий заступав загони

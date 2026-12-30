@@ -328,8 +328,8 @@ func frame_goal(delta: float) -> void:
 			gens.append(f)
 	# коло лежить на рельєфі, тож будувати його дорого (4–7 мс): лише коли щось змінилось
 	var key: Array = [sim.get_instance_id(), player_side] + gens.map(func(f): return (f.c as Vector2).snapped(Vector2(0.5, 0.5)))
-	if not sim.goal.is_empty():
-		key += [sim.goal["x"], sim.goal["y"], sim.goal["r"], int(sim.goal["now"]), int(sim.goal["by"]), int(float(sim.goal["p"]) * 72.0)]
+	for g in sim.goals:
+		key += [g["x"], g["y"], g["r"], int(g["now"]), int(g["by"]), int(float(g["p"]) * 72.0)]
 	if key == _goal_key:
 		return
 	_goal_key = key
@@ -337,8 +337,7 @@ func frame_goal(delta: float) -> void:
 	if sim.goal.is_empty() and gens.is_empty():
 		return
 	_goal_mesh.surface_begin(Mesh.PRIMITIVE_TRIANGLES)
-	if not sim.goal.is_empty():
-		var g: Dictionary = sim.goal
+	for g in sim.goals:
 		var c := Vector2(g["x"], g["y"])
 		var tint := func(s: int) -> Color: return Color(0.46, 0.45, 0.38, 0.5) if s < 0 else (Color(0.17, 0.42, 0.13, 0.6) if s == player_side else Color(0.50, 0.13, 0.08, 0.6))
 		_ring(_goal_mesh, c, float(g["r"]), 0.7, tint.call(int(g["now"])))

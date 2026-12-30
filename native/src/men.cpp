@@ -144,9 +144,15 @@ struct B {
 	}
 	bool has_foe = false, foe_pike = false, foe_cav = false, fury = false; V fc{0, 0}, ff{0, 0}, fh{0, 0};      // з ким б'ється частина; щойно врізались
 };
+struct BattleNative::Mid { std::vector<B> bs; std::vector<B *> nb; std::vector<int> gb; };      // пораховане, та ще не покладене назад
+BattleNative::BattleNative() {}
+BattleNative::~BattleNative() { delete mid; }
 #define SN(x) ([]() -> const StringName & { static const StringName s(x); return s; }())
 
-void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick, int uids, const PackedByteArray &bodies) {
+// Крок рахуємо у два заходи: think лише читає частини й працює на копіях, settle кладе пораховане назад.
+// Тож доки йде think, картинка може читати бій (battle_men._men_step, pump.gd).
+void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick, int uids, const PackedByteArray &bodies) { think(blocks, near_blocks, tick, uids, bodies); settle(); }
+void BattleNative::think(const Array &blocks, const Array &near_blocks, int tick, int uids, const PackedByteArray &bodies) {
 	const uint8_t *bod = bodies.size() == 400 * 400 ? bodies.ptr() : nullptr;
 	auto on_body = [&](V p) { return bod && bod[cl(int((p.y + HALF) / 1.5f), 0, 399) * 400 + cl(int((p.x + HALF) / 1.5f), 0, 399)] > 0; };
 	const float DT = 0.05f;
@@ -159,8 +165,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 		}
 		return u;
 	};
-	std::vector<B> bs(blocks.size());
-	std::vector<B *> nb;
+	delete mid; mid = new Mid; std::vector<B> &bs = mid->bs; std::vector<B *> &nb = mid->nb; std::vector<int> &gb = mid->gb; bs.resize(blocks.size());
 	for (int i = 0; i < blocks.size(); i++) {
 		B &b = bs[i]; Object *o = blocks[i]; b.o = o;
 		b.n = o->get(SN("n")); b.role = o->get(SN("j_role")); b.side = o->get(SN("j_side")); b.near_ = o->get(SN("near")); b.gid = o->get(SN("gid"));
@@ -185,7 +190,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 	}
 	std::sort(nb.begin(), nb.end(), [](B *a, B *b) { return a->gid < b->gid; });
 	// --- сітки сусідів ---
-	static thread_local std::vector<int> head[2], fhead, next, fnext, gb, where, gdu, gu; static thread_local std::vector<V> gp; static thread_local std::vector<float> gang, gcd; static thread_local std::vector<uint8_t> gpk, gmo; static thread_local std::vector<float> glu, ghd, gdp; static thread_local std::vector<V> gvl; static thread_local std::vector<uint8_t> gcav, gas;
+	static thread_local std::vector<int> head[2], fhead, next, fnext, where, gdu, gu; static thread_local std::vector<V> gp; static thread_local std::vector<float> gang, gcd; static thread_local std::vector<uint8_t> gpk, gmo; static thread_local std::vector<float> glu, ghd, gdp; static thread_local std::vector<V> gvl; static thread_local std::vector<uint8_t> gcav, gas;
 	int m = 0;
 	for (B *b : nb) { b->gbase = m; m += b->n; }
 	if (m) {
@@ -573,6 +578,11 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 		int me = b->ask_me[a], he = b->ask_he[a]; if (gdu[me] >= 0 || gdu[he] >= 0) continue;
 		B *v = nb[gb[he]]; gdu[me] = gu[he]; gdu[he] = gu[me]; b->du[me - b->gbase] = gu[he]; v->du[he - v->gbase] = gu[me];
 	}
+}
+
+void BattleNative::settle() {
+	if (!mid) return;
+	std::vector<B> &bs = mid->bs; std::vector<B *> &nb = mid->nb; std::vector<int> &gb = mid->gb;
 	for (B &b : bs) {
 		Object *o = b.o; o->set(SN("st"), b.ast); o->set(SN("pp"), b.app); o->set(SN("pk"), b.apk); o->set(SN("pt"), b.apt); o->set(SN("mo"), b.amo); o->set(SN("rx"), b.arx); o->set(SN("luck"), b.alu); o->set(SN("pos"), b.pos); o->set(SN("bulge"), b.abul); o->set(SN("prev"), b.prev); o->set(SN("vel"), b.vel); o->set(SN("buf"), b.buf); o->set(SN("dev"), b.dev); if (b.ev) { o->set(SN("ev"), b.aev); o->set(SN("ev_left"), b.ev_left); }
 		if (!b.near_) continue;
@@ -585,6 +595,7 @@ void BattleNative::step(const Array &blocks, const Array &near_blocks, int tick,
 		for (size_t k = 0; k < b.shove_who.size(); k++) { int e = b.shove_who[k]; sw.push_back(gb[e]); sw.push_back(e - nb[gb[e]]->gbase); sv.push_back(b.shove_v[k]); }
 		o->set(SN("strikes"), st); o->set(SN("hit_who"), hw); o->set(SN("hit_v"), hv); o->set(SN("shove_who"), sw); o->set(SN("shove_v"), sv);
 	}
+	delete mid; mid = nullptr;
 }
 
 // ---------- Кулі ----------
@@ -751,6 +762,8 @@ void BattleNative::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("set_trees", "t"), &BattleNative::set_trees);
 	ClassDB::bind_method(D_METHOD("set_rocks", "t"), &BattleNative::set_rocks);
 	ClassDB::bind_method(D_METHOD("step", "blocks", "near_blocks", "tick", "uids", "bodies"), &BattleNative::step);
+	ClassDB::bind_method(D_METHOD("think", "blocks", "near_blocks", "tick", "uids", "bodies"), &BattleNative::think);
+	ClassDB::bind_method(D_METHOD("settle"), &BattleNative::settle);
 	ClassDB::bind_method(D_METHOD("fire", "s"), &BattleNative::fire);
 	ClassDB::bind_method(D_METHOD("fly_all", "blocks", "dt"), &BattleNative::fly_all);
 	ClassDB::bind_method(D_METHOD("pack", "blocks"), &BattleNative::pack);

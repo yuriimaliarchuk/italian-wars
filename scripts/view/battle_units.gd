@@ -669,6 +669,15 @@ func jolt(b, power: float) -> void:
 					m.set_shader_parameter("jolt", Vector2(clock, power))
 
 
+## Ядро пройшло крізь частину в точці p, летівши в бік dir: сусіди борозни сахаються (blown у soldier_pose).
+func blow(b, p: Vector2, dir: Vector2) -> void:
+	for v in vis:
+		if v["b"] == b and v.has("mats"):
+			for m in [v["mats"][1]] + ([v["mats"][2]] if b.role == "pike" else []):
+				if m != null:
+					m.set_shader_parameter("burst", Vector4(p.x, p.y, clock, dir.angle()))
+
+
 ## На нас летить кіннота: за мить до удару люди впираються. Лише картинка — на сутичку не впливає.
 func _dread(v: Dictionary, b, live: bool) -> float:
 	var to := 0.0
