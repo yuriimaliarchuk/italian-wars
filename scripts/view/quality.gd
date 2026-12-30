@@ -6,18 +6,25 @@ extends RefCounted
 const Gfx := preload("res://scripts/view/gfx.gd")
 const NAMES := {"auto": "сама", "high": "найкраща", "fast": "швидка"}
 const PIXELS := 3.2e6           # стільки точок сцени досить: далі око різниці не бачить, а відеокарта бачить
-# сходинки: [частка роздільності, затінення в складках, шарів тіні]
-const STEPS := [[1.0, true, 2], [1.0, false, 2], [0.86, false, 2], [0.86, false, 1], [0.72, false, 1], [0.6, false, 1]]
+# сходинки: [частка роздільності, затінення в складках, шарів тіні, розкіш]. Розкіш — для сильних відеокарт (RTX 4070 і поруч):
+# чотири шари тіні на вдвічі більшій карті, край у вісім проб, промені крізь серпанок. Mac починає одразу з другої сходинки
+const STEPS := [[1.0, true, 4, true], [1.0, true, 2], [1.0, false, 2], [0.86, false, 2], [0.86, false, 1], [0.72, false, 1], [0.6, false, 1]]
 const SCALE_MIN := 0.5
 const STEP_COST := 1.55         # у стільки разів дорожчим вважаємо кадр сходинкою вище, із запасом
 const AO_NEAR := 45.0           # затінення видно лише зблизька: далі його просто не рахуємо
 const AO_FAR := 60.0
 
-static var step := 0            # пам'ятаємо між боями, доки гра відкрита
+static var step := first()            # пам'ятаємо між боями, доки гра відкрита
+
+static func first() -> int:
+	return 1 if OS.get_name() == "macOS" else 0
+
 
 var vp: Viewport
 var sun: DirectionalLight3D
 var env: Environment
+var _rich := false
+var haze := 0.0                 # густина серпанку, крізь який видно промені
 var frozen := false             # іде замір: нічого не чіпати
 var _slow := 0.0
 var _n := 0
@@ -38,7 +45,7 @@ func _init(v: Viewport, s: DirectionalLight3D, e: Environment) -> void:
 
 
 func level() -> int:
-	return {"high": 0, "fast": 4}.get(Gfx.quality, step)
+	return {"high": 0, "fast": 5}.get(Gfx.quality, step)
 
 
 func scale() -> float:
@@ -55,11 +62,22 @@ func apply() -> void:
 		vp.scaling_3d_mode = Viewport.SCALING_3D_MODE_FSR if k < 0.99 else Viewport.SCALING_3D_MODE_BILINEAR
 		vp.fsr_sharpness = 0.35
 		vp.scaling_3d_scale = k
-	var m := DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS if s[2] == 2 else DirectionalLight3D.SHADOW_ORTHOGONAL
+	var m: int = {4: DirectionalLight3D.SHADOW_PARALLEL_4_SPLITS, 2: DirectionalLight3D.SHADOW_PARALLEL_2_SPLITS}.get(s[2], DirectionalLight3D.SHADOW_ORTHOGONAL)
 	if sun.directional_shadow_mode != m:
 		sun.directional_shadow_mode = m
+		sun.directional_shadow_split_1 = 0.10 if s[2] == 4 else 0.28
+		sun.directional_shadow_split_2 = 0.25
+		sun.directional_shadow_split_3 = 0.55
+	var rich: bool = s.size() > 3
+	if rich != _rich:
+		_rich = rich
+		RenderingServer.directional_shadow_atlas_set_size(8192 if rich else 4096, true)
+		RenderingServer.directional_soft_shadow_filter_set_quality(RenderingServer.SHADOW_QUALITY_SOFT_MEDIUM if rich else RenderingServer.SHADOW_QUALITY_SOFT_LOW)
+	if vp.msaa_3d != Viewport.MSAA_DISABLED:          # гравюра згладжування вимикає
+		vp.msaa_3d = Viewport.MSAA_4X if rich else Viewport.MSAA_2X
+	env.volumetric_fog_enabled = rich and haze > 0.0
 	# тінь одним шаром груба, і розмиття лягає на людей сіткою: там край лишаємо різким
-	sun.shadow_blur = 0.8 if s[2] == 2 else 0.0
+	sun.shadow_blur = 0.8 if s[2] >= 2 else 0.0
 	_shade(_ao)
 
 

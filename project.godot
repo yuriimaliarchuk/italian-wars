@@ -44,6 +44,18 @@ war_clouds={
 "type": "float",
 "value": 0.0
 }
+war_sun={
+"type": "vec3",
+"value": Vector3(0.5, 0.6, 0.6)
+}
+war_sun_c={
+"type": "vec3",
+"value": Vector3(1.6, 1.5, 1.3)
+}
+war_sky_c={
+"type": "vec3",
+"value": Vector3(0.4, 0.45, 0.55)
+}
 war_wet={
 "type": "float",
 "value": 0.0

@@ -36,7 +36,7 @@ void vertex() {
 	vec3 w = vec3(p.x + o.x * (0.4 + k * 0.6), textureLod(hmap, uv, 0.0).r - 0.02 + up * tall * k, p.y + o.y * (0.4 + k * 0.6));
 	w.xz += wind * up * up * k;
 	if (k < 0.04) w.y -= 3.0;
-	col = m.rgb * mix(0.90, 1.50, up) * mix(vec3(0.95, 1.0, 0.85), vec3(1.30, 1.15, 0.72), s3 * s3) * (0.88 + s * 0.28);
+	col = m.rgb * mix(0.74, 1.20, up) * mix(vec3(0.95, 1.0, 0.85), vec3(1.30, 1.15, 0.72), s3 * s3) * (0.88 + s * 0.28);
 	if (flower > 0.5) {
 		float sort = fract(floor(p.x / 19.0) * 0.37 + floor(p.y / 23.0) * 0.61 + s2 * 0.22);
 		col = VERTEX.y > 0.9 ? (sort < 0.40 ? vec3(0.21, 0.026, 0.016) : (sort < 0.72 ? vec3(0.27, 0.26, 0.21) : vec3(0.25, 0.18, 0.030))) * (0.75 + 0.4 * s) : col * 0.8;

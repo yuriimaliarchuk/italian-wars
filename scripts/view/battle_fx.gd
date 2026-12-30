@@ -207,9 +207,16 @@ func frame_shots() -> void:
 ## Куди влучило повз людей: фонтанчик землі або тріски.
 func _fx_hit(e: Dictionary) -> void:
 	var p: Vector3 = e["p"]
-	if e["kind"] == 1:
+	if e["kind"] == 1 and e["k"] == "tree":
 		for i in 3:
 			units.puff(p + Vector3(randf_range(-0.6, 0.6), 0.3 + i * 0.7, randf_range(-0.6, 0.6)), 2.4, 2.4, 2, i * 0.04)
+	elif e["kind"] == 1:        # ядро: стовп землі, грудки врізнобіч і пил, що сповзає за вітром
+		for i in 7:
+			units.puff(p + Vector3(randf_range(-0.3, 0.3), 0.2, randf_range(-0.3, 0.3)), randf_range(0.7, 1.5), randf_range(0.9, 1.5), 6)
+		for i in 14:
+			units.puff(p + Vector3(0, 0.2, 0), randf_range(0.10, 0.30), 1.6, 4)
+		for i in 3:
+			units.puff(p + Vector3(randf_range(-0.8, 0.8), 0.4, randf_range(-0.8, 0.8)), randf_range(2.0, 3.4), randf_range(2.6, 4.2), 2)
 	elif randf() < 0.35:
 		units.puff(p + Vector3(0, 0.15, 0), 0.8, 1.1, 2)
 
