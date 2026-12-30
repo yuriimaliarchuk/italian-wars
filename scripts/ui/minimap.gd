@@ -30,10 +30,6 @@ const FOES := Color("#a3271c")
 const LINE := Color("#7a5a34")           # горизонталі й дороги
 const WATER := Color("#5f7f86")
 const WOOD_INK := Color("#4d5f33")
-## Вигляд: 0 — штабна мапа (папір і горизонталі), 1 — польова, за взірцем Napoleon: Total War (висоти ступенями зеленого, знаки однакового розміру).
-## Права кнопка на мінікарті перемикає: проба, доки Юрій не вибрав.
-static var field := false
-
 const STEP := 3.0                        # метрів між горизонталями
 const CELLS := 60
 
@@ -56,11 +52,9 @@ func _init() -> void:
 class _Land extends Control:
 	var map
 	var rings := {}            # висота → пари точок у метрах поля
-	var bands: ImageTexture    # ступені висот для польового вигляду
 
 	func survey(s) -> void:
 		rings = contours(s)
-		bands = _bands(s)
 		queue_redraw()
 
 	## Дерева гаю: соняшником, рівно й без випадковості; густота — від розміру на екрані, щоб не злились.
@@ -69,24 +63,6 @@ class _Land extends Control:
 		var n := maxi(3, int(PI * r * r / area))
 		var o: Vector2 = map._at(Vector2(h["x"], h["y"]))
 		return range(n).map(func(i): return o + Vector2.from_angle(i * 2.39996) * r * sqrt((i + 0.5) / n))
-
-	## Висоти рівними ступенями: що вище, то світліше; яри темніші.
-	func _bands(s) -> ImageTexture:
-		var n := CELLS + 1
-		var z := Image.create(n, n, false, Image.FORMAT_RF)
-		for j in n:
-			for i in n:
-				z.set_pixel(i, j, Color(s.height(Vector2(i, j) / float(CELLS) * s.HALF * 2.0 - Vector2(s.HALF, s.HALF)), 0, 0))
-		var m := 256
-		z.resize(m, m, Image.INTERPOLATE_CUBIC)
-		var im := Image.create(m, m, false, Image.FORMAT_RGBA8)
-		for j in m:
-			for i in m:
-				var v := z.get_pixel(i, j).r
-				var l := floorf((v + 1.6) / (STEP * 0.8))
-				im.set_pixel(i, j, Color("#8fa362").lerp(Color("#d3d9a0"), clampf(l / 5.0, 0.0, 1.0)) if l >= 0.0 else Color("#6c8250").lerp(Color("#53693f"), clampf(-l - 1.0, 0.0, 1.0)))
-		im.generate_mipmaps()
-		return ImageTexture.create_from_image(im)
 
 	## Горизонталі «квадратами, що йдуть»: у кожній клітинці — відрізок там, де схил перетинає висоту.
 	static func contours(s) -> Dictionary:
@@ -148,9 +124,6 @@ class _Land extends Control:
 		return lines
 
 	func _draw() -> void:
-		if map.view != null and map.view.sim != null and MiniMap.field:
-			_field(map.view.sim)
-			return
 		var full := Rect2(Vector2.ZERO, size)
 		draw_rect(full, Style.PAPER.lerp(Style.PAPER_D, 0.45))
 		if map.view == null or map.view.sim == null:
@@ -191,29 +164,6 @@ class _Land extends Control:
 				var p := a.move_toward(b, 2.0 + i * 4.0)
 				draw_line(p, p + side, Style.INK, 1.0, true)
 
-	## Польовий вигляд.
-	func _field(s) -> void:
-		var k: float = size.x / (s.HALF * 2.0)
-		draw_set_transform(size / 2.0, 0.0 if map.view.player_side == 0 else PI)
-		draw_texture_rect(bands, Rect2(-size / 2.0, size), false)
-		draw_set_transform(Vector2.ZERO)
-		for v in s.spec.get("villages", []):
-			var o := Vector2(v["x"], v["y"])
-			for rd in v.get("roads", []):
-				var d := Vector2.from_angle(deg_to_rad(float(rd))) * float(v["r"]) * 4.6
-				draw_line(map._at(o - d), map._at(o + d), Color("#6d6a4c"), 1.5, true)
-		if not s.ditch.is_empty():
-			draw_line(map._at(s.ditch[0]), map._at(s.ditch[1]), Color("#4b3a22"), 2.4, true)
-		for h in s.houses:
-			var u: Vector2 = Vector2.from_angle(h["a"]) * h["l"] * 0.5
-			draw_line(map._at(h["p"] - u), map._at(h["p"] + u), Color("#5b5a58"), maxf(3.0, h["w"] * k))
-		for h in s.spec.get("forests", []):
-			for c in _trees(h, k, 7.0):               # крони кульками: тінь, темне, світлий бік
-				draw_circle(c + Vector2(0.6, 0.9), 2.5, Color(0.12, 0.16, 0.06, 0.45))
-				draw_circle(c, 2.3, Color("#46592a"))
-				draw_circle(c - Vector2(0.6, 0.6), 1.1, Color("#74884a"))
-
-
 ## Своя сторона завжди внизу.
 func _at(p: Vector2) -> Vector2:
 	var q: Vector2 = p / (view.sim.HALF * 2.0) * (1.0 if view.player_side == 0 else -1.0)
@@ -222,12 +172,6 @@ func _at(p: Vector2) -> Vector2:
 
 func _gui_input(ev: InputEvent) -> void:
 	if view == null:
-		return
-	if ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_RIGHT and not ev.ctrl_pressed:
-		field = not field
-		_land.queue_redraw()
-		queue_redraw()
-		accept_event()
 		return
 	if (ev is InputEventMouseButton and ev.pressed and ev.button_index == MOUSE_BUTTON_LEFT) or (ev is InputEventMouseMotion and ev.button_mask & MOUSE_BUTTON_MASK_LEFT):
 		view.lens.target = (ev.position / size - Vector2(0.5, 0.5)) * view.sim.HALF * 2.0 * (1.0 if view.player_side == 0 else -1.0)
@@ -247,7 +191,7 @@ func _draw() -> void:
 		var q0 := _at(Vector2(-s.HALF, -s.HALF))
 		var q1 := _at(Vector2(s.route.sea_x(), s.HALF))
 		var sea := Rect2(q0, q1 - q0).abs()
-		draw_rect(sea, Color("#7d99a6") if field else Color("#a9bdb8"))
+		draw_rect(sea, Color("#a9bdb8"))
 		for i in 4:                          # берег: лінії, що рідшають від суші
 			var x: float = q1.x + (i * (2.0 + i)) * signf(q0.x - q1.x)
 			draw_line(Vector2(x, 0), Vector2(x, size.y), Color(WATER.darkened(0.2), 0.9 - i * 0.2), 1.0)
@@ -264,8 +208,6 @@ func _draw() -> void:
 	if s.phase.deploying:
 		var z: Rect2 = s.phase.deploy_zone(view.player_side)
 		draw_rect(Rect2(_at(z.position), Vector2.ZERO).expand(_at(z.end)), Color(OURS, 0.85), false, 1.4)
-		if field:
-			draw_rect(Rect2(_at(z.position), Vector2.ZERO).expand(_at(z.end)), Color(0.30, 0.48, 0.62, 0.30))
 	for f in s.forms:                         # накази своїх — під знаками
 		if f.side == view.player_side and f.active() and not f.is_gen:
 			_order(f)
@@ -326,10 +268,6 @@ func _sign(f, k: float) -> void:
 			draw_arc(Vector2.ZERO, 6.5, 0, TAU, 20, Style.GOLD, 1.8, true)
 		draw_set_transform(Vector2.ZERO)
 		return
-	if field:
-		_token(f, big.role, col, rim)
-		draw_set_transform(Vector2.ZERO)
-		return
 	var h := ((hi - lo) / 2.0 * k).max(Vector2(4.2, 2.8)).min(Vector2(60, 9))
 	var box := Rect2(-h, h * 2.0)
 	if f in view.hand.selected:
@@ -346,23 +284,6 @@ func _sign(f, k: float) -> void:
 	draw_rect(box, rim, false, 1.0)
 	draw_line(Vector2(0, -h.y), Vector2(0, -h.y - 2.6), rim, 1.4, true)
 	draw_set_transform(Vector2.ZERO)
-
-
-## Польовий знак: квадрат — піхота, трикутник — кіннота, хрест — гармати. Розмір у всіх один.
-func _token(f, role: String, col: Color, rim: Color) -> void:
-	var p := PackedVector2Array([Vector2(-3.6, -3.6), Vector2(3.6, -3.6), Vector2(3.6, 3.6), Vector2(-3.6, 3.6)])
-	if role == "cav":
-		p = PackedVector2Array([Vector2(0, -5.2), Vector2(4.6, 3.6), Vector2(-4.6, 3.6)])
-	elif role in ["gun", "lightgun"]:
-		p.clear()
-		for q in [[-1, -3], [1, -3], [1, -1], [3, -1], [3, 1], [1, 1], [1, 3], [-1, 3], [-1, 1], [-3, 1], [-3, -1], [-1, -1]]:
-			p.append(Vector2(q[0], q[1]) * 1.5)
-	if f in view.hand.selected:
-		for q in Geometry2D.offset_polygon(p, 2.4): draw_colored_polygon(q, Color("#ffe27a"))
-	for q in Geometry2D.offset_polygon(p, 0.9): draw_colored_polygon(q, rim)
-	draw_colored_polygon(p, col.lightened(0.14))
-	if role not in ["cav", "gun", "lightgun"] and f.blocks.all(func(b): return b.n == 0 or b.is_shooter()):
-		draw_rect(Rect2(-1.5, -1.5, 3, 3), Style.PAPER)
 
 
 ## Наказ стрілкою, як на схемах битв: пунктир — іти, суцільна червона — атакувати.
