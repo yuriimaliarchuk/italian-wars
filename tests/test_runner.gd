@@ -4861,4 +4861,4 @@ func _true_ranks() -> void:
 		var g: Array = s.forms.filter(func(x): return x.unit == "gascons")
 		ok(g.size() == 1 and g[0].has_shot() and not g[0].blocks.any(func(b): return b.role == "halberd"), "%s: гасконці — свій рід" % k)
 	s = duel({"type": "gascons", "x": 0, "y": 20}, {"type": "arquebus", "x": 0, "y": 30}, 15.0)
-	ok(s.forms[0].blocks.any(func(b): return b.is_shooter() and b.ammo < b.ammo0), "гасконці стріляють")
+	ok(s.forms[0].blocks.any(func(b): return b.is_shooter() and b.last_fire > 0.0), "гасконці стріляють")
