@@ -540,7 +540,7 @@ tooltip_text = "Перемотка"
 [node name="RKeys" type="Label" parent="Replay/H"]
 layout_mode = 2
 theme_override_font_sizes/font_size = 12
-text = "P — пауза · F11 чи Alt+Enter — на весь екран · K — сховати панелі · N — гравюра"
+text = "P — пауза · F11 чи Alt+Enter — на весь екран · K — сховати панелі · Shift+K — вища панель · N — гравюра"
 
 [node name="RExit" type="Button" parent="Replay/H"]
 unique_name_in_owner = true
