@@ -107,6 +107,7 @@ func _blades(b, dt: float) -> void:
 		b.blade_t = 0.0
 
 
+const SCREEN := 2.2        # розсип перед квадратом тікає від кінноти раніше: до пік далі, та й заступати їх не можна
 const TOW := 50.0          # м: далі від свого місця біля пік рукав на рубежі не лишається
 const TOW_END := 25.0      # підтягнувшись настільки, стає й стріляє знову
 
@@ -185,7 +186,7 @@ func _react(f, b, cav) -> void:
 		b.foe = cav
 		return
 	var shooter: bool = b.is_shooter()
-	if f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or war.ai._gap(cav.blocks[0], b.c) < float(war.B["SHELTER"]) * (2.6 if cav.gallop else 1.0)):
+	if f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or war.ai._gap(cav.blocks[0], b.c) < float(war.B["SHELTER"]) * (2.6 if cav.gallop else 1.0) * (SCREEN if b.gap > 1.0 else 1.0)):
 		b.react = "shelter"
 		b.foe = cav
 		return

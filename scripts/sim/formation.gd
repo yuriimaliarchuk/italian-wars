@@ -407,11 +407,12 @@ func refresh_radius() -> void:
 	body = 8.0
 	half = 4.0
 	for b in blocks:
-		if b.react != "post":
+		var screen: bool = b.gap > 1.0 and blocks.size() > 1      # розсип попереду — не стіна: обходити треба квадрат, а не його
+		if b.react != "post" and not screen:
 			half = maxf(half, absf(b.off.x) + b.hw)
 		var r: float = b.off.length() + Vector2(b.hw, b.hd).length()
 		radius = maxf(radius, r)
-		if b.react != "post":
+		if b.react != "post" and not screen:
 			body = maxf(body, r)
 
 
