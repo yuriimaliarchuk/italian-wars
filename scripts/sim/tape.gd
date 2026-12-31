@@ -43,9 +43,7 @@ static func dec(v, sim):
 
 
 func add(tick: int, what: String, args: Array) -> void:
-	# на розстановці «поставити на місця» приходить раз у раз: досить останнього
-	if what == "settle" and not cmds.is_empty() and cmds[-1][1] == "settle" and cmds[-1][0] == tick:
-		return
+	# «settle» приходить раз у раз, та викидати повтори не можна: кожен трохи посуває людей, і бій із запису виходить інший
 	cmds.append([tick, what, enc(args)])
 
 

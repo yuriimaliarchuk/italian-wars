@@ -145,6 +145,7 @@ func _auto_face(f) -> void:
 		to = foe.c - f.c
 	elif f.fire:
 		var bd := INF
+		var ahead := false        # є кого стріляти й там, куди вже дивляться
 		for b in f.blocks:
 			if not b.role in ["shot", "musket"] or b.n == 0 or b.ammo <= 0:
 				continue
@@ -157,15 +158,23 @@ func _auto_face(f) -> void:
 				for e in o.blocks:
 					if e.n > 0:
 						var d := war.fire._edge(b, e)
-						if d < war.fire._range(b) * 0.95 and d < bd and f.face.dot((e.c - f.c).normalized()) < 0.70:
+						if d >= war.fire._range(b) * 0.95:
+							continue
+						if f.face.dot((e.c - f.c).normalized()) >= 0.70:
+							ahead = true
+						elif d < bd:
 							bd = d
 							to = e.c - f.c
+		# щойно повернулись самі, і перед очима ворог є — стріляють у нього: між двома ворогами крутились щотри секунди й не стріляли зовсім
+		if ahead and war.t - f.auto_faced < 25.0:
+			to = Vector2.ZERO
 	if to == Vector2.ZERO:
 		f.auto_turn = 0.0
 		return
 	f.auto_turn += war.react.THINK
 	if f.auto_turn > 1.4 and f.face_t <= 0.0:
 		f.auto_turn = 0.0
+		f.auto_faced = war.t
 		f.face_t = 3.0
 		f.dest_face = to.normalized()
 		if not war._foe_close(f):
