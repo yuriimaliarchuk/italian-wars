@@ -128,13 +128,15 @@ void vertex() {
 	w = lay * w + mv; n = lay * n;
 	if (!wears(va, s, row) || (cav && way == 8 && !horse) || ((cav || up) && !horse && (id == 10 || (up && id == 11)))) w = vec3(0.0, -8.0, 0.0);
 	vec3 f = vec3(cos(yaw), 0.0, sin(yaw)), r = vec3(-f.z, 0.0, f.x);
-	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = s; v_tint = INSTANCE_CUSTOM.rgb; v_side = INSTANCE_CUSTOM.a > 0.5 ? side_b : side_a; v_part = float(id);
+	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = s; v_tint = INSTANCE_CUSTOM.rgb; v_side = INSTANCE_CUSTOM.a > 0.5 ? side_b : side_a; v_part = float(id); v_on = NORMAL;
 	VERTEX = (VIEW_MATRIX * vec4(p - vec3(0.0, 0.08, 0.0) + r * w.x + vec3(0.0, w.y, 0.0) + f * w.z, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(r * n.x + vec3(0.0, n.y, 0.0) + f * n.z, 0.0)).xyz);
 }
 void fragment() {
+	if (!FRONT_FACING) NORMAL = -NORMAL;          // як у soldier.gdshader: малюємо виворіт
 	float ro, me; // порох темний: світлий вибілював червону попону до рожевої
-	vec3 c = look(ro, me);
-	{ float lie = min(1.0, v_dust * 10.0); c = mix(c, mix(vec3(dot(c, vec3(0.33))), c, 0.45) * 0.95 + vec3(0.012, 0.011, 0.008), lie); }          // полеглий тьмяніє, щойно ліг: живих видно одразу
-	ALBEDO = mix(c * mix(1.0, 0.80, min(1.0, v_dust * 5.0)), vec3(0.075, 0.060, 0.040), v_dust); ROUGHNESS = ro; METALLIC = me * 0.5; SPECULAR = 0.3; EMISSION = ALBEDO * 0.22 * war_sky_c;
+	float h; vec3 c = look(ro, me, h); float close = 1.0 - smoothstep(14.0, 40.0, length(VERTEX));
+	if (close > 0.0) NORMAL = dent(NORMAL, VERTEX, h, close);
+	{ float lie = min(1.0, v_dust * 10.0); c = mix(c, mix(vec3(dot(c, vec3(0.33))), c, 0.62) * 0.72, lie); }          // полеглий тьмяніє, щойно ліг: живих видно одразу
+	ALBEDO = mix(c * mix(1.0, 0.80, min(1.0, v_dust * 5.0)), vec3(0.075, 0.060, 0.040), v_dust); ROUGHNESS = ro; METALLIC = me * 0.5; SPECULAR = 0.3; EMISSION = ALBEDO * 0.10 * war_sky_c;
 }

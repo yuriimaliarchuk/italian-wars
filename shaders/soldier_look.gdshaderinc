@@ -8,6 +8,8 @@ varying float v_seed;
 varying vec3 v_tint;
 varying vec3 v_side;        // барва війська: шарф, перо, попона
 varying float v_part;       // котра кістка: 0 тулуб, 1 голова
+varying vec3 v_on;          // нормаль у спокої: за нею фактура лягає з трьох боків
+global uniform sampler2D war_cloth : filter_linear_mipmap_anisotropic, repeat_enable;      // r сукно, g сталь, b шкіра, a плями (tools/gen_cloth.py)
 uniform float gore = 0.0;          // яку частку загону вже забризкало кров'ю
 uniform float soot = 0.0;          // скільки пороху вже спалили: чорні руки й щоки стрільців
 uniform float mire = 0.0;          // наскільки розкисла земля: багно до колін і вище
@@ -17,14 +19,27 @@ float blot(vec3 p) {
 	return mix(mix(mix(h31(i), h31(i + vec3(1, 0, 0)), f.x), mix(h31(i + vec3(0, 1, 0)), h31(i + vec3(1, 1, 0)), f.x), f.y),
 		mix(mix(h31(i + vec3(0, 0, 1)), h31(i + vec3(1, 0, 1)), f.x), mix(h31(i + vec3(0, 1, 1)), h31(i + vec3(1, 1, 1)), f.x), f.y), f.z);
 }
+// фактура з трьох боків: розгорток у ліплених тіл нема. Плитка — пів метра, у кожного бійця зсунута
+vec4 stuff(vec3 p, float k) {
+	vec3 w = v_on * v_on; w *= w; w /= w.x + w.y + w.z + 1e-4;
+	p = p * k + vec3(fract(v_seed * 17.0), fract(v_seed * 29.0), fract(v_seed * 43.0)) + v_part * 0.37;
+	return texture(war_cloth, p.zy) * w.x + texture(war_cloth, p.xz) * w.y + texture(war_cloth, p.xy) * w.z;
+}
+// рельєф без дотичних: нахил із того, як висота міняється між сусідніми точками екрана
+vec3 dent(vec3 n, vec3 at, float h, float k) {
+	vec3 dx = dFdx(at), dy = dFdy(at), a = cross(dy, n), b = cross(n, dx); float d = dot(dx, a);
+	vec3 g = sign(d) * (dFdx(h) * a + dFdy(h) * b);
+	return normalize(max(abs(d), 1e-12) * n - g * k);
+}
 vec3 own_cloth(float s) {
 	float k = fract(s * 19.0);
 	return k < 0.28 ? vec3(0.105, 0.068, 0.040) : (k < 0.50 ? vec3(0.170, 0.132, 0.082) : (k < 0.68 ? vec3(0.050, 0.050, 0.055) : (k < 0.84 ? vec3(0.090, 0.092, 0.060) : vec3(0.200, 0.185, 0.150))));
 }
 float own_share(float s) { return fract(s * 7.7) < 0.46 ? 0.10 : 0.86; }
 // рослинна фарба: темніша й не така чиста, як на прапорі
-vec3 muted(vec3 t) { return mix(vec3(dot(t, vec3(0.30, 0.55, 0.15))), t, 0.70) * 0.84; }
-vec3 look(out float rough, out float metal) {
+vec3 muted(vec3 t) { return mix(vec3(dot(t, vec3(0.30, 0.55, 0.15))) * vec3(1.08, 1.0, 0.88), t, 0.62) * 0.80; }
+vec3 look(out float rough, out float metal, out float bump) {
+	vec4 tx = stuff(v_obj, 2.0), wide = stuff(v_obj, 0.61);      // дрібне й велике
 	int pat = int(v_pat + 0.5);
 	bool own_made = pat == 8;      // тіло зліплене руками: кольори автора лишаємо, додаємо тільки барви
 	// руки й зброя лічать висоту від плеча, а не від землі: багно й панчохи — не для них
@@ -85,7 +100,7 @@ vec3 look(out float rough, out float metal) {
 	if (v_part > 0.5 && v_part < 1.5 && pat == 0 && v_metal < 0.5 && v_col.a < 0.3) {
 		// обличчя: засмага в кожного своя, очниці, очі, брови, ніс у світлі, рум'янець і рот. Лише там, де справді шкіра, а не капелюх.
 		vec3 q = (v_obj - vec3(0.0, 1.655, 0.012)) / vec3(0.083, 0.115, 0.098);
-		if (length(q) < 1.10 && v_col.r > 0.6 && v_col.r > v_col.b * 1.25) {
+		if (length(q) < 1.34 && v_col.r > 0.6 && v_col.r > v_col.b * 1.25) {
 			c *= mix(vec3(0.66, 0.55, 0.46), vec3(1.04, 0.98, 0.95), fract(v_seed * 73.0));
 			if (q.z > 0.0) {
 				float x = abs(v_obj.x), y = v_obj.y - 1.655;
@@ -100,17 +115,31 @@ vec3 look(out float rough, out float metal) {
 			}
 		}
 	}
-	float n = h31(floor(v_obj * 170.0)) * 0.5 + h31(floor(v_obj * 60.0)) * 0.5;
-	c *= 0.86 + 0.28 * n;
-	c *= mix(0.72, 1.0, smoothstep(0.0, 0.75, high));       // пил і бруд знизу
-	rough = clamp(v_rough + (n - 0.5) * 0.25 * v_metal, 0.12, 1.0);
-	metal = v_metal * 0.38;          // повний метал без неба над собою чорніє
+	bool skin = v_col.a < 0.3 && v_metal < 0.5 && v_col.r > 0.6 && v_col.r > v_col.b * 1.25 && pat == 0;
+	float n = mix(tx.a, wide.a, 0.5), low = 1.0 - smoothstep(0.0, 0.85, high);
+	bump = 0.0;
+	if (skin && (v_part < 0.5 || v_part > 1.5)) c *= mix(vec3(0.66, 0.55, 0.46), vec3(1.04, 0.98, 0.95), fract(v_seed * 73.0)) * 0.86;          // руки того ж кольору, що й обличчя
+	if (v_metal > 0.5) bump = tx.g * 0.0009 + wide.g * 0.0022;
+	else if (pat == 9 || (v_part > 9.5 && v_part < 11.5)) { bump = tx.b * 0.0022; c *= 0.62 + 0.62 * tx.b; }
+	else if (pat == 6 || pat == 7) { float st = sin(atan(v_obj.x, v_obj.z + 0.02) * 46.0 + tx.r * 9.0); bump = st * 0.0003; c *= 0.82 + 0.24 * st; }
+	else if (skin) { bump = tx.b * 0.0003; c *= vec3(0.80, 0.74, 0.70) * (0.92 + 0.16 * tx.a); }
+	else if (pat == 4) { bump = wide.r * 0.0020; c *= 0.90 + 0.20 * wide.a; }
+	else { bump = tx.r * 0.0012 + wide.r * 0.0060; c *= mix(0.62, 1.06, tx.r) * mix(0.90, 1.08, wide.r); }
+	// виношене вигоріло плямами, знизу пил і бруд: у кожного по-своєму
+	if (!skin && v_metal < 0.5) { c = mix(c, vec3(dot(c, vec3(0.34))) * vec3(1.10, 1.0, 0.86), 0.34 * smoothstep(0.35, 0.8, n) * fract(v_seed * 97.0)); c = mix(c, vec3(0.110, 0.088, 0.058), clamp(low * (0.10 + 0.95 * smoothstep(0.40, 0.75, wide.a)), 0.0, 1.0) * 0.55); }
+	c *= mix(0.74, 1.0, smoothstep(0.0, 0.75, high));
+	rough = skin ? 0.58 : clamp(v_rough + (n - 0.5) * 0.25 * v_metal, 0.12, 1.0);
+	metal = v_metal * 0.38;
 	if (v_metal > 0.5) { c = mix(c, vec3(dot(c, vec3(0.333))) * vec3(1.03, 1.02, 1.00), 0.8);
-		// сталь темна, з полиском; третина лат ворононі, решта потьмяніла в поході, хто як чистив
-		float k = fract(v_seed * 47.0); c *= k < 0.34 ? 0.20 : mix(0.42, 0.66, fract(v_seed * 89.0)); c = mix(c, vec3(0.105, 0.060, 0.032), 0.28 * smoothstep(0.62, 0.95, n));
-		metal = 0.62; rough = clamp(rough, 0.30, 0.52);
+		// сталь відбиває небо; третина лат ворононі, решта потьмяніла в поході, хто як чистив. У складках і знизу — іржа
+		float k = fract(v_seed * 47.0), dull = fract(v_seed * 89.0); bool black = k < 0.30;
+		c *= black ? 0.34 : mix(0.95, 1.35, dull);
+		c *= 0.80 + 0.34 * tx.g; float rust = smoothstep(0.52, 0.80, wide.a * 0.6 + tx.a * 0.4 + 0.22 * low) * (0.25 + 0.55 * (1.0 - dull));
+		c = mix(c, vec3(0.120, 0.060, 0.028) * (0.6 + 0.8 * tx.a), rust);
+		metal = mix(black ? 0.70 : 0.88, 0.15, rust); rough = clamp((black ? 0.36 : mix(0.44, 0.27, dull)) + 0.30 * (tx.a - 0.4) + 0.35 * rust, 0.20, 0.85);
 		// шарф пов'язано й поверх лат
-		if (v_part < 0.5 && pat < 4 && v_obj.y > 0.92 && v_obj.y < 1.48) { c = mix(c, v_side * (0.55 + 0.35 * n), sash); metal *= 1.0 - sash; rough = mix(rough, 0.9, sash); } }
+		if (v_part < 0.5 && pat < 4 && v_obj.y > 0.92 && v_obj.y < 1.48) { c = mix(c, v_side * mix(0.50, 0.92, tx.r), sash); metal *= 1.0 - sash; rough = mix(rough, 0.9, sash); bump = mix(bump, tx.r * 0.005, sash); } }
+	c *= v_metal > 0.5 ? 0.40 : (skin ? 0.78 : 0.56);          // сонце тепер світить у лице, а не знизу: фарба темніша
 	// сліди бою: хто рубався — у крові, хто стріляв — у сажі, хто ходив розкислим полем — у багні
 	if (mire > 0.01 && high < 1.0) c = mix(c, vec3(0.060, 0.043, 0.026), mire * 0.85 * (1.0 - smoothstep(0.12, 0.42 + 0.45 * fract(v_seed * 67.0), high + 0.16 * (blot(v_obj * 11.0) - 0.5))));
 	if (soot > 0.01 && pat < 4 && v_metal < 0.5 && v_col.r > v_col.b * 1.25 && v_col.r > 0.6 && v_col.a < 0.3) c *= 1.0 - 0.72 * soot * smoothstep(0.18, 0.50, blot(v_obj * 26.0 + v_seed * 31.0));

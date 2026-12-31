@@ -614,5 +614,7 @@ bool wears(int va, float s, float rank) {
 	if (va >= 50) { int w = va >= 150 ? va - 150 : va - 50, all = w / 10; return int(floor(fract(s * (va >= 150 ? 67.3 : 91.7)) * float(all))) == w - all * 10; }
 	if (va < 20) { int k = int(floor(fract(s * 91.7) * 10.0)); int has = k < 4 ? 10 : (k < 7 ? 13 : (k < 9 ? 11 : 12)); return va == has; }
 	if (va == 20) return rank < 3.5 || fract(s * 53.0) < 0.35;
+	if (va == 32) return fract(s * 37.0) < 0.45;      // гаманець
+	if (va == 33) return fract(s * 71.0) >= 0.68;      // самі вуса
 	return fract(s * 71.0) < 0.6;
 }
