@@ -27,6 +27,7 @@ static func scene(what: String) -> Texture2D:
 static func icon(on: CanvasItem, what: String, r: Rect2, tint := Color.WHITE) -> void:
 	what = {"fire": "raid"}.get(what, what)
 	var own := Look.art("icon_" + what, 256)
+	if own == null: what = {"envoy": "gold", "event": "help"}.get(what, what)      # своїх значків ще нема
 	if own != null:
 		on.draw_texture_rect(own, Look.fit(own, r), false, tint)
 		return

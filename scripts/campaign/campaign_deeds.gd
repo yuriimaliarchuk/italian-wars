@@ -61,6 +61,8 @@ static func spirit(c, a: Dictionary) -> float:
 			n += float(c.d["traits"][t].get("spirit", 0.0))
 	if a["mode"] == "march":
 		n -= num(c, "march_spirit")
+	if a.has("zeal") and int(a["zeal"][1]) >= int(c.s["turn"]):      # подія підняла чи прибила дух
+		n += int(a["zeal"][0])
 	if a["dread"] > 0:
 		n -= num(c, "dread_spirit")
 	return n
@@ -89,6 +91,9 @@ static func set_mode(c, a: Dictionary, m: String) -> bool:
 ## Міста, де видно ворожі армії: свої й сусідні з ними та все за дві дороги від своїх армій.
 static func eyes(c, side: int) -> Dictionary:
 	var out := {}
+	if int(c.s["spy"][side]) >= int(c.s["turn"]):      # вивідали, де хто стоїть
+		for b in c.armies(1 - side):
+			out[b["at"]] = true
 	for k in c.towns:
 		if c.owner(k) == side:
 			out[k] = true
@@ -192,6 +197,7 @@ static func raid(c, a: Dictionary, k: String) -> bool:
 	c.tell("%s спустошує околиці міста %s: здобич %d." % [c.called(a), c.title(k), got], -1, k, "fire")
 	c.news.append({"at": k, "kind": "fire"})
 	mark(c, a, "burner")
+	c.Events.note(c, a["side"], "raid")
 	return true
 
 
@@ -241,6 +247,7 @@ static func choose(c, q: Dictionary, how: String) -> void:
 	c.s["ask"].erase(q)
 	var side: int = q["side"]
 	var a: Dictionary = c.army(q["army"])
+	c.Events.note(c, side, how)
 	if q["kind"] == "town":
 		var t: Dictionary = c.s["towns"][q["at"]]
 		c.s["gold"][side] += town_gold(c, q["at"], how)

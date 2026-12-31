@@ -29,6 +29,7 @@ func _ready() -> void:
 		if v._ask.visible:
 			await snap("t%02d_вікно_%d" % [w.s["turn"], shots]); shots += 1
 			if not w.s.get("report", {}).is_empty(): w.s["report"] = {}
+			elif not w.s["ask"].is_empty() and w.s["ask"][0]["kind"] == "event": w.Events.choose(w, w.s["ask"][0], w.Events.find(w, w.s["ask"][0]["id"])["options"].size() - 1)
 			elif not w.s["ask"].is_empty(): preload("res://scripts/campaign/campaign_deeds.gd").choose(w, w.s["ask"][0], "ransom" if w.s["ask"][0]["kind"] == "spoils" else "tribute")
 			elif not w.s["fight"].is_empty(): Bridge.auto(w)
 			v._ask.hide(); v._done()

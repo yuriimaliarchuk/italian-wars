@@ -38,6 +38,9 @@ func _world(w: Campaign) -> void:
 		var t: Dictionary = w.s["towns"][k]
 		if t["siege"] > 0 and w.field_foe(k, t["owner"]).is_empty(): _bad("облога без облоги")
 		if t["looted"] < 0 or t["stock"].any(func(x): return x < 0): _bad("від'ємне в місті")
+	for id in w.s["lands"]:
+		var l: Dictionary = w.s["lands"][id]
+		if l["stock"] < 0 or l["wait"].min() < 0 or l["mood"].min() < 0 or l["mood"].max() > 100: _bad("земля %s поза межами" % id)
 	for q in w.s["ask"]:
 		if w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
 
@@ -116,7 +119,7 @@ func _ready() -> void:
 			elif dice2 < 0.90:
 				var ev := InputEventKey.new()
 				ev.pressed = true
-				ev.keycode = [KEY_TAB, KEY_T, KEY_1, KEY_2, KEY_3, KEY_SPACE, KEY_R, KEY_L, KEY_G, KEY_ESCAPE][r.randi() % 10]
+				ev.keycode = [KEY_TAB, KEY_T, KEY_1, KEY_2, KEY_3, KEY_SPACE, KEY_R, KEY_L, KEY_G, KEY_ESCAPE, KEY_P][r.randi() % 11]
 				last = "клавіша " + OS.get_keycode_string(ev.keycode)
 				v._unhandled_key_input(ev)
 			else:

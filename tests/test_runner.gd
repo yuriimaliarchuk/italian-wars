@@ -4540,7 +4540,106 @@ func _campaign() -> void:
 			else: Bridge.auto(c)
 			fine = fine and c.s["gold"].min() >= 0 and c.s["armies"].all(func(x): return not x["squads"].is_empty() and x["squads"].size() <= c.d["most_squads"])
 		ok(c.s["over"] != -2 and fine, "кампанія: війна комп'ютера проти комп'ютера доходить кінця (%d кроків)" % steps)
+	_campaign_envoys()
+	_campaign_events()
 	await _campaign_deeds()
+
+
+## Посольства: дві сторони, один запас людей, слава наймача.
+func _campaign_envoys() -> void:
+	const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
+	var c := Campaign.new()
+	c.start("milan", 0, dice)
+	c.s["gold"] = [200, 200]
+	var t := Envoys.state(c, "cantons")
+	t["bid"] = [{}, {}]
+	t["stock"] = 1
+	ok(Envoys.why_not(c, 0, "tyrol", 0) != "" and Envoys.why_not(c, 1, "gelder", 0) != "", "посли: імператорські землі не служать французам, а вигнанці — імператорові")
+	ok(Envoys.send(c, 0, "cantons", 0) and c.s["gold"][0] == 186 and not Envoys.send(c, 0, "cantons", 1), "посли: до землі їде один посол за хід")
+	Envoys.recall(c, 0, "cantons")
+	ok(c.s["gold"][0] == 200, "посли: доки хід не скінчено, посла можна завернути з усіма грошима")
+	t["mood"] = [50, 25]
+	Envoys.send(c, 0, "cantons", 0)
+	Envoys.send(c, 1, "cantons", 2)
+	Envoys.settle(c)
+	ok(t["wait"] == [0, 1] and t["stock"] == 0 and c.s["gold"][0] == 200, "посли: хто дав більше, того й полк; другому вертають платню")
+	t["stock"] = 2
+	Envoys.send(c, 0, "cantons", 0)
+	t["wait"] = [0, 0]
+	Envoys.send(c, 1, "cantons", 0)
+	Envoys.settle(c)
+	ok(t["wait"] == [1, 0], "посли: з поганою славою звичайної ціни замало")
+	# полк приходить на місце збору, а не з повітря
+	var n: int = c.armies(0).reduce(func(x, a): return x + a["squads"].size(), 0)
+	Envoys.arrive(c, 0)
+	ok(t["wait"][0] == 0 and not c.at("bellintsona", 0).is_empty() and c.armies(0).reduce(func(x, a): return x + a["squads"].size(), 0) == n + 1, "посли: найнятий полк збирається в Беллінцоні")
+	# не заплатив — удома знають
+	var was: int = t["mood"][0]
+	var sw: Dictionary = c.at("bellintsona", 0)[0]["squads"][0]
+	sw["ask"] = true
+	c.finish(0)
+	ok(t["mood"][0] == was - 15, "посли: швейцарці пішли без платні — кантони це запам'ятали")
+	c = Campaign.new()
+	c.start("milan", 0, dice)
+	ok(c.s["lands"].size() == 3 and c.towns["bellintsona"].get("hire", []).is_empty(), "посли: у місті швейцарців більше не купиш")
+
+
+## Події: файл справний, наслідки ті, що на кнопці, вчинки вертаються.
+func _campaign_events() -> void:
+	const Events := preload("res://scripts/campaign/campaign_events.gd")
+	const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
+	var c := Campaign.new()
+	c.start("milan", 0, dice)
+	var bad := Events.check(c)
+	ok(bad.is_empty(), "події: файл без одруків %s" % [bad])
+	c.s["gold"] = [100, 100]
+	var a: Dictionary = c.armies(0)[0]
+	ok(Events.fit(c, 0, Events.find(c, "pitchforks")).is_empty(), "події: не палив сіл — нема й вил")
+	Events.note(c, 0, "raid"); Events.note(c, 0, "raid")
+	ok(not Events.fit(c, 0, Events.find(c, "pitchforks")).is_empty() and Events.fit(c, 1, Events.find(c, "pitchforks")).is_empty(), "події: палив двічі — селяни беруться за вила, і лише проти нас")
+	ok(Events.fit(c, 0, Events.find(c, "recall")).is_empty(), "події: Комо наше — швейцарців додому не кличуть")
+	c.s["towns"]["komo"]["owner"] = 1
+	ok(not Events.fit(c, 0, Events.find(c, "recall")).is_empty(), "події: ворог у Комо — кантони кличуть своїх")
+	# заскриптоване приходить у свій час і раз
+	c.s["turn"] = 6
+	c.s["towns"]["komo"]["owner"] = 0
+	Events.roll(c, 1)
+	ok(c.s["past"][1].has("leo"), "події: у грудні 1521-го помирає папа")
+	# вибір гравця: гра чекає, гроші ті самі, що на кнопці
+	var who := {"army": a["id"], "squad": a["squads"][0]["id"], "town": ""}
+	Events._happen(c, 0, Events.find(c, "loan"), who)
+	ok(not c.idle() and c.s["ask"][0]["kind"] == "event", "події: доки не вибрав, хід стоїть")
+	var g: int = c.s["gold"][0]
+	Events.choose(c, c.s["ask"][0], 0)
+	ok(c.idle() and c.s["gold"][0] == g + 25 and "+25" in Events.told(c, 0, Events.find(c, "loan")["options"][0]["do"]), "події: позика прийшла")
+	c.s["turn"] = 14
+	Events.roll(c, 0)
+	ok(c.s["ask"].size() == 1 and c.s["ask"][0]["id"] == "debt", "події: за вісім ходів банкіри приходять по своє")
+	c.s["gold"][0] = 5
+	ok(Events.why_not(c, c.s["ask"][0], 0) != "" and Events.why_not(c, c.s["ask"][0], 1) == "", "події: нема чим вернути — лишається вказати на двері")
+	Events.choose(c, c.s["ask"][0], 1)
+	ok(Events.fit(c, 0, Events.find(c, "loan")).is_empty(), "події: хто не вернув, тому більше не позичать")
+	var sp := Deeds.spirit(c, a)
+	Events.act(c, 0, {"spirit": [6, 2]}, who)
+	ok(Deeds.spirit(c, a) == sp + 6.0, "події: дух піднявся")
+	c.s["turn"] += 2
+	ok(Deeds.spirit(c, a) == sp, "події: і минув за два ходи")
+	# за війну події йдуть мало не щоходу, і не самі питання
+	var quiet := 0
+	var rounds := 0
+	for q in 3:
+		c = Campaign.new()
+		c.start("milan", -1, dice * 7 + q)
+		while c.s["over"] == -2:
+			if not c.s["fight"].is_empty(): preload("res://scripts/campaign/campaign_battle.gd").auto(c)
+			else:
+				var t0: int = c.s["turn"]
+				var m: int = c.s["n"]
+				c.step()
+				for l in c.s["log"]:
+					if l["n"] > m and l["kind"] == "event" and l["side"] == 0: quiet += 1
+				if c.s["turn"] != t0: rounds += 1
+	ok(quiet > rounds * 0.75, "події: майже щоходу щось стається (%d за %d ходів)" % [quiet, rounds])
 
 
 func _campaign_deeds() -> void:

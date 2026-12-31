@@ -41,7 +41,9 @@ func _ready() -> void:
 		for i in 3000:
 			await get_tree().process_frame
 			if not w.s["fight"].is_empty(): v.Bridge.auto(w); v._done()
-			while not w.s["ask"].is_empty(): v.Deeds.choose(w, w.s["ask"][0], "ransom" if w.s["ask"][0]["kind"] == "spoils" else "tribute")
+			while not w.s["ask"].is_empty():
+				if w.s["ask"][0]["kind"] == "event": w.Events.choose(w, w.s["ask"][0], w.Events.find(w, w.s["ask"][0]["id"])["options"].size() - 1)
+				else: v.Deeds.choose(w, w.s["ask"][0], "ransom" if w.s["ask"][0]["kind"] == "spoils" else "tribute")
 			if v.my_turn(): break
 		for i in 40: await get_tree().process_frame
 		await snap("news%d" % turn)

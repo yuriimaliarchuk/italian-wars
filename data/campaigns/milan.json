@@ -42,6 +42,7 @@
 		{"id": "news", "title": "Новини", "text": "Що зробив ворог, падає значками ліворуч. Клацни — прочитаєш і побачиш місце на карті. Права кнопка — прибрати."},
 		{"id": "pay", "title": "Комусь не заплачено", "text": "Скарбниці забракло. Клацни картку з червоною печаткою й сплати борг, доки є чим. Чого чекати від кожного, скаже підказка, якщо навести на загін."},
 		{"id": "swiss", "title": "Швейцарці вимагають", "text": "До кінця ходу: заплати, дай бій або вони підуть додому. Бій теж їх заспокоїть. Так під Бікоккою 1522-го вони й пішли просто на рів."},
+		{"id": "envoy", "title": "Посли до найманців", "text": "Швейцарців і ландскнехтів наймають через послів: кнопка з монетою біля дати або клавіша P. Земля вибирає в кінці ходу. Не платив її людям — наступного разу візьмуть дорожче або відмовлять."},
 		{"id": "late", "title": "Гроші застрягли", "text": "Двір обіцяв і не надіслав. Тримай у скарбниці запас хоча б на один хід платні."},
 		{"id": "siege", "title": "Облога", "text": "Щоходу мури слабшають: червона смужка під містом. З гарматами вдвічі швидше. Люди потроху гинуть, а на поміч може прийти військо."},
 		{"id": "besieged", "title": "Наше місто в облозі", "text": "Воно не платить, доки ворог під мурами. Приведи військо й дай бій, або спали його околиці, щоб і йому стало голодно."},
@@ -87,6 +88,22 @@
 		"native": {"after": 2, "does": "desert", "text": "Іспанці, італійці й гасконці без платні потроху тікають: щоходу менше на дванадцяту частину."},
 		"noble": {"after": 99, "does": "", "text": "Жандарми й гармаші служать короні, а не скарбнику: не підуть, але битись будуть без охоти."}
 	},
+	"envoys": {"need": 40, "top": 15, "paid": 1, "owed": -4, "cheated": -15, "gift": 8, "gift_mood": 10, "tiers": [
+		{"name": "Звичайна ціна", "gift": 0, "pull": 0},
+		{"name": "Щедра пропозиція", "gift": 6, "pull": 18},
+		{"name": "Перебити будь-кого", "gift": 14, "pull": 40}
+	]},
+	"lands": [
+		{"id": "cantons", "name": "Кантони", "troop": "swiss", "n": 2, "every": 5, "text": "Швейцарська піхота: два суперники, один запас людей. Кантони мають угоду з Францією, та Цюрих до неї не пристав і слухає послів імператора.", "sides": [
+			{"mood": 65, "cost": 14, "at": "bellintsona", "names": ["Швейцарці з Фрибура", "Швейцарці з Базеля", "Швейцарці з Золотурна", "Швейцарці з Берна"]},
+			{"mood": 25, "cost": 18, "at": "trento", "names": ["Швейцарці з Цюриха"]}]},
+		{"id": "tyrol", "name": "Тіроль і Швабія", "troop": "lands", "n": 2, "every": 6, "text": "Землі імператора, звідси приходять ландскнехти Фрундсберга. Французам тут наймати не дадуть.", "sides": [
+			{},
+			{"mood": 70, "cost": 14, "at": "trento", "names": ["Тірольські ландскнехти", "Швабські ландскнехти"]}]},
+		{"id": "gelder", "name": "Гельдерн і Лотарингія", "troop": "lands", "n": 1, "every": 10, "text": "Ландскнехти, що пішли проти імператора, як «Чорна смуга». Їх мало, і вони дорогі.", "sides": [
+			{"mood": 45, "cost": 20, "at": "hrenobl", "names": ["Гельдернські ландскнехти", "Лотаринзькі ландскнехти"]},
+			{}]}
+	],
 	"troops": {
 		"swiss": {"type": "battaglia", "name": "Швейцарці", "pay": 10, "cost": 14, "power": 10, "temper": "swiss"},
 		"lands": {"type": "landsknecht", "name": "Ландскнехти", "pay": 9, "cost": 14, "power": 9, "temper": "lands"},
@@ -98,7 +115,7 @@
 		"puhy": {"type": "battery", "name": "Гармати", "pay": 4, "cost": 20, "power": 4, "temper": "noble", "flagged": true}
 	},
 	"armies": [
-		{"side": 0, "at": "milan", "lead": "Лотрек", "squads": [{"troop": "swiss", "name": "Швейцарці з Берна", "xp": 2}, {"troop": "swiss", "name": "Швейцарці з Цюриха", "xp": 1}, {"troop": "gendarmes", "name": "Жандарми Лотрека", "xp": 2}, {"troop": "hasconci", "xp": 1}, {"troop": "puhy", "xp": 1}]},
+		{"side": 0, "at": "milan", "lead": "Лотрек", "squads": [{"troop": "swiss", "name": "Швейцарці з Берна", "xp": 2}, {"troop": "swiss", "name": "Швейцарці з Люцерна", "xp": 1}, {"troop": "gendarmes", "name": "Жандарми Лотрека", "xp": 2}, {"troop": "hasconci", "xp": 1}, {"troop": "puhy", "xp": 1}]},
 		{"side": 0, "at": "parma", "lead": "Лескен", "squads": [{"troop": "lands", "name": "Чорна смуга", "xp": 3}, {"troop": "gendarmes", "name": "Жандарми Лескена", "xp": 2}, {"troop": "hasconci", "xp": 1}]},
 		{"side": 1, "at": "bolonia", "lead": "Просперо Колонна", "squads": [{"troop": "colunela", "name": "Іспанці Пескари", "xp": 2}, {"troop": "colunela", "xp": 1}, {"troop": "arkebuzy", "name": "Аркебузири Пескари", "xp": 2}, {"troop": "lands", "xp": 1}, {"troop": "lehki", "name": "Кіннота Колонни", "xp": 1}, {"troop": "puhy", "xp": 1}]},
 		{"side": 1, "at": "mantuia", "lead": "Маркіз Пескара", "squads": [{"troop": "lands", "xp": 1}, {"troop": "lehki", "name": "Мантуанська кіннота", "xp": 1}, {"troop": "arkebuzy", "xp": 1}]}
@@ -180,7 +197,7 @@
 		{"id": "milan", "name": "Мілан", "x": 685, "y": 255, "owner": 0, "gold": 14, "walls": 8, "map": "bicocca", "hire": [{"troop": "arkebuzy", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 14}]},
 		{"id": "paviia", "name": "Павія", "x": 669, "y": 344, "owner": 0, "gold": 6, "walls": 8, "map": "pavia"},
 		{"id": "komo", "name": "Комо", "x": 654, "y": 170, "owner": 0, "gold": 3, "walls": 3, "map": "pikes"},
-		{"id": "bellintsona", "name": "Беллінцона", "x": 647, "y": 71, "owner": -1, "gold": 0, "walls": 0, "map": "poligon", "hire": [{"troop": "swiss", "n": 2, "every": 6}], "open": [0]},
+		{"id": "bellintsona", "name": "Беллінцона", "x": 647, "y": 71, "owner": -1, "gold": 0, "walls": 0, "map": "poligon", "open": [0]},
 		{"id": "lodi", "name": "Лоді", "x": 756, "y": 306, "owner": 0, "gold": 4, "walls": 3, "map": "marignano"},
 		{"id": "kremona", "name": "Кремона", "x": 846, "y": 352, "owner": 0, "gold": 6, "walls": 6, "map": "push"},
 		{"id": "piachentsa", "name": "П'яченца", "x": 763, "y": 387, "owner": 0, "gold": 5, "walls": 5, "map": "ravenna"},
@@ -190,7 +207,7 @@
 		{"id": "bresha", "name": "Брешія", "x": 872, "y": 239, "owner": -1, "gold": 0, "walls": 0, "map": "ceresole"},
 		{"id": "verona", "name": "Верона", "x": 1013, "y": 270, "owner": -1, "gold": 0, "walls": 0, "map": "pikes"},
 		{"id": "mantuia", "name": "Мантуя", "marsh": true, "x": 967, "y": 357, "owner": 1, "gold": 5, "walls": 6, "map": "marignano", "hire": [{"troop": "lehki", "n": 1, "every": 10}]},
-		{"id": "trento", "name": "Тренто", "x": 1034, "y": 109, "owner": 1, "gold": 0, "walls": 10, "map": "ceresole", "hire": [{"troop": "lands", "n": 2, "every": 6}], "open": [1]},
+		{"id": "trento", "name": "Тренто", "x": 1034, "y": 109, "owner": 1, "gold": 0, "walls": 10, "map": "ceresole", "open": [1]},
 		{"id": "bolonia", "name": "Болонья", "x": 1067, "y": 512, "owner": 1, "gold": 8, "walls": 8, "map": "ravenna", "hire": [{"troop": "colunela", "n": 2, "every": 6}, {"troop": "arkebuzy", "n": 1, "every": 5}]},
 		{"id": "neapol", "name": "Неаполь", "gate": "до Неаполя  →", "x": 1150, "y": 715, "owner": 1, "gold": 0, "walls": 10, "map": "cerignola", "open": [1], "hire": [{"troop": "colunela", "n": 2, "every": 6}, {"troop": "lehki", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 10}]},
 		{"id": "marinjano", "name": "Мариньяно", "small": true, "x": 717, "y": 283, "owner": 0, "gold": 0, "walls": 0, "map": "marignano"},

@@ -13,6 +13,8 @@ const Air := preload("res://scripts/campaign/campaign_sky.gd")
 const THEME := preload("res://scenes/theme.tres")
 const Look := preload("res://scripts/ui/skin.gd")
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
+const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
+const Events := preload("res://scripts/campaign/campaign_events.gd")
 const Frame := preload("res://scripts/ui/frame.gd")
 const DIM := Color("#6a5236")
 const SIDE_W := 384.0
@@ -47,7 +49,7 @@ var _drops: Control
 var _ask: PanelContainer
 var _tip: PanelContainer
 var _was := false                # чи був мій хід минулого кадру
-const KEYS := "W A S D або стрілки — рухати карту, коліщатко — ближче й далі\nTab — наступна армія, що ще не ходила\nT — наступне місто з наймом\n1, 2, 3 — марш-кидок, табір, засідка\nПробіл — показати вибране, ще раз — усю карту\nM — об'ємна карта чи пласка\nR — звіт за ворожий хід, L — усі армії й міста, G — мета\nEnter — завершити хід\nEsc — зняти вибір або закрити вікно"
+const KEYS := "W A S D або стрілки — рухати карту, коліщатко — ближче й далі\nTab — наступна армія, що ще не ходила\nT — наступне місто з наймом\n1, 2, 3 — марш-кидок, табір, засідка\nПробіл — показати вибране, ще раз — усю карту\nM — об'ємна карта чи пласка\nR — звіт за ворожий хід, L — усі армії й міста, G — мета, P — посли\nEnter — завершити хід\nEsc — зняти вибір або закрити вікно"
 
 
 func _init(w: Campaign) -> void:
@@ -112,11 +114,12 @@ func _ready() -> void:
 		l.mouse_filter = MOUSE_FILTER_STOP
 	var btn := HBoxContainer.new()
 	btn.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
-	btn.add_theme_constant_override("separation", 4)
+	btn.add_theme_constant_override("separation", 1)
 	dv.add_child(btn)
-	btn.add_child(Ui.Round.new("goal", "Мета війни (G)", _show_goal, 42))
-	btn.add_child(Ui.Round.new("lists", "Армії й міста (L)", _turn_page.bind("lists"), 42))
-	btn.add_child(Ui.Round.new("move", "Звіт за ворожий хід (R)", _turn_page.bind("news"), 42))
+	btn.add_child(Ui.Round.new("goal", "Мета війни (G)", _show_goal, 36))
+	btn.add_child(Ui.Round.new("lists", "Армії й міста (L)", _turn_page.bind("lists"), 36))
+	btn.add_child(Ui.Round.new("move", "Звіт за ворожий хід (R)", _turn_page.bind("news"), 36))
+	btn.add_child(Ui.Round.new("envoy", "Посли до найманців (P)", _turn_page.bind("envoys"), 36))
 	_next = Ui.Medal.new(_end, 114.0)
 	dh.add_child(_next)
 	# дошка вибраного
@@ -554,7 +557,7 @@ func _gather() -> void:
 		if not same.is_empty():                # один бій — один значок: хто переміг, хто втік, кого втрачено
 			same[0]["lines"].append([q["text"], q["at"], -1])
 			continue
-		_events.append({"kind": kind, "title": {"fire": "Пожежа", "fall": "Місто здалося", "fight": "Битва", "pay": "Платня", "gold": "Скарбниця", "move": "Рух"}.get(q["kind"], "Звістка"), "lines": [[q["text"], q["at"], -1]]})
+		_events.append({"kind": kind, "title": {"fire": "Пожежа", "fall": "Місто здалося", "fight": "Битва", "pay": "Платня", "gold": "Скарбниця", "envoy": "Посольство", "event": "Подія", "move": "Рух"}.get(q["kind"], "Звістка"), "lines": [[q["text"], q["at"], -1]]})
 	var last := {}
 	for q in war.s["moves"]:
 		last[q["who"]] = q["at"]
@@ -569,7 +572,7 @@ func _gather() -> void:
 			if q["owed"] > 0: owe.append(["%s чекають %d (%s)" % [q["name"], war.debt(q), war.called(a)], a["at"], a["id"]])
 	if not owe.is_empty():
 		_events.append({"kind": "pay", "title": "Кому ми винні", "lines": owe})
-	var rank := ["fall", "fight", "fire", "pay", "siege", "gold", "move", "lists"]
+	var rank := ["event", "envoy", "fall", "fight", "fire", "pay", "siege", "gold", "move", "lists"]
 	_events.sort_custom(func(x, y): return rank.find(x["kind"]) < rank.find(y["kind"]))
 
 
@@ -628,7 +631,8 @@ func _show_page() -> void:
 			_plank(_side, "Прочитано", func(): _drop(_open))
 		"news": _show_news()
 		"lists": _show_lists()
-	if _page in ["news", "lists"]:
+		"envoys": _show_envoys()
+	if _page in ["news", "lists", "envoys"]:
 		_plank(_side, "Закрити", func(): _turn_page(_page))
 	_settle()
 
@@ -666,6 +670,62 @@ func _show_lists() -> void:
 		if war.owner(k) == me() and not war.small(k):
 			var t: Dictionary = war.s["towns"][k]
 			_line("%s. Дохід %d, мури %d%s" % [war.title(k), int(war.towns[k]["gold"]), war.walls(k), ", в облозі" if t["siege"] > 0 else (", пограбоване" if t["looted"] > 0 else "")], k, S.RED if t["siege"] > 0 else S.INK, -2)
+
+
+## Землі, що дають найманців: як вони до кого ставляться, скільки в них людей і де наш посол.
+func _show_envoys() -> void:
+	_title("Посли до найманців")
+	for l in Envoys.lands(war):
+		var id: String = l["id"]
+		var t := Envoys.state(war, id)
+		_text(_side, l["name"], 17)
+		for side in 2:
+			if l["sides"][side].is_empty():
+				continue
+			var h := HBoxContainer.new()
+			_side.add_child(h)
+			var w := _text(h, war.d["sides"][side]["name"], 14)
+			w.custom_minimum_size.x = 80
+			var b := VBoxContainer.new()
+			b.size_flags_horizontal = SIZE_EXPAND_FILL
+			b.size_flags_vertical = SIZE_SHRINK_CENTER
+			h.add_child(b)
+			_bar(b, t["mood"][side] / 100.0)
+			_text(h, str(t["mood"][side]), 14)
+		if l["sides"][me()].is_empty():
+			_para(_side, "Нам тут не служать.", 13, DIM)
+			continue
+		var bid: Dictionary = t["bid"][me()]
+		_para(_side, "Вільних полків: %d із %d.%s" % [t["stock"], int(l["n"]), " Найнятий полк чекає, місце збору — %s." % war.title(l["sides"][me()]["at"]) if t["wait"][me()] > 0 else ""], 13, DIM)
+		if bid.is_empty():
+			_plank(_side, "Послати посла", _embassy.bind(id), "", not my_turn())
+		else:
+			_plank(_side, "Завернути посла (вернеться %d)" % int(bid["gold"]), func(): Envoys.recall(war, me(), id); _done(), "Земля відповість, коли скінчиться хід", not my_turn())
+
+
+## З чим іде посол. Скільки важить слово, рахуємо при ньому: рішення не наосліп, наосліп лише чужа пропозиція.
+func _embassy(id: String) -> void:
+	var l := Envoys.land(war, id)
+	var t := Envoys.state(war, id)
+	var deal := Envoys.deal(war, id, me())
+	var foe: Dictionary = l["sides"][1 - me()]
+	var pay := int(war.d["troops"][l["troop"]]["pay"])
+	var rows: Array = []
+	for i in Envoys.tiers(war).size() + 1:
+		var tier := i if i < Envoys.tiers(war).size() else Envoys.GIFT
+		var cost := Envoys.price(war, me(), id, tier)
+		var no := Envoys.why_not(war, me(), id, tier)
+		var gist := no
+		if no == "" and tier == Envoys.GIFT:
+			gist = "Ставлення %+d. Нікого не наймаємо" % Envoys.num(war, "gift_mood")
+		elif no == "":
+			var w := Envoys.weight(war, me(), id, tier)
+			if w < Envoys.num(war, "need"): gist = "Відмовлять: ставлення надто низьке"
+			elif foe.is_empty() or w > int(t["mood"][1 - me()]) + int(Envoys.tiers(war)[-1]["pull"]) or t["stock"] > 1: gist = "Пристануть напевно"
+			else: gist = "Пристануть, якщо ворог не дасть більше"
+		rows.append(["%s: %d" % ["Лише дарунки" if tier == Envoys.GIFT else Envoys.tiers(war)[tier]["name"], cost], func(): Envoys.send(war, me(), id, tier); _ask.hide(); _done(), gist, no != "", "envoy"])
+	rows.append(["Не посилати", func(): _shut()])
+	_dialog(l["name"], "%s\n\nПолк збереться в місті %s, далі платня %d за хід. Відмовлять — гроші на платню вернуться, дарунки ні." % [l["text"], war.title(deal["at"]), pay], rows)
 
 
 ## Що зробив ворог, доки ми чекали. Рядок із місцем — клацни, і карта туди полетить.
@@ -738,6 +798,7 @@ func _time_for(id: String) -> bool:
 		"pay": return squads.any(func(q): return q["owed"] > 0 and not q["ask"])
 		"swiss": return squads.any(func(q): return q["ask"])
 		"late": return war.s["late"][me()] > 0
+		"envoy": return war.s["turn"] >= 1 and Envoys.lands(war).any(func(l): return Envoys.why_not(war, me(), l["id"], 0) == "")
 		"siege": return mine.any(func(a): return war.owner(a["at"]) == 1 - me())
 		"besieged": return war.towns.keys().any(func(k): return war.owner(k) == me() and not war.known_foe(k, me()).is_empty())
 		"ford": return war.s["turn"] >= 1 and mine.any(func(a): return war.small(a["at"]) or war.ways[a["at"]].any(func(w): return war.small(w[0])))
@@ -902,7 +963,14 @@ func _show_town(k: String) -> void:
 		_bar(v, 1.0 - float(t["siege"]) / war.walls(k))
 	var hl: Array = war.towns[k].get("hire", [])
 	if o == 1 - me() or not war.may_enter(k, me()) or hl.is_empty():
-		_text(_row, "Тут нікого наймати" if o != 1 - me() else "Чуже місто", 15, Ui.SOFT)
+		if not Envoys.lands(war).any(func(l): return l["sides"][me()].get("at", "") == k):
+			_text(_row, "Тут нікого наймати" if o != 1 - me() else "Чуже місто", 15, Ui.SOFT)
+			return
+		var ev := VBoxContainer.new()
+		ev.alignment = BoxContainer.ALIGNMENT_CENTER
+		_row.add_child(ev)
+		_text(ev, "Місце збору: %s" % ", ".join(Envoys.lands(war).filter(func(l): return l["sides"][me()].get("at", "") == k).map(func(l): return l["name"])), 15, Ui.CREAM)
+		_plank(ev, "Посли", func(): _page = "envoys"; refresh())
 		return
 	var hv := VBoxContainer.new()
 	hv.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -1155,6 +1223,16 @@ func _offer() -> void:
 
 ## Після перемоги чи взяття міста: що робити з тими, хто тепер у наших руках.
 func _choice(q: Dictionary) -> void:
+	if q["kind"] == "event":
+		var e := Events.find(war, q["id"])
+		var rows: Array = []
+		for i in e["options"].size():
+			var o: Dictionary = e["options"][i]
+			var no := Events.why_not(war, q, i)
+			var gist := Events.told(war, me(), o.get("do", {}))
+			rows.append([Events.words(war, o["name"], q), func(): Events.choose(war, q, i); _done(), no if no != "" else (gist.left(1).to_upper() + gist.substr(1) if gist != "" else "Без наслідків"), no != ""])
+		_dialog(e["title"], Events.words(war, e["text"], q), rows)
+		return
 	var pick := func(how: String) -> Callable:
 		return func():
 			if how == "sack":
@@ -1307,6 +1385,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		KEY_R: _turn_page("news")
 		KEY_L: _turn_page("lists")
 		KEY_G: _show_goal()
+		KEY_P: _turn_page("envoys")
 		KEY_M: map.swap()
 		KEY_ESCAPE:
 			picked = -1
