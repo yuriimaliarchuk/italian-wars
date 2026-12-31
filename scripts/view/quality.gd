@@ -76,7 +76,6 @@ func apply() -> void:
 	if vp.msaa_3d != Viewport.MSAA_DISABLED:          # гравюра згладжування вимикає
 		vp.msaa_3d = Viewport.MSAA_4X if rich else Viewport.MSAA_2X
 	env.volumetric_fog_enabled = rich and haze > 0.0
-	sun.shadow_contact_shadows_allow = rich          # тінь просто під підошвою й під полою: лише для сильних відеокарт
 	# тінь одним шаром груба, і розмиття лягає на людей сіткою: там край лишаємо різким
 	sun.shadow_blur = 0.8 if s[2] >= 2 else 0.0
 	_shade(_ao)

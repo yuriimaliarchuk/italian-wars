@@ -35,7 +35,7 @@ void vertex() {
 	vec3 v = INV_VIEW_MATRIX[3].xyz - w;
 	vec3 s = normalize(cross(wd, v));
 	// тонша за півтора пікселя жердина рветься, а світлий і темний бік у два пікселі дають пунктир: здалеку вона рівна
-	float px = length(v) * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y), width = max(0.036, px * 1.5), round_k = smoothstep(2.5, 6.0, width / px);
+	float px = length(v) * 2.0 / (abs(PROJECTION_MATRIX[1][1]) * VIEWPORT_SIZE.y), width = max(0.036, px * mix(1.4, 0.65, smoothstep(28.0, 85.0, length(v)))), round_k = smoothstep(2.5, 6.0, width / px);
 	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v) * 0.7 + s * VERTEX.x * 1.4 * round_k + vec3(0.0, 0.5, 0.0) * (1.0 - round_k), 0.0)).xyz);
 	w += s * VERTEX.x * width;
 	if (cd.w < tossed || floor(cd.y + 0.004) == 14.0) w.y = -50.0;      // кинув, утікаючи, або лишив, щоб гнатись

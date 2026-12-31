@@ -21,7 +21,6 @@ window/stretch/aspect="expand"
 
 [rendering]
 
-lights_and_shadows/contact_shadow/enabled=true
 lights_and_shadows/multi_bounce_occlusion/enabled=true
 renderer/rendering_method="forward_plus"
 renderer/rendering_method.mobile="gl_compatibility"

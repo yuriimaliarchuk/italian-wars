@@ -118,8 +118,9 @@ vec3 look(out float rough, out float metal, out float bump) {
 	bool skin = v_col.a < 0.3 && v_metal < 0.5 && v_col.r > 0.6 && v_col.r > v_col.b * 1.25 && pat == 0;
 	float n = mix(tx.a, wide.a, 0.5), low = 1.0 - smoothstep(0.0, 0.85, high);
 	bump = 0.0;
+	if (skin && (v_part < 0.5 || v_part > 1.5)) c *= mix(vec3(0.66, 0.55, 0.46), vec3(1.04, 0.98, 0.95), fract(v_seed * 73.0)) * 0.86;          // руки того ж кольору, що й обличчя
 	if (v_metal > 0.5) bump = tx.g * 0.0009 + wide.g * 0.0022;
-	else if (pat == 9) { bump = tx.b * 0.0022; c *= 0.62 + 0.62 * tx.b; }
+	else if (pat == 9 || (v_part > 9.5 && v_part < 11.5)) { bump = tx.b * 0.0022; c *= 0.62 + 0.62 * tx.b; }
 	else if (pat == 6 || pat == 7) { float st = sin(atan(v_obj.x, v_obj.z + 0.02) * 46.0 + tx.r * 9.0); bump = st * 0.0003; c *= 0.82 + 0.24 * st; }
 	else if (skin) { bump = tx.b * 0.0003; c *= vec3(0.80, 0.74, 0.70) * (0.92 + 0.16 * tx.a); }
 	else if (pat == 4) { bump = wide.r * 0.0020; c *= 0.90 + 0.20 * wide.a; }
