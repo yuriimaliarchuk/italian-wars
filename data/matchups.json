@@ -1,25 +1,27 @@
 {
 	"_": "Хто кого бере один на один, −1…1: рядок нападає на стовпчик. Рахує tests/matchups.tscn; руками не правити.",
 	"front": {
-		"tercio": {"tercio": -0.3, "colunela": 0.26, "battaglia": 0.09, "landsknecht": -0.66, "arquebus": 0.4, "dutch": -0.19, "brigade": -0.45, "gendarmes": 0.98, "reiters": 0.97, "battery": 0.8},
-		"colunela": {"tercio": -0.84, "colunela": -0.42, "battaglia": -0.74, "landsknecht": -0.85, "arquebus": 0.8, "dutch": 0.14, "brigade": -0.62, "gendarmes": 0.97, "reiters": 0.98, "battery": 0.86},
-		"battaglia": {"tercio": -0.46, "colunela": -0.07, "battaglia": -0.03, "landsknecht": -0.88, "arquebus": 0.62, "dutch": -0.96, "brigade": -0.44, "gendarmes": 0.08, "reiters": 0.48, "battery": 0.76},
-		"landsknecht": {"tercio": -0.71, "colunela": 0.43, "battaglia": 0.18, "landsknecht": -0.57, "arquebus": 0.29, "dutch": 0.38, "brigade": -0.05, "gendarmes": 0.77, "reiters": 0.73, "battery": 0.81},
-		"arquebus": {"tercio": -0.3, "colunela": -0.25, "battaglia": 0.11, "landsknecht": -0.04, "arquebus": -0.11, "dutch": -0.51, "brigade": -0.42, "gendarmes": 0.74, "reiters": 0.76, "battery": 0.19},
-		"dutch": {"tercio": -0.78, "colunela": -0.61, "battaglia": -0.22, "landsknecht": -0.81, "arquebus": 0.49, "dutch": -0.56, "brigade": -0.76, "gendarmes": 0.99, "reiters": 0.98, "battery": 0.89},
-		"brigade": {"tercio": -0.21, "colunela": -0.39, "battaglia": 0.0, "landsknecht": -0.56, "arquebus": 0.35, "dutch": -0.45, "brigade": -0.5, "gendarmes": 0.98, "reiters": 0.98, "battery": 0.98},
-		"gendarmes": {"tercio": -0.99, "colunela": -0.99, "battaglia": -0.37, "landsknecht": -0.74, "arquebus": 0.76, "dutch": -0.98, "brigade": -0.99, "gendarmes": 0.12, "reiters": 0.04, "battery": 0.92},
-		"reiters": {"tercio": -1.0, "colunela": -1.0, "battaglia": -0.3, "landsknecht": -0.73, "arquebus": 0.86, "dutch": -0.97, "brigade": -1.0, "gendarmes": -0.04, "reiters": -0.04, "battery": 0.82}
+		"tercio": {"tercio": -0.3, "colunela": 0.26, "battaglia": -0.45, "landsknecht": -0.66, "arquebus": 0.4, "dutch": -0.19, "brigade": -0.45, "gendarmes": 0.98, "reiters": 0.97, "battery": 0.8, "gascons": -0.09},
+		"colunela": {"tercio": -0.84, "colunela": -0.42, "battaglia": -0.69, "landsknecht": -0.85, "arquebus": 0.8, "dutch": 0.14, "brigade": -0.62, "gendarmes": 0.97, "reiters": 0.98, "battery": 0.86, "gascons": -0.44},
+		"battaglia": {"tercio": -0.71, "colunela": 0.48, "battaglia": -0.62, "landsknecht": -0.86, "arquebus": 0.55, "dutch": -0.49, "brigade": -0.11, "gendarmes": 0.6, "reiters": 0.55, "battery": 0.84, "gascons": -0.67},
+		"landsknecht": {"tercio": -0.71, "colunela": 0.43, "battaglia": -0.68, "landsknecht": -0.57, "arquebus": 0.29, "dutch": 0.38, "brigade": -0.05, "gendarmes": 0.77, "reiters": 0.73, "battery": 0.81, "gascons": -0.1},
+		"arquebus": {"tercio": -0.3, "colunela": -0.25, "battaglia": 0.0, "landsknecht": -0.04, "arquebus": -0.11, "dutch": -0.51, "brigade": -0.42, "gendarmes": 0.74, "reiters": 0.76, "battery": 0.19, "gascons": -0.26},
+		"dutch": {"tercio": -0.78, "colunela": -0.61, "battaglia": -0.65, "landsknecht": -0.81, "arquebus": 0.49, "dutch": -0.56, "brigade": -0.76, "gendarmes": 0.99, "reiters": 0.98, "battery": 0.89, "gascons": -0.55},
+		"brigade": {"tercio": -0.21, "colunela": -0.39, "battaglia": -0.39, "landsknecht": -0.56, "arquebus": 0.35, "dutch": -0.45, "brigade": -0.5, "gendarmes": 0.98, "reiters": 0.98, "battery": 0.98, "gascons": -0.06},
+		"gendarmes": {"tercio": -0.99, "colunela": -0.99, "battaglia": -0.69, "landsknecht": -0.74, "arquebus": 0.76, "dutch": -0.98, "brigade": -0.99, "gendarmes": 0.12, "reiters": 0.04, "battery": 0.92, "gascons": -0.98},
+		"reiters": {"tercio": -1.0, "colunela": -1.0, "battaglia": -0.67, "landsknecht": -0.73, "arquebus": 0.86, "dutch": -0.97, "brigade": -1.0, "gendarmes": -0.04, "reiters": -0.04, "battery": 0.82, "gascons": -0.99},
+		"gascons": {"battaglia": -0.75, "arquebus": 0.27, "battery": 0.81, "brigade": -0.65, "colunela": -0.68, "dutch": -0.71, "gascons": -0.68, "gendarmes": 0.97, "landsknecht": -0.77, "reiters": 0.98, "tercio": -0.7}
 	},
 	"side": {
-		"tercio": {"tercio": 0.91, "colunela": 0.96, "battaglia": 0.99, "landsknecht": 0.93, "arquebus": 0.5, "dutch": 0.98, "brigade": 0.99, "gendarmes": 1.0, "reiters": 1.0, "battery": 1.0},
-		"colunela": {"tercio": 0.96, "colunela": 0.94, "battaglia": 0.98, "landsknecht": 0.71, "arquebus": 0.44, "dutch": 0.94, "brigade": 0.99, "gendarmes": 1.0, "reiters": 0.99, "battery": 1.0},
-		"battaglia": {"tercio": 0.63, "colunela": 0.97, "battaglia": 0.99, "landsknecht": 0.96, "arquebus": 0.35, "dutch": 0.85, "brigade": 0.98, "gendarmes": 1.0, "reiters": 0.99, "battery": 1.0},
-		"landsknecht": {"tercio": 0.95, "colunela": 0.98, "battaglia": 0.98, "landsknecht": 0.98, "arquebus": 0.55, "dutch": 0.95, "brigade": 0.99, "gendarmes": 1.0, "reiters": 1.0, "battery": 1.0},
-		"arquebus": {"tercio": 0.34, "colunela": 0.83, "battaglia": 0.31, "landsknecht": 0.61, "arquebus": 0.4, "dutch": 0.79, "brigade": 0.51, "gendarmes": 1.0, "reiters": 1.0, "battery": 1.0},
-		"dutch": {"tercio": 0.78, "colunela": 0.95, "battaglia": 1.0, "landsknecht": 0.77, "arquebus": 0.56, "dutch": 0.91, "brigade": 0.98, "gendarmes": 1.0, "reiters": 0.99, "battery": 1.0},
-		"brigade": {"tercio": 0.75, "colunela": 0.92, "battaglia": 0.94, "landsknecht": 0.45, "arquebus": 0.62, "dutch": 0.85, "brigade": 0.97, "gendarmes": 1.0, "reiters": 1.0, "battery": 1.0},
-		"gendarmes": {"tercio": 0.78, "colunela": 0.94, "battaglia": 0.95, "landsknecht": 0.18, "arquebus": 1.0, "dutch": 0.94, "brigade": 0.69, "gendarmes": 1.0, "reiters": 0.99, "battery": 1.0},
-		"reiters": {"tercio": 0.62, "colunela": 0.96, "battaglia": 0.96, "landsknecht": 0.15, "arquebus": 1.0, "dutch": 0.91, "brigade": -0.11, "gendarmes": 1.0, "reiters": 0.98, "battery": 1.0}
+		"tercio": {"tercio": 0.91, "colunela": 0.96, "battaglia": 0.99, "landsknecht": 0.93, "arquebus": 0.5, "dutch": 0.98, "brigade": 0.99, "gendarmes": 1.0, "reiters": 1.0, "battery": 1.0, "gascons": 0.93},
+		"colunela": {"tercio": 0.96, "colunela": 0.94, "battaglia": 0.96, "landsknecht": 0.71, "arquebus": 0.44, "dutch": 0.94, "brigade": 0.99, "gendarmes": 1.0, "reiters": 0.99, "battery": 1.0, "gascons": 0.89},
+		"battaglia": {"tercio": 0.8, "colunela": 0.97, "battaglia": 0.96, "landsknecht": 0.94, "arquebus": 0.6, "dutch": 0.96, "brigade": 0.99, "gendarmes": 1.0, "reiters": 0.99, "battery": 1.0, "gascons": 0.99},
+		"landsknecht": {"tercio": 0.95, "colunela": 0.98, "battaglia": 0.99, "landsknecht": 0.98, "arquebus": 0.55, "dutch": 0.95, "brigade": 0.99, "gendarmes": 1.0, "reiters": 1.0, "battery": 1.0, "gascons": 0.98},
+		"arquebus": {"tercio": 0.34, "colunela": 0.83, "battaglia": 0.44, "landsknecht": 0.61, "arquebus": 0.4, "dutch": 0.79, "brigade": 0.51, "gendarmes": 1.0, "reiters": 1.0, "battery": 1.0, "gascons": 0.31},
+		"dutch": {"tercio": 0.78, "colunela": 0.95, "battaglia": 0.95, "landsknecht": 0.77, "arquebus": 0.56, "dutch": 0.91, "brigade": 0.98, "gendarmes": 1.0, "reiters": 0.99, "battery": 1.0, "gascons": 0.84},
+		"brigade": {"tercio": 0.75, "colunela": 0.92, "battaglia": 0.93, "landsknecht": 0.45, "arquebus": 0.62, "dutch": 0.85, "brigade": 0.97, "gendarmes": 1.0, "reiters": 1.0, "battery": 1.0, "gascons": 0.88},
+		"gendarmes": {"tercio": 0.78, "colunela": 0.94, "battaglia": 0.8, "landsknecht": 0.18, "arquebus": 1.0, "dutch": 0.94, "brigade": 0.69, "gendarmes": 1.0, "reiters": 0.99, "battery": 1.0, "gascons": 0.95},
+		"reiters": {"tercio": 0.62, "colunela": 0.96, "battaglia": 0.88, "landsknecht": 0.15, "arquebus": 1.0, "dutch": 0.91, "brigade": -0.11, "gendarmes": 1.0, "reiters": 0.98, "battery": 1.0, "gascons": 0.94},
+		"gascons": {"battaglia": 0.96, "arquebus": 0.45, "battery": 1.0, "brigade": 0.99, "colunela": 0.97, "dutch": 0.91, "gascons": 0.77, "gendarmes": 1.0, "landsknecht": 0.9, "reiters": 1.0, "tercio": 0.93}
 	}
 }

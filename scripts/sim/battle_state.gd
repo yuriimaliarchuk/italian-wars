@@ -41,6 +41,7 @@ var steady: WarSteady
 var afoot: WarAfoot
 var evolve: WarEvolve
 var serry: WarSerry
+var soil: WarSoil
 
 var key := ""
 var dice_seed := 0               # з нього починаються всі кості бою
@@ -201,6 +202,34 @@ func weather_turn() -> String:
 	return ""
 
 
+const OMEN_MISS := 0.2         # як часто прогноз помиляється
+const TRUE_TABS := ["italy", "thirty"]      # історичні битви: яка була погода, відомо напевно
+
+## Прогноз на розстановці, словами й без часу. Те, що вже є, видно й так: помилитись можна лише про дальше.
+## Помилка — із зерна бою окремою лічбою, тож запис грає те саме, а сам бій про прогноз не знає.
+func omen() -> String:
+	if rain >= 0.3:
+		return "іде дощ"
+	var wet := weather.any(func(q): return float(q[1]) >= 0.3)
+	var lifts := fog > 0.35 and weather.any(func(q): return float(q[2]) <= 0.35)
+	if omen_wrong():
+		if fog > 0.35:
+			lifts = not lifts
+		else:
+			wet = not wet
+	if fog > 0.35:
+		return "туман розійдеться" if lifts else "туман"
+	return "можливий дощ" if wet else "ясно"
+
+
+func omen_wrong() -> bool:
+	if spec.get("tab", "") in TRUE_TABS:
+		return false
+	var d := RandomNumberGenerator.new()
+	d.seed = hash([dice_seed, "прогноз"])
+	return d.randf() < OMEN_MISS
+
+
 func sketch(from: Dictionary) -> void:
 	spec = from
 	sea = spec.get("sea", [])
@@ -293,6 +322,7 @@ func _ground_cache() -> void:
 	if sketchy:
 		_hg = PackedFloat32Array()
 		_hg.resize(HGRID * HGRID)
+		soil.build()
 		return
 	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch"), spec.get("sea")])
 	if not _hcache.has(id):
@@ -303,6 +333,7 @@ func _ground_cache() -> void:
 				h[j * HGRID + i] = height_exact(Vector2(i, j) / (HGRID - 1.0) * HALF * 2.0 - Vector2(HALF, HALF))
 		_hcache[id] = h
 	_hg = _hcache[id]
+	soil.build()
 
 
 ## Хати села: стоять уздовж вулиць, кожна трохи інакша, але завжди ті самі.

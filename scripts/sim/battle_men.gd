@@ -194,7 +194,7 @@ func _prepare(b) -> void:
 func _aim_strays(b) -> void:
 	b.j_has_foe = false
 	var f = b.f
-	if not b.contact or not f.active() or f.order in ["move", "give"] or b.role in ["pike", "gun", "lightgun"] or f.md().get("closed", false):
+	if not b.contact or not f.active() or f.order in ["move", "give"] or b.role in ["pike", "gun", "lightgun"] or f.shut(b):
 		return
 	var best = null
 	var bd := INF
@@ -426,4 +426,7 @@ func _own_hit(f, by) -> void:
 
 
 func base_speed(f) -> float:
-	return (1.0 - 0.10 * war.rain - (0.22 if f.is_cav() or f.is_guns() else 0.12) * war.mud) * float(war.B["SPEED_HORSE"] if f.is_cav() else (war.B["SPEED_GUN"] if f.is_guns() else war.B["SPEED_FOOT"]))
+	var who := "HORSE" if f.is_cav() or f.is_guns() else "FOOT"
+	var slow: float = 1.0 - float(war.B["SLOW_RAIN_" + who]) * war.rain - float(war.B["SLOW_MUD_" + who]) * war.soil.mud(f.c)
+	slow *= 1.0 - float(war.B["SLOW_MARSH_" + who]) * war.soil.marsh(f.c)
+	return slow * float(war.B["SPEED_HORSE"] if f.is_cav() else (war.B["SPEED_GUN"] if f.is_guns() else war.B["SPEED_FOOT"]))

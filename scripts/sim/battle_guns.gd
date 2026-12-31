@@ -125,7 +125,7 @@ func _gun_line(b, p: Vector2, e) -> bool:
 func _one_gun(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:
 	var tg = g["tg"]
 	war.skirmish._spend(b)
-	g["load"] = float(war.B["RELOAD_LIGHT"] if light else war.B["RELOAD_GUN"]) * Dice.r.randf_range(0.9, 1.15) * (1.0 + 0.35 * war.rain)
+	g["load"] = float(war.B["RELOAD_LIGHT"] if light else war.B["RELOAD_GUN"]) * Dice.r.randf_range(0.9, 1.15) * (1.0 + float(war.B["RELOAD_GUN_RAIN"]) * war.rain)
 	g["fired"] = war.t
 	b.last_fire = war.t
 	# пристрілка: перше ядро навздогад, далі дедалі точніше, доки ціль на місці

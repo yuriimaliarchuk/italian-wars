@@ -193,6 +193,7 @@ var wait_t := 0.0         # скільки вже чекають на сусід
 var over_t := -99.0        # коли востаннє був постріл понад своїми, що нижче на схилі
 var over_said := false
 var vol_n := 3             # скільки рядів б'є залпом: на схилі більше
+var gap := 1.0             # у скільки разів ширше за звичайне стоять: стрільці розсипом перед квадратом
 var target                 # частина, по якій стріляємо
 var target_t := 0.0
 var in_ditch := false
@@ -254,7 +255,9 @@ func set_layout(d: Dictionary, w := 1.0, seat := true) -> void:
 	# у каре, їжаку й «стіні» всі тиснуться докупи: там не до рівних шеренг
 	var tight: bool = f.md().get("serried", false) or f.md()["at"].values().any(func(q): return q.has("hollow"))
 	if role != "pike":
-		spy = sp if tight else RANKS.get(role, sp)
+		gap = float(d.get("gap", 1.0))
+		sp = SPACING[role] * gap
+		spy = sp if tight and gap == 1.0 else RANKS.get(role, SPACING[role]) * gap
 	rebuild()
 	if placed and seat:
 		reslot()
@@ -278,11 +281,18 @@ func rebuild() -> void:
 		for i in n:
 			var r := i / cols
 			var row := mini(cols, n - r * cols)
-			slots[i] = Vector2((i % cols - (row - 1) / 2.0) * sp, ((rk - 1) / 2.0 - r) * spy)
+			slots[i] = Vector2((i % cols - (row - 1) / 2.0) * sp, ((rk - 1) / 2.0 - r) * spy) + astray(i, r, gap)
 			slot_dep[i] = r
 			slot_ang[i] = 0.0
 		hw = cols * sp / 2.0
 		hd = rk * spy / 2.0
+
+
+## Розсип ("gap" більше за 1): ніхто не стоїть у рівному ряду. Зсув залежить лише від номера, тож місце в кожного своє й стале.
+func astray(i: int, r: int, k: float) -> Vector2:
+	if k <= 1.0:
+		return Vector2.ZERO
+	return Vector2((r % 2) * 0.5 - 0.25 + sin(i * 12.9898) * 0.3, sin(i * 78.233) * 0.35) * (k - 1.0) * SPACING[role]
 
 
 const CREW := [Vector2(-0.95, -0.3), Vector2(0.95, -0.3), Vector2(-1.15, -1.7), Vector2(1.15, -1.7), Vector2(-0.6, -3.1), Vector2(0.7, -3.0), Vector2(-1.7, 0.5), Vector2(1.9, -4.0)]

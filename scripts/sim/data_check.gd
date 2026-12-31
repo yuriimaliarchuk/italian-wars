@@ -132,6 +132,7 @@ static func _forms(d: Dictionary) -> void:
 					num(wm + ", " + id, at[id], "x", -200, 200)
 					num(wm + ", " + id, at[id], "y", -200, 200)
 					num(wm + ", " + id, at[id], "cols", 1, 400, false)
+					num(wm + ", " + id, at[id], "gap", 1, 5, false)
 
 
 ## Одна битва з редактора: що саме завадить її почати.
@@ -149,7 +150,7 @@ static func map(spec: Dictionary, forms: Dictionary) -> Array[String]:
 
 ## Земля, забудова, укриття: числа на місці й у розумних межах.
 static func _field(w: String, d: Dictionary) -> void:
-	for q in [["hills", ["x", "y", "r", "h"]], ["forests", ["x", "y", "r"]], ["villages", ["x", "y", "r"]], ["works", ["ax", "ay", "bx", "by"]], ["ravines", ["w", "d"]]]:
+	for q in [["hills", ["x", "y", "r", "h"]], ["forests", ["x", "y", "r"]], ["marshes", ["x", "y", "r"]], ["villages", ["x", "y", "r"]], ["works", ["ax", "ay", "bx", "by"]], ["ravines", ["w", "d"]]]:
 		var l = d.get(q[0], [])
 		if not l is Array:
 			say(w, "«%s» має бути списком [ … ]" % q[0])

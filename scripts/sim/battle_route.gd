@@ -1,14 +1,15 @@
 class_name WarRoute
 extends WarSystem
-## Дорога загону: обходить село, яр, гай, мур і море, а не лізе навпростець. Іде вся формація, окремі бійці дерева й хати огинають самі (native).
+## Дорога загону: обходить село, яр, гай, болото, мур і море, а не лізе навпростець. Іде вся формація, окремі бійці дерева й хати огинають самі (native).
 ## Нічого не заборонено, лише дорожче: коли обхід задовгий чи ціль у самому селі — ідуть навпростець.
 
 const RCELL := 10.0
 const RN := 60
 # скільки «коштує» метр: яр, село, гай, мур, кілки. Піки й кіннота бояться вузького, стрільці — ні
 const COST := {"pike": [5.0, 9.0, 3.5, 2.0, 0.5], "shot": [3.0, 3.0, 1.2, 1.0, 0.5], "cav": [7.0, 14.0, 6.0, 6.0, 16.0], "gun": [10.0, 9.0, 8.0, 6.0, 1.0]}
+const BOG := {"pike": 6.0, "shot": 5.0, "cav": 40.0, "gun": 40.0}      # болото
 
-var _rbase: Array = []          # по клітинках: [яр, село, гай, мур, кілки, море]
+var _rbase: Array = []          # по клітинках: [яр, село, гай, мур, кілки, море, болото]
 var _rgrid := {}                # рід → AStarGrid2D
 var _rworks := -1
 
@@ -31,7 +32,7 @@ func _route_base() -> void:
 	for j in RN:
 		for i in RN:
 			var p := Vector2(i + 0.5, j + 0.5) * RCELL - Vector2(war.HALF, war.HALF)
-			var v := PackedFloat32Array([0.0, 0.0, 1.0 if war.in_forest(p) else 0.0, 0.0, 0.0, 0.0])
+			var v := PackedFloat32Array([0.0, 0.0, 1.0 if war.in_forest(p) else 0.0, 0.0, 0.0, 0.0, war.soil.marsh(p)])
 			for r in war.spec.get("ravines", []):
 				v[0] = maxf(v[0], 1.0 - smoothstep(float(r["w"]) * 0.8, float(r["w"]) * 1.6, war.line_dist(p, r["pts"])))
 			for q in war.spec.get("villages", []):
@@ -41,7 +42,7 @@ func _route_base() -> void:
 					v[4 if w["kind"] == "stakes" else 3] = 1.0
 			if not war.sea.is_empty() and p.x < war.sea[1] + 8.0:
 				v[5] = 1.0
-			_rbase.append(v if v.count(0.0) < 6 else PackedFloat32Array())
+			_rbase.append(v if v.count(0.0) < 7 else PackedFloat32Array())
 
 
 func _route_grid(k: String) -> AStarGrid2D:
@@ -58,7 +59,7 @@ func _route_grid(k: String) -> AStarGrid2D:
 	var c: Array = COST[k]
 	# стрій широкий: зважаємо й на те, що поруч. Розносимо лише від клітинок, де щось є
 	var add := PackedFloat32Array()
-	add.resize(RN * RN * 6)
+	add.resize(RN * RN * 7)
 	var spill: Array = [1.0, 0.7, 0.25] if k != "shot" else [1.0, 0.4]
 	for q in RN * RN:
 		var b: PackedFloat32Array = _rbase[q]
@@ -70,16 +71,16 @@ func _route_grid(k: String) -> AStarGrid2D:
 		for y in range(maxi(0, j - rr), mini(RN, j + rr + 1)):
 			for x in range(maxi(0, i - rr), mini(RN, i + rr + 1)):
 				var m: float = spill[maxi(absi(x - i), absi(y - j))]
-				var o := (y * RN + x) * 6
-				for z in 6:
+				var o := (y * RN + x) * 7
+				for z in 7:
 					if b[z] * m > add[o + z]:
 						add[o + z] = b[z] * m
 	for q in RN * RN:
 		var i: int = q % RN
 		var j: int = q / RN
-		var w := 1.0 + add[q * 6 + 5] * 30.0
+		var w := 1.0 + add[q * 7 + 5] * 30.0 + add[q * 7 + 6] * float(BOG[k])
 		for z in 5:
-			w += add[q * 6 + z] * float(c[z])
+			w += add[q * 7 + z] * float(c[z])
 		if i < 2 or j < 2 or i > RN - 3 or j > RN - 3:
 			w += 2.0              # край поля — теж не місце
 		if w > 1.0:
