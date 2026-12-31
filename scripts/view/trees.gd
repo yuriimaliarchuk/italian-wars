@@ -12,7 +12,7 @@ const KINDS := {
 	"birch": [10.5, 0.17, "#c2bdae", "#74793f", 1],
 	"belt": [5.0, 0.30, "#4a3e30", "#565f33", 0],
 	"wood": [4.6, 0.40, "#4a3b2c", "#4b5a2e", 0],
-	"bush": [0.0, 0.0, "#4a3b2c", "#4f5830", 0],
+	"bush": [0.0, 0.0, "#4a3b2c", "#8a9653", 0],
 }
 
 static var _made := {}
@@ -45,7 +45,7 @@ static func _build(kind: String) -> ArrayMesh:
 			var a := i * 2.4
 			var up := rng.randf_range(0.15, 1.2)
 			var o := Vector3(cos(a), up, sin(a)).normalized()
-			tips.append([Vector3(cos(a) * 0.12, 0.05, sin(a) * 0.12) + o * rng.randf_range(0.0, 0.35), o, rng.randf_range(0.40, 0.62)])
+			tips.append([Vector3(cos(a) * 0.12, 0.05, sin(a) * 0.12) + o * rng.randf_range(0.0, 0.35), o, rng.randf_range(0.34, 0.74)])
 	var me := ArrayMesh.new()
 	if top > 0.0:
 		bark.commit(me)
