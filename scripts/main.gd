@@ -154,6 +154,8 @@ func from_battle() -> void:
 	elif view != null and view.sim.t > 1.0:      # пішов серед бою — доб'ються без нього
 		map.war.s["fight"]["left"] = true
 		map.war.save()
+	if view != null:
+		view.process_mode = PROCESS_MODE_DISABLED      # до кінця кадру він ще живий, а панель уже без нього
 	_clear()
 	%Hud.hide()
 	map.process_mode = PROCESS_MODE_INHERIT
