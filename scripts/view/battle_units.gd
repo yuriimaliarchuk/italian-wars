@@ -127,6 +127,7 @@ func _build_block3d(b, col: Color) -> void:
 func build_units() -> void:
 	# усі моделі наперед: інакше перше наближення камери смикає
 	if Gfx.full:
+		RenderingServer.global_shader_parameter_set("war_cloth", Gfx.soft(preload("res://assets/battle/cloth.png")))
 		for f in sim.forms:
 			for b in f.blocks + sim.crew.staff.filter(func(q): return q.f == f):
 				for l in 4:

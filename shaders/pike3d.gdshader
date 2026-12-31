@@ -34,14 +34,15 @@ void vertex() {
 	vec3 w = wb + wd * along * len;
 	vec3 v = INV_VIEW_MATRIX[3].xyz - w;
 	vec3 s = normalize(cross(wd, v));
-	float width = max(0.038, length(v) * 0.0008);
-	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v) * 0.7 + s * VERTEX.x * 1.4, 0.0)).xyz);
+	// тонша за півтора пікселя жердина рветься, а світлий і темний бік у два пікселі дають пунктир: здалеку вона рівна
+	float px = length(v) * 2.0 / (PROJECTION_MATRIX[1][1] * VIEWPORT_SIZE.y), width = max(0.036, px * 1.5), round_k = smoothstep(2.5, 6.0, width / px);
+	NORMAL = normalize((VIEW_MATRIX * vec4(normalize(v) * 0.7 + s * VERTEX.x * 1.4 * round_k + vec3(0.0, 0.5, 0.0) * (1.0 - round_k), 0.0)).xyz);
 	w += s * VERTEX.x * width;
 	if (cd.w < tossed || floor(cd.y + 0.004) == 14.0) w.y = -50.0;      // кинув, утікаючи, або лишив, щоб гнатись
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 }
 void fragment() {
 	bool tip = along > 0.957;
-	ALBEDO = tip ? vec3(0.5, 0.52, 0.56) : mix(vec3(0.10, 0.056, 0.028), vec3(0.24, 0.145, 0.07), along);
+	ALBEDO = tip ? vec3(0.5, 0.52, 0.56) : mix(vec3(0.085, 0.052, 0.028), vec3(0.17, 0.110, 0.058), along);
 	METALLIC = tip ? 0.8 : 0.0; ROUGHNESS = tip ? 0.3 : 0.75;
 }

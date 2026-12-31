@@ -15,6 +15,7 @@ func _ready() -> void:
 	for q in OS.get_cmdline_user_args():
 		var kv := q.trim_prefix("--").split("=")
 		a[kv[0]] = kv[1] if kv.size() > 1 else ""
+	load("res://scripts/view/gfx.gd").quality = a.get("quality", "high")      # інакше без відеокарти картинка сама сповзає на найнижчу якість
 	seed(7)                       # та сама вдача — той самий бій у кожному прогоні
 	var m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
