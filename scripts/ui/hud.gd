@@ -171,6 +171,21 @@ func _steer(what: String) -> void:
 		"halt": view.hand.halt()
 
 
+## Бій закрито: картки прибираємо одразу, бо вони ще раз малювались би за боєм, якого вже нема.
+func unbind() -> void:
+	view = null
+	%Overlay.view = null
+	_drop_cards()
+
+
+func _drop_cards() -> void:
+	for c in cards.get_children():
+		cards.remove_child(c)
+		c.queue_free()
+	_cards = []
+	_squads = {}
+
+
 func bind(v) -> void:
 	view = v
 	%Overlay.view = v
@@ -190,10 +205,7 @@ func bind(v) -> void:
 	_lines = []
 	_seen_log = 0
 	_from = null
-	for c in cards.get_children():
-		c.queue_free()
-	_cards = []
-	_squads = {}
+	_drop_cards()
 	var mine: Array = view.hand.my_forms()
 	for i in mine.size():
 		var c := Card.instantiate()

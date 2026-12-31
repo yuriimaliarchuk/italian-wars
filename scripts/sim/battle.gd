@@ -780,6 +780,8 @@ func _lane(f) -> Vector2:
 	var rt := Vector2(-ax.y, ax.x)
 	# вибрали, з якого боку заходити, — на межі двох шляхів не передумують щотика, бо кінь тоді крутиться на місці
 	var firm := 1.3 if f.lane_part != p else (0.7 if f.lane_ax else 2.2)
+	if f.lane_part != p:
+		f.lane_in = false
 	f.lane_part = p
 	f.lane_ax = absf(d.dot(rt)) > absf(d.dot(ax)) * firm
 	if f.lane_ax:
@@ -788,7 +790,9 @@ func _lane(f) -> Vector2:
 		ax = -ax
 	var along := d.dot(ax)
 	var off := absf(d.cross(ax))
-	if off < 5.0 or along < 22.0:
+	# став навпроти — їде на нього; і тут на самій межі не передумує: навпростець і довкола хат — це різні боки, і загін крутився дзиґою
+	f.lane_in = off < (14.0 if f.lane_in else 5.0) or f.lane_in and not f.route.is_empty()          # і доки їде до нього в обхід лісу
+	if f.lane_in or along < 22.0:
 		return p.c
 	return p.c + ax * maxf(12.0, along - off * 1.2 - 8.0)
 
