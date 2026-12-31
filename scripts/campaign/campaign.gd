@@ -370,7 +370,7 @@ func debt(q: Dictionary) -> int:
 
 
 func settle(side: int, q: Dictionary) -> bool:
-	if q["owed"] == 0 or s["gold"][side] < debt(q):
+	if q["owed"] == 0 or s["gold"][side] < debt(q) or s["armies"].any(func(a): return q in a["squads"] and cut(a)):
 		return false
 	s["gold"][side] -= debt(q)
 	q["owed"] = 0

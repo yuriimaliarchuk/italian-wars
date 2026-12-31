@@ -45,13 +45,16 @@ void fragment() {
 	vec3 leaf = mix(vec3(0.085, 0.125, 0.045), vec3(0.24, 0.115, 0.03), autumn * 0.75 * (1.0 - smoothstep(0.10, 0.26, high)));
 	c = mix(c, leaf * (0.7 + 0.7 * n2), cov.r * 0.75);
 	// дороги
-	float road = smoothstep(0.25, 0.60, cov.g + (n2 - 0.5) * 0.12);
+	float road = smoothstep(0.15, 0.45, cov.g + (n2 - 0.5) * 0.12);
 	c = mix(c, vec3(0.47, 0.36, 0.21) * (0.9 + 0.2 * n2), road * 0.88);
 	// сніг: на вершинах завжди, узимку сходить нижче
 	float line = mix(0.26, 0.09, winter) + (n - 0.5) * 0.09 + (noise(at / 34.0) - 0.5) * 0.08;
 	float snow = smoothstep(line, line + 0.10, high) * smoothstep(-0.05, 0.40, flatness);
 	snow = max(snow, winter * smoothstep(0.52, 0.72, n) * 0.35);
-	snow *= 1.0 - road * 0.5;
+	// узимку перевал замітає: гірську дорогу в cover.png намальовано тьмяніше
+	float buried = winter * (1.0 - smoothstep(0.42, 0.52, texture(cover, uv, 1.0).g)) * step(0.05, cov.g);
+	snow = max(snow, buried * road);
+	snow *= 1.0 - road * 0.5 * (1.0 - buried);
 	c = mix(c, vec3(0.80, 0.83, 0.88), snow * 0.94);
 	c = mix(c, vec3(l) * vec3(0.95, 0.98, 1.05), winter * 0.25);
 	// володіння: на межі барва густа, далі тане
@@ -139,6 +142,9 @@ void fragment() {
 	// тіні хмар
 	float cloud = noise(at / 210.0 + vec2(TIME * 0.018, TIME * 0.006)) * 0.65 + noise(at / 80.0 + vec2(TIME * 0.026, 0.0)) * 0.35;
 	c *= 1.0 - 0.30 * smoothstep(0.50, 0.72, cloud);
+	float rainy = sky(at).x;                  // під дощем земля темна й лискуча
+	c *= 1.0 - 0.34 * rainy;
+	rough = mix(rough, 0.55, rainy * (1.0 - water) * 0.7);
 	// невідоме: пергамент, на якому гори лише рельєфом
 	float shown = rim(at);
 	float see = seen(at) * shown;

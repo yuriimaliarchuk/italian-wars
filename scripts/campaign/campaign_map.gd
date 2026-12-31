@@ -186,11 +186,15 @@ func _process(dt: float) -> void:
 		stir = true
 		if flash[k][1] <= 0.0: flash.erase(k)
 	_see(dt)
-	if relief != null: _wounds(dt)
+	if relief != null:
+		_wounds(dt)
+		_weather(dt)
+		_follow(dt)
 	for q in _show.values():
 		if q["line"].is_empty():
 			continue
 		stir = true
+		var was: Vector2 = q["pos"]
 		q["k"] += SPEED * dt
 		var left: float = q["k"]
 		var l: PackedVector2Array = q["line"]
@@ -205,6 +209,10 @@ func _process(dt: float) -> void:
 		if done:
 			q["pos"] = l[-1]
 			q["line"] = PackedVector2Array()
+		if relief != null and q.get("see", false):      # пил — через кожні кілька кроків, а не за часом: на повільному комп'ютері той самий
+			var n := ceili(was.distance_to(q["pos"]) / 6.0)
+			for i in n:
+				_dust.append([was.lerp(q["pos"], float(i) / n) + Vector2(randf_range(-4, 4), randf_range(-2, 3)), _t, randf_range(0.7, 1.3)])
 	var w := move_toward(_winter, _cold(), dt * 0.6)
 	var f := move_toward(_fall, _dry(), dt * 0.6)
 	if relief != null and (w != _winter or f != _fall): relief.season(w, f)
@@ -241,6 +249,110 @@ func _see(dt: float) -> void:
 			l.append(Vector3.ZERO)
 		_land.material.set_shader_parameter("eyes", l)
 		if relief != null: relief.eyes(l)
+
+
+const Air := preload("res://scripts/campaign/campaign_sky.gd")
+var _dust: Array = []            # пил за військом: [місце, коли здійнявся, розмір]
+var _sky: Array = []             # краї: Vector2(дощ, туман), як видно зараз
+
+## Погода переходить поволі: над краєм темніє або лягає туман.
+func _weather(dt: float) -> void:
+	var l: Array = war.d["sky"]["lands"]
+	var stir := _sky.size() != l.size()
+	for i in l.size():
+		var o := Air.over(war, i, war.s["turn"])
+		var want := Vector2({"rain": 1.0, "showers": 0.35}.get(o, 0.0), 1.0 if o == "fog" else 0.0)
+		if _sky.size() <= i:
+			_sky.append(want)
+		elif _sky[i] != want:
+			_sky[i] = _sky[i].move_toward(want, dt * 0.8)
+			stir = true
+	if stir or relief.dry:
+		var out := PackedVector4Array()
+		for i in l.size():
+			out.append(Vector4(l[i][0], l[i][1], _sky[i].x, _sky[i].y))
+		relief.dry = false
+		relief.skies(out)
+
+
+## Своє військо в дорозі не випускаємо з вікна: камера м'яко йде слідом, доки ніхто інший її не веде.
+func _follow(dt: float) -> void:
+	if _go != null and _go.is_running() or Input.is_mouse_button_pressed(MOUSE_BUTTON_LEFT):
+		return
+	for id in _show:
+		var q: Dictionary = _show[id]
+		if q["line"].is_empty() or war.army(id).is_empty() or war.army(id)["side"] != war.s["human"]:
+			continue
+		var p := to_screen(q["pos"])
+		var room := Rect2(Vector2(pad.x, pad.y), Vector2(size.x - pad.x - pad.z, size.y - pad.y - pad.w)).grow(-120.0)
+		var want := p.clamp(room.position, room.end)
+		if want != p:
+			_mid += (from_screen(p) - from_screen(want)) * minf(1.0, dt * 4.0)
+			_place()
+		return
+
+
+## Значки погоди над краями: зараз — більший, далі, як кажуть, — менший.
+const SIGNS := [Vector2(425, 300), Vector2(800, 178), Vector2(945, 185), Vector2(1010, 590), Vector2(575, 655), Vector2(62, 440)]
+
+func _draw_signs() -> void:
+	for i in war.d["sky"]["lands"].size():
+		var c := to_screen(SIGNS[i])
+		var now := Air.over(war, i, war.s["turn"])
+		var next := Air.omen_over(war, i)
+		if now == "clear" and next == "clear":
+			continue
+		var k := clampf(size_at(SIGNS[i]), 0.8, 1.3)
+		_sign(c, now, 15.0 * k)
+		_ink.draw_polyline(PackedVector2Array([c + Vector2(18, -4) * k, c + Vector2(22, 0) * k, c + Vector2(18, 4) * k]), S.PAPER, 2.0 * k, true)
+		_sign(c + Vector2(35, 2) * k, next, 10.5 * k)
+
+
+func _sign(c: Vector2, what: String, r: float) -> void:
+	_ink.draw_circle(c, r + 1.8, S.INK, true, -1.0, true)
+	_ink.draw_circle(c, r, S.PAPER, true, -1.0, true)
+	var u := r / 15.0
+	if what == "clear" or what == "showers":
+		var q := c + (Vector2(-3, -3.5) * u if what == "showers" else Vector2.ZERO)
+		var s := 0.75 if what == "showers" else 1.0
+		for i in 8:
+			var a := Vector2.from_angle(i * TAU / 8.0)
+			_ink.draw_line(q + a * 6.6 * u * s, q + a * 10.0 * u * s, S.GOLD.darkened(0.1), 1.8 * u, true)
+		_ink.draw_circle(q, 4.8 * u * s, S.GOLD, true, -1.0, true)
+	if what == "rain" or what == "showers":
+		var q := c + Vector2(1.0, -2.0) * u
+		var col := Color("#4d5a68")
+		_ink.draw_circle(q + Vector2(-4.5, 1.0) * u, 3.4 * u, col, true, -1.0, true)
+		_ink.draw_circle(q + Vector2(0, -1.6) * u, 4.6 * u, col, true, -1.0, true)
+		_ink.draw_circle(q + Vector2(5.0, 1.0) * u, 3.4 * u, col, true, -1.0, true)
+		_ink.draw_rect(Rect2(q + Vector2(-4.5, 0) * u, Vector2(9.5, 4.4) * u), col)
+		for i in 3:
+			_ink.draw_line(q + Vector2(-3.6 + i * 4.0, 6.2) * u, q + Vector2(-5.2 + i * 4.0, 10.2) * u, Color("#33638f"), 1.7 * u, true)
+	elif what == "fog":
+		for i in 4:
+			var w := [6.0, 9.0, 8.0, 5.0][i] as float
+			_ink.draw_line(c + Vector2(-w + (i % 2) * 1.5, -6.0 + i * 4.0) * u, c + Vector2(w + (i % 2) * 1.5, -6.0 + i * 4.0) * u, Color("#6d7780"), 2.0 * u, true)
+
+
+## Дощ навскіс і пил за військом.
+func _draw_air() -> void:
+	_dust = _dust.filter(func(q): return _t - q[1] < 2.2)
+	for q in _dust:
+		var life: float = (_t - q[1]) / 2.2
+		var k := size_at(q[0])
+		var w: float = (16.0 + life * 30.0) * k * q[2]
+		var wet: float = _sky[Air.region(war, q[0])].x if not _sky.is_empty() else 0.0
+		var col := Color("#f3e6cb").lerp(Color("#ffffff"), _winter).lerp(Color("#6d5c45"), wet)
+		piece(_life, PUFF, Rect2(to_screen(q[0]) - Vector2(w, w * 0.8) / 2.0 - Vector2(0, life * 9.0 * k), Vector2(w, w * 0.8)), Color(col, 0.95 * (1.0 - life) * (1.0 - wet * 0.6)))
+	if _sky.all(func(q): return q.x < 0.1):
+		return
+	var n := 260
+	for i in n:
+		var fall := fposmod(_t * (1.5 + 0.5 * fposmod(i * 0.37, 1.0)) + i * 0.618, 1.0)
+		var p := Vector2(fposmod(i * 0.7548 + floorf(_t * 1.5 + i * 0.618) * 0.31, 1.0) * size.x, fposmod(i * 0.5698, 1.0) * (size.y - pad.w) + fall * 70.0)
+		var q: Vector2 = _sky[Air.region(war, from_screen(p))]
+		if q.x > 0.1:
+			_life.draw_line(p, p + Vector2(-3.5, 15.0), Color(0.84, 0.90, 0.97, 0.55 * q.x * sin(fall * PI)), 1.5, true)
 
 
 ## Рани землі: рови ростуть з облогою, згарище темніє, доки міста не відбудують. Тільки те, що видно й на самій карті.
@@ -594,6 +706,7 @@ func _draw_all() -> void:
 	for id in ids:
 		if _show[id].get("see", false):
 			_army(id, size_at(_show[id]["pos"]))
+	_draw_signs()
 	order = order.filter(func(t): return war.small(t)) + order.filter(func(t): return not war.small(t))
 	for t in order:                          # назви понад усім: місто має читатись, хто б біля нього не стояв
 		_name(t, size_at(town_at(t)))
@@ -610,6 +723,7 @@ func _draw_all() -> void:
 func _draw_life() -> void:
 	if relief == null:
 		return
+	_draw_air()
 	var human: int = war.s["human"]
 	for i in war.d["roads"].size():
 		var r: Dictionary = war.d["roads"][i]
@@ -916,6 +1030,8 @@ func _army(id: int, k: float) -> void:
 	var on := id == picked
 	var ghost := 0.72 if a["shut"] else 1.0
 	k *= 1.12 if on else 1.0
+	if not _show[id]["line"].is_empty():     # у дорозі щит погойдується
+		p.y -= absf(sin(_t * 9.0 + id)) * 2.2 * k
 	_oval(p, Vector2(21, 8.5) * k, Color(0.10, 0.06, 0.02, 0.45))
 	_oval(p - Vector2(0, 1.5 * k), Vector2(18, 7.4) * k, S.GOLD.lightened(0.2) if on else S.INK)
 	_oval(p - Vector2(0, 2.5 * k), Vector2(16, 6.2) * k, col.darkened(0.25))

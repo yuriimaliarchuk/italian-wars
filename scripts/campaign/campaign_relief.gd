@@ -31,6 +31,7 @@ var _eye := Vector3.ZERO
 var _stir := 1.0                  # скільки ще малювати кожен кадр: камера щойно рухалась
 var _grade := 0                   # 0 — повна картинка, далі дешевше
 var _slow := 0.0
+var dry := true                   # погоди ще не показано
 
 
 func _ready() -> void:
@@ -265,6 +266,13 @@ func wounds(l: PackedVector4Array, fields: PackedVector3Array, big := PackedFloa
 		m.set_shader_parameter("hurts", n)
 		m.set_shader_parameter("big", big)
 		m.set_shader_parameter("fields", fields)
+
+
+## Погода країв: Vector4 — місце, дощ, туман.
+func skies(l: PackedVector4Array) -> void:
+	_stir = 0.4
+	for m in [land, mist]:
+		m.set_shader_parameter("lands", l)
 
 
 # ---------- Око ----------

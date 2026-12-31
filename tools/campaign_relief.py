@@ -113,7 +113,7 @@ w = w * (1 - step(.22, .32, h3)) * (1 - step(1.0, 1.7, slope)) * (dt > 25) * (dr
 rd = np.zeros((H, W))
 for i, r in enumerate(D["roads"]):
     im = Image.new("L", (W * 2, H * 2)); q = road(i, r) * 2; ImageDraw.Draw(im).line([tuple(p) for p in q], fill=255, width=round(2.7 * S * 2), joint="curve")
-    rd = np.maximum(rd, np.asarray(im.resize((W, H), Image.LANCZOS), float) / 255 * (.55 if r.get("kind") in ("pass", "hill") else 1.0))
+    rd = np.maximum(rd, np.asarray(im.resize((W, H), Image.LANCZOS), float) / 255 * (.36 if r.get("kind") == "pass" else .62 if r.get("kind") == "hill" else 1.0))
 shore = np.where(sea, np.exp(-deep / 16), np.exp(-ds / 5))
 Image.fromarray((np.stack([w, rd, shore], -1).clip(0, 1) * 255).astype("uint8")).save(OUT + "cover.png", optimize=True)
 # погляд згори з тінню — перевірити очима

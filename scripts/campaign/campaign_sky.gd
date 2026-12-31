@@ -61,6 +61,15 @@ static func omen(c, k: String) -> String:
 	return "clear" if true_one != "clear" else "rain"
 
 
+## Те саме для цілого краю, без болотних туманів: для значків на карті.
+static func omen_over(c, land: int) -> String:
+	var turn: int = int(c.s["turn"]) + 1
+	var true_one := over(c, land, turn)
+	if _roll(c, land, turn, 2) >= float(c.d["sky"]["wrong"]):
+		return true_one
+	return "clear" if true_one != "clear" else "rain"
+
+
 static func marshy(c, k: String) -> bool:
 	return c.towns[k].get("marsh", false)
 

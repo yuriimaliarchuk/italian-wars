@@ -39,6 +39,39 @@ func _ready() -> void:
 		for q in [["war_near", Vector2(790, 370), 3.0], ["war_far", v.map._rest(), 1.0]]:
 			go(q[1], q[2])
 			await snap(q[0])
+	if only == "" or "march" in only:        # похід: пил, камера слідом
+		v.war.s["sky"] = 7
+		for i in 4000:
+			v.war.s["sky"] = i
+			if v.map.Air.over(v.war, 1, v.war.s["turn"]) == "clear" and v.map.Air.over(v.war, 0, v.war.s["turn"]) == "clear": break
+		var a: Dictionary = v.war.armies(0)[0]
+		go(Vector2(560, 180), 3.0)
+		a["moves"] = 9
+		a["at"] = "salutstso"; v.war.look(); v.map._show.erase(a["id"]); v.map.refresh()
+		v.war.go(a, "aleksandriia")
+		v.map.refresh()
+		RenderingServer.render_loop_enabled = false
+		var id: int = a["id"]
+		while v.map._show[id]["line"].is_empty(): await get_tree().process_frame
+		var end: Vector2 = v.map._show[id]["line"][-1]
+		while v.map._show[id]["pos"].distance_to(end) > 25.0: await get_tree().process_frame
+		Engine.time_scale = 0.01             # кадр малюється довго: хай військо не добіжить
+		RenderingServer.render_loop_enabled = true
+		for i in 3: await get_tree().process_frame
+		print("ПОХІД на екрані ", v.map.to_screen(v.map._show[id]["pos"]), " пилу ", v.map._dust.size())
+		get_viewport().get_texture().get_image().save_png("/tmp/r_march.png")
+		Engine.time_scale = 1.0
+	if only == "" or "sky" in only:          # погода: де дощ, де туман; військо в дорозі
+		v.map._sky = [Vector2(0, 1), Vector2(1, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0), Vector2(0, 0)]
+		v.map.relief.dry = true
+		var keep = v.war.s["sky"]
+		for i in 4000:                       # шукаємо зерно з такою погодою
+			v.war.s["sky"] = i
+			if v.map.Air.over(v.war, 0, v.war.s["turn"]) == "fog" and v.map.Air.over(v.war, 1, v.war.s["turn"]) == "rain" and v.map.Air.over(v.war, 2, v.war.s["turn"]) == "clear": break
+		for q in [["sky_far", v.map._rest(), 1.0], ["sky_near", Vector2(700, 350), 2.6]]:
+			go(q[1], q[2])
+			await snap(q[0], 90)
+		v.war.s["sky"] = keep
 	if v.map.relief == null:                 # -- --flat: ті самі місця на пласкій
 		get_tree().quit()
 		return
@@ -47,6 +80,8 @@ func _ready() -> void:
 		v.map._winter = 1.0; v.map._fall = 0.5; v.map.set_process(false); v.map.relief.season(1.0, 0.5)
 		go(Vector2(620, 300), 1.8)
 		await snap("winter", 5)
+		go(Vector2(230, 400), 2.4)
+		await snap("winter_pass", 5)
 	if only == "" or "autumn" in only:
 		v.map._winter = 0.0; v.map._fall = 1.0; v.map.set_process(false); v.map.relief.season(0.0, 1.0)
 		go(Vector2(620, 300), 1.8)

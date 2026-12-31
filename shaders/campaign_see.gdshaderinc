@@ -22,6 +22,19 @@ float seen(vec2 at) {
 	for (int i = 0; i < 64; i++) if (eyes[i].z > 0.0) s = max(s, smoothstep(eyes[i].z + 26.0, eyes[i].z - 26.0, distance(at, eyes[i].xy) + wob));
 	return s;
 }
+uniform vec4 lands[6];                       // краї: x, y, дощ 0…1, туман 0…1
+// погода тут: x — дощ, y — туман; на межі країв м'яко переходить
+vec2 sky(vec2 at) {
+	vec2 sum = vec2(0.0);
+	float all = 0.0001;
+	for (int i = 0; i < 6; i++) {
+		vec2 d = (at - lands[i].xy) / 100.0;
+		float w = 1.0 / (0.05 + pow(dot(d, d), 3.0));
+		sum += lands[i].zw * w;
+		all += w;
+	}
+	return sum / all;
+}
 // край намальованого світу: далі самий папір
 float rim(vec2 at) {
 	vec2 a = min(at - FROM, FROM + WIDE - at) + (noise(at / 50.0) - 0.5) * 60.0;

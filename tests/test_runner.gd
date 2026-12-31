@@ -4549,14 +4549,14 @@ func _campaign() -> void:
 	var sim = Battle.new()
 	sim.setup(Bridge.KEY, dice)
 	var mine: Array = sim.side_forms(1)
-	ok(absf(mine[0].n0 - 266) <= 2, "кампанія: пошарпаний загін виходить неповним (%d)" % mine[0].n0)
+	ok(absf(mine[0].n0 - Bridge.men(c, a["squads"][0])) <= 2, "кампанія: пошарпаний загін виходить неповним (%d)" % mine[0].n0)
 	ok(mine[1].morale0 < mine[0].morale0, "кампанія: без платні б'ються без охоти")
 	for i in 100: mine[1].blocks[0].kill_at(0)
 	mine[1].losses["shot"] = 100
 	sim.winner = 0
 	var was: Array = a["squads"].duplicate()
 	Bridge.take(c, sim)
-	ok(absf(float(was[1]["part"]) - (432.0 + 100.0 * 0.2) / 532.0) < 0.01, "кампанія: втрати вертаються на карту, частина поранених одужує (%.3f)" % was[1]["part"])
+	ok(absf(float(was[1]["part"]) - (mine[1].n0 - 80.0) / mine[1].n0) < 0.01, "кампанія: втрати вертаються на карту, частина поранених одужує (%.3f)" % was[1]["part"])
 	ok(a["at"] == "marinjano" and b["at"] == "lodi" and c.s["fight"].is_empty(), "кампанія: відбитий вертається, звідки прийшов")
 	ok(was[1]["owed"] == 1, "кампанія: після бою найманці тихішають")
 	c.s["ask"] = []
@@ -4607,6 +4607,58 @@ func _campaign_deeds() -> void:
 	c = fresh.call(); a = c.at("milan", 0)[0]
 	ok(not c.reach(a).has("mantuia") and Deeds.set_mode(c, a, "march") and a["moves"] == 5 and not Deeds.may_mode(c, a, "camp"), "вчинки: марш-кидок — п'ять кроків, і другого режиму вже не візьмеш")
 	ok(Deeds.spirit(c, a) < 0.0, "вчинки: на марші люди втомлені")
+	# погода: одна й та сама для того самого зерна, прогноз частіше правдивий, на полі — те, що на карті
+	const Air := preload("res://scripts/campaign/campaign_sky.gd")
+	c = fresh.call(); a = c.at("milan", 0)[0]; col = c.at("bolonia", 1)[0]
+	var right := 0
+	var kinds := {}
+	for i in 300:
+		c.s["sky"] = i
+		c.s["turn"] = i % 90
+		kinds[Air.at(c, "milan")] = true
+		var said := Air.omen(c, "milan")
+		c.s["turn"] += 1
+		right += int(said == Air.at(c, "milan"))
+	ok(right > 210 and right < 285 and kinds.size() == 4, "вчинки: прогноз погоди здебільшого справджується (%d із 300)" % right)
+	var wet_n := 0
+	var fog_n := 0
+	for i in 300:
+		c.s["sky"] = i
+		wet_n += int(Air.over(c, 1, 2) == "rain") - int(Air.over(c, 1, 20) == "rain")      # жовтень і липень
+		fog_n += int(Air.over(c, 1, 8) == "fog") - int(Air.over(c, 1, 2) == "fog")         # січень і жовтень
+	ok(wet_n > 30 and fog_n > 30, "вчинки: восени більше дощів, узимку — туманів (%+d, %+d)" % [wet_n, fog_n])
+	c = fresh.call(); a = c.at("milan", 0)[0]; col = c.at("bolonia", 1)[0]
+	col["at"] = "krema"; a["at"] = "lodi"; a["moves"] = 3; c.look()
+	while Air.at(c, "krema") != "rain": c.s["sky"] += 1
+	c.go(a, "krema")
+	var field := Bridge.spec(c)
+	ok(float(field["weather"][0][1]) > 0.5 and field["marshes"].size() > 0, "вчинки: на карті дощ і болото — на полі теж")
+	for t in ["mantuia", "kazal", "krema", "verchelli", "kodono"]:
+		ok(not Air.marshes(preload("res://scripts/sim/library.gd").field(c.towns[t]["map"])).is_empty(), "вчинки: болоту під містом %s є де лягти" % t)
+	ok(Air.dim(c, "krema", [c.squad("arkebuzy")]) < Air.dim(c, "krema", [c.squad("lands")]), "вчинки: дощ шкодить стрільцям, а не пікам")
+	# хто вийшов із бою, вертається на карту живим
+	Battle.BATTLES[Bridge.KEY] = field
+	var gone = Battle.new()
+	gone.setup(Bridge.KEY, dice)
+	for x in gone.forms:
+		if x.side == 1 and not x.is_gen:
+			x.saved = x.men(); x.gone = true
+			for b in x.blocks: b.n = 0
+	gone.winner = 0
+	Bridge.take(c, gone)
+	ok(a["squads"].size() > 0 and a["squads"].all(func(q): return float(q["part"]) > 0.95), "вчинки: загони, що вийшли з бою, лишаються у війську")
+	# відрізані: спершу попередження, тоді хід без платні; прорвались — платять
+	c = fresh.call(); a = c.at("milan", 0)[0]
+	c.s["armies"] = [a]; a["at"] = "krema"; c.s["gold"][0] = 500
+	for t in c.towns:
+		if c.owner(t) == 0 and t != "krema": c.s["towns"][t]["owner"] = 1
+	c.begin(0)
+	ok(a["cut"] == 1 and a["squads"].all(func(q): return q["owed"] == 0), "вчинки: шлях перетято — перший хід лише попередження")
+	c.begin(0)
+	ok(c.cut(a) and a["squads"].all(func(q): return q["owed"] == 1) and not c.settle(0, a["squads"][0]), "вчинки: відрізаним платня не доходить, хоч скарбниця й повна")
+	c.s["towns"]["lodi"]["owner"] = 0
+	c.begin(0)
+	ok(a["cut"] == 0 and a["squads"].all(func(q): return q["owed"] == 0), "вчинки: шлях відкрито — борги сплачено")
 	# малі місця: порожнє береш проходом, замок спиняє, через річку важче
 	c = fresh.call(); col = c.at("bolonia", 1)[0]
 	c.s["armies"] = [col]; col["at"] = "piachentsa"; col["moves"] = 3
