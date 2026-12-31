@@ -4938,6 +4938,9 @@ func _no_tops() -> void:
 		if last != Vector2.INF and to.distance_to(last) > 20.0: jumps += 1
 		last = to
 	ok(jumps == 0, "заїзд кінноти навпроти рукава не стрибає на межі (%d разів)" % jumps)
+	f.route = [f.c + side * 60.0]
+	f.c = p.c + p.face * 90.0 + side * 25.0
+	ok(s._lane(f).distance_to(last) < 1.0, "поїхали до рукава в обхід лісу — з півдороги не вертають")
 	s.close()
 	# бій закрито — карток не лишилось
 	var m = load("res://scenes/main.tscn").instantiate()
