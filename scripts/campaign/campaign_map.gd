@@ -1018,7 +1018,7 @@ func figure_of(a: Dictionary) -> String:
 static func role(type: String) -> String:
 	if Look.tex("cards/" + type) != null:
 		return type
-	return {"arquebus": "shot", "gendarmes": "gendarmes", "battery": "gun"}.get(type, "pike")
+	return {"arquebus": "shot", "gendarmes": "gendarmes", "mounted_arquebus": "gendarmes", "stradiots": "gendarmes", "battery": "gun"}.get(type, "pike")
 
 
 func _army(id: int, k: float) -> void:

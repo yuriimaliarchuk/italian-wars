@@ -15,6 +15,7 @@ const Look := preload("res://scripts/ui/skin.gd")
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
 const Events := preload("res://scripts/campaign/campaign_events.gd")
+const Bands := preload("res://scripts/campaign/campaign_bands.gd")
 const Frame := preload("res://scripts/ui/frame.gd")
 const DIM := Color("#6a5236")
 const SIDE_W := 384.0
@@ -119,7 +120,7 @@ func _ready() -> void:
 	btn.add_child(Ui.Round.new("goal", "Мета війни (G)", _show_goal, 36))
 	btn.add_child(Ui.Round.new("lists", "Армії й міста (L)", _turn_page.bind("lists"), 36))
 	btn.add_child(Ui.Round.new("move", "Звіт за ворожий хід (R)", _turn_page.bind("news"), 36))
-	btn.add_child(Ui.Round.new("envoy", "Посли до найманців (P)", _turn_page.bind("envoys"), 36))
+	btn.add_child(Ui.Round.new("envoy", "Посли й кондотьєри (P)", _turn_page.bind("envoys"), 36))
 	_next = Ui.Medal.new(_end, 114.0)
 	dh.add_child(_next)
 	# дошка вибраного
@@ -529,6 +530,9 @@ func _show_info(a: Dictionary, q: Dictionary, mine: bool, card: Control) -> void
 	_bar(v, float(q["part"]))
 	_para(v, "%s. Вояків %d із %d, сила %.1f, платня %d за хід." % [t["name"], Bridge.men(war, q), Bridge.men(war, q, 1.0), war.sum([q]), int(t["pay"])]).custom_minimum_size.x = 330
 	_para(v, war.temper(q)["text"], 13, DIM).custom_minimum_size.x = 330
+	if q.has("band"):
+		var left := int(Bands.state(war, q["band"])["till"]) - int(war.s["turn"])
+		_para(v, "Ватага капітана: %s.%s" % [Bands.find(war, q["band"])["name"], " Контракту лишилось ходів: %d." % left if mine else ""], 13, DIM).custom_minimum_size.x = 330
 	if mine and q["owed"] > 0:
 		_text(v, "Платня, бій або додому!" if q["ask"] else "Борг за %d %s: %d" % [q["owed"], "хід" if q["owed"] == 1 else "ходи", war.debt(q)], 15, S.RED)
 	if mine and my_turn():
@@ -674,7 +678,7 @@ func _show_lists() -> void:
 
 ## Землі, що дають найманців: як вони до кого ставляться, скільки в них людей і де наш посол.
 func _show_envoys() -> void:
-	_title("Посли до найманців")
+	_title("Посли")
 	for l in Envoys.lands(war):
 		var id: String = l["id"]
 		var t := Envoys.state(war, id)
@@ -701,6 +705,41 @@ func _show_envoys() -> void:
 			_plank(_side, "Послати посла", _embassy.bind(id), "", not my_turn())
 		else:
 			_plank(_side, "Завернути посла (вернеться %d)" % int(bid["gold"]), func(): Envoys.recall(war, me(), id); _done(), "Земля відповість, коли скінчиться хід", not my_turn())
+	_text(_side, "Кондотьєри", 17)
+	for b in Bands.list(war):
+		var id: String = b["id"]
+		var t := Bands.state(war, id)
+		_text(_side, "%s · платня %d" % [b["name"], Bands.pay(war, id)], 15)
+		var how := "Вільний"
+		if t["side"] == me(): how = ("Найнятий, шукає, де стати" if t["wait"] else "Служить нам") + (", останній хід контракту" if Bands.last_turn(war, id) else ", ходів іще %d" % (int(t["till"]) - int(war.s["turn"])))
+		elif t["side"] >= 0: how = "Служить ворогові" + (", контракт закінчується" if Bands.last_turn(war, id) else "")
+		elif Bands.strength(war, id) < 0.99: how = "Вільний, людей %d%%" % roundi(Bands.strength(war, id) * 100.0)
+		_para(_side, "%s. До нас ставиться на %d, до ворога на %d." % [how, t["mood"][me()], t["mood"][1 - me()]], 13, DIM)
+		if not t["bid"][me()].is_empty():
+			_plank(_side, "Завернути посла (вернеться %d)" % int(t["bid"][me()]["gold"]), func(): Bands.recall(war, me(), id); _done(), "", not my_turn())
+		elif t["side"] < 0 or Bands.last_turn(war, id):
+			_plank(_side, "Поновити контракт" if t["side"] == me() else "Покликати", _condotta.bind(id), "", not my_turn())
+
+
+## Контракт із капітаном: чим більше даси, тим важче перебити.
+func _condotta(id: String) -> void:
+	var b := Bands.find(war, id)
+	var t := Bands.state(war, id)
+	var top: int = Envoys.tiers(war).size() - 1
+	var rows: Array = []
+	for i in top + 1:
+		var no := Bands.why_not(war, me(), id, i)
+		var w := Bands.weight(war, me(), id, i)
+		var gist := no
+		if no == "":
+			if w < Envoys.num(war, "need"): gist = "Відмовить: не довіряє нам"
+			else: gist = "Пристане напевно" if w > Bands.weight(war, 1 - me(), id, top) else "Пристане, якщо ворог не дасть більше"
+		rows.append(["%s: %d" % [Envoys.tiers(war)[i]["name"], Bands.price(war, id, i)], func(): Bands.send(war, me(), id, i); _ask.hide(); _done(), gist, no != "", "envoy"])
+	rows.append(["Не кликати", func(): _shut()])
+	var men: Array = []
+	for i in b["men"].size():
+		men.append(b["men"][i]["name"] + (" (%d%% людей)" % roundi(float(t["men"][i]["part"]) * 100.0) if t["side"] != me() and float(t["men"][i]["part"]) < 0.99 else ""))
+	_dialog(b["name"], "%s\n\nВедуть: %s. Контракт на %d ходів, платня %d за хід." % [b["text"], ", ".join(men), int(Bands.num(war, "turns")), Bands.pay(war, id)], rows)
 
 
 ## З чим іде посол. Скільки важить слово, рахуємо при ньому: рішення не наосліп, наосліп лише чужа пропозиція.
@@ -798,6 +837,8 @@ func _time_for(id: String) -> bool:
 		"pay": return squads.any(func(q): return q["owed"] > 0 and not q["ask"])
 		"swiss": return squads.any(func(q): return q["ask"])
 		"late": return war.s["late"][me()] > 0
+		"bands": return war.s["turn"] >= 2 and Bands.list(war).any(func(b): return Bands.why_not(war, me(), b["id"], 0) == "")
+		"badwar": return war.s["turn"] >= 1 and mine.any(func(a): return a["squads"].any(func(q): return q["troop"] in Deeds.RIVALS))
 		"envoy": return war.s["turn"] >= 1 and Envoys.lands(war).any(func(l): return Envoys.why_not(war, me(), l["id"], 0) == "")
 		"siege": return mine.any(func(a): return war.owner(a["at"]) == 1 - me())
 		"besieged": return war.towns.keys().any(func(k): return war.owner(k) == me() and not war.known_foe(k, me()).is_empty())
@@ -1213,7 +1254,12 @@ func _offer() -> void:
 	var sky := Air.at(war, f["at"])
 	if sky != "clear": more += "\n" + {"rain": "Дощ: порох мокне, стрільці й гармати стріляють гірше.", "showers": "Поки сухо, та посеред бою обіцяють дощ.", "fog": "Туман: ворога видно лише зблизька, потім розвидниться."}[sky]
 	if Air.marshy(war, f["at"]): more += "\nНа полі болото: кінноті й гарматам туди не можна."
+	var cruel := Deeds.bad_war(war)
+	if cruel: more += "\nПогана війна: швейцарці й ландскнехти полону не беруть. Розбитий полк загине майже весь, і викупу за нього не буде."
+	elif f.has("truce"): more += "\nКапітани домовились: полонених братимуть."
 	var l := [["Дати бій", func(): fight.emit(), "", false, "fight"], ["Порахувати без бою", func(): Bridge.auto(war); _done(), "", false, "lists"]]
+	if cruel:
+		l.append(["Заплатити капітанам за полон: %d" % Deeds.truce_cost(war), func(): Deeds.truce(war, me()); _done(), "", war.s["gold"][me()] < Deeds.truce_cost(war), "pay"])
 	if not mine and war.can_decline():
 		l.append(["Зачинитись у місті" if war.fits(b, f["at"]) else "Відійти (загубимо обоз і відсталих)", func(): war.decline(); _done(), "", false, "fall" if war.fits(b, f["at"]) else "march"])
 	if mine and f.has("was"):

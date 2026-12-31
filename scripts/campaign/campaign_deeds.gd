@@ -143,7 +143,7 @@ static func aid_squads(c, side_of_fight: int) -> Array:
 
 ## Чи є кому йти на піки: самі стрільці, кіннота й гармати чужого поля не беруть.
 static func has_foot(c, l: Array) -> bool:
-	return l.any(func(q): return not c.troop(q)["type"] in ["arquebus", "gendarmes", "battery"])
+	return l.any(func(q): return not c.troop(q)["type"] in ["arquebus", "gendarmes", "mounted_arquebus", "stradiots", "battery"])
 
 
 ## Чого варта армія в наступі.
@@ -159,6 +159,78 @@ static func aid_power(c, side: int, k: String, but: int) -> float:
 	if x.is_empty():
 		return 0.0
 	return c.sum(c.army(x["army"])["squads"].filter(func(q): return q["id"] in x["squads"])) * num(c, "aid_worth")
+
+
+# ---------- Погана війна ----------
+# Швейцарці й ландскнехти полонених одне в одного не брали: це звалось schlechter Krieg. Числа — "bad_war" у файлі кампанії.
+
+const RIVALS := ["swiss", "lands"]
+
+
+## Чи зійдуться в цьому бою швейцарці з ландскнехтами. Домовились про полон — це звичайний бій.
+static func bad_war(c) -> bool:
+	var f: Dictionary = c.s["fight"]
+	if f.is_empty() or f.has("truce"):
+		return false
+	var has := func(i: int, kind: String) -> bool:
+		return (c.army(f["att" if i == 0 else "def"])["squads"] + aid_squads(c, i)).any(func(q): return q["troop"] == kind)
+	return has.call(0, "swiss") and has.call(1, "lands") or has.call(0, "lands") and has.call(1, "swiss")
+
+
+## Давня кров: зростає з кожною різаниною, спадає з часом.
+static func feud(c) -> int:
+	return clampi(int(c.s["feud"][0]) - (int(c.s["turn"]) - int(c.s["feud"][1])) / int(c.d["bad_war"]["cool"]), 0, 3)
+
+
+static func stir(c, by: int) -> void:
+	c.s["feud"] = [clampi(feud(c) + by, 0, 3), int(c.s["turn"])]
+
+
+## Дух загону, що бачить перед собою тих самих.
+static func hate(c, q: Dictionary) -> float:
+	return float(c.d["bad_war"]["spirit"]) + float(c.d["bad_war"]["feud_spirit"]) * feud(c) if q["troop"] in RIVALS and bad_war(c) else 0.0
+
+
+static func truce_cost(c) -> int:
+	return int(c.d["bad_war"]["truce"]) + int(c.d["bad_war"]["feud_truce"]) * feud(c)
+
+
+static func truce(c, side: int) -> bool:
+	if not bad_war(c) or c.s["gold"][side] < truce_cost(c):
+		return false
+	c.s["gold"][side] -= truce_cost(c)
+	c.s["fight"]["truce"] = side
+	c.tell("Капітани швейцарців і ландскнехтів домовились: полонених цього разу братимуть. Платила %s." % c.d["sides"][side]["name"], -1, c.s["fight"]["at"], "fight")
+	return true
+
+
+## Бій скінчено: розбиті швейцарці чи ландскнехти гинуть майже всі. Міняє частки, вертає силу, за яку не буде викупу.
+static func no_quarter(c, win: int, parts: Dictionary) -> float:
+	if win < 0 or not bad_war(c):
+		return 0.0
+	var rule: Dictionary = c.d["bad_war"]
+	var f: Dictionary = c.s["fight"]
+	var at: String = f["at"]
+	var grave := 0.0
+	for i in 2:                              # 0 — хто йшов
+		var beaten: bool = (i == 0) == (win == 0)
+		var a: Dictionary = c.army(f["att" if i == 0 else "def"])
+		for q in a["squads"] + aid_squads(c, i):
+			if not q["troop"] in RIVALS or q["id"] in f.get("safe", []):
+				continue
+			var left: float = float(parts.get(q["id"], q["part"])) * float(rule["lost" if beaten else "won"])
+			if beaten:
+				grave += c.sum([q]) * (1.0 - left / maxf(0.01, float(q["part"])))
+			parts[q["id"]] = left
+		if beaten:
+			c.Events.note(c, a["side"], "slain")
+			c.Events.note(c, 1 - a["side"], "slew")
+			for l in c.Envoys.lands(c):          # удома знають, хто їх вирізав
+				if l["troop"] in RIVALS and (a["squads"] + aid_squads(c, i)).any(func(q): return q["troop"] == l["troop"]):
+					c.Envoys.feel(c, 1 - a["side"], l["id"] if not l["sides"][1 - a["side"]].is_empty() else "", int(rule["mood"]))
+	stir(c, 1)
+	c.tell("Погана війна: швейцарці й ландскнехти полону не брали. Кого розбили, того й добили.", -1, at, "fight")
+	return grave
 
 
 # ---------- Плюндрування ----------

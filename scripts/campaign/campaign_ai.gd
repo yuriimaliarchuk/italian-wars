@@ -3,6 +3,7 @@ extends RefCounted
 
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
+const Bands := preload("res://scripts/campaign/campaign_bands.gd")
 const Air := preload("res://scripts/campaign/campaign_sky.gd")
 const BOLD := 1.0                # на стільки треба бути сильнішим, щоб шукати бою
 const ITCH := 0.07               # за кожен хід без діла поріг нижчий: війна коштує грошей, а літо минає
@@ -29,6 +30,7 @@ static func money(c, side: int) -> void:
 				c.settle(side, q)
 	var spare: int = c.income(side) - c.pay_of(side)
 	spare -= Envoys.think(c, side, spare)
+	spare -= Bands.think(c, side, spare)
 	for k in c.towns:
 		var h: Array = c.towns[k].get("hire", [])
 		for i in h.size():

@@ -6,12 +6,14 @@ func snap(n: String) -> void:
 	get_viewport().get_texture().get_image().save_png("/tmp/e_%s.png" % n)
 func _ready() -> void:
 	CampaignMap.keep = false
+	preload("res://scripts/sim/battle.gd").load_data()
 	var w := Campaign.new()
 	w.start("milan", 0, 5)
 	w.s["quiet"] = true
 	var v := CampaignView.new(w)
 	add_child(v)
 	v._turn_page("envoys"); await snap("page")
+	v._condotta("medici"); await snap("condotta"); v._shut()
 	v._embassy("cantons"); await snap("embassy")
 	v._shut(); v._page = ""; v.click("bellintsona"); await snap("town")
 	v.click("")
@@ -20,6 +22,12 @@ func _ready() -> void:
 		w.s["ask"] = [{"kind": "event", "side": 0, "id": id, "army": a["id"], "squad": a["squads"][0]["id"], "town": "", "at": a["at"]}]
 		v.refresh(); await snap(id)
 	w.s["ask"] = []
+	var at0: Dictionary = w.armies(0)[0]
+	var foe: Dictionary = w.armies(1)[0]
+	at0["at"] = "lodi"; foe["at"] = "kremona"; w.look()
+	w._meet(at0, foe, "kremona", "lodi", false)
+	w.s["fight"].erase("truce"); v.refresh(); await snap("badwar")
+	w.s["fight"] = {}
 	w.s["turn"] = 7
 	Events._happen(w, 0, Events.find(w, "content"), Events.fit(w, 0, {"when": {"troop": ["swiss"]}}))
 	v._gather(); v.refresh(); await get_tree().create_timer(1.5).timeout

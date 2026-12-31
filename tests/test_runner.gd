@@ -4545,6 +4545,8 @@ func _campaign() -> void:
 		ok(c.s["over"] != -2 and fine, "кампанія: війна комп'ютера проти комп'ютера доходить кінця (%d кроків)" % steps)
 	_campaign_envoys()
 	_campaign_events()
+	_campaign_bands()
+	_campaign_bad_war()
 	await _campaign_deeds()
 
 
@@ -4643,6 +4645,71 @@ func _campaign_events() -> void:
 					if l["n"] > m and l["kind"] == "event" and l["side"] == 0: quiet += 1
 				if c.s["turn"] != t0: rounds += 1
 	ok(quiet > rounds * 0.75, "події: майже щоходу щось стається (%d за %d ходів)" % [quiet, rounds])
+
+
+## Кондотьєри: контракт на строк, перекупити можна лише в останній хід, ватага вертається з тими людьми, що лишились.
+func _campaign_bands() -> void:
+	const Bands := preload("res://scripts/campaign/campaign_bands.gd")
+	var c := Campaign.new()
+	c.start("milan", 0, dice)
+	c.s["gold"] = [200, 200]
+	for b in Bands.list(c): Bands.state(c, b["id"])["bid"] = [{}, {}]
+	var t := Bands.state(c, "medici")
+	t["mood"] = [50, 50]
+	ok(Bands.send(c, 0, "medici", 1) and Bands.send(c, 1, "medici", 0), "кондотьєри: вільного кличуть обидва")
+	Bands.settle(c)
+	ok(t["side"] == 0 and c.s["gold"][1] == 200, "кондотьєри: пішов до того, хто дав більше; другому вернули плату")
+	c.s["turn"] += 1
+	Bands.arrive(c, 0)
+	var l := Bands.squads(c, "medici")
+	ok(l.size() == 2 and l[0][0]["side"] == 0 and Bands.why_not(c, 1, "medici", 2) != "", "кондотьєри: ватага при війську, і серед контракту її не перекупиш")
+	l[0][1]["part"] = 0.6
+	c.s["turn"] = int(t["till"]) - 1
+	ok(Bands.last_turn(c, "medici") and Bands.send(c, 1, "medici", 2) and Bands.send(c, 0, "medici", 0), "кондотьєри: в останній хід слухає всіх")
+	Bands.settle(c)
+	ok(t["side"] == 1 and Bands.squads(c, "medici").is_empty(), "кондотьєри: перекупили — ватага пішла з нашого війська")
+	c.s["turn"] += 1
+	Bands.arrive(c, 1)
+	l = Bands.squads(c, "medici")
+	ok(l.size() == 2 and l[0][0]["side"] == 1 and absf(float(l[0][1]["part"]) - 0.6) < 0.01, "кондотьєри: до ворога стала з тими людьми, що лишились")
+	for x in l: x[0]["squads"].erase(x[1])
+	Bands.settle(c)
+	ok(t["side"] == -1 and Bands.why_not(c, 0, "medici", 0) == "Капітан набирає нових людей", "кондотьєри: ватага полягла — капітан набирає нову")
+	for i in 8: Bands.settle(c)
+	ok(Bands.why_not(c, 0, "medici", 0) == "", "кондотьєри: і за кілька ходів знов на ринку")
+
+
+## Погана війна: швейцарці проти ландскнехтів — без полону, якщо капітани не домовились.
+func _campaign_bad_war() -> void:
+	const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
+	const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
+	var left: Array = []
+	var worth: Array = []
+	for deal in 2:
+		var c := Campaign.new()
+		c.start("milan", 0, dice)
+		var a: Dictionary = c.armies(0)[0]
+		var b: Dictionary = c.armies(1)[0]
+		c.s["armies"] = [a, b]
+		a["at"] = "lodi"; b["at"] = "kremona"
+		c.s["gold"] = [100, 0]
+		c._meet(a, b, "kremona", "lodi", false)
+		ok(Deeds.bad_war(c) and Deeds.hate(c, a["squads"][0]) > 0.0 and Deeds.hate(c, a["squads"][2]) == 0.0, "погана війна: дух вищий у швейцарців, а не в жандармів")
+		if deal == 1:
+			ok(Deeds.truce(c, 0) and c.s["gold"][0] == 92 and not Deeds.bad_war(c), "погана війна: заплатив капітанам — звичайний бій")
+		var lands: Dictionary = b["squads"].filter(func(q): return q["troop"] == "lands")[0]
+		var spaniard: Dictionary = b["squads"][0]
+		var parts := {}
+		for q in a["squads"] + b["squads"]: parts[q["id"]] = 0.8
+		c.finish_fight(1, parts)
+		left.append([float(lands["part"]), float(spaniard["part"])])
+		worth.append(int(c.s["ask"][0]["worth"]) if not c.s["ask"].is_empty() else 0)
+		if deal == 0:
+			ok(Deeds.feud(c) == 1 and c.s["notes"][1].has("slain"), "погана війна: ворожнеча росте, і вдома про це знають")
+			c.s["turn"] += 10
+			ok(Deeds.feud(c) == 0, "погана війна: за п'ять місяців кров холоне")
+	ok(absf(left[0][0] - 0.32) < 0.01 and absf(left[1][0] - 0.8) < 0.01 and left[0][1] == left[1][1], "погана війна: розбитих ландскнехтів добили, іспанців — ні (%s)" % [left])
+	ok(worth[0] <= worth[1], "погана війна: за вирізаних викупу нема (%d проти %d)" % worth)
 
 
 func _campaign_deeds() -> void:

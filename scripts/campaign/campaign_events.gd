@@ -5,7 +5,7 @@ extends RefCounted
 
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
 const WHEN := ["turn", "months", "side", "gold", "holds", "foe_holds", "after", "flag", "not", "mood", "troop", "both", "owed", "all_paid", "still", "home", "marsh", "lead", "near_foe", "room", "xp_max", "town"]
-const DO := ["gold", "foe_gold", "army", "all", "squad", "xp", "leave", "join", "foe_join", "mood", "stock", "loot", "spirit", "foe_spirit", "moves", "spy", "flag", "later", "chance"]
+const DO := ["gold", "foe_gold", "army", "all", "squad", "xp", "leave", "join", "foe_join", "mood", "stock", "loot", "spirit", "foe_spirit", "moves", "spy", "feud", "flag", "later", "chance"]
 
 
 static func fresh() -> Dictionary:
@@ -215,6 +215,7 @@ static func act(c, side: int, fx: Dictionary, who: Dictionary) -> String:
 				if not a.is_empty(): a["moves"] = maxi(0, int(a["moves"]) + int(v))
 			"spy":
 				c.s["spy"][side] = int(c.s["turn"]) + int(v) - 1
+			"feud": c.Deeds.stir(c, int(v))
 			"flag":
 				if not v in c.s["flags"][side]: c.s["flags"][side].append(v)
 			"later": c.s["due"].append({"side": side, "turn": int(c.s["turn"]) + int(v["turns"]), "id": v["id"]})
@@ -254,6 +255,7 @@ static func told(c, side: int, fx: Dictionary, luck := true) -> String:
 			"foe_spirit": l.append("дух ворога %+d, ходів: %d" % [int(v[0]), int(v[1])])
 			"moves": l.append("кроків %+d цього ходу" % int(v) if int(v) > -9 else "цього ходу армія стоїть")
 			"spy": l.append("видно всі ворожі армії, ходів: %d" % int(v))
+			"feud": l.append("ворожнеча швейцарців і ландскнехтів %s" % ("росте" if int(v) > 0 else "вщухає"))
 			"later": l.append(v.get("hint", "про це ще нагадають"))
 			"chance":
 				if luck:

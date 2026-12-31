@@ -4,8 +4,8 @@
 "weight — як часто проти інших (типово 1; 0 — лише через later). every — скільки ходів не повторюється (типово 16). script: true — станеться, щойно доречна, раз на війну (з every — і знов). rumor — що почує ворог.",
 "when: turn [від, до] (0 — початок вересня 1521, два ходи на місяць); months; side 0 Франція, 1 Імперія; gold [від, до]; holds, foe_holds — чиї міста; after {вчинок: [скільки разів, не давніше скількох ходів]}; flag, not — позначки; mood {земля: [від, до]}.",
 "when про військо: troop [роди], both [роди в одній армії], owed (винні ходів), all_paid, still (стоїть ходів), home (у своєму місті), marsh, lead, near_foe, room (є місце), xp_max; town: any або ключ міста.",
-"Вчинки для after: win, lose, raid, sack, tribute, spare, ransom, recruit, kill, cheat.",
-"Наслідки: gold, foe_gold, army / all / squad (частка людей: -0.1 = кожен десятий), xp, leave, join, foe_join, mood, stock, loot, spirit [скільки, ходів], foe_spirit, moves, spy, flag, later {turns, id, hint}, chance {p, yes {tell, do}, no {tell, do}}.",
+"Вчинки для after: win, lose, raid, sack, tribute, spare, ransom, recruit, kill, cheat, slain (наших вирізали в поганій війні), slew (наші вирізали).",
+"Наслідки: gold, foe_gold, army / all / squad (частка людей: -0.1 = кожен десятий), xp, leave, join, foe_join, mood, stock, loot, spirit [скільки, ходів], foe_spirit, moves, spy, feud (ворожнеча: 1 або -1), flag, later {turns, id, hint}, chance {p, yes {tell, do}, no {tell, do}}.",
 "Що написано на кнопці про наслідки, гра складає сама. Імена {army} {squad} {town} {place} стоять у називному відмінку. Після правок: test_runner -- --campaign."
 ],
 "events": [
@@ -55,6 +55,14 @@
 	{"name": "Махнути рукою", "tell": "Лишились ті, хто хотів", "do": {"army": -0.07}}]},
 {"id": "content", "weight": 2, "every": 10, "when": {"all_paid": true, "side": 0, "troop": ["swiss"]}, "title": "Листи додому", "text": "{squad} пишуть, що цей король платить. У горах такі листи читають уголос.", "do": {"mood": {"cantons": 5}}},
 {"id": "content2", "weight": 2, "every": 10, "when": {"all_paid": true, "side": 1, "troop": ["lands"]}, "title": "Листи додому", "text": "{squad} пишуть, що імператор платить. У Тіролі такі листи читають уголос.", "do": {"mood": {"tyrol": 5}}},
+{"id": "slain", "weight": 8, "every": 6, "when": {"after": {"slain": [1, 3]}}, "title": "Після поганої війни", "text": "Полонених не було, і ховати довелось усіх. Товариші вбитих чекають, що ти скажеш.", "options": [
+	{"name": "Пообіцяти помсту", "tell": "Люди точать мечі", "do": {"spirit": [6, 4], "feud": 1}},
+	{"name": "Заплатити родинам", "tell": "Гроші повезли додому", "do": {"gold": -9, "mood": {"cantons": 6, "tyrol": 6, "gelder": 6}}},
+	{"name": "Мовчати", "tell": "Мовчання зрозуміли як байдужість", "do": {"mood": {"cantons": -5, "tyrol": -5, "gelder": -5}}}]},
+{"id": "slew", "weight": 8, "every": 6, "when": {"after": {"slew": [1, 3]}}, "title": "Чужі прапори", "text": "У таборі лежать прапори вирізаного полку. Ворог просить бодай тіла.", "options": [
+	{"name": "Віддати тіла й прапори", "tell": "Вози пішли на той бік", "do": {"gold": -3, "feud": -1}},
+	{"name": "Виставити напоказ", "tell": "Прапори прибили до воза", "do": {"spirit": [5, 3], "feud": 1}},
+	{"name": "Нехай ховають самі", "tell": "Відповіді не дали"}]},
 {"id": "souls", "weight": 1.5, "when": {"troop": ["swiss", "lands"]}, "title": "Мертві душі", "text": "{squad} отримують платню на людей, яких давно поховано. Писар показує списки.", "options": [
 	{"name": "Влаштувати перекличку", "tell": "Зайві імена викреслено, капітан ображений", "do": {"gold": 7, "spirit": [-3, 3]}},
 	{"name": "Не помічати", "tell": "Усі так роблять"}]},

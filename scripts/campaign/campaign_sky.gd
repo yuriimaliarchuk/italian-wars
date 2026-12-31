@@ -92,7 +92,8 @@ static func dim(c, k: String, squads: Array) -> float:
 			"arquebus": cut = 0.25 * wet + (0.08 if sky == "fog" else 0.0)
 			"battery": cut = 0.25 * wet + (0.15 if sky == "fog" else 0.0) + (0.10 if marshy(c, k) else 0.0)
 			"colunela": cut = 0.08 * wet
-			"gendarmes": cut = 0.08 * wet + (0.12 if marshy(c, k) else 0.0)
+			"mounted_arquebus": cut = 0.20 * wet + (0.12 if marshy(c, k) else 0.0)
+			"gendarmes", "stradiots": cut = 0.08 * wet + (0.12 if marshy(c, k) else 0.0)
 		all += p
 		left += p * (1.0 - cut)
 	return left / all if all > 0.0 else 1.0

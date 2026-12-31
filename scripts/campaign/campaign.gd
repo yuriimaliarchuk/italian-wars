@@ -9,6 +9,7 @@ const Ai := preload("res://scripts/campaign/campaign_ai.gd")
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
 const Events := preload("res://scripts/campaign/campaign_events.gd")
+const Bands := preload("res://scripts/campaign/campaign_bands.gd")
 const VERSION := 4               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"
 const MONTHS := ["", "січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"]
@@ -31,6 +32,9 @@ static func file(key: String) -> Dictionary:
 func _index(key: String) -> void:
 	d = file(key)
 	d["events"] = file(key + "_events")["events"]
+	for t in d["troops"].values():        # рід, якого ще нема в бою: з'явиться файл — візьмемо його
+		if t.has("want") and FileAccess.file_exists("res://data/units/%s.json" % t["want"]):
+			t["type"] = t["want"]
 	for q in d["towns"]:
 		towns[q["id"]] = q
 		ways[q["id"]] = []
@@ -49,6 +53,8 @@ func start(key: String, human: int, dice := -1) -> void:
 		s["towns"][k] = {"owner": int(towns[k]["owner"]), "siege": 0, "looted": 0, "loyal": 0, "stock": towns[k].get("hire", []).map(func(h): return int(h["n"]))}
 	s["lands"] = Envoys.fresh(self)
 	s.merge(Events.fresh())
+	s["bands"] = Bands.fresh(self)
+	s["feud"] = [0, 0]
 	for a in d["armies"]:
 		var b := raise(int(a["side"]), a["at"], str(a["lead"]))
 		for q in a["squads"]:
@@ -84,6 +90,7 @@ func restore() -> bool:
 	if not s.has("lands"):           # запис до посольств: війна триває, лише найм тепер інший
 		s["lands"] = Envoys.fresh(self)
 	s.merge(Events.fresh())
+	s.merge({"bands": Bands.fresh(self), "feud": [0, 0]})
 	rng.state = int(s["dice"])
 	look()
 	return true
@@ -483,6 +490,9 @@ func _meet(a: Dictionary, foe: Dictionary, k: String, from: String, out: bool, t
 			finish_fight(1 - i, none)
 			return
 	news.append({"at": k, "kind": "fight"})
+	for x in [a["side"], foe["side"]]:       # комп'ютер часом домовляється про полон
+		if x != s["human"] and s["gold"][x] > pay_of(x) and Deeds.bad_war(self) and rng.randf() < 0.3:
+			Deeds.truce(self, x)
 	if foe["side"] != s["human"] and not trap and can_decline() and Ai.declines(self, a, foe):
 		decline()
 
@@ -575,6 +585,7 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 	var a := army(f["att"])
 	var b := army(f["def"])
 	var help: Array = [Deeds.aid_squads(self, 0), Deeds.aid_squads(self, 1)]
+	var grave := Deeds.no_quarter(self, win, parts)      # погана війна: за цих викупу не буде
 	var had := [sum(a["squads"] + help[0]), sum(b["squads"] + help[1])]
 	var rep := {"at": f["at"], "win": win, "sides": []}         # для аркуша «Після бою»
 	for i in 2:
@@ -611,6 +622,7 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 		tell("%s: перемогла %s." % [where, d["sides"][(a if win == 1 else b)["side"]]["name"]], -1, f["at"], "fight")
 	a["moves"] = 0
 	var fell: float = had[1 if win == 1 else 0] - sum((b if win == 1 else a)["squads"] + help[1 if win == 1 else 0])
+	fell = maxf(0.0, fell - grave)
 	for x in [a, b]:
 		x["squads"] = x["squads"].filter(func(q): return float(q["part"]) >= WEAK)
 	if win == 1:
@@ -642,6 +654,7 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 		var beaten: Dictionary = b if win == 1 else a
 		if not hero["squads"].is_empty():
 			Deeds.mark(self, hero, "victor")
+			Bands.won(self, hero["side"], hero["squads"])
 			Deeds.captives(self, hero, beaten["id"], hero["side"], fell, bonus)
 
 
@@ -707,6 +720,7 @@ func begin(side: int) -> void:
 		else:
 			q["owed"] += 1
 	Envoys.paid(self, side)
+	Bands.paid(self, side)
 	for x in all:
 		_grumble(x[0], x[1])
 	for a in armies(side):
@@ -726,6 +740,7 @@ func begin(side: int) -> void:
 					s["towns"][k]["stock"][i] = mini(int(h[i]["n"]), s["towns"][k]["stock"][i] + 1)
 	_sweep()
 	Envoys.arrive(self, side)
+	Bands.arrive(self, side)
 	Events.roll(self, side)
 
 
@@ -799,6 +814,7 @@ func walls(k: String) -> int:
 ## Обидві сторони походили: рахуємо, чи не скінчилась війна.
 func _round() -> void:
 	Envoys.settle(self)
+	Bands.settle(self)
 	var g: Dictionary = d["goal"]
 	for side in 2:
 		var mine: bool = g["towns"].all(func(k): return owner(k) == side)

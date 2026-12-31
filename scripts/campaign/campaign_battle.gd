@@ -48,7 +48,7 @@ static func spec(c) -> Dictionary:
 static func _line(c, a: Dictionary, stance: String) -> Array:
 	var rows := {"foot": [], "shot": [], "cav": [], "gun": []}
 	for q in a["squads"]:
-		rows[{"arquebus": "shot", "gendarmes": "cav", "battery": "gun"}.get(c.troop(q)["type"], "foot")].append(q)
+		rows[{"arquebus": "shot", "gendarmes": "cav", "mounted_arquebus": "cav", "stradiots": "cav", "battery": "gun"}.get(c.troop(q)["type"], "foot")].append(q)
 	var out: Array = []
 	for r in rows:
 		var n: int = rows[r].size()
@@ -89,7 +89,7 @@ static func _squad(c, a: Dictionary, q: Dictionary, p: Vector2, stance: String) 
 	if t.has("tongue"):
 		out["tongue"] = t["tongue"]
 	var u: Dictionary = Battle.era(t["type"], c.year())
-	var mood: float = Deeds.spirit(c, a) - c.DEBT_SPIRIT * int(q["owed"])
+	var mood: float = Deeds.spirit(c, a) - c.DEBT_SPIRIT * int(q["owed"]) + Deeds.hate(c, q)
 	if mood != 0.0:
 		out["morale"] = float(u["morale"]) + mood
 	if float(q["part"]) < 0.99:
@@ -123,9 +123,11 @@ static func take(c, sim) -> void:
 			var q: Dictionary = (a["squads"] + Deeds.aid_squads(c, 1 - side)).filter(func(x): return str(x["id"]) == rows[i]["id"])[0]
 			var n0 := 0
 			var left := 0.0
+			var out := 0                      # вийшли з поля самі: їх ніхто не наздогнав
 			for x in sim.forms:                 # разом із частинами, що їх гравець відокремив
 				if x != root and _root(x) != root:
 					continue
+				out += int(x.saved)
 				var fled := int(x.losses.get("fled", 0))
 				var fell := -fled - int(x.losses.get("taken", 0))
 				for k in x.losses:
@@ -133,6 +135,8 @@ static func take(c, sim) -> void:
 				left += x.men() + x.saved + fled * BACK + fell * HEAL[1 if sim.winner == side else 0]
 				n0 += x.men() + x.saved + fled + fell + int(x.losses.get("taken", 0))
 			parts[q["id"]] = float(q["part"]) * left / maxf(1.0, n0)
+			if out > left * 0.5:
+				f["safe"] = f.get("safe", []) + [q["id"]]
 	c.finish_fight(-1 if sim.winner < 0 else sim.winner, parts, lost, minf(12.0, float(sim.ransom[maxi(0, sim.winner)]) / 25.0))
 
 

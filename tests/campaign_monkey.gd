@@ -41,6 +41,11 @@ func _world(w: Campaign) -> void:
 	for id in w.s["lands"]:
 		var l: Dictionary = w.s["lands"][id]
 		if l["stock"] < 0 or l["wait"].min() < 0 or l["mood"].min() < 0 or l["mood"].max() > 100: _bad("земля %s поза межами" % id)
+	for id in w.s["bands"]:
+		var b: Dictionary = w.s["bands"][id]
+		for x in w.Bands.squads(w, id):
+			if x[0]["side"] != b["side"] or b["wait"]: _bad("ватага %s не в свого наймача" % id)
+		if b["men"].size() != 2 or b["side"] >= 0 and int(b["till"]) <= int(w.s["turn"]): _bad("контракт %s прострочено" % id)
 	for q in w.s["ask"]:
 		if w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
 
