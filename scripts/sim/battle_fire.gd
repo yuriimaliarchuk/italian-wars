@@ -85,7 +85,7 @@ func _find_foot(b):
 		if o.side == b.f.side or not o.active() or not war.known(o) or b.c.distance_to(o.c) > rng + o.radius + b.hw + b.hd:
 			continue
 		for e in o.blocks:
-			if e.n == 0:
+			if e.n == 0 or swirl(b, e):
 				continue
 			var ok := false
 			for k in [0.0, -0.5, 0.5, -0.95, 0.95]:
@@ -220,6 +220,16 @@ func bold(b, e) -> bool:
 	if e != null and b.mark == e:
 		return true
 	return e != null and not war.ai_sides[f.side] and f.order == "attack" and not f.close_in and f.target == e.f
+
+
+## Кінна сутичка, де рубаються й свої: лінія збоку буває чиста, та коні перемішані, і залп косить обох. Без наказу туди не стріляють.
+func swirl(b, e) -> bool:
+	if e.role != "cav" or not e.f.engaged or bold(b, e):
+		return false
+	for x in _own_near(b):
+		if x.n > 0 and x.role == "cav" and x.f.engaged and x.c.distance_to(e.c) < Vector2(x.hw, x.hd).length() + Vector2(e.hw, e.hd).length():
+			return true
+	return false
 
 
 func _clear_line(b, a: Vector2, z: Vector2, e = null) -> bool:
