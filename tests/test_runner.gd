@@ -2172,8 +2172,8 @@ func _omens() -> void:
 	var whole := true
 	for w in ["front", "side"]:
 		for a in Forecast.table()[w]:
-			whole = whole and Forecast.table()[w][a].size() == 10 and Forecast.table()[w][a].values().all(func(x): return is_finite(x) and absf(x) <= 1.0)
-	ok(whole and Forecast.table()["front"].size() == 9, "таблиця поєдинків ціла")
+			whole = whole and Forecast.table()[w][a].size() == 11 and Forecast.table()[w][a].values().all(func(x): return is_finite(x) and absf(x) <= 1.0)
+	ok(whole and Forecast.table()["front"].size() == 10, "таблиця поєдинків ціла")
 	var s = duel({"type": "gendarmes", "x": 0, "y": 60}, {"type": "tercio", "x": 0, "y": 60}, 0.2)
 	var g: Dictionary = Forecast.look(s, [s.forms[0]], s.forms.filter(func(f): return f.unit == "tercio")[0])
 	ok(g["word"] == "не лізьмо" and "піки" in g["why"], "жандармам на піки: «%s: %s»" % [g["word"], g["why"]])
