@@ -236,7 +236,8 @@ func frame_shots() -> void:
 			used += 1
 		var tail := p - v.normalized() * (3.2 if s[i + 6] == 1.0 else 2.2)
 		var w := (lens.cam.position - p).cross(v).normalized() * maxf(0.02, lens.cam.position.distance_to(p) * 0.0007)
-		var c := Color(1.0, 0.93, 0.75, 0.55)
+		# куля біля самої камери розтягується на пів екрана білою дошкою: зблизька слід тане
+		var c := Color(1.0, 0.93, 0.75, 0.55 * smoothstep(5.0, 18.0, lens.cam.position.distance_to(p)))
 		for q in [[p - w, c], [p + w, c], [tail, Color(c, 0.0)]]:
 			_shot_mesh.surface_set_color(q[1])
 			_shot_mesh.surface_add_vertex(q[0])

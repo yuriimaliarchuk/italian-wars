@@ -205,7 +205,7 @@ func _light() -> void:
 	# серпанок, у якому сонце малює промені (лише на найкращій сходинці)
 	env.volumetric_fog_density = mo["haze"]
 	env.volumetric_fog_albedo = Color(mo["sun"][3]).lerp(Color.WHITE, 0.5)
-	env.volumetric_fog_anisotropy = 0.55
+	env.volumetric_fog_anisotropy = 0.38          # більше — і вечірнє сонце вибілює пів неба
 	env.volumetric_fog_length = 420.0
 	env.volumetric_fog_detail_spread = 1.6
 	env.volumetric_fog_ambient_inject = 0.25
