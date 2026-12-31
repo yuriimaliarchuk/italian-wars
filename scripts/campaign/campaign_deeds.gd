@@ -95,7 +95,9 @@ static func eyes(c, side: int) -> Dictionary:
 		for b in c.armies(1 - side):
 			out[b["at"]] = true
 	for k in c.towns:
-		if c.owner(k) == side or c.States.friend(c, k) == side:
+		if c.States.friend(c, k) == side:       # союзник показує своє місто, а не що довкола
+			out[k] = true
+		if c.owner(k) == side:
 			out[k] = true
 			for w in c.ways[k]:
 				out[w[0]] = true

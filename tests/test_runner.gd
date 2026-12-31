@@ -4770,7 +4770,7 @@ func _campaign_deeds() -> void:
 	var les: Dictionary = c.at("parma", 0)[0]
 	var col: Dictionary = c.at("bolonia", 1)[0]
 	# туман і засідка
-	ok(c.sees(0, col) and not c.sees_town(0, "neapol"), "вчинки: видно на дві дороги, далі туман")
+	ok(c.sees(0, col) and not c.sees_town(0, "trento"), "вчинки: видно на дві дороги, далі туман")
 	col["at"] = "bresha"; col["mode"] = "ambush"; c.look()
 	ok(not c.sees(0, col) and c.known_foe("bresha", 0).is_empty(), "вчинки: засідки не видно")
 	a["moves"] = 5
