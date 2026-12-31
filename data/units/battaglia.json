@@ -14,6 +14,6 @@
 		"halberds": {"name": "Алебарди на крило", "desc": "Алебардники виходять праворуч і б'ють загрузлого ворога в бік.", "speed": 0.9, "push": 1.0, "fire": "roll",
 			"at": {"pike": {"x": 0, "y": 0, "cols": 24}, "halb": {"x": 21, "y": 3, "cols": 13}, "l": {"x": -10, "y": 22, "cols": 8, "gap": 2.2}, "r": {"x": 10, "y": 22, "cols": 8, "gap": 2.2}}},
 		"hedgehog": {"name": "Їжак", "closed": true, "desc": "Стоїть на місці, піки на всі боки.", "speed": 0.3, "push": 0.75, "fire": "hold",
-			"at": {"pike": {"x": 0, "y": 0, "hollow": 13, "allround": true}, "halb": {"x": 0, "y": 0, "cols": 10}, "l": {"x": -5.9, "y": 0, "cols": 2}, "r": {"x": 5.9, "y": 0, "cols": 2}}}
+			"at": {"pike": {"x": 0, "y": 0, "hollow": 13, "allround": true}, "halb": {"x": 0, "y": 0, "cols": 10}, "l": {"x": -5.7, "y": 0, "cols": 2}, "r": {"x": 5.7, "y": 0, "cols": 2}}}
 	}
 }
