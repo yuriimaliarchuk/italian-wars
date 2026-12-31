@@ -1,6 +1,6 @@
 extends Node
 ## Мавпочка: грає у справжню гру через клавіші, мишу й кнопки, безладно. Шукає помилки скриптів, хворі числа, розбіжність запису й витоки пам'яті.
-## godot --headless --fixed-fps 20 --path . res://tests/monkey.tscn -- [--n=11 --first=1 --sec=150 --battles=pavia,rocroi --speed=6]
+## godot --headless --fixed-fps 20 --path . res://tests/monkey.tscn -- [--n=11 --first=1 --sec=150 --battles=pavia,rocroi --speed=6 --editor]
 ## Друкує МАВПА — рядок на бій, ХИБА — що не так і де (битва, зерно, секунда). Помилки скриптів шукати в самому журналі: SCRIPT ERROR.
 const Battle := preload("res://scripts/sim/battle.gd")
 const KEYS := [KEY_P, KEY_BACKSPACE, KEY_K, KEY_HOME, KEY_END, KEY_0, KEY_TAB, KEY_APOSTROPHE, KEY_SLASH, KEY_L, KEY_SEMICOLON, KEY_1, KEY_2, KEY_3, KEY_4, KEY_5, KEY_6, KEY_7, KEY_8, KEY_9, KEY_Z, KEY_X, KEY_C, KEY_V, KEY_N, KEY_COMMA, KEY_M, KEY_J, KEY_O, KEY_H, KEY_R, KEY_F, KEY_BRACKETLEFT, KEY_BRACKETRIGHT, KEY_B, KEY_G, KEY_I, KEY_U, KEY_BACKSLASH, KEY_T, KEY_Y, KEY_W, KEY_A, KEY_S, KEY_D, KEY_Q, KEY_E, KEY_ESCAPE, KEY_ENTER, KEY_F3, KEY_F1, KEY_SPACE]
@@ -21,6 +21,13 @@ func _ready() -> void:
 	add_child(m)
 	await get_tree().process_frame
 	var list: Array = Battle.BATTLES.keys().filter(func(k): return not k.begins_with("_") and (Battle.BATTLES[k].has("spirit") if a["battles"] == "" else k in a["battles"].split(",")))
+	if a.has("editor"):
+		for i in int(a["n"]):
+			rng.seed = int(a["first"]) + i
+			await _edit(list[i % list.size()], int(a["first"]) + i)
+		print("МАВПА СКІНЧИЛА")
+		get_tree().quit()
+		return
 	for i in int(a["n"]):
 		var sd := int(a["first"]) + i
 		rng.seed = sd
@@ -72,6 +79,34 @@ func _fight(key: String, sd: int, sec: float, speed: float) -> void:
 	m.to_menu()
 	for i in 4: await get_tree().process_frame
 	print("     пам'ять %d МБ, об'єктів %d, вузлів %d, сиріт %d" % [OS.get_static_memory_usage() / 1048576, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT), Performance.get_monitor(Performance.OBJECT_ORPHAN_NODE_COUNT)])
+
+
+## Редактор карт: ті самі безладні кліки. Файлів не пише: «Зберегти» й усе, що кличе вікна, обходимо.
+func _edit(key: String, sd: int) -> void:
+	at = "редактор:%s зерно %d" % [key, sd]
+	m.edit(key)
+	await get_tree().process_frame
+	var n := 0
+	for i in 500:
+		if m.editor == null: break
+		var size := get_viewport().get_visible_rect().size
+		var p := Vector2(rng.randf() * size.x, rng.randf() * size.y)
+		match rng.randi() % 7:
+			0, 1: _click(p, MOUSE_BUTTON_LEFT if rng.randf() < 0.7 else MOUSE_BUTTON_RIGHT, rng.randf() < 0.2)
+			2, 3: _drag(p, p + Vector2(rng.randfn(), rng.randfn()) * 150.0, MOUSE_BUTTON_LEFT if rng.randf() < 0.7 else MOUSE_BUTTON_RIGHT)
+			4: _key([KEY_Z, KEY_Y, KEY_D, KEY_DELETE][rng.randi() % 4], rng.randf() < 0.3, false, true)
+			5: _click(p, MOUSE_BUTTON_WHEEL_UP if rng.randf() < 0.5 else MOUSE_BUTTON_WHEEL_DOWN, false)
+			6:
+				var all: Array = m.editor.find_children("*", "BaseButton", true, false).filter(func(b): return b.is_visible_in_tree() and not b.disabled and not ["Зберегти", "Меню", "Грати", "Видалити", "Записати"].any(func(w): return w.to_lower() in str(b.get("text")).to_lower()))
+				if not all.is_empty():
+					var b: BaseButton = all[rng.randi() % all.size()]
+					did.append("кнопка:%s" % b.get("text"))
+					_click(b.get_global_rect().get_center(), MOUSE_BUTTON_LEFT, false)
+		n += 1
+		await get_tree().process_frame
+	print("МАВПА %s · дій %d · об'єктів %d, вузлів %d" % [at, n, Performance.get_monitor(Performance.OBJECT_COUNT), Performance.get_monitor(Performance.OBJECT_NODE_COUNT)])
+	m.to_menu()
+	for i in 3: await get_tree().process_frame
 
 
 ## Одна дія гравця: клавіша, клік, протягування, кнопка панелі чи коліщатко.
