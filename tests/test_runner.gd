@@ -146,7 +146,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -168,7 +168,7 @@ func _ready() -> void:
 	await _group(_recalls)
 	await _group(_steps)
 	await _group(_omens)
-	for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+	for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -4938,3 +4938,39 @@ func _wings_fair() -> void:
 	f.ai_t = 0.0
 	b.plan._ai(f, 0.05)
 	ok(b.ai.guns_on(0, f.dest) < 20.0, "на крилі чекають поза вогнем (місце %s, рушниць %d)" % [f.dest.round(), int(b.ai.guns_on(0, f.dest))])
+
+
+## Бійці зблизька: докладні, та не задорогі; поверхня дивиться назовні; сонце світить у лице, а не знизу.
+func _fine_men() -> void:
+	var Sculpt = load("res://scripts/view/soldier_mesh.gd")
+	var t0 := Time.get_ticks_msec()
+	var heavy := []
+	var thin := []
+	var inside := []
+	for k: String in ["pike", "shot", "sword", "halberd", "gendarme", "reiter"]:
+		var rider := k in ["gendarme", "reiter"]
+		for l in 2:
+			var arr: Array = Sculpt.make(k, l).surface_get_arrays(0)
+			var n: int = arr[Mesh.ARRAY_INDEX].size() / 3
+			if n > [18000 if rider else 12000, 6500 if rider else 3600][l]:
+				heavy.append([k, l, n])
+			if n < [9000 if rider else 7000, 3000 if rider else 2000][l]:
+				thin.append([k, l, n])
+			# голова й тулуб: нормалі від осі тіла
+			var bad := 0
+			var all := 0
+			for i in arr[Mesh.ARRAY_VERTEX].size():
+				var bone := int(arr[Mesh.ARRAY_TEX_UV][i].x)
+				var p: Vector3 = arr[Mesh.ARRAY_VERTEX][i]
+				if bone == 0 and p.y > 1.05 and p.y < 1.35 and Vector2(p.x, p.z).length() > 0.13 and absf(p.x) < 0.16:
+					all += 1
+					bad += int((arr[Mesh.ARRAY_NORMAL][i] as Vector3).dot(Vector3(p.x, 0, p.z)) < -0.01)
+			if all > 0 and bad > all * 0.12 and k != "shot":          # у стрільця там скриньки патронташа: задні стінки дивляться до тіла
+				inside.append([k, l, bad, all])
+	ok(heavy.is_empty() and thin.is_empty(), "бійці зблизька: заважкі %s, забідні %s; виліплено за %d мс" % [heavy, thin, Time.get_ticks_msec() - t0])
+	ok(inside.is_empty(), "поверхня бійців дивиться назовні %s" % [inside])
+	for f in ["soldier", "fallen"]:
+		var code: String = load("res://shaders/%s.gdshader" % f).code
+		ok(not "cull_front" in code or "if (!FRONT_FACING) NORMAL = -NORMAL" in code, "%s: нормаль вивороту повернуто до сонця" % f)
+	var im: Image = load("res://assets/battle/cloth.png").get_image()
+	ok(im.get_width() == 512 and im.get_height() == 512, "фактури бійців на місці")
