@@ -32,6 +32,7 @@ static func spec(c) -> Dictionary:
 	if sky != "clear":
 		out["weather"] = Air.FIELD[sky].duplicate(true)
 		if out["mood"] == "clear": out["mood"] = "overcast"
+	if Deeds.bad_war(c): out["bad_war"] = true      # швейцарці проти ландскнехтів: полону нема й на полі
 	var field: Dictionary = Lib.field(out["map"])
 	if Air.marshy(c, f["at"]):
 		out["marshes"] = field.get("marshes", []) + Air.marshes(field)

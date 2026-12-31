@@ -16,9 +16,9 @@ func lone_shooters(f) -> bool:
 	return f.blocks.size() == 1 and f.blocks[0].role in ["shot", "musket"]
 
 
-## Кіннота гравця, що стріляє з пістолів: теж не чекає, доки до неї добіжать. Комп'ютер відводить свою сам (battle_ai).
+## Кіннота, що стріляє з сідла, теж не чекає, доки до неї добіжать. Рейтарів комп'ютер відводить сам (battle_ai), легких — і він так.
 func riders(f) -> bool:
-	return f.blocks.size() == 1 and f.blocks[0].pistol and not war.ai_sides[f.side]
+	return f.blocks.size() == 1 and f.blocks[0].pistol and (f.blocks[0].carbine or not war.ai_sides[f.side])
 
 
 func _evade(f) -> void:
@@ -26,8 +26,11 @@ func _evade(f) -> void:
 	if not ride and not lone_shooters(f):
 		return
 	var b = f.blocks[0]
-	if ride and not f.evading and not f.caracoles():
+	if ride and not f.evading and not f.caracoles() and not (b.carbine and f.skirmish):
 		return          # лава йде рубати, а без набоїв відбігати нема чого
+	# доїхали, куди відскакували: погоня ще близько — їдуть далі, відстала — вертаються до вогню
+	if f.evading and b.carbine and not b.contact and f.skirmish and f.order in ["idle", "hold"] and f.c.distance_to(f.dest) < 3.0:
+		f.order = "move"
 	if f.evading and (b.contact or not f.skirmish or f.order != "move"):
 		f.evading = false        # наздогнали або прийшов новий наказ
 		if b.contact and f.order == "move":
@@ -45,9 +48,14 @@ func _evade(f) -> void:
 	for o in war.forms:
 		if o.side == f.side or not o.active() or o.is_guns() or o.engaged or lone_shooters(o) and not (o.order == "attack" and o.close_in):
 			continue
-		if o.is_cav() and war.in_forest(b.c):
+		if o.is_cav() and war.in_forest(b.c) and not ride:
 			continue          # між деревами коні не страшні: стоять і стріляють
 		var lim: float = float(war.B["EVADE_HORSE"] if o.is_cav() else war.B["EVADE_FOOT"]) * k
+		if b.carbine:
+			if o.caracoles() and not o.close_in:
+				continue          # такий самий стрілець верхи: перестрілюються, а не ганяють одне одного
+			if o.is_cav() and o.order == "attack" and o.target == f:
+				lim *= 1.7          # скачуть просто на нас: рушати треба завчасу
 		if o.c.distance_to(b.c) > lim + o.radius + f.radius:
 			continue
 		var g := INF
@@ -82,7 +90,9 @@ func _evade(f) -> void:
 			best = d
 			to = back
 	to = to.clamp(Vector2(-280, -280), Vector2(280, 280))
-	if to.distance_to(b.c) < 8.0:
+	if b.carbine and to.distance_to(b.c) < 40.0:
+		to = _slip(b.c, away, foe.c)
+	if to.distance_to(b.c) < 8.0 or b.carbine and not f.evading and (to.distance_to(b.c) < 25.0 or war.t - f.evade_t < 5.0 and near > 25.0 and foe.target != f):
 		if f.evading:
 			_resume(f)
 		return
@@ -98,6 +108,16 @@ func _evade(f) -> void:
 	f.run = true
 
 
+## Притиснули до краю поля: легкі вершники вислизають уздовж нього, туди, де вільніше.
+func _slip(c: Vector2, away: Vector2, foe: Vector2) -> Vector2:
+	var best := c
+	for k in [1, -1, 1.5, -1.5, 2, -2]:
+		var p: Vector2 = (c + away.rotated(k * PI / 3.0) * 90.0).clamp(Vector2(-280, -280), Vector2(280, 280))
+		if p.distance_to(foe) + p.distance_to(c) * 0.5 > best.distance_to(foe) + best.distance_to(c) * 0.5:
+			best = p
+	return best
+
+
 ## Відірвались: обличчям до ворога, і знову до вогню.
 func _resume(f) -> void:
 	# відбігають раз і подалі, а не ривками по кілька кроків
@@ -107,7 +127,7 @@ func _resume(f) -> void:
 	f.run = false
 	f.order = "hold" if f.stance == "hold" and war.ai_sides[f.side] else "idle"
 	f.dest = f.c
-	if f.was_target != null and f.was_target.active() and f.has_shot():
+	if f.was_target != null and f.was_target.active() and (f.has_shot() or f.blocks[0].carbine and f.caracoles()):
 		f.order = "attack"
 		f.target = f.was_target
 		f.close_in = false
@@ -130,7 +150,7 @@ func _spend(b) -> void:
 				y.set_layout(f.md()["at"][y.id], f.shape())
 				y.off -= f.pivot
 			break
-	war.tell(f, "%s: %s" % [f.name, {"shot": "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "пістолі порожні"}.get(b.role, "ядра скінчились")])
+	war.tell(f, "%s: %s" % [f.name, {"shot": "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "аркебузи порожні" if b.carbine else "пістолі порожні"}.get(b.role, "ядра скінчились")])
 	if f.order == "attack" and not f.close_in and lone_shooters(f):
 		f.order = "idle"
 		f.target = null

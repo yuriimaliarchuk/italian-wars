@@ -137,6 +137,9 @@ func _give_chase(f, foe) -> void:
 	if f.is_cav() or f.order in ["hold", "give", "move"] or f.stance == "hold" or f.blocks[0].allround:
 		return
 	var part: float = clampf(0.27 - 0.22 * (f.disc + f.staff_disc), 0.03, 0.16)
+	# наказ бити когось іншого сильніший за давню ворожнечу
+	if war.land.bad_war(f, foe) and (war.ai_sides[f.side] or f.order != "attack" or f.target in [null, foe]):
+		part = maxf(0.12, part * 2.0)          # за цими женуться охочіше
 	if part < 0.02:
 		return
 	for b in f.blocks:

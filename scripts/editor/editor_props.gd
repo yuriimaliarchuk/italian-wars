@@ -259,7 +259,7 @@ func _unit(o: Dictionary) -> void:
 		ed.doc.spec["army%d" % ed.sel[1]].erase(o)
 		ed.doc.spec["army%d" % x].append(o)
 		ed.sel = ["unit", x, ed.doc.spec["army%d" % x].size() - 1])
-	_pick("Шикування", fo["modes"].values().map(func(m): return m["name"]), fo["modes"].keys(), o.get("mode", "battle"), MapField.ARMY, func(x): o["mode"] = x)
+	_pick("Шикування", fo["modes"].values().map(func(m): return m["name"]), fo["modes"].keys(), o.get("mode", fo.get("mode", "battle")), MapField.ARMY, func(x): o["mode"] = x)
 	_pick("Що робить на початку", ["Наступає", "Стоїть на місці"], ["advance", "hold"], o.get("stance", "advance"), MapField.ARMY, func(x): o["stance"] = x)
 	_pick("Досвід", XP, [0, 1, 2, 3], int(o.get("xp", 1)), MapField.ARMY, func(x): o["xp"] = x)
 	_num("Бойовий дух", o.get("morale", fo["morale"]), 20, 180, 1, MapField.ARMY, func(x): o["morale"] = x)
@@ -334,6 +334,9 @@ func _battle() -> void:
 	_text("Про що вона", s.get("desc", ""), 0, func(x): s["desc"] = x, true)
 	_num("Рік", s.get("year", 1520), 1490, 1650, 1, MapField.ARMY, func(x): s["year"] = x)
 	_small("Від року залежить, як вишикувані й озброєні загони.")
+	_pick("Швейцарці й ландскнехти", ["Як усі", "«Погана війна»: без пощади"], [false, true], bool(s.get("bad_war", false)), 0, func(x):
+		s["bad_war"] = x
+		if not x: s.erase("bad_war"))
 	_pick("Час дня", MOODS.values(), MOODS.keys(), s.get("mood", "overcast"), MapField.SKY, func(x): s["mood"] = x)
 	_far(s)
 	var sky = null

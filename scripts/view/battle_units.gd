@@ -74,12 +74,17 @@ func form_color(f) -> Color:
 	return c if f.side == 0 else c.lerp(Color("#4a2f2a"), 0.28)
 
 
+## У що вбрані вершники загону: лати — лише в жандармів.
+func _mail(f) -> bool:
+	return not f.orig[0].pistol and f.orig[0].heft >= 0.9
+
+
 func _kind(b) -> Array:
 	if b.staff == "afoot":
-		return [2, "afoot@" + ("reiter" if b.f.orig[0].pistol else "gendarme")]
+		return [2, "afoot@" + ("gendarme" if _mail(b.f) else "reiter")]
 	if b.staff != "":
 		# у рейтарів і кірасирів старшини одягнені, як вони, а не як жандарми
-		var pistols: bool = b.role == "cav" and b.f.orig[0].pistol
+		var pistols: bool = b.role == "cav" and not _mail(b.f)
 		if pistols and b.look != "trumpeter":
 			return [6, b.look + "@reiter"]
 		return [2 if b.role != "cav" else (6 if b.look == "trumpeter" else 5), b.look]
@@ -88,7 +93,10 @@ func _kind(b) -> Array:
 		"shot", "musket": return [1, "shot"]
 		"sword": return [2, "sword"]
 		"halberd": return [3, "halberd"]
-		"cav": return [6, "reiter"] if b.pistol else [5, "gendarme"]
+		"cav":
+			if b.pistol:
+				return [6, "carbine@reiter" if b.carbine else "reiter"]
+			return [5, "gendarme" if _mail(b.f) else "stradiot@reiter"]
 	return [4, "gun"]
 
 
@@ -351,7 +359,8 @@ func _serve(b, live: bool, alpha := 1.0) -> void:
 			o["mats"][1].set_shader_parameter("crew_done", done)
 
 
-const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter"]
+const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter", "stradiot@reiter", "carbine@reiter"]
+const RIDDEN := {5: 5, 6: 6, 9: 5, 10: 6}      # котрі з них верхи → рід для шейдера
 var _fallen: Array = []         # матеріали за родом
 
 ## Полеглі лежать клітинками поля: далекі клітинки прості й без тіней, а ті, що поза кадром, відеокарта пропускає.
@@ -364,7 +373,7 @@ var _graves_t := 0.0
 func _build_fallen() -> void:
 	for k in FALLEN.size():
 		var m := _shader_mat("fallen")
-		m.set_shader_parameter("kind", k if k < 7 else 2)
+		m.set_shader_parameter("kind", RIDDEN.get(k, k if k < 7 else 2))
 		m.set_shader_parameter("side_a", side_color(0))
 		m.set_shader_parameter("side_b", side_color(1))
 		m.set_shader_parameter("hmap", relief.hmap)
@@ -402,18 +411,18 @@ func _frame_graves(eye: Vector3) -> void:
 		var c: Vector2 = g["at"]
 		var d := Vector2(maxf(0.0, absf(eye.x - c.x) - CELL / 2.0), maxf(0.0, absf(eye.z - c.y) - CELL / 2.0)).length()
 		d = Vector2(d, eye.y).length()
-		var l := 1 if d < 26.0 else (2 if d < (75.0 if g["k"] in [5, 6] else 42.0) else 3)      # на коні здалеку видно сідло
+		var l := 1 if d < 26.0 else (2 if d < (75.0 if g["k"] in RIDDEN else 42.0) else 3)      # на коні здалеку видно сідло
 		if l != g["lod"]:
 			g["lod"] = l
 			g["mm"].mesh = Sculpt.make(FALLEN[g["k"]], l)
-		g["node"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < (75.0 if g["k"] in [5, 6] else 30.0) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		g["node"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < (75.0 if g["k"] in RIDDEN else 30.0) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
 func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := false) -> void:
 	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "cav": 5, "afoot": 7}.get(role, 4)
-	if role == "cav" and f.orig[0].pistol:
-		k = 6
-	if role == "afoot" and f.orig[0].pistol:
+	if role == "cav" and not _mail(f):
+		k = (10 if f.orig[0].carbine else 6) if f.orig[0].pistol else 9
+	if role == "afoot" and not _mail(f):
 		k = 8
 	var g := _grave(k, p)
 	var mm: MultiMesh = g["mm"]
@@ -453,6 +462,11 @@ const FAR_PICS := {
 var _quad: QuadMesh
 
 
+## Легкі вершники здалеку — ті самі рейтари: лат не видно.
+static func far_of(kind: String) -> String:
+	return "reiter" if kind.get_slice("@", 0) in ["stradiot", "carbine"] else kind
+
+
 func _far_quad() -> QuadMesh:
 	if _quad == null:
 		_quad = QuadMesh.new()
@@ -467,7 +481,7 @@ const BANDS := [12.0, 34.0, FAR]
 func _band(v: Dictionary, k: int) -> MultiMesh:
 	var e = v["band"][k]
 	if e == null:
-		var pic: bool = k == 3 and FAR_PICS.has(v["mesh"])
+		var pic: bool = k == 3 and FAR_PICS.has(far_of(v["mesh"]))
 		var mm := _mm(_far_quad() if pic else Sculpt.make(v["kind"], k, v["folk"]), null, v["b"].n0)
 		_last_mm.material_override = _far_mat(v) if pic else v["mats"][1]
 		e = {"mm": mm, "node": _last_mm}
@@ -483,11 +497,11 @@ func _far_mat(v: Dictionary) -> ShaderMaterial:
 		m.set_shader_parameter("side_c", side_color(v["b"].f.side))
 		v["far"] = m
 	var kind: String = v["kind"]
-	if FAR_PICS.has(kind):
-		var horse: bool = kind in ["gendarme", "reiter"]
+	if FAR_PICS.has(far_of(kind)):
+		var horse: bool = far_of(kind) in ["gendarme", "reiter"]
 		v["far"].set_shader_parameter("size", Vector2(80, 72) * 0.0475 if horse else Vector2(48, 56) * 0.05)
-		v["far"].set_shader_parameter("atlas", Gfx.soft(FAR_PICS[kind]))
-		v["far"].set_shader_parameter("kind", {"pike": 0, "shot": 1, "sword": 2, "halberd": 3, "gun": 4, "gendarme": 5, "reiter": 6}[kind])
+		v["far"].set_shader_parameter("atlas", Gfx.soft(FAR_PICS[far_of(kind)]))
+		v["far"].set_shader_parameter("kind", {"pike": 0, "shot": 1, "sword": 2, "halberd": 3, "gun": 4, "gendarme": 5, "reiter": 6}[far_of(kind)])
 	return v["far"]
 
 
@@ -503,13 +517,13 @@ func _pour(v: Dictionary, eye: Vector3) -> void:
 		v["mats"][1].set_shader_parameter("kind", 2 if kind == "sword" else _kind(b)[0])
 		v["sh"].mesh = Sculpt.make(kind, 3, v["folk"])
 		for k in 4:
-			if v["band"][k] != null and not (k == 3 and FAR_PICS.has(v["mesh"])):
+			if v["band"][k] != null and not (k == 3 and FAR_PICS.has(far_of(v["mesh"]))):
 				v["band"][k]["mm"].mesh = Sculpt.make(kind, k, v["folk"])
 		_far_mat(v)
 	if not v.has("quad"):
 		v["quad"] = true
-		v["mats"][0].set_shader_parameter("quad", Vector2(3.4, 1.7) if kind in ["gendarme", "reiter"] else Vector2(1.5, 1.0))
-		v["mats"][0].set_shader_parameter("blob", FAR if FAR_PICS.has(v["mesh"]) else 9999.0)
+		v["mats"][0].set_shader_parameter("quad", Vector2(3.4, 1.7) if far_of(kind) in ["gendarme", "reiter"] else Vector2(1.5, 1.0))
+		v["mats"][0].set_shader_parameter("blob", FAR if FAR_PICS.has(far_of(v["mesh"])) else 9999.0)
 	var on: bool = shown(b.f) and b.n > 0
 	var d := eye.distance_to(to3(b.c))
 	var r: float = 1000.0 if not b.f.active() else (85.0 if b.gone_n > 0 else Vector2(b.hw, b.hd).length() + (30.0 if b.near else 12.0))
@@ -538,7 +552,7 @@ func _pour(v: Dictionary, eye: Vector3) -> void:
 			v["band"][k]["node"].visible = cnt[k] > 0
 	v["sh"].visible_instance_count = cnt[0] + cnt[1] + cnt[2]
 	v["cnt"] = cnt
-	v["lod"] = 4 if all == 3 and FAR_PICS.has(v["mesh"]) else 0
+	v["lod"] = 4 if all == 3 and FAR_PICS.has(far_of(v["mesh"])) else 0
 	v["eye"] = eye
 
 

@@ -141,7 +141,7 @@ func _prepare(b) -> void:
 	var spd: float = base_speed(f) * (float(war.B["RUN"]) * float(f.md()["speed"]) * 1.35 if f.run and not f.routed else 1.45) + 0.8
 	if not f.is_cav() and not f.routed:      # частина швидко переходить на своє місце — люди підбігають, а не волочаться за нею
 		spd = maxf(spd, minf(b.drift.length() * 1.2 + 0.6, 6.2))
-	if f.gallop and not f.routed:      # зламались посеред чарджу — тікають, а не летять удвічі швидше за нього
+	if (f.gallop or f.flies()) and not f.routed:      # зламались посеред чарджу — тікають, а не летять удвічі швидше за нього
 		spd = maxf(spd, base_speed(f) * float(war.B["GALLOP_RUN"]) * 1.2)
 	b.sh = sh
 	b.gait = fmod(b.gait + PI * b.drift.length() * war.TICK / step_of(b.drift.length()), TAU * 100.0)
