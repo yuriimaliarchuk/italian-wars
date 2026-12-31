@@ -17,6 +17,7 @@ const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
 const Events := preload("res://scripts/campaign/campaign_events.gd")
 const Bands := preload("res://scripts/campaign/campaign_bands.gd")
 const States := preload("res://scripts/campaign/campaign_states.gd")
+const Court := preload("res://scripts/campaign/campaign_court.gd")
 const Frame := preload("res://scripts/ui/frame.gd")
 const DIM := Color("#6a5236")
 const SIDE_W := 384.0
@@ -35,6 +36,7 @@ var _side: VBoxContainer
 var _date: Label
 var _gold: Label
 var _flow: Label
+var _chest: Label                # коли прийде двір і чи стане до того
 var _hold: PanelContainer        # угорі: хто скільки вже тримає три міста
 var _next: Button
 var _deck: PanelContainer        # дошка вибраного
@@ -52,7 +54,7 @@ var _drops: Control
 var _ask: PanelContainer
 var _tip: PanelContainer
 var _was := false                # чи був мій хід минулого кадру
-const KEYS := "W A S D або стрілки — рухати карту, коліщатко — ближче й далі\nTab — наступна армія, що ще не ходила\nT — наступне місто з наймом\n1, 2, 3 — марш-кидок, табір, засідка\nПробіл — показати вибране, ще раз — усю карту\nM — об'ємна карта чи пласка\nR — звіт за ворожий хід, L — усі армії й міста, G — мета, P — посли\nEnter — завершити хід\nEsc — зняти вибір або закрити вікно"
+const KEYS := "W A S D або стрілки — рухати карту, коліщатко — ближче й далі\nTab — наступна армія, що ще не ходила\nT — наступне місто з наймом\n1, 2, 3 — марш-кидок, табір, засідка\nПробіл — показати вибране, ще раз — усю карту\nM — об'ємна карта чи пласка\nR — звіт за ворожий хід, L — усі армії й міста, G — мета, P — посли, C — скарбниця\nEnter — завершити хід\nEsc — зняти вибір або закрити вікно"
 
 
 func _init(w: Campaign) -> void:
@@ -113,8 +115,11 @@ func _ready() -> void:
 	_gold = _text(purse, "", 23, Ui.CREAM)
 	_flow = _text(purse, "", 14, Ui.SOFT)
 	_flow.size_flags_vertical = SIZE_SHRINK_CENTER
-	for l in [_gold, _flow]:
+	_chest = _text(dv, "", 13, Ui.SOFT)
+	for l in [_gold, _flow, _chest]:
 		l.mouse_filter = MOUSE_FILTER_STOP
+		l.mouse_default_cursor_shape = CURSOR_POINTING_HAND
+		l.gui_input.connect(func(ev): if Look.left(ev): Snd.play("click"); _turn_page("court"))
 	var btn := HBoxContainer.new()
 	btn.size_flags_vertical = SIZE_EXPAND | SIZE_SHRINK_END
 	btn.add_theme_constant_override("separation", 1)
@@ -333,8 +338,12 @@ func refresh() -> void:
 	_gold.text = str(war.s["gold"][me()])
 	_gold.add_theme_color_override("font_color", Color("#ff9c80") if short else Ui.CREAM)
 	_flow.text = "+%d  −%d" % [got, pay]
-	_flow.tooltip_text = "Прийде за хід\n" + "\n".join(war.income_parts(me()).map(func(q): return "   %s: %d" % q)) + "\n\nПлатня за хід\n" + "\n".join(war.armies(me()).map(func(x): return "   %s: %d" % [war.called(x), _pay_of(x)]))
+	_flow.tooltip_text = "Прийде за хід (двір — окремо, раз на пів року)\n" + "\n".join(war.income_parts(me()).map(func(q): return "   %s: %d" % q)) + "\n\nПлатня за хід\n" + "\n".join(war.armies(me()).map(func(x): return "   %s: %d" % [war.called(x), _pay_of(x)]))
 	_gold.tooltip_text = ("Наступного ходу на всіх не стане!\n\n" if short else "") + _flow.tooltip_text
+	var enough := Court.lasts(war, me()) > Court.left(war, me())
+	_chest.text = "Двір за %d · %s" % [Court.left(war, me()) + 1, "стане" if enough else "стане на %d" % Court.lasts(war, me())]
+	_chest.tooltip_text = "Наступна каса від двору — за стільки ходів. %s\nКлацни — скарбниця (C)" % ("Нинішніх грошей доти вистачить." if enough else "Нинішніх грошей доти не вистачить!")
+	_chest.add_theme_color_override("font_color", Ui.SOFT if enough else Color("#ff9c80"))
 	_next.disabled = not my_turn()
 	_next.tooltip_text = "Завершити хід (Enter)" if my_turn() else "Ходить ворог"
 	_show_hold()
@@ -640,7 +649,8 @@ func _show_page() -> void:
 		"news": _show_news()
 		"lists": _show_lists()
 		"envoys": _show_envoys()
-	if _page in ["news", "lists", "envoys"]:
+		"court": _show_court()
+	if _page in ["news", "lists", "envoys", "court"]:
 		_plank(_side, "Закрити", func(): _turn_page(_page))
 	_settle()
 
@@ -678,6 +688,32 @@ func _show_lists() -> void:
 		if war.owner(k) == me() and not war.small(k):
 			var t: Dictionary = war.s["towns"][k]
 			_line("%s. Дохід %d, мури %d%s" % [war.title(k), int(war.towns[k]["gold"]), war.walls(k), ", в облозі" if t["siege"] > 0 else (", пограбоване" if t["looted"] > 0 else "")], k, S.RED if t["siege"] > 0 else S.INK, -2)
+
+
+## Скарбниця: на скільки стане грошей, що про нас думає двір і що він присудив би сьогодні.
+func _show_court() -> void:
+	var t := Court.state(war, me())
+	var lose := war.pay_of(me()) - war.income(me())
+	_title("Скарбниця: %d" % war.s["gold"][me()])
+	_para(_side, "За хід: міста й союзники %d, платня %d. %s" % [war.income(me()), war.pay_of(me()), "Скриня не меншає." if lose <= 0 else "Скриня меншає на %d: стане на ходів %d." % [lose, Court.lasts(war, me())]], 14, S.RED if Court.lasts(war, me()) <= Court.left(war, me()) else S.INK)
+	_text(_side, "Довіра двору: %d" % t["trust"], 17)
+	_bar(_side, t["trust"] / 100.0)
+	_para(_side, "Наступна каса прийде за ходів: %d. За нинішньої довіри — %d." % [Court.left(war, me()) + 1, Court.grant(war, me())], 13, DIM)
+	if not t["pledge"].is_empty():
+		_para(_side, "Ми обіцяли %s. Лишилось ходів: %d." % [Court.pledged(war, me()), int(t["pledge"]["till"]) - int(war.s["turn"])], 14, S.RED)
+	_text(_side, "Як двір судив би сьогодні", 16)
+	for q in Court.verdict(war, me()):
+		_judged(_side, q)
+	var no := Court.why_not_beg(war, me())
+	_plank(_side, "Просити ще: +%d, довіра %d" % [Court.bonus(war, me(), "beg"), int(Court.num(war, "begged"))], func(): Court.beg(war, me()); _done(), no if no != "" else "Раз на пів року", no != "" or not my_turn())
+
+
+## Рядок суду: за що і скільки.
+func _judged(to: Node, q: Array) -> void:
+	var h := HBoxContainer.new()
+	to.add_child(h)
+	_text(h, q[0], 14).size_flags_horizontal = SIZE_EXPAND_FILL
+	_text(h, "%+d" % int(q[1]), 14, S.GREEN.darkened(0.2) if int(q[1]) > 0 else S.RED)
 
 
 ## Землі, що дають найманців: як вони до кого ставляться, скільки в них людей і де наш посол.
@@ -893,6 +929,7 @@ func _time_for(id: String) -> bool:
 		"swiss": return squads.any(func(q): return q["ask"])
 		"late": return war.s["late"][me()] > 0
 		"states": return war.s["turn"] >= 3
+		"court": return war.s["turn"] >= 1
 		"bands": return war.s["turn"] >= 2 and Bands.list(war).any(func(b): return Bands.why_not(war, me(), b["id"], 0) == "")
 		"badwar": return war.s["turn"] >= 1 and mine.any(func(a): return a["squads"].any(func(q): return q["troop"] in Deeds.RIVALS))
 		"envoy": return war.s["turn"] >= 1 and Envoys.lands(war).any(func(l): return Envoys.why_not(war, me(), l["id"], 0) == "")
@@ -1325,6 +1362,15 @@ func _offer() -> void:
 
 ## Після перемоги чи взяття міста: що робити з тими, хто тепер у наших руках.
 func _choice(q: Dictionary) -> void:
+	if q["kind"] == "court":
+		var mine := func(how: String) -> Callable: return func(): Court.choose(war, q, how); _done()
+		var word := "Дамо ще %d. Дотримаєш — довіра %+d, зірвеш — %d" % [0, int(Court.num(war, "kept")), int(Court.num(war, "broken"))]
+		var rows: Array = [["Нічого не обіцяти", mine.call(""), "Воюємо за те, що дали", false, "gold"],
+			["Пообіцяти перемогу в битві", mine.call("win"), word.replace("ще 0", "ще %d" % Court.bonus(war, me(), "win")), false, "fight"]]
+		if q["town"] != "":
+			rows.append(["Пообіцяти місто %s" % war.title(q["town"]), mine.call("town"), word.replace("ще 0", "ще %d" % Court.bonus(war, me(), "town")), false, "fall"])
+		_dialog("Двір судить війну", "%s\n\nКаса на пів року: %d. Довіра двору: %d. Обіцянка — на %d ходів." % ["\n".join(q["rows"].map(func(x): return "%s: %+d" % [x[0], int(x[1])])), q["got"], Court.state(war, me())["trust"], Court.every(war)], rows, [], "pay")
+		return
 	if q["kind"] == "event":
 		var e := Events.find(war, q["id"])
 		var rows: Array = []
@@ -1488,6 +1534,7 @@ func _unhandled_key_input(ev: InputEvent) -> void:
 		KEY_L: _turn_page("lists")
 		KEY_G: _show_goal()
 		KEY_P: _turn_page("envoys")
+		KEY_C: _turn_page("court")
 		KEY_M: map.swap()
 		KEY_ESCAPE:
 			picked = -1

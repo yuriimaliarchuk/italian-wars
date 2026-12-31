@@ -41,6 +41,8 @@ func _world(w: Campaign) -> void:
 	for id in w.s["lands"]:
 		var l: Dictionary = w.s["lands"][id]
 		if l["stock"] < 0 or l["wait"].min() < 0 or l["mood"].min() < 0 or l["mood"].max() > 100: _bad("земля %s поза межами" % id)
+	for x in w.s["court"]:
+		if x["trust"] < 0 or x["trust"] > 100 or not x["first"] and int(x["due"]) < int(w.s["turn"]): _bad("двір: довіра чи строк поза межами")
 	for a in w.s["armies"]:
 		for q in a["squads"]:
 			if q.has("ally") and not w.States.ally(w, q["ally"], a["side"]): _bad("союзні вояки без союзу")
@@ -50,7 +52,7 @@ func _world(w: Campaign) -> void:
 			if x[0]["side"] != b["side"] or b["wait"]: _bad("ватага %s не в свого наймача" % id)
 		if b["men"].size() != 2 or b["side"] >= 0 and int(b["till"]) <= int(w.s["turn"]): _bad("контракт %s прострочено" % id)
 	for q in w.s["ask"]:
-		if w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
+		if q["kind"] != "court" and w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
 
 func _buttons(c: Node, out: Array) -> void:
 	for x in c.get_children():
@@ -127,7 +129,7 @@ func _ready() -> void:
 			elif dice2 < 0.90:
 				var ev := InputEventKey.new()
 				ev.pressed = true
-				ev.keycode = [KEY_TAB, KEY_T, KEY_1, KEY_2, KEY_3, KEY_SPACE, KEY_R, KEY_L, KEY_G, KEY_ESCAPE, KEY_P][r.randi() % 11]
+				ev.keycode = [KEY_TAB, KEY_T, KEY_1, KEY_2, KEY_3, KEY_SPACE, KEY_R, KEY_L, KEY_G, KEY_ESCAPE, KEY_P, KEY_C][r.randi() % 12]
 				last = "клавіша " + OS.get_keycode_string(ev.keycode)
 				v._unhandled_key_input(ev)
 			else:

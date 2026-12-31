@@ -42,7 +42,8 @@ func _ready() -> void:
 			await get_tree().process_frame
 			if not w.s["fight"].is_empty(): v.Bridge.auto(w); v._done()
 			while not w.s["ask"].is_empty():
-				if w.s["ask"][0]["kind"] == "event": w.Events.choose(w, w.s["ask"][0], w.Events.find(w, w.s["ask"][0]["id"])["options"].size() - 1)
+				if w.s["ask"][0]["kind"] == "court": w.Court.choose(w, w.s["ask"][0], "win")
+				elif w.s["ask"][0]["kind"] == "event": w.Events.choose(w, w.s["ask"][0], w.Events.find(w, w.s["ask"][0]["id"])["options"].size() - 1)
 				else: v.Deeds.choose(w, w.s["ask"][0], "ransom" if w.s["ask"][0]["kind"] == "spoils" else "tribute")
 			if v.my_turn(): break
 		for i in 40: await get_tree().process_frame

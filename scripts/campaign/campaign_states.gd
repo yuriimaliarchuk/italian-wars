@@ -238,7 +238,7 @@ static func arrive(c, side: int) -> void:
 # ---------- Комп'ютер ----------
 
 static func think(c, side: int) -> void:
-	var rich: float = float(c.s["gold"][side]) / maxf(1.0, c.pay_of(side))
+	var rich: float = float(c.Court.spare(c, side)) / maxf(1.0, c.pay_of(side))
 	for q in list(c):
 		var id: String = q["id"]
 		var t := state(c, id)
@@ -253,4 +253,4 @@ static func think(c, side: int) -> void:
 				break
 		if t["bid"][side].is_empty() and rich > 1.6 and c.rng.randf() < 0.15:
 			send(c, side, id, SLUR if t["with"] == 1 - side and c.rng.randf() < 0.5 else GIFT)
-		rich = float(c.s["gold"][side]) / maxf(1.0, c.pay_of(side))
+		rich = float(c.Court.spare(c, side)) / maxf(1.0, c.pay_of(side))

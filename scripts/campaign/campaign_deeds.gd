@@ -287,7 +287,7 @@ static func captives(c, won: Dictionary, beaten: int, side: int, fell: float, bo
 		c.s["ask"].append(q)
 	else:
 		var low: bool = won["squads"].any(func(x): return float(x["part"]) < 0.7)
-		choose(c, q, "kill" if c.s["grim"][side] or c.rng.randf() < 0.12 else ("ransom" if c.s["gold"][side] < c.pay_of(side) or not low else "recruit"))
+		choose(c, q, "kill" if c.s["grim"][side] or c.rng.randf() < 0.12 else ("ransom" if c.Court.spare(c, side) < c.pay_of(side) or not low else "recruit"))
 
 
 ## Скільки людей додасть переманювання: та сама частка кожному найманому загонові.
@@ -307,7 +307,7 @@ static func captured(c, a: Dictionary, k: String) -> void:
 	if a["side"] == c.s["human"]:
 		c.s["ask"].append(q)
 	else:
-		var gold: int = c.s["gold"][a["side"]]
+		var gold: int = c.Court.spare(c, a["side"])
 		var pay: int = c.pay_of(a["side"])
 		choose(c, q, "sack" if gold < pay * 0.4 else ("tribute" if gold < pay * 2.5 else "spare"))
 

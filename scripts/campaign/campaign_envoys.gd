@@ -224,7 +224,7 @@ static func think(c, side: int, spare: int) -> int:
 		if not rival.is_empty() and pick + 1 < tiers(c).size() and weight(c, 1 - side, id, tiers(c).size() - 1) >= weight(c, side, id, pick) and c.rng.randf() < 0.35:
 			pick += 1
 		var pay := int(c.d["troops"][l["troop"]]["pay"])
-		if c.s["gold"][side] - price(c, side, id, pick) + (spare - more - pay) * 7 >= 0 and send(c, side, id, pick):
+		if c.Court.spare(c, side) - price(c, side, id, pick) + (spare - more - pay) * 7 >= 0 and send(c, side, id, pick):
 			more += pay
 			if alone: new_at[k] = true
 	return more

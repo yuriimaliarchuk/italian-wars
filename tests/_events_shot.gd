@@ -13,6 +13,9 @@ func _ready() -> void:
 	var v := CampaignView.new(w)
 	add_child(v)
 	v._turn_page("envoys"); await snap("page")
+	v._turn_page("court"); await snap("court")
+	w.Events.note(w, 0, "win"); w.s["court"][0]["due"] = 0; w.Court.begin(w, 0); v.refresh(); await snap("judge")
+	w.s["ask"] = []; v._ask.hide(); v._page = "envoys"
 	v._envoy = "state"; v.refresh(); await snap("states"); v._pact("venice"); await snap("pact"); v._shut(); v._envoy = "band"; v.refresh(); await snap("bands")
 	v._condotta("medici"); await snap("condotta"); v._shut()
 	v._embassy("cantons"); await snap("embassy")

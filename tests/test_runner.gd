@@ -4484,7 +4484,6 @@ func _campaign() -> void:
 	c.s["gold"][0] = 0
 	for k in c.towns:
 		if c.owner(k) == 0: c.s["towns"][k]["looted"] = 5
-	c.d["sides"][0]["home"] = 0
 	c.begin(0)
 	var sw: Dictionary = a["squads"][0]
 	ok(sw["owed"] == 1 and sw["ask"], "кампанія: без платні швейцарці ставлять вимогу")
@@ -4548,6 +4547,7 @@ func _campaign() -> void:
 	_campaign_bands()
 	_campaign_bad_war()
 	_campaign_states()
+	_campaign_court()
 	await _campaign_deeds()
 
 
@@ -4756,6 +4756,46 @@ func _campaign_states() -> void:
 	v["mood"][0] = 10
 	States.settle(c)
 	ok(a["squads"].size() == 1, "держави: союзу кінець — страдіоти пішли додому")
+
+
+## Двір: каса раз на пів року, довіра за справи, обіцянки з ціною.
+func _campaign_court() -> void:
+	const Court := preload("res://scripts/campaign/campaign_court.gd")
+	var c := Campaign.new()
+	c.start("milan", 0, dice)
+	c.s["armies"] = [c.armies(0)[0], c.armies(1)[0]]
+	var t := Court.state(c, 0)
+	ok(int(t["due"]) == 12 and Court.left(c, 0) == 11 and Court.spare(c, 0) < int(c.s["gold"][0]), "двір: каса дана на пів року, і частину треба берегти")
+	var g: int = c.s["gold"][0]
+	c.s["turn"] = 1
+	Court.begin(c, 0)
+	ok(c.s["gold"][0] == g, "двір: щоходу більше не платить")
+	# суд
+	c.s["towns"]["mantuia"]["owner"] = 0
+	c.Events.note(c, 0, "win")
+	var rows := Court.verdict(c, 0)
+	ok(rows.any(func(q): return q[0] == "Узято міст: 1" and q[1] == 6) and rows.any(func(q): return q[0] == "Виграно битв: 1" and q[1] == 4), "двір: хвалить за міста й битви %s" % [rows])
+	c.s["turn"] = 12
+	Court.begin(c, 0)
+	ok(t["trust"] == 66 and c.s["ask"].size() == 1 and c.s["gold"][0] + int(c.s["late"][0]) == g + Court.grant(c, 0), "двір: довіра зросла, і каса разом із нею (%d)" % t["trust"])
+	# обіцянка
+	g = c.s["gold"][0]
+	Court.choose(c, c.s["ask"][0], "win")
+	ok(c.s["gold"][0] > g and c.idle(), "двір: за обіцянку дають наперед")
+	c.Events.note(c, 0, "win")
+	c.s["turn"] = 13
+	Court.begin(c, 0)
+	ok(t["pledge"].is_empty() and t["trust"] == 78, "двір: слово дотримано — одразу довіра")
+	t["pledge"] = {"kind": "town", "town": "bolonia", "till": 24, "had": 0}
+	c.s["turn"] = 23
+	Court.begin(c, 0)
+	ok(not t["pledge"].is_empty(), "двір: доки строк не вийшов, чекають")
+	var was: int = t["trust"]
+	t["due"] = 99
+	c.s["turn"] = 24
+	Court.begin(c, 0)
+	ok(t["pledge"].is_empty() and t["trust"] == was - 18, "двір: зірвав обіцянку — заплатив довірою")
+	ok(Court.beg(c, 0) and not Court.beg(c, 0) and t["trust"] == was - 26, "двір: просити ще можна раз, і коштує це довіри")
 
 
 func _campaign_deeds() -> void:

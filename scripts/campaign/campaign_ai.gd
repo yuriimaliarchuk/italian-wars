@@ -5,6 +5,7 @@ const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
 const Bands := preload("res://scripts/campaign/campaign_bands.gd")
 const States := preload("res://scripts/campaign/campaign_states.gd")
+const Court := preload("res://scripts/campaign/campaign_court.gd")
 const Air := preload("res://scripts/campaign/campaign_sky.gd")
 const BOLD := 1.0                # на стільки треба бути сильнішим, щоб шукати бою
 const ITCH := 0.07               # за кожен хід без діла поріг нижчий: війна коштує грошей, а літо минає
@@ -29,7 +30,8 @@ static func money(c, side: int) -> void:
 		for q in a["squads"]:
 			if q["ask"]:
 				c.settle(side, q)
-	var spare: int = c.income(side) - c.pay_of(side)
+	Court.think(c, side)
+	var spare: int = Court.flow(c, side)
 	spare -= Envoys.think(c, side, spare)
 	spare -= Bands.think(c, side, spare)
 	for k in c.towns:
@@ -37,7 +39,7 @@ static func money(c, side: int) -> void:
 		for i in h.size():
 			var t: Dictionary = c.d["troops"][h[i]["troop"]]
 			# беремо, якщо стане прогодувати бодай сім ходів
-			while c.why_not_hire(side, k, i) == "" and c.s["gold"][side] - int(t["cost"]) + (spare - int(t["pay"])) * 7 >= 0:
+			while c.why_not_hire(side, k, i) == "" and Court.spare(c, side) - int(t["cost"]) + (spare - int(t["pay"])) * 7 >= 0:
 				c.hire(side, k, i)
 				spare -= int(t["pay"])
 	States.think(c, side)
@@ -87,7 +89,7 @@ static func act(c, a: Dictionary) -> void:
 ## Спустошити сусіднє вороже місто, якщо лишились кроки, а скарбниця не повна.
 static func _raid(c, a: Dictionary) -> void:
 	# роз'їзди — коли справді притисло, і не щоходу
-	if c.s["gold"][a["side"]] > c.pay_of(a["side"]) * 0.8 or c.s["turn"] - c.s["raided"][a["side"]] < 3:
+	if Court.spare(c, a["side"]) > c.pay_of(a["side"]) * 0.8 or c.s["turn"] - c.s["raided"][a["side"]] < 3:
 		return
 	var best := ""
 	for w in c.ways[a["at"]]:

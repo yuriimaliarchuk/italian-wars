@@ -11,6 +11,7 @@ const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
 const Events := preload("res://scripts/campaign/campaign_events.gd")
 const Bands := preload("res://scripts/campaign/campaign_bands.gd")
 const States := preload("res://scripts/campaign/campaign_states.gd")
+const Court := preload("res://scripts/campaign/campaign_court.gd")
 const VERSION := 4               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"
 const MONTHS := ["", "січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"]
@@ -57,6 +58,7 @@ func start(key: String, human: int, dice := -1) -> void:
 	s["bands"] = Bands.fresh(self)
 	s["feud"] = [0, 0]
 	s["states"] = States.fresh(self)
+	s["court"] = Court.fresh(self)
 	for a in d["armies"]:
 		var b := raise(int(a["side"]), a["at"], str(a["lead"]))
 		for q in a["squads"]:
@@ -92,7 +94,7 @@ func restore() -> bool:
 	if not s.has("lands"):           # запис до посольств: війна триває, лише найм тепер інший
 		s["lands"] = Envoys.fresh(self)
 	s.merge(Events.fresh())
-	s.merge({"bands": Bands.fresh(self), "feud": [0, 0], "states": States.fresh(self)})
+	s.merge({"bands": Bands.fresh(self), "feud": [0, 0], "states": States.fresh(self), "court": Court.fresh(self)})
 	rng.state = int(s["dice"])
 	look()
 	return true
@@ -240,7 +242,7 @@ func pay_of(side: int) -> int:
 
 
 func income(side: int) -> int:
-	var n := int(d["sides"][side]["home"])
+	var n := 0
 	for k in towns:
 		if owner(k) == side and s["towns"][k]["looted"] == 0 and field_foe(k, side).is_empty():
 			n += int(towns[k]["gold"])
@@ -251,7 +253,7 @@ func income(side: int) -> int:
 
 ## З чого складається дохід: [[що, скільки], …].
 func income_parts(side: int) -> Array:
-	var out: Array = [["Від двору", int(d["sides"][side]["home"])]]
+	var out: Array = []
 	for k in towns:
 		var g := int(towns[k]["gold"])
 		if owner(k) == side and g > 0:
@@ -496,7 +498,7 @@ func _meet(a: Dictionary, foe: Dictionary, k: String, from: String, out: bool, t
 			return
 	news.append({"at": k, "kind": "fight"})
 	for x in [a["side"], foe["side"]]:       # комп'ютер часом домовляється про полон
-		if x != s["human"] and s["gold"][x] > pay_of(x) and Deeds.bad_war(self) and rng.randf() < 0.3:
+		if x != s["human"] and Court.spare(self, x) > pay_of(x) and Deeds.bad_war(self) and rng.randf() < 0.3:
 			Deeds.truce(self, x)
 	if foe["side"] != s["human"] and not trap and can_decline() and Ai.declines(self, a, foe):
 		decline()
@@ -692,11 +694,8 @@ func begin(side: int) -> void:
 	s["side"] = side
 	var got := income(side) + int(s["late"][side])
 	s["late"][side] = 0
-	if s["turn"] > 1 and rng.randf() < float(d["late"]):       # обоз із грішми від двору десь застряг
-		s["late"][side] = int(d["sides"][side]["home"])
-		got -= s["late"][side]
-		tell("Гроші від двору запізнюються: %d прийде наступного ходу, якщо прийде." % s["late"][side], side, "", "gold")
 	s["gold"][side] += got
+	Court.begin(self, side)
 	var all: Array = []
 	for a in armies(side):
 		a["moves"] = int(d["points"])

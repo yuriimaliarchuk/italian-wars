@@ -240,6 +240,6 @@ static func think(c, side: int, spare: int) -> int:
 		if pick + 1 < Envoys.tiers(c).size() and c.rng.randf() < 0.35:
 			pick += 1
 		var add := 0 if ours else pay(c, id)
-		if c.s["gold"][side] - price(c, id, pick) + (spare - more - add) * int(num(c, "turns")) >= 0 and send(c, side, id, pick):
+		if c.Court.spare(c, side) - price(c, id, pick) + (spare - more - add) * int(num(c, "turns")) >= 0 and send(c, side, id, pick):
 			more += add
 	return more
