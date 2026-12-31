@@ -2,7 +2,7 @@
 	"year": 1503,
 	"tab": "italy",
 	"mood": "evening",
-	"spirit": [8, 0],
+	"spirit": [13, 0],
 	"name": "Чериньйола, 1503",
 	"map": "cerignola",
 	"desc": "Іспанці Гонсало де Кордови стали за ровом. Швейцарська баталія й жандарми йдуть у лоб. Уперше в історії аркебуза вирішує битву.",
@@ -22,7 +22,7 @@
 	"army1": [
 		{"type": "battaglia", "x": -40, "y": 150, "stance": "advance", "xp": 2},
 		{"type": "battaglia", "x": 30, "y": 175, "stance": "advance", "xp": 1},
-		{"type": "battaglia", "x": -95, "y": 175, "name": "Гасконська піхота", "tongue": "fr", "pikes": "landsknecht", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "morale": 99, "stance": "advance", "xp": 0},
+		{"type": "gascons", "x": -95, "y": 175, "name": "Гасконська піхота", "stance": "advance", "xp": 0},
 		{"type": "gendarmes", "x": -150, "y": 140, "stance": "advance", "xp": 1},
 		{"type": "gendarmes", "x": 120, "y": 160, "stance": "advance", "xp": 0},
 		{"type": "general", "name": "Герцог Немурський", "x": 0, "y": 215, "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 1}

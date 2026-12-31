@@ -8,7 +8,7 @@ var _now: Array = []             # склад, за яким картку скл
 
 ## Як звуться кілька однакових: за частиною, коли загін з одних пік чи мушкетів, або за формацією.
 const MANY := {"pike": "Пікінери", "shot": "Аркебузири", "musket": "Мушкетери", "sword": "Мечники", "halberd": "Алебардники", "lightgun": "Легкі гармати",
-	"tercio": "Терції", "colunela": "Колунели", "battaglia": "Баталії", "landsknecht": "Ландскнехти", "brigade": "Бригади", "dutch": "Батальйони",
+	"tercio": "Терції", "colunela": "Колунели", "battaglia": "Баталії", "landsknecht": "Ландскнехти", "gascons": "Гасконці", "brigade": "Бригади", "dutch": "Батальйони",
 	"gendarmes": "Жандарми", "reiters": "Рейтари"}
 
 
@@ -26,7 +26,7 @@ static func title_of(list: Array) -> String:
 		var roles := {}
 		for b in f.orig:
 			roles[b.role] = true
-		kinds[roles.keys()[0] if roles.size() == 1 and not cav.call(f) else f.type] = true
+		kinds[roles.keys()[0] if roles.size() == 1 and not cav.call(f) else (f.unit if f.type != "part" and MANY.has(f.unit) else f.type)] = true
 	if kinds.size() == 1 and MANY.has(kinds.keys()[0]):
 		return MANY[kinds.keys()[0]]
 	if l.all(cav):

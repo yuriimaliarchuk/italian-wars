@@ -347,12 +347,12 @@ func _cav_score(f, o) -> float:
 
 ## Стрільці, що стоять найдалі від своїх пік: туди й бити кіннотою.
 func _soft_part(o):
-	if o.md().get("closed", false):
+	if o.blocks.all(o.shut):
 		return null
 	var best = null
 	var bd := 9.0
 	for b in o.blocks:
-		if b.n < 12 or not b.role in ["shot", "musket"]:
+		if b.n < 12 or not b.role in ["shot", "musket"] or o.shut(b):
 			continue
 		var d := INF
 		for x in o.blocks:

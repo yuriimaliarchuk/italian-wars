@@ -39,14 +39,17 @@ func _react_all(dt: float) -> void:
 func _think(f) -> void:
 	_post_all(f)
 	# наказано йти чи відступати з боєм — ідуть усі разом: інакше піки задкують, а рукави самі кидаються вперед, і загін рветься надвоє
-	if not (f.free or f.skirmish) or f.md().get("closed", false) or f.order in ["move", "give"] or f.pull:
+	if not (f.free or f.skirmish) or f.blocks.all(f.shut) or f.order in ["move", "give"] or f.pull:
 		for b in f.blocks:
 			if b.react != "post":
 				_calm(b)
 		return
 	var cav = _cav_close(f)
 	for b in f.blocks:
-		if b.n > 0:
+		if f.shut(b):
+			if b.react != "post":
+				_calm(b)
+		elif b.n > 0:
 			_react(f, b, cav)
 
 
@@ -74,7 +77,7 @@ func _firm(f, b, old: Array) -> void:
 	if b.react == old[0]:
 		return
 	var foe = old[1]
-	var why: bool = b.n == 0 or f.order != b.mind_order and (f.order == "move" or not war.ai_sides[f.side]) or f.md().get("closed", false) or not f.free and not f.skirmish \
+	var why: bool = b.n == 0 or f.order != b.mind_order and (f.order == "move" or not war.ai_sides[f.side]) or f.shut(b) or not f.free and not f.skirmish \
 		or b.contact and b.react == "melee" \
 		or b.react == "shelter" and b.foe != null and "blocks" in b.foe and b.foe.gallop \
 		or old[0] in ["melee", "shelter"] and (foe == null or ("blocks" in foe and not foe.active()) or ("n" in foe and (foe.n == 0 or not foe.f.active()))) \
@@ -104,6 +107,7 @@ func _blades(b, dt: float) -> void:
 		b.blade_t = 0.0
 
 
+const SCREEN := 2.2        # розсип перед квадратом тікає від кінноти раніше: до пік далі, та й заступати їх не можна
 const TOW := 50.0          # м: далі від свого місця біля пік рукав на рубежі не лишається
 const TOW_END := 25.0      # підтягнувшись настільки, стає й стріляє знову
 
@@ -116,13 +120,14 @@ func _behind(f, b) -> float:
 ## Ціль утекла із зони чи її заступили — доганяють своїх і стають знову.
 func _post_all(f) -> void:
 	var any := false
-	var go: bool = f.order == "attack" and not f.pull and f.close_in and f.fire and f.target != null and not f.is_cav() and not f.evading and not f.md().get("closed", false)
+	var all: bool = f.order == "attack" and not f.pull and f.close_in and f.fire and f.target != null and not f.is_cav() and not f.evading
 	# піки полягли — стояти на рубежі нема за ким: інакше до ворога йде порожнє місце, і він рубається з порожнечею
-	if go and not f.blocks.any(func(b): return b.n > 0 and not b.role in ["shot", "musket", "lightgun"]):
-		go = false
+	if all and not f.blocks.any(func(b): return b.n > 0 and not b.role in ["shot", "musket", "lightgun"]):
+		all = false
 	for b in f.blocks:
 		if not b.role in ["shot", "musket", "lightgun"]:
 			continue
+		var go: bool = all and not f.shut(b)
 		b.tow = b.tow and go
 		war.fire.keep_mark(b)
 		if b.mark != null:
@@ -133,7 +138,7 @@ func _post_all(f) -> void:
 			elif b.contact:
 				if b.react == "post":
 					_calm(b)             # відбиваються, а відіб'ються — знову до цілі
-			elif f.order == "move" or f.md().get("closed", false) or f.evading:
+			elif f.order == "move" or f.shut(b) or f.evading:
 				if b.react == "post":
 					_calm(b)             # на марші й у їжаку не до цілі: повернуться до неї потім
 			elif b.react in ["", "post", "melee"] and b.n > 0:
@@ -181,7 +186,7 @@ func _react(f, b, cav) -> void:
 		b.foe = cav
 		return
 	var shooter: bool = b.is_shooter()
-	if f.knows("shelter") and f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or war.ai._gap(cav.blocks[0], b.c) < float(war.B["SHELTER"]) * (2.6 if cav.gallop else 1.0)):
+	if f.knows("shelter") and f.skirmish and shooter and cav != null and not b.contact and not f.md().get("exposed", false) and (b.react == "shelter" or war.ai._gap(cav.blocks[0], b.c) < float(war.B["SHELTER"]) * (2.6 if cav.gallop else 1.0) * (SCREEN if b.gap > 1.0 else 1.0)):
 		b.react = "shelter"
 		b.foe = cav
 		return

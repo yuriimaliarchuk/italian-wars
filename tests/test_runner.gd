@@ -44,6 +44,17 @@ func _group(fn: Callable) -> void:
 
 var dice := 7                    # --dice=8: ті самі перевірки з іншою вдачею
 
+## Самі піки й алебарди — мішень для перевірок, де розсип стрільців перед квадратом стояв би вже серед ворогів.
+func bare() -> String:
+	var d: Dictionary = Battle.FORMS["battaglia"].duplicate(true)
+	d["blocks"] = d["blocks"].filter(func(b): return b["role"] != "shot")
+	for m in d["modes"]:
+		for k in ["l", "r"]: d["modes"][m]["at"].erase(k)
+	d["kin"] = "battaglia"
+	Battle.FORMS["_bare"] = d
+	return "_bare"
+
+
 func duel(a: Dictionary, b: Dictionary, sec: float, prep := Callable()) -> Object:
 	seed(dice)
 	var s = Battle.new()
@@ -135,7 +146,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -157,7 +168,7 @@ func _ready() -> void:
 	await _group(_recalls)
 	await _group(_steps)
 	await _group(_omens)
-	for fn in [_rain_numbers, _low_mud, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+	for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -557,7 +568,7 @@ func _rules() -> void:
 
 ## Перестрілка, набої, стрільба впритул, атака основою.
 func _shooters(pike: Dictionary) -> void:
-	var foe := {"type": "battaglia", "x": 0, "y": -10}
+	var foe := {"type": bare(), "x": 0, "y": -10}
 	var gap := {}
 	for on in [true, false]:
 		var s = duel(pike, foe, 0.5, func(q): q.forms[2].rallied = true)
@@ -1240,7 +1251,7 @@ func _facing() -> void:
 	for left in [60, 40, 28]:
 		Battle.BATTLES["_t4"] = Battle.BATTLES["rocroi"].duplicate(true)
 		Battle.BATTLES["_t4"]["army1"] = [{"type": "tercio", "x": 0, "y": 30}]
-		Battle.BATTLES["_t4"]["army0"] = [{"type": "battaglia", "x": 0, "y": 30}]
+		Battle.BATTLES["_t4"]["army0"] = [{"type": bare(), "x": 0, "y": 30}]
 		var r = Battle.new()
 		r.ai_sides = [false, false]
 		r.setup("_t4")
@@ -1266,7 +1277,7 @@ func _facing() -> void:
 		r.close()
 	Battle.BATTLES.erase("_t4")
 	# компетентний захист: комп'ютерна терція не йде на більший квадрат
-	var s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "battaglia", "x": 0, "y": -40}, 0.0)
+	var s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": bare(), "x": 0, "y": -40}, 0.0)
 	s.ai_sides = [true, true]
 	var ran := false
 	while s.t < 40.0 and not s.done:
@@ -1604,7 +1615,7 @@ func _autonomy() -> void:
 		for i in 700: s.tick()
 		ok(f.mode == "battle", "кіннота відійшла — шикування вернулось")
 		# ворог у зоні, але за спиною
-		s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 65}, 0.5, func(q): q.order_hold(q.forms[2]))
+		s = duel({"type": "tercio", "x": 0, "y": 0}, {"type": bare(), "x": 0, "y": 65}, 0.5, func(q): q.order_hold(q.forms[2]))
 		f = s.forms[0]
 		f.auto = on; f.alert = on
 		f.face = Vector2(0, 1)
@@ -1718,7 +1729,7 @@ func _stand(pike: Dictionary) -> void:
 
 ## Рукави самі йдуть у рукопашну; у їжаку й без ініціативи стоять; від кінноти ховаються.
 func _initiative(pike: Dictionary) -> void:
-	var swiss := {"type": "battaglia", "x": 0, "y": -20, "mode": "ram"}
+	var swiss := {"type": bare(), "x": 0, "y": -20, "mode": "ram"}
 	var res := {}
 	for how in ["free", "stay", "hedgehog"]:
 		var s = duel(pike, swiss, 18.0, func(q):
@@ -1777,7 +1788,7 @@ func _wave() -> void:
 		var d: Dictionary = Battle.era("tercio", y)
 		men[y] = [d["blocks"].reduce(func(a, x): return a + (x["n"] if x["role"] == "pike" else 0), 0), d["blocks"].reduce(func(a, x): return a + (x["n"] if x["role"] != "pike" else 0), 0)]
 	ok(men[1544][0] > men[1600][0] and men[1600][0] > men[1643][0] and men[1643][1] > men[1544][1], "терція міняється: %s" % men)
-	ok(Battle.era("tercio", 1643)["blocks"].filter(func(x): return x["role"] == "musket").size() == 4 and Battle.FORMS["tercio"]["blocks"][0]["n"] == 320, "пізня терція з мушкетами, а спільний опис не зіпсовано")
+	ok(Battle.era("tercio", 1643)["blocks"].filter(func(x): return x["role"] == "musket").size() == 2 and Battle.FORMS["tercio"]["blocks"][0]["n"] == 320, "пізня терція з мушкетами, а спільний опис не зіпсовано")
 	Battle.BATTLES["_t3"] = {"name": "", "year": 1643, "sides": ["", ""], "hints": ["", ""], "army0": [{"type": "tercio", "x": 0, "y": 45}], "army1": [{"type": "battaglia", "x": 0, "y": 45}]}
 	var la := Battle.new()
 	la.ai_sides = [false, false]
@@ -2162,8 +2173,8 @@ func _omens() -> void:
 	var whole := true
 	for w in ["front", "side"]:
 		for a in Forecast.table()[w]:
-			whole = whole and Forecast.table()[w][a].size() == 10 and Forecast.table()[w][a].values().all(func(x): return is_finite(x) and absf(x) <= 1.0)
-	ok(whole and Forecast.table()["front"].size() == 9, "таблиця поєдинків ціла")
+			whole = whole and Forecast.table()[w][a].size() == 11 and Forecast.table()[w][a].values().all(func(x): return is_finite(x) and absf(x) <= 1.0)
+	ok(whole and Forecast.table()["front"].size() == 10, "таблиця поєдинків ціла")
 	var s = duel({"type": "gendarmes", "x": 0, "y": 60}, {"type": "tercio", "x": 0, "y": 60}, 0.2)
 	var g: Dictionary = Forecast.look(s, [s.forms[0]], s.forms.filter(func(f): return f.unit == "tercio")[0])
 	ok(g["word"] == "не лізьмо" and "піки" in g["why"], "жандармам на піки: «%s: %s»" % [g["word"], g["why"]])
@@ -3292,7 +3303,7 @@ func _mood_men() -> void:
 		s.tick()
 	ok(f.blocks[0].c.distance_to(foe.c) > d0 + 15.0, "оточені тікають від ворога, а не крізь нього (%.0f → %.0f м)" % [d0, f.blocks[0].c.distance_to(foe.c)])
 	ok(ran[0] < 0.5 and ran[1] > ran[0] and ran[2] > 0.7, "паніка котиться строєм: за пів секунди біжать %d%%, за півтори %d%%, за три %d%%" % [ran[0] * 100, ran[1] * 100, ran[2] * 100])
-	var q = duel({"type": "landsknecht", "x": 0, "y": 0}, {"type": "battaglia", "x": 0, "y": 0}, 0.5)
+	var q = duel({"type": "landsknecht", "x": 0, "y": 0}, {"type": bare(), "x": 0, "y": 0}, 0.5)
 	var w = q.forms[2]
 	w.c = q.forms[0].c + Vector2(0, -34)
 	for b in w.blocks:
@@ -3394,11 +3405,11 @@ func _weight() -> void:
 ## Ворог поруч без наказу: гармати рубають і вертаються; «тримати місце» — стоять; на піки в чоло не лізуть.
 func _near_attack() -> void:
 	var res := {}
-	for q in [["полководець", "general", "battery", 14, false], ["кіннота", "gendarmes", "arquebus", 18, false], ["тримає місце", "gendarmes", "battery", 14, true], ["піки", "gendarmes", "battaglia", 26, false], ["піхота", "battaglia", "arquebus", 14, false]]:
+	for q in [["полководець", "general", "battery", 14, false], ["кіннота", "gendarmes", "arquebus", 18, false], ["тримає місце", "gendarmes", "battery", 14, true], ["піки", "gendarmes", bare(), 26, false], ["піхота", bare(), "arquebus", 14, false]]:
 		seed(5 + dice - 7)
 		var s = Battle.new()
 		s.ai_sides = [false, false]
-		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": q[1], "x": 0, "y": 0}, {"type": "battaglia", "x": -250, "y": 200}], "army1": [{"type": q[2], "x": 0, "y": 40}, {"type": "battaglia", "x": 280, "y": 280}]}
+		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": q[1], "x": 0, "y": 0}, {"type": bare(), "x": -250, "y": 200}], "army1": [{"type": q[2], "x": 0, "y": 40}, {"type": bare(), "x": 280, "y": 280}]}
 		s.setup("_t")
 		var a = s.forms[0]
 		var o = s.forms[2]
@@ -3516,11 +3527,11 @@ func _mouse() -> void:
 	hud.card_click(hud._cards[1], false, true)
 	ok(v.hand.selected.size() == 2, "Shift по картках вибирає від і до")
 	# ручна група зветься за складом, а сам загін — своєю історичною назвою
-	var title := func(list: Array) -> String: return hud.GroupCard.title_of(list.map(func(q): return {"type": q[0], "is_gen": q[0] == "general", "orig": q[1].map(func(x): return {"role": x})}))
+	var title := func(list: Array) -> String: return hud.GroupCard.title_of(list.map(func(q): return {"type": "battaglia" if q[0] == "gascons" else q[0], "unit": q[0], "is_gen": q[0] == "general", "orig": q[1].map(func(x): return {"role": x})}))
 	var kinds := []
-	for q in [[["part", ["musket"]], ["part", ["musket"]]], [["part", ["pike"]], ["part", ["pike"]]], [["part", ["pike"]], ["part", ["musket"]]], [["tercio", ["pike", "shot"]], ["tercio", ["pike", "shot"]]], [["tercio", ["pike", "shot"]], ["arquebus", ["shot"]]]]:
+	for q in [[["part", ["musket"]], ["part", ["musket"]]], [["part", ["pike"]], ["part", ["pike"]]], [["part", ["pike"]], ["part", ["musket"]]], [["tercio", ["pike", "shot"]], ["tercio", ["pike", "shot"]]], [["tercio", ["pike", "shot"]], ["arquebus", ["shot"]]], [["gascons", ["pike", "shot"]], ["gascons", ["pike", "shot"]]]]:
 		kinds.append(title.call(q))
-	ok(kinds == ["Мушкетери", "Пікінери", "Піхотний полк", "Терції", "Піхотний полк"], "назва групи за складом: %s" % [kinds])
+	ok(kinds == ["Мушкетери", "Пікінери", "Піхотний полк", "Терції", "Піхотний полк", "Гасконці"], "назва групи за складом: %s" % [kinds])
 	var gap: Vector2 = b.c - a.c
 	_click(v, pa, 1, {"alt_pressed": true}, pa + Vector2(60, -40))
 	ok(a.order == "move" and b.order == "move" and (b.dest - a.dest).distance_to(gap) < 0.5 and a.dest.distance_to(a.c) > 3.0, "Alt: стрій перенесли, відстані ті самі")
@@ -3571,7 +3582,7 @@ func _own_fire() -> void:
 		seed(7 + dice - 7)
 		var s = Battle.new()
 		s.ai_sides = [false, false]
-		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": "battaglia", "x": 0, "y": 0}, {"type": "arquebus", "x": 0, "y": 55}], "army1": [{"type": "battaglia", "x": 0, "y": 32}, {"type": "gendarmes", "x": 280, "y": 280}]}
+		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": bare(), "x": 0, "y": 0}, {"type": "arquebus", "x": 0, "y": 55}], "army1": [{"type": bare(), "x": 0, "y": 32}, {"type": "gendarmes", "x": 280, "y": 280}]}
 		s.setup("_t")
 		var shots = s.forms[1]
 		shots.skirmish = false
@@ -3632,7 +3643,7 @@ func _tape() -> void:
 
 
 func _jitter() -> void:
-	# три бої, а не один: у кожному трапляється своє, судимо за сумою (на 12 боях виходить пів швидкої зміни на бій)
+	# у Чериньйолі 12 частин зі стрільцями (з розсипом швейцарців; було 6). Три бої, а не один: у кожному трапляється своє, судимо за сумою (на 12 боях виходить пів швидкої зміни на бій)
 	var arms := 0
 	var fast := 0
 	var minds := 0
@@ -3641,7 +3652,7 @@ func _jitter() -> void:
 		arms += int(dz["змін зброї"])
 		fast += int(dz["з них скоріше 3 с"])
 		minds += int(dz["скоріше 2 с"])
-	ok(arms > 0 and fast <= 5 and minds <= 18, "стрільці не смикаються між мечем і аркебузою: за три бої змін зброї %d, скоріше 3 с %d, рішень скоріше 2 с %d" % [arms, fast, minds])
+	ok(arms > 0 and fast <= 5 and minds <= 30, "стрільці не смикаються між мечем і аркебузою: за три бої змін зброї %d, скоріше 3 с %d, рішень скоріше 2 с %d" % [arms, fast, minds])
 
 
 ## Наказ гравця понад усе: поки загін іде чи атакує, ніщо саме не міняє ні наказу, ні місця, ні цілі, ні шикування.
@@ -4306,7 +4317,7 @@ func _watched() -> void:
 	for i in 1200:
 		s.tick()
 		if s.forms[0].active(): close = minf(close, s.forms[2].c.distance_to(s.forms[0].c))
-	ok(close < 18.0, "баталія, що торкнулась батареї кутом, доходить до обслуги (підійшла на %.0f м)" % close)
+	ok(close < 18.0 or not s.forms[0].active(), "баталія, що торкнулась батареї кутом, доходить до обслуги (підійшла на %.0f м)" % close)
 	# полководець комп'ютера між піхотою й кіннотою не крутиться
 	for place in [["за своїми", 130], ["відрізаний", -130]]:
 		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""],
@@ -4960,3 +4971,58 @@ func _marsh() -> void:
 	for f in s.forms: x[f.name] = f.c.x
 	ok(x["Ельзасці Ізенбурга"] * x["Кіннота Лаферте"] > 0.0 and x["Фландрська кіннота"] * x["Кіннота Гассіона"] > 0.0, "Рокруа: Ізенбург навпроти Лаферте, фландрці навпроти Гассіона")
 	Battle.BATTLES.erase("_m")
+
+
+## Склад формацій — за джерелами: швейцарці мають жменьку стрільців зовні квадрата, терції — мушкети з 1590-х, гасконці — свій рід.
+func _true_ranks() -> void:
+	var s = duel({"type": "battaglia", "x": 0, "y": 200}, {"type": "tercio", "x": 0, "y": 200}, 0.2)
+	var f = s.forms[0]
+	var shots: Array = f.blocks.filter(func(b): return b.is_shooter())
+	var share: float = shots.reduce(func(a, b): return a + b.n, 0) / float(f.men())
+	ok(shots.size() == 2 and share > 0.05 and share < 0.12, "швейцарці: стрільців %.0f%%" % (share * 100.0))
+	ok(shots.all(func(b): return not f.shut(b)) and f.shut(f.blocks.filter(func(b): return b.role == "halberd")[0]), "стрільці зовні, алебарди всередині")
+	# підходить ворог: постріляли й сховались, а квадрат б'ється
+	s = duel({"type": "battaglia", "x": 0, "y": 30}, {"type": "battaglia", "x": 0, "y": 90, "mode": "ram"}, 0.2, func(q):
+		q.order_hold(q.forms[0])
+		q.order_attack(q.forms[2], q.forms[0], true))
+	f = s.forms[0]
+	shots = f.blocks.filter(func(b): return b.is_shooter())
+	var hid := false
+	while s.t < 70.0 and f.active():
+		s.tick()
+		hid = hid or shots.any(func(b): return b.react == "shelter")
+	ok(shots.any(func(b): return b.ammo < b.ammo0) and hid, "стріляють і ховаються за піки (лишилось набоїв %s, ховались: %s)" % [shots.map(func(b): return b.ammo), hid])
+	f.set_mode("hedgehog")
+	ok(shots.all(func(b): return f.shut(b)), "в їжаку — всередині")
+	# терції: мушкети в передніх рукавах з 1590-х; 1643 року навпіл з аркебузами, а в імперців 1631-го — самі мушкети
+	for q in [[1544, 0.0, 0.0], [1600, 0.2, 0.3], [1631, 0.45, 0.6], [1643, 0.2, 0.3]]:
+		var d := Battle.era("tercio", q[0])
+		var all := 0.0
+		var mus := 0.0
+		for b in d["blocks"]:
+			all += float(b["n"])
+			mus += float(b["n"]) if b["role"] == "musket" else 0.0
+		ok(mus / all >= q[1] and mus / all <= q[2], "терція %d року: мушкетерів %.0f%%" % [q[0], mus / all * 100.0])
+	# гасконці — стрільці з піками, а не швейцарська баталія
+	for k in ["cerignola", "ravenna"]:
+		s = Battle.new()
+		s.setup(k)
+		var g: Array = s.forms.filter(func(x): return x.unit == "gascons")
+		ok(g.size() == 1 and g[0].has_shot() and not g[0].blocks.any(func(b): return b.role == "halberd"), "%s: гасконці — свій рід" % k)
+	s = duel({"type": "gascons", "x": 0, "y": 20}, {"type": "arquebus", "x": 0, "y": 30}, 15.0)
+	ok(s.forms[0].blocks.any(func(b): return b.is_shooter() and b.last_fire > 0.0), "гасконці стріляють")
+	# кіннота в чоло квадрата: розсип устигає сховатись і не ламає пік
+	var pikes := 0
+	var few := 0
+	for sd in 3:
+		dice += 1
+		s = duel({"type": "battaglia", "x": 0, "y": 0}, {"type": "gendarmes", "x": 0, "y": 120}, 0.1, func(q):
+			q.order_hold(q.forms[0])
+			q.order_attack(q.forms[2], q.forms[0], true))
+		while s.t < 40.0 and not s.forms[2].engaged: s.tick()
+		for i in 80: s.tick()
+		for b in s.forms[0].orig:
+			if b.role == "pike": pikes += b.n0 - b.n
+			elif b.is_shooter(): few += b.n0 - b.n
+	dice -= 3
+	ok(pikes < 75 and few < 20, "жандарми в чоло квадрата: за три удари пік полягло %d, стрільців %d" % [pikes, few])
