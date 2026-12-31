@@ -9,6 +9,7 @@ signal leave
 
 const S := preload("res://scripts/ui/style.gd")
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
+const Air := preload("res://scripts/campaign/campaign_sky.gd")
 const THEME := preload("res://scenes/theme.tres")
 const Look := preload("res://scripts/ui/skin.gd")
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
@@ -298,6 +299,7 @@ func _hover(k: String) -> void:
 		l.append("%s: загонів %d, сила %d%s" % [war.called(a), a["squads"].size(), roundi(war.power(a)), ", за мурами" if a["shut"] else ""])
 	if _way.has(k):
 		l.append("Своїх там забагато, стати ніде" if _way[k].has("full") else "Кроків: %d із %d" % [_way[k]["cost"], war.army(picked)["moves"]])
+	l.append(Air.told(war, k))
 	map.tooltip_text = "\n".join(l)
 
 
@@ -433,6 +435,11 @@ func _show_army(a: Dictionary) -> void:
 	sum.add_theme_constant_override("line_spacing", -3)
 	sum.mouse_filter = MOUSE_FILTER_STOP
 	sum.tooltip_text = "Сила\n" + "\n".join(war.power_parts(a).map(func(q): return "%s: %+.1f" % q))
+	if mine and int(a.get("cut", 0)) > 0:
+		var no := _text(v, "відрізані", 13, Color("#ff9c80"))
+		no.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		no.mouse_filter = MOUSE_FILTER_STOP
+		no.tooltip_text = "Ворог перетяв шлях до наших міст. %s" % ("Платня не доходить." if war.cut(a) else "Ще хід — і платні не буде.")
 	if mine:                                # кроки — черевиками, як рухи в настільній грі
 		var st := Control.new()
 		st.custom_minimum_size = Vector2(0, 14)
@@ -525,7 +532,7 @@ func _show_info(a: Dictionary, q: Dictionary, mine: bool, card: Control) -> void
 		var h := HBoxContainer.new()
 		v.add_child(h)
 		if q["owed"] > 0:
-			_plank(h, "Сплатити %d" % war.debt(q), func(): war.settle(me(), q); _done(), "", war.s["gold"][me()] < war.debt(q)).size_flags_horizontal = SIZE_EXPAND_FILL
+			_plank(h, "Сплатити %d" % war.debt(q), func(): war.settle(me(), q); _done(), "Обоз сюди не дійде: шлях до своїх перетято" if war.cut(a) else "", war.s["gold"][me()] < war.debt(q) or war.cut(a)).size_flags_horizontal = SIZE_EXPAND_FILL
 		if a["squads"].size() > 1:
 			_plank(h, "Розпустити", func(): _sure("Розпустити загін «%s»? Назад не вернеться." % q["name"], func(): war.dismiss(a, q); _chosen = -1; _done()), "Менше платні. Борг пропадає разом із ним.").size_flags_horizontal = SIZE_EXPAND_FILL
 	_info.show()
@@ -734,6 +741,8 @@ func _time_for(id: String) -> bool:
 		"siege": return mine.any(func(a): return war.owner(a["at"]) == 1 - me())
 		"besieged": return war.towns.keys().any(func(k): return war.owner(k) == me() and not war.known_foe(k, me()).is_empty())
 		"ford": return war.s["turn"] >= 1 and mine.any(func(a): return war.small(a["at"]) or war.ways[a["at"]].any(func(w): return war.small(w[0])))
+		"sky": return war.s["turn"] >= 1 and mine.any(func(a): return Air.at(war, a["at"]) != "clear")
+		"supply": return war.s["turn"] >= 3
 		"near": return war.s["turn"] >= 1 and mine.size() > 1
 		"raid": return war.s["turn"] >= 2 and mine.any(func(a): return war.ways[a["at"]].any(func(w): return Deeds.why_not_raid(war, a, w[0]) == ""))
 		"winter": return war.road_shut("pass")
@@ -881,6 +890,7 @@ func _show_town(k: String) -> void:
 	_row.add_child(v)
 	_text(v, war.title(k), 21, Ui.CREAM)
 	_text(v, war.d["sides"][o]["name"] if o >= 0 else "Нейтральне", 14, Ui.SOFT)
+	_text(v, "%s, далі %s%s" % [Air.WORDS[Air.at(war, k)].capitalize(), Air.WORDS[Air.omen(war, k)], ". Болото" if Air.marshy(war, k) else ""], 14, Ui.SOFT)
 	if war.small(k):
 		_text(v, "Мале місце: пройшов — твоє" if war.open_place(k) else "Замок. Мури %d" % war.walls(k), 15, Ui.CREAM)
 		if war.ways[k].any(func(w): return w[1] == "river"): _text(v, "Переправа: наступати через річку важче", 14, Ui.SOFT)
@@ -1132,6 +1142,9 @@ func _offer() -> void:
 	var more := "\nЗасідка! Хто йшов — розгублений." if f["ambush"] else ("\nНаступ через річку: дух у того, хто йшов, нижчий." if f.get("ford", false) else "") + ("\nТой, хто обороняється, окопався." if b["still"] > 0 and not f["sortie"] else "")
 	if mine and not Deeds.has_foot(war, a["squads"] + Deeds.aid_squads(war, 0)):
 		more += "\nПіхоти в нас нема: іти на їхні лави буде нікому."
+	var sky := Air.at(war, f["at"])
+	if sky != "clear": more += "\n" + {"rain": "Дощ: порох мокне, стрільці й гармати стріляють гірше.", "showers": "Поки сухо, та посеред бою обіцяють дощ.", "fog": "Туман: ворога видно лише зблизька, потім розвидниться."}[sky]
+	if Air.marshy(war, f["at"]): more += "\nНа полі болото: кінноті й гарматам туди не можна."
 	var l := [["Дати бій", func(): fight.emit(), "", false, "fight"], ["Порахувати без бою", func(): Bridge.auto(war); _done(), "", false, "lists"]]
 	if not mine and war.can_decline():
 		l.append(["Зачинитись у місті" if war.fits(b, f["at"]) else "Відійти (загубимо обоз і відсталих)", func(): war.decline(); _done(), "", false, "fall" if war.fits(b, f["at"]) else "march"])

@@ -40,7 +40,7 @@ func _index(key: String) -> void:
 func start(key: String, human: int, dice := -1) -> void:
 	_index(key)
 	rng.seed = dice if dice >= 0 else randi()
-	s = {"v": VERSION, "n": 0, "mark": 0, "moves": [], "raided": [-9, -9], "tips": [], "quiet": false, "ask": [], "grim": [false, false], "lead": {}, "sites": [], "key": key, "human": human, "turn": 0, "side": 0, "next": 1, "over": -2, "hold": [0, 0], "late": [0, 0], "log": [], "fight": {}, "todo": [],
+	s = {"v": VERSION, "n": 0, "mark": 0, "moves": [], "raided": [-9, -9], "tips": [], "quiet": false, "ask": [], "grim": [false, false], "lead": {}, "sites": [], "key": key, "sky": rng.randi() % 100000, "human": human, "turn": 0, "side": 0, "next": 1, "over": -2, "hold": [0, 0], "late": [0, 0], "log": [], "fight": {}, "todo": [],
 		"gold": d["sides"].map(func(q): return int(q["gold"])), "towns": {}, "armies": []}
 	for k in towns:
 		s["towns"][k] = {"owner": int(towns[k]["owner"]), "siege": 0, "looted": 0, "loyal": 0, "stock": towns[k].get("hire", []).map(func(h): return int(h["n"]))}
@@ -342,6 +342,27 @@ func hire(side: int, k: String, i: int) -> bool:
 	var mine := at(k, side)
 	(mine[0] if not mine.is_empty() else raise(side, k, _free_lead(side)))["squads"].append(squad(kind))
 	return true
+
+
+## Чи дійдуть сюди гроші: дорогами до свого міста (не замку) повз вороже військо й чужі місця. cork — місце, яке подумки зайняв ворог.
+func linked(k: String, side: int, cork := "") -> bool:
+	var seen := {k: true}
+	var q := [k]
+	while not q.is_empty():
+		var x: String = q.pop_front()
+		if owner(x) == side and not small(x) and (x == k or s["towns"][x]["siege"] == 0):
+			return true
+		for w in ways[x]:
+			if seen.has(w[0]) or w[0] == cork or road_shut(w[1]) or owner(w[0]) == 1 - side or not may_enter(w[0], side) or not field_foe(w[0], side).is_empty():
+				continue
+			seen[w[0]] = true
+			q.append(w[0])
+	return false
+
+
+## Обоз із платнею сюди не доїде.
+func cut(a: Dictionary) -> bool:
+	return int(a.get("cut", 0)) >= int(d["supply"])
 
 
 func debt(q: Dictionary) -> int:
@@ -651,6 +672,11 @@ func begin(side: int) -> void:
 		a["moves"] = int(d["points"])
 		a["fled"] = false
 		a["mode"] = ""
+		a["cut"] = 0 if linked(a["at"], side) else int(a.get("cut", 0)) + 1
+		if a["cut"] == int(d["supply"]) - 1:
+			tell("%s: шлях до своїх перетято. Не проб'ємось — наступного ходу платні не буде." % called(a), side, a["at"], "pay")
+		elif a["cut"] >= int(d["supply"]):
+			tell("%s відрізано: обоз із платнею не дійшов." % called(a), side, a["at"], "pay")
 		a["dread"] = maxi(0, a["dread"] - 1)
 		for q in a["squads"]:
 			all.append([a, q])
@@ -662,7 +688,7 @@ func begin(side: int) -> void:
 	for x in all:
 		var q: Dictionary = x[1]
 		var pay := int(troop(q)["pay"])
-		if s["gold"][side] >= pay:
+		if s["gold"][side] >= pay and not cut(x[0]):
 			s["gold"][side] -= pay
 			if q["owed"] > 0 and s["gold"][side] >= debt(q) + pay_of(side):
 				settle(side, q)

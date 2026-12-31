@@ -4,6 +4,7 @@ extends RefCounted
 
 const Lib := preload("res://scripts/sim/library.gd")
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
+const Air := preload("res://scripts/campaign/campaign_sky.gd")
 const Battle := preload("res://scripts/sim/battle.gd")
 const KEY := "_campaign"
 const FRONT := 88.0              # лінія пік від середини поля
@@ -27,13 +28,20 @@ static func spec(c) -> Dictionary:
 		"army0": _line(c, b, "hold") + _late(c, b["side"], 1), "army1": _line(c, a, "advance") + _late(c, a["side"], 0),
 		"goal": {"x": 0, "y": FRONT + 25.0, "r": 26, "name": "Табір", "owner": 0, "limit": LIMIT},
 		"works0": (3 if b["mode"] == "camp" else 2) if b["still"] > 0 and not f["ambush"] and not f["sortie"] else 0, "works1": 0}
+	var sky := Air.at(c, f["at"])
+	if sky != "clear":
+		out["weather"] = Air.FIELD[sky].duplicate(true)
+		if out["mood"] == "clear": out["mood"] = "overcast"
+	var field: Dictionary = Lib.field(out["map"])
+	if Air.marshy(c, f["at"]):
+		out["marshes"] = field.get("marshes", []) + Air.marshes(field)
 	if f["ambush"]:
 		out["spirit"] = [0, -Deeds.num(c, "ambush_spirit")]
-		out["weather"] = [[0, 0, 0.6], [90, 0, 0.35], [200, 0, 0.0]]
+		if sky != "rain": out["weather"] = [[0, 0, 0.6], [90, 0, 0.35], [200, 0, 0.0]]
 	if f.get("ford", false):                # щойно з броду: мокрі, стрій розтягнутий
 		out["spirit"][1] -= Deeds.num(c, "ford_spirit")
 		if out["desc"] == "": out["desc"] = "Наступ через річку: хто йшов, щойно з переправи, і дух у нього нижчий."
-	return Lib.field(out["map"]).merged(out, true)
+	return field.merged(out, true)
 
 
 ## Бойовий порядок: піхота в лінію, стрільці попереду, кіннота на крилах, гармати й полководець позаду.
@@ -122,8 +130,8 @@ static func take(c, sim) -> void:
 				var fell := -fled - int(x.losses.get("taken", 0))
 				for k in x.losses:
 					fell += int(x.losses[k])
-				left += x.men() + fled * BACK + fell * HEAL[1 if sim.winner == side else 0]
-				n0 += x.men() + fled + fell + int(x.losses.get("taken", 0))
+				left += x.men() + x.saved + fled * BACK + fell * HEAL[1 if sim.winner == side else 0]
+				n0 += x.men() + x.saved + fled + fell + int(x.losses.get("taken", 0))
 			parts[q["id"]] = float(q["part"]) * left / maxf(1.0, n0)
 	c.finish_fight(-1 if sim.winner < 0 else sim.winner, parts, lost, minf(12.0, float(sim.ransom[maxi(0, sim.winner)]) / 25.0))
 
@@ -141,7 +149,8 @@ static func odds(c) -> float:
 	var help := func(i: int) -> float: return c.sum(Deeds.aid_squads(c, i)) * Deeds.num(c, "aid_worth")
 	var walk: float = 1.0 if Deeds.has_foot(c, c.army(f["att"])["squads"] + Deeds.aid_squads(c, 0)) else Deeds.num(c, "footless")
 	# home_worth міряли справжніми боями (README, «Автобій проти поля»); бій змінився — переміряти
-	var r: float = walk * (c.power(c.army(f["att"])) * (0.85 if f["ambush"] else 1.0) + help.call(0)) * (Deeds.num(c, "ford") if f.get("ford", false) else 1.0) / maxf(0.1, Deeds.num(c, "home_worth") * c.power(b) * ((1.25 if b["mode"] == "camp" else 1.15) if b["still"] > 0 and not f["sortie"] else 1.0) + help.call(1))
+	var dim := func(who: String, i: int) -> float: return Air.dim(c, f["at"], c.army(f[who])["squads"] + Deeds.aid_squads(c, i))
+	var r: float = dim.call("att", 0) / dim.call("def", 1) * walk * (c.power(c.army(f["att"])) * (0.85 if f["ambush"] else 1.0) + help.call(0)) * (Deeds.num(c, "ford") if f.get("ford", false) else 1.0) / maxf(0.1, Deeds.num(c, "home_worth") * c.power(b) * ((1.25 if b["mode"] == "camp" else 1.15) if b["still"] > 0 and not f["sortie"] else 1.0) + help.call(1))
 	return 1.0 / (1.0 + pow(r, -3.0))
 
 

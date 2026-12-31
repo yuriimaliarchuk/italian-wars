@@ -2,6 +2,7 @@ extends RefCounted
 ## Комп'ютер на стратегічній карті. Не обманює: ті самі гроші, ті самі дороги, ті самі вимоги найманців, і бачить він лише те, що видно його військам.
 
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
+const Air := preload("res://scripts/campaign/campaign_sky.gd")
 const BOLD := 1.0                # на стільки треба бути сильнішим, щоб шукати бою
 const ITCH := 0.07               # за кожен хід без діла поріг нижчий: війна коштує грошей, а літо минає
 const RASH := 0.65               # але не нижче цього
@@ -20,6 +21,8 @@ static func declines(c, a: Dictionary, b: Dictionary) -> bool:
 ## Платня вже пішла сама; тут борги тим, хто от-от піде, і найм.
 static func money(c, side: int) -> void:
 	for a in c.armies(side):
+		if c.cut(a):
+			continue
 		for q in a["squads"]:
 			if q["ask"]:
 				c.settle(side, q)
@@ -100,8 +103,8 @@ static func _gate(c, a: Dictionary, k: String, mine: float) -> float:
 		for b in c.armies(1 - a["side"]):
 			if not b["shut"] and c.sees(a["side"], b) and c.hops(b["at"], w[0]) <= 1 and c.hops(b["at"], w[0]) < c.hops(b["at"], k):
 				var p: float = c.power(b)
-				if p < mine * 1.2 and p > mine * 0.6:
-					return 1.6
+				if p < mine * 1.35 and p > mine * 0.6:
+					return 2.2
 	return 0.0
 
 
@@ -111,6 +114,8 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 	var foe: Dictionary = c.known_foe(k, side)
 	if not foe.is_empty():
 		var r: float = Deeds.push(c, a, k) / maxf(0.1, _holds(c, foe) + Deeds.aid_power(c, 1 - side, k, foe["id"])) * (Deeds.num(c, "ford") if ford else 1.0)
+		if turns <= 1.0:                        # сьогоднішнє небо видно, завтрашнє — ні
+			r *= Air.dim(c, k, a["squads"]) / Air.dim(c, k, foe["squads"])
 		if urge and turns <= 1.0:
 			w += 9.0                                # платити нема чим: бій або підуть
 		elif r < _bold(a):
@@ -135,6 +140,13 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 		if c.owner(x) == 1 - side and not c.small(x):
 			front = mini(front, c.hops(k, x))
 	w -= 0.4 * front
+	# тримати шлях до своїх; перетяти чужий
+	if not c.linked(k, side):
+		w -= 1.0 + 0.8 * int(a.get("cut", 0))
+	for b in c.armies(1 - side):
+		if b != foe and not b["shut"] and c.sees(side, b) and c.hops(k, b["at"]) <= 3 and c.linked(b["at"], 1 - side) and not c.linked(b["at"], 1 - side, k):
+			w += 1.2
+			break
 	# не ставати там, де назавтра дістане хтось дужчий
 	for b in c.armies(1 - side):
 		if b != foe and not b["shut"] and c.sees(side, b) and c.power(b) > mine * 1.25 * BOLD / _bold(a) and c.reach(b, int(c.d["points"])).has(k):

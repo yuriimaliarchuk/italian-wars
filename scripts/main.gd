@@ -139,6 +139,7 @@ func campaign(side: int) -> void:
 	map.leave.connect(to_menu)
 	map.fight.connect(func():
 		View.Battle.BATTLES[Bridge.KEY] = Bridge.spec(w)
+		View.Battle.weather_pick = ""           # погоду дає карта, а не меню
 		map.hide()
 		map.process_mode = PROCESS_MODE_DISABLED
 		start(Bridge.KEY, Bridge.side_of(w, w.s["human"])))
