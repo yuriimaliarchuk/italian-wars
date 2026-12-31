@@ -16,6 +16,7 @@ const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
 const Events := preload("res://scripts/campaign/campaign_events.gd")
 const Bands := preload("res://scripts/campaign/campaign_bands.gd")
+const States := preload("res://scripts/campaign/campaign_states.gd")
 const Frame := preload("res://scripts/ui/frame.gd")
 const DIM := Color("#6a5236")
 const SIDE_W := 384.0
@@ -40,6 +41,7 @@ var _deck: PanelContainer        # дошка вибраного
 var _row: HBoxContainer
 var _tabs: HBoxContainer
 var _tab := "army"
+var _envoy := "land"             # розділ сторінки послів
 var _chosen := -1                # загін, чию картку розгорнуто
 var _info: PanelContainer
 var _paper: PanelContainer       # аркуш ліворуч: новина, звіт, списки
@@ -303,6 +305,8 @@ func _hover(k: String) -> void:
 		l.append("%s: загонів %d, сила %d%s" % [war.called(a), a["squads"].size(), roundi(war.power(a)), ", за мурами" if a["shut"] else ""])
 	if _way.has(k):
 		l.append("Своїх там забагато, стати ніде" if _way[k].has("full") else "Кроків: %d із %d" % [_way[k]["cost"], war.army(picked)["moves"]])
+	if States.of(war, k) != "":
+		l.append("%s: %s" % [States.find(war, States.of(war, k))["name"], {me(): "союзник, військо тут як удома", 1 - me(): "союзник ворога, військо тут тане", -1: "нейтральна, стояти тут — псувати довіру"}[States.friend(war, k)]])
 	l.append(Air.told(war, k))
 	map.tooltip_text = "\n".join(l)
 
@@ -679,23 +683,72 @@ func _show_lists() -> void:
 ## Землі, що дають найманців: як вони до кого ставляться, скільки в них людей і де наш посол.
 func _show_envoys() -> void:
 	_title("Посли")
+	var tabs := HBoxContainer.new()
+	_side.add_child(tabs)
+	for q in [["land", "Полки"], ["band", "Капітани"], ["state", "Держави"]]:
+		var b := _plank(tabs, q[1], func(): _envoy = q[0]; refresh(), "", _envoy == q[0])
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+	match _envoy:
+		"land": _show_lands()
+		"band": _show_bands()
+		"state": _show_states()
+
+
+## Дві смужки: як ставляться до Франції й до Імперії.
+func _moods(mood: Array, sides: Array) -> void:
+	for side in sides:
+		var h := HBoxContainer.new()
+		_side.add_child(h)
+		var w := _text(h, war.d["sides"][side]["name"], 14)
+		w.custom_minimum_size.x = 80
+		var b := VBoxContainer.new()
+		b.size_flags_horizontal = SIZE_EXPAND_FILL
+		b.size_flags_vertical = SIZE_SHRINK_CENTER
+		h.add_child(b)
+		_bar(b, mood[side] / 100.0)
+		_text(h, str(mood[side]), 14)
+
+
+## Держави осторонь: з ким вони, що дають і чого не люблять.
+func _show_states() -> void:
+	for q in States.list(war):
+		var id: String = q["id"]
+		var t := States.state(war, id)
+		_text(_side, "%s — %s" % [q["name"], "наш союзник" if t["with"] == me() else ("союзник ворога" if t["with"] >= 0 else "осторонь")], 17, S.GREEN.darkened(0.2) if t["with"] == me() else (S.RED if t["with"] >= 0 else S.INK))
+		_moods(t["mood"], [0, 1])
+		_para(_side, q["gives"], 13, DIM)
+		if t["bid"][me()].is_empty():
+			_plank(_side, "Послати посла", _pact.bind(id), "", not my_turn())
+		else:
+			_plank(_side, "Завернути посла (вернеться %d)" % int(t["bid"][me()]["gold"]), func(): States.recall(war, me(), id); _done(), "", not my_turn())
+
+
+## З чим їде посол до держави: союз, дарунки чи наклеп.
+func _pact(id: String) -> void:
+	var q := States.find(war, id)
+	var rows: Array = []
+	var tiers: Array = [States.GIFT, States.SLUR] if States.ally(war, id, me()) else range(Envoys.tiers(war).size()) + [States.GIFT, States.SLUR]
+	for tier in tiers:
+		var no := States.why_not(war, me(), id, tier)
+		var gist := no
+		if no == "":
+			match tier:
+				States.GIFT: gist = "Довіра %+d" % Envoys.num(war, "gift_mood")
+				States.SLUR: gist = "Довіра до ворога %d; викриють (%d%%) — упаде до нас" % [int(States.num(war, "slur_mood")), roundi(States.num(war, "caught") * 100.0)]
+				_:
+					var doubt := States.doubt(war, me(), id, tier)
+					gist = "Відмовить: " + doubt if doubt != "" else "Згодиться, якщо ворог не дасть більше"
+		rows.append(["%s: %d" % [{States.GIFT: "Лише дарунки", States.SLUR: "Очорнити ворога"}.get(tier, "Союз. " + str(Envoys.tiers(war)[maxi(0, tier)]["name"])), States.price(war, id, tier)], func(): States.send(war, me(), id, tier); _ask.hide(); _done(), gist, no != "", "envoy"])
+	rows.append(["Не посилати", func(): _shut()])
+	_dialog(q["name"], "%s\n\nЩо дає союз. %s" % [q["text"], q["gives"]], rows)
+
+
+func _show_lands() -> void:
 	for l in Envoys.lands(war):
 		var id: String = l["id"]
 		var t := Envoys.state(war, id)
 		_text(_side, l["name"], 17)
-		for side in 2:
-			if l["sides"][side].is_empty():
-				continue
-			var h := HBoxContainer.new()
-			_side.add_child(h)
-			var w := _text(h, war.d["sides"][side]["name"], 14)
-			w.custom_minimum_size.x = 80
-			var b := VBoxContainer.new()
-			b.size_flags_horizontal = SIZE_EXPAND_FILL
-			b.size_flags_vertical = SIZE_SHRINK_CENTER
-			h.add_child(b)
-			_bar(b, t["mood"][side] / 100.0)
-			_text(h, str(t["mood"][side]), 14)
+		_moods(t["mood"], [0, 1].filter(func(x): return not l["sides"][x].is_empty()))
 		if l["sides"][me()].is_empty():
 			_para(_side, "Нам тут не служать.", 13, DIM)
 			continue
@@ -705,7 +758,9 @@ func _show_envoys() -> void:
 			_plank(_side, "Послати посла", _embassy.bind(id), "", not my_turn())
 		else:
 			_plank(_side, "Завернути посла (вернеться %d)" % int(bid["gold"]), func(): Envoys.recall(war, me(), id); _done(), "Земля відповість, коли скінчиться хід", not my_turn())
-	_text(_side, "Кондотьєри", 17)
+
+
+func _show_bands() -> void:
 	for b in Bands.list(war):
 		var id: String = b["id"]
 		var t := Bands.state(war, id)
@@ -837,6 +892,7 @@ func _time_for(id: String) -> bool:
 		"pay": return squads.any(func(q): return q["owed"] > 0 and not q["ask"])
 		"swiss": return squads.any(func(q): return q["ask"])
 		"late": return war.s["late"][me()] > 0
+		"states": return war.s["turn"] >= 3
 		"bands": return war.s["turn"] >= 2 and Bands.list(war).any(func(b): return Bands.why_not(war, me(), b["id"], 0) == "")
 		"badwar": return war.s["turn"] >= 1 and mine.any(func(a): return a["squads"].any(func(q): return q["troop"] in Deeds.RIVALS))
 		"envoy": return war.s["turn"] >= 1 and Envoys.lands(war).any(func(l): return Envoys.why_not(war, me(), l["id"], 0) == "")
@@ -991,7 +1047,7 @@ func _show_town(k: String) -> void:
 	v.add_theme_constant_override("separation", 1)
 	_row.add_child(v)
 	_text(v, war.title(k), 21, Ui.CREAM)
-	_text(v, war.d["sides"][o]["name"] if o >= 0 else "Нейтральне", 14, Ui.SOFT)
+	_text(v, war.d["sides"][o]["name"] if o >= 0 else ("Нейтральне" if States.of(war, k) == "" else "%s, %s" % [States.find(war, States.of(war, k))["name"], {me(): "наш союзник", 1 - me(): "союзник ворога", -1: "нейтральна земля"}[States.friend(war, k)]]), 14, Ui.SOFT if States.friend(war, k) != 1 - me() else Color("#ff9c80"))
 	_text(v, "%s, далі %s%s" % [Air.WORDS[Air.at(war, k)].capitalize(), Air.WORDS[Air.omen(war, k)], ". Болото" if Air.marshy(war, k) else ""], 14, Ui.SOFT)
 	if war.small(k):
 		_text(v, "Мале місце: пройшов — твоє" if war.open_place(k) else "Замок. Мури %d" % war.walls(k), 15, Ui.CREAM)
@@ -1011,7 +1067,7 @@ func _show_town(k: String) -> void:
 		ev.alignment = BoxContainer.ALIGNMENT_CENTER
 		_row.add_child(ev)
 		_text(ev, "Місце збору: %s" % ", ".join(Envoys.lands(war).filter(func(l): return l["sides"][me()].get("at", "") == k).map(func(l): return l["name"])), 15, Ui.CREAM)
-		_plank(ev, "Посли", func(): _page = "envoys"; refresh())
+		_plank(ev, "Посли", func(): _page = "envoys"; _envoy = "land"; refresh())
 		return
 	var hv := VBoxContainer.new()
 	hv.alignment = BoxContainer.ALIGNMENT_CENTER

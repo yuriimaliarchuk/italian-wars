@@ -95,7 +95,7 @@ static func eyes(c, side: int) -> Dictionary:
 		for b in c.armies(1 - side):
 			out[b["at"]] = true
 	for k in c.towns:
-		if c.owner(k) == side:
+		if c.owner(k) == side or c.States.friend(c, k) == side:
 			out[k] = true
 			for w in c.ways[k]:
 				out[w[0]] = true
@@ -243,7 +243,7 @@ static func why_not_raid(c, a: Dictionary, k: String) -> String:
 	var w: Array = c.ways[a["at"]].filter(func(x): return x[0] == k and not c.road_shut(x[1]))
 	if w.is_empty() or not c.may_enter(k, a["side"]):
 		return "Туди не дістати"
-	if a["moves"] < int(c.d["road"][w[0][1]]["cost"]):
+	if a["moves"] < c.States.toll(c, a["side"], a["at"], k, w[0][1]):
 		return "Бракує кроків"
 	if c.s["towns"][k]["looted"] > 0:
 		return "Там уже все винесли"
@@ -331,6 +331,7 @@ static func choose(c, q: Dictionary, how: String) -> void:
 					x["ask"] = false
 				c.tell("%s віддано на грабунок: здобич %d, борги війську прощено." % [c.title(q["at"]), town_gold(c, q["at"], how)], -1, q["at"], "fire")
 				c.news.append({"at": q["at"], "kind": "fire"})
+				c.States.shame(c, side)
 				mark(c, a, "burner")
 			"tribute": c.tell("%s платить контрибуцію: %d." % [c.title(q["at"]), town_gold(c, q["at"], how)], side)
 			"spare":

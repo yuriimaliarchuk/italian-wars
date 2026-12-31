@@ -4547,6 +4547,7 @@ func _campaign() -> void:
 	_campaign_events()
 	_campaign_bands()
 	_campaign_bad_war()
+	_campaign_states()
 	await _campaign_deeds()
 
 
@@ -4712,6 +4713,51 @@ func _campaign_bad_war() -> void:
 	ok(worth[0] <= worth[1], "погана війна: за вирізаних викупу нема (%d проти %d)" % worth)
 
 
+## Держави осторонь: союз дає гроші й дорогу, чужа земля гризе, наклеп псує.
+func _campaign_states() -> void:
+	const States := preload("res://scripts/campaign/campaign_states.gd")
+	var c := Campaign.new()
+	c.start("milan", 0, dice)
+	c.s["gold"] = [300, 300]
+	for q in States.list(c): States.state(c, q["id"])["bid"] = [{}, {}]
+	var v := States.state(c, "venice")
+	ok(States.friend(c, "verona") == 0 and States.friend(c, "milan") == -1, "держави: на початку Венеція з французами")
+	var rich := c.income(0)
+	v["mood"] = [66, 48]
+	ok(States.doubt(c, 1, "venice", 0) != "" and States.doubt(c, 1, "venice", 2) != "" , "держави: чужого союзника самими грошима не купиш")
+	v["mood"] = [50, 62]
+	ok(States.send(c, 1, "venice", 0), "держави: посол їде")
+	States.settle(c)
+	ok(v["with"] == 1 and c.income(0) == rich - 3, "держави: перейшла до імперців, і гроші з нею")
+	v["mood"] = [50, 30]
+	States.settle(c)
+	ok(v["with"] == -1, "держави: зневірилась — союзу кінець")
+	# Савойя й перевал
+	ok(States.toll(c, 0, "hrenobl", "turyn", "pass") == 3, "держави: нейтральна Савойя пускає за звичну ціну")
+	States.state(c, "savoy")["with"] = 0
+	ok(States.toll(c, 0, "hrenobl", "turyn", "pass") == 2 and States.toll(c, 1, "hrenobl", "turyn", "pass") == 99, "держави: союзна Савойя своїм ближча, ворогові закрита")
+	# топтати чуже
+	var b: Dictionary = c.armies(1)[0]
+	c.s["armies"] = [b]
+	b["at"] = "verona"
+	v["mood"] = [60, 40]
+	States.trample(c, 1)
+	ok(v["mood"][1] == 38 and float(b["squads"][0]["part"]) == 1.0, "держави: на нейтральній землі військо лише псує довіру")
+	v["with"] = 0
+	States.trample(c, 1)
+	ok(v["mood"][1] == 34 and float(b["squads"][0]["part"]) < 1.0, "держави: на землі ворожого союзника ще й тане")
+	# страдіоти приходять від союзника й ідуть разом із ним
+	var a := c.raise(0, "milan", "Лотрек")
+	a["at"] = "krema"
+	a["squads"].append(c.squad("swiss"))
+	c.s["turn"] = 13
+	States.arrive(c, 0)
+	ok(a["squads"].size() == 2 and c.troop(a["squads"][1])["pay"] == 0, "держави: Венеція шле страдіотів, платні не просять")
+	v["mood"][0] = 10
+	States.settle(c)
+	ok(a["squads"].size() == 1, "держави: союзу кінець — страдіоти пішли додому")
+
+
 func _campaign_deeds() -> void:
 	const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
 	const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
@@ -4724,7 +4770,7 @@ func _campaign_deeds() -> void:
 	var les: Dictionary = c.at("parma", 0)[0]
 	var col: Dictionary = c.at("bolonia", 1)[0]
 	# туман і засідка
-	ok(c.sees(0, col) and not c.sees_town(0, "trento"), "вчинки: видно на дві дороги, далі туман")
+	ok(c.sees(0, col) and not c.sees_town(0, "neapol"), "вчинки: видно на дві дороги, далі туман")
 	col["at"] = "bresha"; col["mode"] = "ambush"; c.look()
 	ok(not c.sees(0, col) and c.known_foe("bresha", 0).is_empty(), "вчинки: засідки не видно")
 	a["moves"] = 5
@@ -4778,6 +4824,7 @@ func _campaign_deeds() -> void:
 	# відрізані: спершу попередження, тоді хід без платні; прорвались — платять
 	c = fresh.call(); a = c.at("milan", 0)[0]
 	c.s["armies"] = [a]; a["at"] = "krema"; c.s["gold"][0] = 500
+	c.s["states"]["venice"]["with"] = -1     # земля союзника годувала б
 	for t in c.towns:
 		if c.owner(t) == 0 and t != "krema": c.s["towns"][t]["owner"] = 1
 	c.begin(0)

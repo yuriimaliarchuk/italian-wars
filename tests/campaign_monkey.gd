@@ -41,6 +41,9 @@ func _world(w: Campaign) -> void:
 	for id in w.s["lands"]:
 		var l: Dictionary = w.s["lands"][id]
 		if l["stock"] < 0 or l["wait"].min() < 0 or l["mood"].min() < 0 or l["mood"].max() > 100: _bad("земля %s поза межами" % id)
+	for a in w.s["armies"]:
+		for q in a["squads"]:
+			if q.has("ally") and not w.States.ally(w, q["ally"], a["side"]): _bad("союзні вояки без союзу")
 	for id in w.s["bands"]:
 		var b: Dictionary = w.s["bands"][id]
 		for x in w.Bands.squads(w, id):

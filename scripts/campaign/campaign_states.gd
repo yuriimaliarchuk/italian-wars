@@ -1,0 +1,256 @@
+extends RefCounted
+## Держави, що стоять осторонь: Венеція, Савойя, Папа. Війська на карту не виводять, та їхня дружба дає гроші, дорогу й очі.
+## Союзник — той, кому довіряють понад "need" і більше за іншого; впала довіра нижче "leave" — союзу кінець.
+## Вдача: "balance" боїться того, хто забрав усі міста мети; "strong" тягнеться до того, хто тримає Мілан.
+## Числа — "states" і "pacts" у файлі кампанії. Стан — c.s["states"][держава]: with — чий союзник (-1 нічий), mood, bid — посол цього ходу.
+
+const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
+const GIFT := -1                 # самі дарунки
+const SLUR := -2                 # очорнити ворога
+
+
+static func list(c) -> Array:
+	return c.d.get("states", [])
+
+
+static func find(c, id: String) -> Dictionary:
+	for q in list(c):
+		if q["id"] == id:
+			return q
+	return {}
+
+
+static func state(c, id: String) -> Dictionary:
+	return c.s["states"][id]
+
+
+static func num(c, what: String) -> float:
+	return float(c.d["pacts"][what])
+
+
+static func fresh(c) -> Dictionary:
+	var out := {}
+	for q in list(c):
+		out[q["id"]] = {"with": int(q["with"]), "mood": q["mood"].map(func(x): return int(x)), "bid": [{}, {}]}
+	return out
+
+
+## Чия це земля; порожньо — нічия або воюючих.
+static func of(c, k: String) -> String:
+	if c.owner(k) < 0:
+		for q in list(c):
+			if k in q["towns"]: return q["id"]
+	return ""
+
+
+## Союзник якої сторони тримає це місто; -1 — нічий.
+static func friend(c, k: String) -> int:
+	var id := of(c, k)
+	return int(state(c, id)["with"]) if id != "" else -1
+
+
+static func ally(c, id: String, side: int) -> bool:
+	return state(c, id)["with"] == side
+
+
+static func feel(c, id: String, side: int, by: int) -> void:
+	var m: Array = state(c, id)["mood"]
+	m[side] = clampi(m[side] + by, 0, 100)
+
+
+## Гроші від союзників: [[хто, скільки], …].
+static func gold(c, side: int) -> Array:
+	return list(c).filter(func(q): return ally(c, q["id"], side)).map(func(q): return [q["name"], int(q["gold"])])
+
+
+## Скільки кроків коштує дорога цій стороні; 99 — не пустять.
+static func toll(c, side: int, a: String, b: String, kind: String) -> int:
+	var cost := int(c.d["road"][kind]["cost"])
+	if kind == "pass":
+		for q in list(c):
+			if q.get("gate", false) and (a in q["towns"] or b in q["towns"]):
+				if ally(c, q["id"], side): return cost - 1
+				if ally(c, q["id"], 1 - side): return 99
+	return cost
+
+
+# ---------- Посли ----------
+
+static func price(c, id: String, tier: int) -> int:
+	match tier:
+		GIFT: return Envoys.num(c, "gift")
+		SLUR: return int(num(c, "slur"))
+	return int(find(c, id)["fee"]) + int(Envoys.tiers(c)[tier]["gift"])
+
+
+## Держави гроші купують гірше, ніж найманців: дарунки важать половину.
+static func weight(c, side: int, id: String, tier: int) -> int:
+	return int(state(c, id)["mood"][side]) + int(Envoys.tiers(c)[tier]["pull"]) / 2
+
+
+## Чи вистачить слова на союз; порожньо — вистачить.
+static func doubt(c, side: int, id: String, tier: int) -> String:
+	var t := state(c, id)
+	var w := weight(c, side, id, tier)
+	if w < int(num(c, "need")):
+		return "довіра %d, треба %d" % [w, int(num(c, "need"))]
+	if t["with"] == 1 - side and w < int(t["mood"][1 - side]) + int(num(c, "steal")):
+		return "нинішньому союзникові вірять більше"
+	return ""
+
+
+static func why_not(c, side: int, id: String, tier: int) -> String:
+	if not state(c, id)["bid"][side].is_empty():
+		return "Посол уже в дорозі"
+	if tier >= 0 and ally(c, id, side):
+		return "Союз уже є"
+	if c.s["gold"][side] < price(c, id, tier):
+		return "Бракує грошей"
+	return ""
+
+
+static func send(c, side: int, id: String, tier: int) -> bool:
+	if why_not(c, side, id, tier) != "":
+		return false
+	var cost := price(c, id, tier)
+	c.s["gold"][side] -= cost
+	state(c, id)["bid"][side] = {"tier": tier, "gold": cost}
+	return true
+
+
+static func recall(c, side: int, id: String) -> void:
+	var t := state(c, id)
+	c.s["gold"][side] += int(t["bid"][side].get("gold", 0))
+	t["bid"][side] = {}
+
+
+static func settle(c) -> void:
+	for q in list(c):
+		var id: String = q["id"]
+		var t := state(c, id)
+		var line: Array = []
+		for side in 2:
+			var b: Dictionary = t["bid"][side]
+			if b.is_empty():
+				continue
+			match int(b["tier"]):
+				GIFT:
+					feel(c, id, side, Envoys.num(c, "gift_mood"))
+					c.tell("%s: дарунки прийнято, довіра тепер %d." % [q["name"], t["mood"][side]], side, q["towns"][0] if not q["towns"].is_empty() else "", "envoy")
+				SLUR:
+					if c.rng.randf() < num(c, "caught"):
+						feel(c, id, side, int(num(c, "slur_mood")))
+						c.tell("%s: наклеп розкрито, і соромно тепер нам." % q["name"], side, "", "envoy")
+						c.tell("%s: посол ворога зводив на нас наклеп, його викрили." % q["name"], 1 - side, "", "envoy")
+					else:
+						feel(c, id, 1 - side, int(num(c, "slur_mood")))
+						c.tell("%s: про ворога там тепер думають гірше." % q["name"], side, "", "envoy")
+				_: line.append(side)
+		line.sort_custom(func(x, y): return weight(c, x, id, int(t["bid"][x]["tier"])) > weight(c, y, id, int(t["bid"][y]["tier"])))
+		var done := false
+		for side in line:
+			var tier := int(t["bid"][side]["tier"])
+			var gift := int(Envoys.tiers(c)[tier]["gift"])
+			var no := doubt(c, side, id, tier) if not done else "ворог дав більше"
+			if no == "":
+				done = true
+				feel(c, id, side, gift / 2)
+				_side_with(c, q, side)
+			else:
+				c.s["gold"][side] += int(q["fee"])
+				feel(c, id, side, gift / 2)
+				c.tell("%s відмовляє: %s. Гроші вернулись%s." % [q["name"], no, ", дарунки — ні" if gift > 0 else ""], side, "", "envoy")
+		t["bid"] = [{}, {}]
+		_drift(c, q, t)
+		if t["with"] >= 0 and int(t["mood"][t["with"]]) < int(num(c, "leave")):
+			_part(c, q)
+
+
+static func _side_with(c, q: Dictionary, side: int) -> void:
+	if state(c, q["id"])["with"] == 1 - side:
+		_part(c, q)
+	state(c, q["id"])["with"] = side
+	c.tell("%s стає на бік: %s." % [q["name"], c.d["sides"][side]["name"]], -1, q["towns"][0] if not q["towns"].is_empty() else "", "envoy")
+	c.look()
+
+
+## Союзу кінець: допоміжні загони вертаються додому.
+static func _part(c, q: Dictionary) -> void:
+	var t := state(c, q["id"])
+	var was: int = t["with"]
+	t["with"] = -1
+	c.tell("%s більше не союзник. Утратила: %s." % [q["name"], c.d["sides"][was]["name"]], -1, q["towns"][0] if not q["towns"].is_empty() else "", "envoy")
+	for a in c.s["armies"]:
+		a["squads"] = a["squads"].filter(func(x): return x.get("ally", "") != q["id"])
+	c._sweep()
+	c.look()
+
+
+## Довіра сама вертається до звичної, а тоді — вдача держави.
+static func _drift(c, q: Dictionary, t: Dictionary) -> void:
+	for side in 2:
+		if int(c.s["turn"]) % 3 == 0:
+			t["mood"][side] = int(move_toward(float(t["mood"][side]), float(q["mood"][side]), 1.0))
+		if q["soul"] == "balance" and c.d["goal"]["towns"].all(func(k): return c.owner(k) == side):
+			feel(c, q["id"], side, -1)
+		if q["soul"] == "strong" and c.owner("milan") == side:
+			feel(c, q["id"], side, 1)
+
+
+# ---------- Чужа земля ----------
+
+## Кінець ходу сторони: хто став на чужій землі, той топче чужі поля; у ворожого союзника ще й гине.
+static func trample(c, side: int) -> void:
+	for a in c.armies(side):
+		var id := of(c, a["at"])
+		if id == "" or ally(c, id, side):
+			continue
+		c.Events.note(c, side, "tread")
+		var bad := friend(c, a["at"]) == 1 - side
+		feel(c, id, side, int(num(c, "tread")) * (2 if bad else 1))
+		if bad:
+			c._lose(a, num(c, "bite"))
+			c.tell("%s: земля ворожого союзника (%s). Відсталих ріжуть, млини порожні." % [c.called(a), find(c, id)["name"]], side, a["at"], "move")
+
+
+## Грабунок міста чули всі, а Папа — найгучніше.
+static func shame(c, side: int) -> void:
+	for q in list(c):
+		if q.has("shame"): feel(c, q["id"], side, int(q["shame"]))
+
+
+## Союзник, що дає людей: загін без платні, доки союз тримається.
+static func arrive(c, side: int) -> void:
+	for q in list(c):
+		if not q.has("aid") or not ally(c, q["id"], side) or int(c.s["turn"]) % int(q["aid"]["every"]) != 1:
+			continue
+		if c.armies(side).any(func(a): return a["squads"].any(func(x): return x.get("ally", "") == q["id"])):
+			continue
+		var l: Array = c.armies(side).filter(func(a): return not a["shut"] and a["squads"].size() < int(c.d["most_squads"]) and q["towns"].any(func(k): return c.hops(a["at"], k) <= int(q["aid"]["near"])))
+		if l.is_empty():
+			continue
+		var one: Dictionary = c.squad(q["aid"]["troop"], q["aid"]["name"], 1)
+		one["ally"] = q["id"]
+		l[0]["squads"].append(one)
+		c.tell("%s шле допомогу: %s стали до армії (%s)." % [q["name"], q["aid"]["name"], c.called(l[0])], side, l[0]["at"], "envoy")
+
+
+# ---------- Комп'ютер ----------
+
+static func think(c, side: int) -> void:
+	var rich: float = float(c.s["gold"][side]) / maxf(1.0, c.pay_of(side))
+	for q in list(c):
+		var id: String = q["id"]
+		var t := state(c, id)
+		if rich < 1.2:
+			return
+		if ally(c, id, side):
+			if int(t["mood"][side]) < int(num(c, "leave")) + 12: send(c, side, id, GIFT)
+			continue
+		for i in Envoys.tiers(c).size():
+			if doubt(c, side, id, i) == "":
+				send(c, side, id, i)
+				break
+		if t["bid"][side].is_empty() and rich > 1.6 and c.rng.randf() < 0.15:
+			send(c, side, id, SLUR if t["with"] == 1 - side and c.rng.randf() < 0.5 else GIFT)
+		rich = float(c.s["gold"][side]) / maxf(1.0, c.pay_of(side))

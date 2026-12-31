@@ -10,6 +10,7 @@ const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
 const Events := preload("res://scripts/campaign/campaign_events.gd")
 const Bands := preload("res://scripts/campaign/campaign_bands.gd")
+const States := preload("res://scripts/campaign/campaign_states.gd")
 const VERSION := 4               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"
 const MONTHS := ["", "січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"]
@@ -55,6 +56,7 @@ func start(key: String, human: int, dice := -1) -> void:
 	s.merge(Events.fresh())
 	s["bands"] = Bands.fresh(self)
 	s["feud"] = [0, 0]
+	s["states"] = States.fresh(self)
 	for a in d["armies"]:
 		var b := raise(int(a["side"]), a["at"], str(a["lead"]))
 		for q in a["squads"]:
@@ -90,7 +92,7 @@ func restore() -> bool:
 	if not s.has("lands"):           # запис до посольств: війна триває, лише найм тепер інший
 		s["lands"] = Envoys.fresh(self)
 	s.merge(Events.fresh())
-	s.merge({"bands": Bands.fresh(self), "feud": [0, 0]})
+	s.merge({"bands": Bands.fresh(self), "feud": [0, 0], "states": States.fresh(self)})
 	rng.state = int(s["dice"])
 	look()
 	return true
@@ -242,6 +244,8 @@ func income(side: int) -> int:
 	for k in towns:
 		if owner(k) == side and s["towns"][k]["looted"] == 0 and field_foe(k, side).is_empty():
 			n += int(towns[k]["gold"])
+	for q in States.gold(self, side):
+		n += int(q[1])
 	return n
 
 
@@ -253,6 +257,7 @@ func income_parts(side: int) -> Array:
 		if owner(k) == side and g > 0:
 			var t: Dictionary = s["towns"][k]
 			out.append([title(k) + (" (пограбоване)" if t["looted"] > 0 else (" (в облозі)" if not field_foe(k, side).is_empty() else "")), g if t["looted"] == 0 and field_foe(k, side).is_empty() else 0])
+	out.append_array(States.gold(self, side))
 	return out
 
 
@@ -295,7 +300,7 @@ func reach(a: Dictionary, points := -1) -> Dictionary:
 		for w in ways[k]:
 			if road_shut(w[1]) or not may_enter(w[0], a["side"]):
 				continue
-			var c: int = best[k] + int(d["road"][w[1]]["cost"])
+			var c: int = best[k] + States.toll(self, a["side"], k, w[0], w[1])
 			if c <= left and c < int(best.get(w[0], 999)):
 				best[w[0]] = c
 				out[w[0]] = {"cost": c, "from": k}
@@ -365,7 +370,7 @@ func linked(k: String, side: int, cork := "") -> bool:
 	var q := [k]
 	while not q.is_empty():
 		var x: String = q.pop_front()
-		if owner(x) == side and not small(x) and (x == k or s["towns"][x]["siege"] == 0):
+		if States.friend(self, x) == side or owner(x) == side and not small(x) and (x == k or s["towns"][x]["siege"] == 0):
 			return true
 		for w in ways[x]:
 			if seen.has(w[0]) or w[0] == cork or road_shut(w[1]) or owner(w[0]) == 1 - side or not may_enter(w[0], side) or not field_foe(w[0], side).is_empty():
@@ -725,7 +730,7 @@ func begin(side: int) -> void:
 		_grumble(x[0], x[1])
 	for a in armies(side):
 		Deeds.paid(self, a)
-		if owner(a["at"]) == side and not a["shut"] and not small(a["at"]):
+		if (owner(a["at"]) == side or States.friend(self, a["at"]) == side) and not a["shut"] and not small(a["at"]):
 			for q in a["squads"]:
 				if q["owed"] == 0:
 					q["part"] = minf(1.0, float(q["part"]) + 0.08)
@@ -741,6 +746,7 @@ func begin(side: int) -> void:
 	_sweep()
 	Envoys.arrive(self, side)
 	Bands.arrive(self, side)
+	States.arrive(self, side)
 	Events.roll(self, side)
 
 
@@ -805,6 +811,8 @@ func finish(side: int) -> void:
 			if not small(k):
 				Deeds.captured(self, a, k)
 	_sweep()
+	States.trample(self, side)
+	_sweep()
 
 
 func walls(k: String) -> int:
@@ -815,6 +823,7 @@ func walls(k: String) -> int:
 func _round() -> void:
 	Envoys.settle(self)
 	Bands.settle(self)
+	States.settle(self)
 	var g: Dictionary = d["goal"]
 	for side in 2:
 		var mine: bool = g["towns"].all(func(k): return owner(k) == side)

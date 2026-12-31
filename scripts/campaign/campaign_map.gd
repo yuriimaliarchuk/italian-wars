@@ -143,7 +143,8 @@ func refresh() -> void:
 	var i := 0
 	for k in war.towns:
 		var o := war.owner(k)
-		dye[i] = Color(war.d["sides"][o]["color"]) if o >= 0 else Color(0, 0, 0, 0)
+		var pal: int = war.States.friend(war, k)      # союзник — та сама барва, лише блідіша
+		dye[i] = Color(war.d["sides"][o]["color"]) if o >= 0 else (Color(war.d["sides"][pal]["color"]).lerp(Color("#b9ab86"), 0.5) if pal >= 0 else Color(0, 0, 0, 0))
 		i += 1
 	_land.material.set_shader_parameter("owner", dye)
 	if relief != null: relief.dress(dye)

@@ -4,8 +4,8 @@ extends RefCounted
 ## Стан: s["past"] — коли що вже було, s["due"] — що ще прийде, s["notes"] — вчинки сторін, s["flags"] — позначки.
 
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
-const WHEN := ["turn", "months", "side", "gold", "holds", "foe_holds", "after", "flag", "not", "mood", "troop", "both", "owed", "all_paid", "still", "home", "marsh", "lead", "near_foe", "room", "xp_max", "town"]
-const DO := ["gold", "foe_gold", "army", "all", "squad", "xp", "leave", "join", "foe_join", "mood", "stock", "loot", "spirit", "foe_spirit", "moves", "spy", "feud", "flag", "later", "chance"]
+const WHEN := ["turn", "months", "side", "gold", "holds", "foe_holds", "after", "flag", "not", "mood", "troop", "both", "owed", "all_paid", "still", "home", "marsh", "lead", "near_foe", "room", "xp_max", "town", "ally", "foe_ally"]
+const DO := ["gold", "foe_gold", "army", "all", "squad", "xp", "leave", "join", "foe_join", "mood", "stock", "loot", "spirit", "foe_spirit", "moves", "spy", "feud", "state", "flag", "later", "chance"]
 
 
 static func fresh() -> Dictionary:
@@ -51,6 +51,8 @@ static func fit(c, side: int, e: Dictionary) -> Dictionary:
 		var n: Array = c.s["notes"][side].get(what, [0, -99])
 		if int(n[0]) < int(w["after"][what][0]) or turn - int(n[1]) > int(w["after"][what][1]):
 			return {}
+	if w.has("ally") and not c.States.ally(c, w["ally"], side) or w.has("foe_ally") and not c.States.ally(c, w["foe_ally"], 1 - side):
+		return {}
 	for id in w.get("mood", {}):
 		if Envoys.deal(c, id, side).is_empty() or not _in(Envoys.state(c, id)["mood"][side], w["mood"][id]):
 			return {}
@@ -215,6 +217,10 @@ static func act(c, side: int, fx: Dictionary, who: Dictionary) -> String:
 				if not a.is_empty(): a["moves"] = maxi(0, int(a["moves"]) + int(v))
 			"spy":
 				c.s["spy"][side] = int(c.s["turn"]) + int(v) - 1
+			"state":
+				for id in v:
+					c.States.feel(c, id, side, int(v[id][0]))
+					c.States.feel(c, id, 1 - side, int(v[id][1]))
 			"feud": c.Deeds.stir(c, int(v))
 			"flag":
 				if not v in c.s["flags"][side]: c.s["flags"][side].append(v)
@@ -255,6 +261,11 @@ static func told(c, side: int, fx: Dictionary, luck := true) -> String:
 			"foe_spirit": l.append("дух ворога %+d, ходів: %d" % [int(v[0]), int(v[1])])
 			"moves": l.append("кроків %+d цього ходу" % int(v) if int(v) > -9 else "цього ходу армія стоїть")
 			"spy": l.append("видно всі ворожі армії, ходів: %d" % int(v))
+			"state":
+				for id in v:
+					var who: String = c.States.find(c, id)["name"]
+					if int(v[id][0]) != 0: l.append("%s: довіра %+d" % [who, int(v[id][0])])
+					if int(v[id][1]) != 0: l.append("%s: до ворога %+d" % [who, int(v[id][1])])
 			"feud": l.append("ворожнеча швейцарців і ландскнехтів %s" % ("росте" if int(v) > 0 else "вщухає"))
 			"later": l.append(v.get("hint", "про це ще нагадають"))
 			"chance":
@@ -286,6 +297,8 @@ static func check(c) -> Array:
 			if fx.has("later") and not ids.has(fx["later"]["id"]): bad.append("%s: нема події %s" % [e["id"], fx["later"]["id"]])
 			for k in ["join", "foe_join"]:
 				if fx.has(k) and not c.d["troops"].has(fx[k]["troop"]): bad.append("%s: нема війська %s" % [e["id"], fx[k]["troop"]])
+			for id in fx.get("state", {}):
+				if c.States.find(c, id).is_empty(): bad.append("%s: нема держави %s" % [e["id"], id])
 			for k in ["mood", "stock"]:
 				for id in fx.get(k, {}):
 					if Envoys.land(c, id).is_empty(): bad.append("%s: нема землі %s" % [e["id"], id])

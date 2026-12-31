@@ -13,9 +13,10 @@ func _ready() -> void:
 	var v := CampaignView.new(w)
 	add_child(v)
 	v._turn_page("envoys"); await snap("page")
+	v._envoy = "state"; v.refresh(); await snap("states"); v._pact("venice"); await snap("pact"); v._shut(); v._envoy = "band"; v.refresh(); await snap("bands")
 	v._condotta("medici"); await snap("condotta"); v._shut()
 	v._embassy("cantons"); await snap("embassy")
-	v._shut(); v._page = ""; v.click("bellintsona"); await snap("town")
+	v._shut(); v._page = ""; v.click("verona"); await snap("town")
 	v.click("")
 	for id in ["brawl", "fever", "duel"]:
 		var a: Dictionary = w.armies(0)[1]

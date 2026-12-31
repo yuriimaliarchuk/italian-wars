@@ -4,6 +4,7 @@ extends RefCounted
 const Deeds := preload("res://scripts/campaign/campaign_deeds.gd")
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
 const Bands := preload("res://scripts/campaign/campaign_bands.gd")
+const States := preload("res://scripts/campaign/campaign_states.gd")
 const Air := preload("res://scripts/campaign/campaign_sky.gd")
 const BOLD := 1.0                # на стільки треба бути сильнішим, щоб шукати бою
 const ITCH := 0.07               # за кожен хід без діла поріг нижчий: війна коштує грошей, а літо минає
@@ -39,6 +40,7 @@ static func money(c, side: int) -> void:
 			while c.why_not_hire(side, k, i) == "" and c.s["gold"][side] - int(t["cost"]) + (spare - int(t["pay"])) * 7 >= 0:
 				c.hire(side, k, i)
 				spare -= int(t["pay"])
+	States.think(c, side)
 
 
 static func act(c, a: Dictionary) -> void:
@@ -144,6 +146,8 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 		if c.owner(x) == 1 - side and not c.small(x):
 			front = mini(front, c.hops(k, x))
 	w -= 0.4 * front
+	if States.friend(c, k) == 1 - side:         # там нас ріжуть потроху
+		w -= 1.0
 	# тримати шлях до своїх; перетяти чужий
 	if not c.linked(k, side):
 		w -= 1.0 + 0.8 * int(a.get("cut", 0))
