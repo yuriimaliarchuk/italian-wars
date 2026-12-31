@@ -146,7 +146,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -160,7 +160,7 @@ func _ready() -> void:
 		return
 	var all: Array[Callable] = [
 		_data, _data_forms, _field_look, _bodies, _hooves, _panel, _smart_line, _recalls, _steps, _omens,
-		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _pump_parts, _blast_feel,
+		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _pump_parts, _blast_feel,
 		_leave_field, _arrays, _many_goals, _told, _side_colors, _watched, _orders, _budget, _shape, _rules, _battles,
 		_horses, _routes, _cavalry, _weight, _near_attack, _obey, _evolve, _overhead, _behind, _ranks, _facing, _calm,
 		_ride_off, _serry, _halts, _swords, _gunners, _wave, _picture, _mark_part, _mouse, _own_fire, _jitter,
@@ -4898,6 +4898,54 @@ func _wings_fair() -> void:
 	f.ai_t = 0.0
 	b.plan._ai(f, 0.05)
 	ok(b.ai.guns_on(0, f.dest) < 20.0, "на крилі чекають поза вогнем (місце %s, рушниць %d)" % [f.dest.round(), int(b.ai.guns_on(0, f.dest))])
+
+
+## Дерева, хати й обличчя зблизька: сітки цілі, не заважкі, у півночі й Італії свої матеріали, а шейдер облич не рахує «не числа».
+func _fine_land() -> void:
+	var Trees = load("res://scripts/view/trees.gd")
+	var odd := []
+	for k: String in Trees.KINDS:
+		var me: ArrayMesh = Trees.mesh(k)
+		var n := 0
+		for q in me.get_surface_count():
+			var arr := me.surface_get_arrays(q)
+			n += arr[Mesh.ARRAY_VERTEX].size() / 3
+			if Array(arr[Mesh.ARRAY_VERTEX]).any(func(p): return not p.is_finite()) or Array(arr[Mesh.ARRAY_NORMAL]).any(func(p): return absf(p.length() - 1.0) > 0.05):
+				odd.append(k)
+		if n > {"belt": 90, "wood": 60}.get(k, 2200):          # простих за полем тисячі, тож вони мусять бути дешеві
+			odd.append([k, n])
+	ok(odd.is_empty(), "дерева цілі й не заважкі %s" % [odd])
+	var Houses = load("res://scripts/view/houses.gd")
+	var t0 := Time.get_ticks_msec()
+	var mats := []
+	var size := 0
+	var far := 0.0
+	for style: String in ["north", "italy"]:
+		var h = Houses.new(style)
+		for i in 5:
+			var d := {"p": Vector2(i * 30, 0), "a": i * 0.7, "l": 10.0, "w": 6.5, "h": 4.0, "s": i / 5.0 + 0.05}
+			h.place(d, 0.0)
+			h.house(d)
+		var c := {"p": Vector2(200, 0), "a": 0.3, "l": 15.0, "w": 7.5, "h": 7.0, "s": 0.5}
+		h.place(c, 0.0)
+		h.church(c)
+		h.well(Vector2(230, 0), 0.0)
+		h.stack(Vector2(240, 0), 0.0, 1.4)
+		mats.append(h.st.keys())
+		for n in h.nodes():
+			var arr: Array = n.mesh.surface_get_arrays(0)
+			size += arr[Mesh.ARRAY_INDEX].size() / 3
+			for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+				if v.is_finite() and v.x < 140.0: far = maxf(far, absf(v.z))
+				elif not v.is_finite(): far = INF
+			n.free()
+	ok("tiles" in mats[0] and not "tiles_it" in mats[0] and "tiles_it" in mats[1] and not "tiles" in mats[1], "на півночі пласка черепиця, в Італії жолобчаста")
+	ok(size > 15000 and size < 90000 and far < 9.0, "два села по п'ять хат із церквою: %d трикутників, %d мс, хата не вилазить за своє місце (%.1f м)" % [size, Time.get_ticks_msec() - t0, far])
+	# pow(від'ємне, 2.0) у шейдері — «не число»: боєць лишався без голови чи з чорною плямою замість ока
+	var re := RegEx.create_from_string("pow\\((?!v_col)[^;]*?, 2\\.0\\)")
+	for f in ["soldier_look", "soldier_pose"]:
+		var hit := re.search(FileAccess.get_file_as_string("res://shaders/%s.gdshaderinc" % f))
+		ok(hit == null, "%s: квадрати рахуються множенням (%s)" % [f, hit.get_string().left(50) if hit else ""])
 
 
 ## Бійці зблизька: докладні, та не задорогі; поверхня дивиться назовні; сонце світить у лице, а не знизу.

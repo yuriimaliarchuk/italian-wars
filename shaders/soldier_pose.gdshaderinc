@@ -615,6 +615,29 @@ bool wears(int va, float s, float rank) {
 	if (va < 20) { int k = int(floor(fract(s * 91.7) * 10.0)); int has = k < 4 ? 10 : (k < 7 ? 13 : (k < 9 ? 11 : 12)); return va == has; }
 	if (va == 20) return rank < 3.5 || fract(s * 53.0) < 0.35;
 	if (va == 32) return fract(s * 37.0) < 0.45;      // гаманець
-	if (va == 33) return fract(s * 71.0) >= 0.68;      // самі вуса
+	if (va == 33) return fract(s * 71.0) >= 0.68 && fract(s * 71.0) < 0.90;      // самі вуса; решта голені
+	if (va == 34) return fract(s * 71.0) < 0.16;      // борода лопатою до грудей
+	if (va == 35) return fract(s * 59.0) < 0.34;      // волосся до коміра
 	return fract(s * 71.0) < 0.6;
+}
+
+float sqr(float a) { return a * a; }
+// Обличчя: у кожного свій череп, ніс, щелепа й щоки. Міняє лише те, що нижче від шолома, тож убори сідають, як сиділи; борода їде разом із щелепою.
+vec3 phiz(vec3 v, float s) {
+	float y = v.y - 1.655, z = v.z - 0.012, x = abs(v.x), under = 1.0 - smoothstep(0.035, 0.060, y), over = smoothstep(-0.150, -0.105, y);
+	if (under <= 0.0 || over <= 0.0) return v;
+	float a = fract(s * 113.0) - 0.5, b = fract(s * 131.0) - 0.5, c = fract(s * 149.0) - 0.5, d = fract(s * 167.0) - 0.5, e = fract(s * 179.0) - 0.5, front = smoothstep(0.0, 0.05, z), k = under * over;
+	float jaw = smoothstep(-0.010, -0.085, y);
+	v.x *= 1.0 + k * (0.15 * a + 0.26 * b * jaw);                      // вузьке чи широке; щелепа гостра чи квадратна
+	v.y -= k * jaw * 0.020 * c;                                       // коротке чи довге підборіддя
+	v.z += k * front * jaw * 0.014 * d;                               // виступає чи втоплене
+	float cheek = exp(-(sqr((x - 0.052) / 0.020) + sqr((y + 0.022) / 0.024)));
+	v.xz += k * front * cheek * vec2(sign(v.x) * 0.016, 0.010) * (e - 0.12);      // запалі щоки чи повні
+	float nose = exp(-sqr(x / 0.016)) * smoothstep(0.034, -0.012, y) * smoothstep(-0.040, -0.024, y) * front;
+	v.z += nose * 0.020 * (fract(s * 191.0) - 0.42);                  // довгий чи кирпатий
+	v.z += exp(-sqr(x / 0.014)) * exp(-sqr((y - 0.008) / 0.012)) * front * 0.007 * step(0.62, fract(s * 197.0));      // із горбинкою
+	v.y -= nose * 0.008 * (fract(s * 199.0) - 0.3);
+	v.x += nose * 0.006 * (fract(s * 211.0) < 0.12 ? 1.0 : 0.0);      // колись ламаний
+	v.z += exp(-(sqr((x - 0.034) / 0.022) + sqr((y - 0.041) / 0.011))) * front * 0.006 * (fract(s * 223.0) - 0.4);      // надбрів'я
+	return v;
 }

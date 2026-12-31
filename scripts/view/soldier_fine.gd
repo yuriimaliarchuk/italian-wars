@@ -18,6 +18,20 @@ static func skin(m, pts: Array, mids: Array, closed: bool, dark: Array = []) -> 
 	var rows := pts.size()
 	var n: int = pts[0].size()
 	var w := n + 1 if closed else n
+	var vote := 0.0          # поверхня суцільна, тож сторона в неї одна: інакше у вм'ятинах (тулія капелюха, підошва гребеня) світились дірки
+	for sure in 2:
+		if sure == 1:
+			vote = signf(vote)
+		vote = _side(m, pts, mids, closed, dark, w, vote, sure == 1)
+	for i in rows - 1:
+		for j in w - 1:
+			var k := base + i * w + j
+			m.ix.append_array([k, k + 1, k + w, k + 1, k + w + 1, k + w])
+
+
+static func _side(m, pts: Array, mids: Array, closed: bool, dark: Array, w: int, vote: float, write: bool) -> float:
+	var rows := pts.size()
+	var n: int = pts[0].size()
 	for i in rows:
 		var up: PackedVector3Array = pts[mini(i + 1, rows - 1)]
 		var dn: PackedVector3Array = pts[maxi(i - 1, 0)]
@@ -30,13 +44,15 @@ static func skin(m, pts: Array, mids: Array, closed: bool, dark: Array = []) -> 
 			var out: Vector3 = p - mids[i]
 			if nr.length() < 1e-8:
 				nr = out if out.length() > 1e-5 else (mids[i] - mids[rows - 1 - i] if rows > 1 else Vector3.UP)
-			if nr.dot(out) < 0.0:
-				nr = -nr
-			m._put(p, nr, dark[i][j % n] if not dark.is_empty() else 1.0)
-	for i in rows - 1:
-		for j in w - 1:
-			var k := base + i * w + j
-			m.ix.append_array([k, k + 1, k + w, k + 1, k + w + 1, k + w])
+				if nr.dot(out) < 0.0:
+					nr = -nr
+			elif write:
+				nr *= vote
+			else:
+				vote += signf(nr.dot(out)) * nr.length()
+			if write:
+				m._put(p, nr, dark[i][j % n] if not dark.is_empty() else 1.0)
+	return vote
 
 
 ## Радіус за силуетом prof ([[частка, радіус], …]) плавно між вузлами.
@@ -315,6 +331,11 @@ static func head(m, plate := false) -> void:
 	turn(m, Vector3(0, 1.545, -0.030), Vector3(0, 1.768, -0.022), [[0, 0.030], [0.08, 0.072], [0.4, 0.090], [0.75, 0.080], [0.94, 0.040], [1, 0.0]], 16, 8, 1.0, 0.93, func(u, t): return [1.0 + 0.05 * sin(t * 11.0 + u * 5.0) * (1.0 - u), 0.85 + 0.15 * sin(t * 11.0 + u * 5.0), 0.0])
 	m.brush(HEAD, hair, 0.0, 0.0, 1.0, 6, 31)          # борода
 	turn(m, Vector3(0, 1.625, 0.030), Vector3(0, 1.505, 0.075), [[0, 0.055], [0.3, 0.066], [0.65, 0.052], [0.9, 0.022], [1, 0.0]], 14, 6, 0.95, 0.80, func(u, t): return [1.0 + 0.07 * sin(t * 13.0), 0.8 + 0.2 * sin(t * 13.0 + u * 4.0), 0.0])
+	if m.q == 0:
+		m.brush(HEAD, hair, 0.0, 0.0, 1.0, 6, 34)          # борода лопатою: лежить на грудях
+		turn(m, Vector3(0, 1.560, 0.072), Vector3(0, 1.375, 0.150), [[0, 0.050], [0.25, 0.062], [0.6, 0.056], [0.85, 0.036], [1, 0.004]], 14, 6, 1.0, 0.50, func(u, t): return [1.0 + 0.09 * sin(t * 9.0 + u * 3.0), 0.78 + 0.22 * sin(t * 13.0 + u * 5.0), 0.0])
+	m.brush(HEAD, hair, 0.0, 0.0, 1.0, 6, 35)          # волосся до коміра
+	turn(m, Vector3(0, 1.665, -0.034), Vector3(0, 1.470, -0.048), [[0, 0.084], [0.3, 0.099], [0.65, 0.104], [0.9, 0.090], [1, 0.050]], 18, 5, 1.03, 0.78, func(u, t): return [1.0 + 0.07 * sin(t * 12.0 + u * 2.0), 0.78 + 0.22 * sin(t * 12.0 + u * 3.0), 0.0])
 	m.brush(HEAD, hair, 0.0, 0.0, 1.0, 6, 33)          # вуса й клинець — у тих, хто без бороди
 	for s: float in [-1.0, 1.0]:
 		m.tube(Vector3(0.002 * s, 1.621, 0.121), Vector3(0.024 * s, 1.615, 0.109), 0.0065, 0.0050, 5)

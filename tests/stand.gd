@@ -1,5 +1,5 @@
 extends Node3D
-## Стенд бійців: --what=men — усі роди зблизька (спереду й ззаду), --what=face — обличчя, --what=crowd --n=500 — юрба й ціна кадру.
+## Стенд бійців: --what=men — усі роди зблизька (спереду й ззаду), --what=face — обличчя, --what=faces — чотирнадцять різних, --what=crowd --n=500 — юрба й ціна кадру.
 ## --out=/tmp/a.png — знімок і вихід; --lod=0…3 — котра докладність.
 const Sculpt := preload("res://scripts/view/soldier_mesh.gd")
 const KINDS := {"pike": 0, "shot": 1, "sword": 2, "halberd": 3, "gendarme": 5, "reiter": 6}
@@ -97,7 +97,17 @@ func _ready() -> void:
 		cam.fov = 34
 		cam.position = Vector3(0.6, 1.9, 9.6)
 		cam.look_at(Vector3(0.6, 1.05, 0.0))
-		if a["what"] == "face":
+		if a["what"] == "faces":
+			for i in 14:
+				men("pike" if i % 2 else "shot", [[20.0 + (i % 7) * 0.62, -float(i / 7) * 0.9, PI / 2.0 + 0.25 * sin(i * 2.0), fmod(0.037 + i * float(a.get("step", "0.0713")), 1.0), 5.0]], Color(a["tint"]))
+			cam.fov = 26
+			cam.position = Vector3(21.86, 2.35, 5.6)
+			cam.look_at(Vector3(21.86, 1.62, 0.0))
+			if a.get("at", "") != "":          # упритул до одного: --at=20.62
+				cam.fov = 16
+				cam.position = Vector3(float(a["at"]) + 0.31, 1.70, 2.4)
+				cam.look_at(Vector3(float(a["at"]) + 0.31, 1.66, 0.0))
+		elif a["what"] == "face":
 			cam.fov = 26
 			cam.position = Vector3(-4.0, 1.62, 3.3)
 			cam.look_at(Vector3(-4.0, 1.32, 0.0))
