@@ -1,5 +1,5 @@
 #!/bin/bash
-# Збірки гри для Windows, macOS і Linux: bash tools/export.sh <шлях до Godot 4.4.x>. Потрібні шаблони експорту тієї ж версії.
+# Збірки гри для Windows, macOS і Linux: bash tools/export.sh <шлях до Godot 4.8>. Потрібні шаблони експорту тієї ж версії.
 set -e
 cd "$(dirname "$0")/.."; G=${1:-godot}
 cp project.godot /tmp/project.godot.bak; trap 'cp /tmp/project.godot.bak project.godot' EXIT

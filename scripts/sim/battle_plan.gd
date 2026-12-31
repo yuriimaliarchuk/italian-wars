@@ -325,6 +325,11 @@ func _ai(f, dt: float) -> void:
 				_set_duty(f, "")
 				return
 			var to := Vector2(sd * minf(255.0, maxf(edge + 38.0, absf(f.c.x) * 0.9)), mid.y / n) + back * 6.0
+			# чекати нагоди — поза вогнем, а не на рівні своєї піхоти під чужими мушкетами
+			for i in 5:
+				if war.ai.guns_on(f.side, to) < 20.0:
+					break
+				to += back * 16.0
 			if f.c.distance_to(to) > (3.0 if f.order == "move" else 26.0):
 				war.ai._go(f, to, -back)
 			elif f.order != "idle":

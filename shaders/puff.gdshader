@@ -30,7 +30,7 @@ void vertex() {
 	vec3 up = INV_VIEW_MATRIX[1].xyz;
 	vec3 c = MODEL_MATRIX[3].xyz;
 	float size = cd.x; pick = floor(fract(cd.w * 43.7) * 4.0);
-	col = vec3(0.70, 0.69, 0.665); low = 0.0; hot = 0.0;
+	col = vec3(0.60, 0.585, 0.555); low = 0.0; hot = 0.0;
 	if (cd.z > 3.5 && cd.z < 4.5) {
 		// грудка дерну: вилітає й падає
 		float t = now - birth, an0 = cd.w * 97.0, v0 = 1.2 + 2.6 * fract(cd.w * 31.0), up0 = 3.0 + 3.4 * fract(cd.w * 57.0);
@@ -49,7 +49,7 @@ void vertex() {
 		size *= 0.35 + g * 1.0 + u * 0.7;
 		c.xz += wind * (now - birth) * (0.7 + cd.w * 0.6);
 		c.y += g * cd.x * 0.35 + u * cd.x * 0.35;
-		a = u >= 0.0 && u < 1.0 ? pow(1.0 - u, 1.35) * 0.56 * smoothstep(0.0, 0.05, u) : 0.0;
+		a = u >= 0.0 && u < 1.0 ? pow(1.0 - u, 1.35) * 0.50 * smoothstep(0.0, 0.05, u) : 0.0;
 		if (cd.z < 0.5) {
 			// пороховий дим важкий: стелиться вздовж ряду, шириться вбік і поволі рветься
 			low = 1.0; c.y -= u * cd.x * 0.22; a *= 0.95 - 0.40 * smoothstep(0.1, 0.6, u); size *= 1.0 + 0.9 * u;
@@ -80,7 +80,7 @@ void fragment() {
 	float up_l = mix(t.b, k6.g, 0.35);
 	ALBEDO = col * (war_sun_c * key * 0.74 + war_sky_c * (0.45 + 0.75 * up_l)) * mix(0.35, 1.0, lit) + col * vec3(0.10, 0.075, 0.05) * (1.0 - lit)
 		+ col * vec3(1.9, 1.02, 0.42) * glow * (0.35 + 0.65 * t.a);
-	ALPHA = t.a * a * smoothstep(-0.05, clamp(thick * 0.22, 0.12, 1.4), at.y - textureLod(hmap, (at.xz + 450.0) / 900.0, 0.0).r);
+	ALPHA = pow(t.a, 1.45) * a * smoothstep(-0.05, clamp(thick * 0.22, 0.12, 1.4), at.y - textureLod(hmap, (at.xz + 450.0) / 900.0, 0.0).r);
 	if (hot > 0.5) {
 		vec2 q = UV * 2.0 - 1.0; float d = length(q), an = atan(q.y, q.x), s = hot * 31.0;
 		float edge = 0.66 + 0.11 * sin(an * 3.0 + s) + 0.07 * sin(an * 7.0 - s * 1.7), k = clamp(1.0 - d / edge, 0.0, 1.0) * 1.2;

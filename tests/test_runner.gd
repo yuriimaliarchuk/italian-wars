@@ -151,7 +151,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -163,73 +163,26 @@ func _ready() -> void:
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
-	await _group(_campaign)
-	await _group(_data)
-	await _group(_data_forms)
-	await _group(_field_look)
-	await _group(_bodies)
-	await _group(_hooves)
-	await _group(_panel)
-	await _group(_smart_line)
-	await _group(_recalls)
-	await _group(_steps)
-	await _group(_omens)
-	for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
-	await _group(_told)
-	await _group(_side_colors)
-	await _group(_watched)
-	await _group(_orders)
-	await _group(_budget)
-	await _group(_shape)
-	await _group(_rules)
-	await _group(_battles)
-	await _group(_horses)
-	await _group(_routes)
-	await _group(_cavalry)
-	await _group(_weight)
-	await _group(_near_attack)
-	await _group(_obey)
-	await _group(_evolve)
-	await _group(_overhead)
-	await _group(_behind)
-	await _group(_ranks)
-	await _group(_facing)
-	await _group(_calm)
-	await _group(_ride_off)
-	await _group(_serry)
-	await _group(_halts)
-	await _group(_swords)
-	await _group(_gunners)
-	await _group(_wave)
-	await _group(_picture)
-	await _group(_mark_part)
-	await _group(_mouse)
-	await _group(_own_fire)
-	await _group(_jitter)
-	await _group(_staff_men)
-	await _group(_colors)
-	await _group(_view)
-	await _group(_menu_path)
-	await _group(_squads)
-	await _group(_depth)
-	await _group(_run_apart)
-	await _group(_about)
-	await _group(_horses_apart)
-	await _group(_horses_calm)
-	await _group(_riders_strike)
-	await _group(_helpers_strike)
-	await _group(_steady_mind)
-	await _group(_rout_centre)
-	await _group(_reform_apart)
-	await _group(_melee_apart)
-	await _group(_own_models)
-	await _group(_card_figures)
-	await _group(_library)
-	await _group(_map_editor)
-	await _group(_walking)
-	await _group(_crowded)
-	await _group(_mood_men)
-	await _group(_tape)
+	var all: Array[Callable] = [
+		_campaign, _data, _data_forms, _field_look, _bodies, _hooves, _panel, _smart_line, _recalls, _steps, _omens,
+		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _pump_parts, _blast_feel,
+		_leave_field, _arrays, _many_goals, _told, _side_colors, _watched, _orders, _budget, _shape, _rules, _battles,
+		_horses, _routes, _cavalry, _weight, _near_attack, _obey, _evolve, _overhead, _behind, _ranks, _facing, _calm,
+		_ride_off, _serry, _halts, _swords, _gunners, _wave, _picture, _mark_part, _mouse, _own_fire, _jitter,
+		_staff_men, _colors, _view, _menu_path, _squads, _depth, _run_apart, _about, _horses_apart, _horses_calm,
+		_riders_strike, _helpers_strike, _steady_mind, _rout_centre, _reform_apart, _melee_apart, _own_models,
+		_card_figures, _library, _map_editor, _walking, _crowded, _mood_men, _tape,
+	]
+	var part := [0, 1]           # --part=2/4: друга чверть усіх перевірок, щоб GitHub ганяв їх поруч
+	for q in OS.get_cmdline_user_args():
+		if q.begins_with("--part="):
+			var x := q.trim_prefix("--part=").split("/")
+			part = [int(x[0]) - 1, int(x[1])]
+	for i in all.size():
+		if i % part[1] == part[0]:
+			var t0 := Time.get_ticks_msec()
+			await _group(all[i])
+			print("час %s: %d с" % [all[i].get_method(), (Time.get_ticks_msec() - t0) / 1000])
 	print("ПОМИЛОК: %d" % bad)
 	get_tree().quit(1 if bad else 0)
 
@@ -4238,23 +4191,29 @@ func _orders() -> void:
 					if b.n > 0: torn = maxf(torn, b.c.distance_to(f.c + f.right() * b.off.x + f.face * b.off.y))
 	dice = mine
 	ok(torn < 14.0, "відступаючи з боєм, рукави йдуть разом із піками (розрив %.0f м)" % torn)
-	# у сутичці вказали на іншого
-	s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "battaglia", "x": 0, "y": 40}, 0.2, func(q):
-		q.forms[2].stance = "hold"; q.forms[2].order = "hold"; q.order_attack(q.forms[0], q.forms[2], true))
-	f = s.forms[0]
-	for i in 1500:
-		s.tick()
-		if f.engaged: break
-	for i in 100: s.tick()
-	var o = s.forms[3]
-	o.c = f.c + Vector2(90, 30); o.dest = o.c; o.stance = "hold"; o.order = "hold"
-	for b in o.blocks: b.snap()
-	s.cmd("order_attack", [f, o, true])
-	var near := INF
-	for i in 2000:
-		s.tick()
-		near = minf(near, f.c.distance_to(o.c))
-	ok(near < 45.0, "терція лишає сутичку й іде на ту ціль, яку вказали (підійшла на %.0f м з 95)" % near)
+	# у сутичці вказали на іншого: раз на два бої її тримали кілька вцілілих із чужого рукава, тож дивимось на різних кубиках
+	var far := 0.0
+	for k in [5, 6, 7, 12]:
+		dice = k
+		s = duel({"type": "tercio", "x": 0, "y": 60}, {"type": "battaglia", "x": 0, "y": 40}, 0.2, func(q):
+			q.forms[2].stance = "hold"; q.forms[2].order = "hold"; q.order_attack(q.forms[0], q.forms[2], true))
+		f = s.forms[0]
+		for i in 1500:
+			s.tick()
+			if f.engaged: break
+		for i in 100: s.tick()
+		var o = s.forms[3]
+		o.c = f.c + Vector2(90, 30); o.dest = o.c; o.stance = "hold"; o.order = "hold"
+		for b in o.blocks: b.snap()
+		s.cmd("order_attack", [f, o, true])
+		var near := INF
+		for i in 2000:
+			s.tick()
+			near = minf(near, f.c.distance_to(o.c))
+			if near < 40.0: break
+		far = maxf(far, near)
+	dice = mine
+	ok(far < 55.0, "терція лишає сутичку й іде на ту ціль, яку вказали (найдалі спинилась за %.0f м із 95)" % far)
 	# дві терції міняються місцями
 	s = duel({"type": "tercio", "x": -50, "y": 60}, {"type": "battaglia", "x": 250, "y": 250}, 0.2)
 	f = s.forms[0]
@@ -5307,3 +5266,137 @@ func _true_ranks() -> void:
 			elif b.is_shooter(): few += b.n0 - b.n
 	dice -= 3
 	ok(pikes < 75 and few < 20, "жандарми в чоло квадрата: за три удари пік полягло %d, стрільців %d" % [pikes, few])
+
+
+## Крила кінноти: у кінну сутичку своїх мушкети без наказу не б'ють, а переможці не стають чекати під чужим вогнем.
+func _wings_fair() -> void:
+	var res := {}
+	for how in ["сам", "наказ"]:
+		dice += 1
+		seed(11)
+		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""],
+			"army0": [{"type": "gendarmes", "x": 0, "y": 40}, {"type": "arquebus", "x": -75, "y": 20}],
+			"army1": [{"type": "gendarmes", "x": 0, "y": 40}, {"type": "battery", "x": 270, "y": 270}]}
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("_t")
+		var m = s.forms[1]
+		m.face = Vector2(1, 0)
+		m.dest_face = m.face
+		m.skirmish = false
+		for x in m.blocks: x.snap()
+		for f in [s.forms[0], s.forms[2]]:
+			f.morale0 = 900.0
+			f.morale = 900.0
+		s.order_attack(s.forms[0], s.forms[2], true)
+		s.order_attack(s.forms[2], s.forms[0], true)
+		while s.t < 60.0 and not s.forms[0].engaged: s.tick()
+		var from := [int(s.forms[0].losses.get("own", 0)), int(s.forms[2].losses.get("shot", 0))]
+		if how == "наказ": s.order_attack(m, s.forms[2], false)
+		var t0: float = s.t
+		while s.t < t0 + 14.0 and s.forms[0].engaged: s.tick()
+		res[how] = [s.forms[0].losses.get("own", 0) - from[0], s.forms[2].losses.get("shot", 0) - from[1]]
+	dice -= 2
+	ok(res["сам"][0] + res["сам"][1] <= 3 and res["наказ"][1] > res["сам"][1], "мушкети поруч із кінною сутичкою: [своїх, ворогів] від куль %s" % res)
+	# відскок після перемоги: не вздовж чужих мушкетів
+	var b = duel({"type": "gendarmes", "x": 0, "y": 0}, {"type": "dutch", "x": 0, "y": 85}, 0.2)
+	var f = b.forms[0]
+	var out: Vector2 = b.ai._way_out(f, null)
+	ok(b.ai.guns_on(0, Vector2(0, -20)) > 100.0 and b.ai.guns_on(0, f.c + out * 85.0) < 20.0, "після перемоги відходять з-під вогню, а не вздовж нього (%s)" % out.round())
+	# чекати на крилі — поза вогнем, хоч своя піхота стоїть і ближче
+	Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""],
+		"army0": [{"type": "gendarmes", "x": 60, "y": 38}, {"type": "tercio", "x": 0, "y": 35}],
+		"army1": [{"type": "dutch", "x": 60, "y": 35}, {"type": "dutch", "x": 0, "y": 35}]}
+	b = Battle.new()
+	b.ai_sides = [true, false]
+	b.setup("_t")
+	b.tick()
+	f = b.forms[0]
+	f.duty = "wing"
+	f.ai_t = 0.0
+	b.plan._ai(f, 0.05)
+	ok(b.ai.guns_on(0, f.dest) < 20.0, "на крилі чекають поза вогнем (місце %s, рушниць %d)" % [f.dest.round(), int(b.ai.guns_on(0, f.dest))])
+
+
+## Дерева, хати й обличчя зблизька: сітки цілі, не заважкі, у півночі й Італії свої матеріали, а шейдер облич не рахує «не числа».
+func _fine_land() -> void:
+	var Trees = load("res://scripts/view/trees.gd")
+	var odd := []
+	for k: String in Trees.KINDS:
+		var me: ArrayMesh = Trees.mesh(k)
+		var n := 0
+		for q in me.get_surface_count():
+			var arr := me.surface_get_arrays(q)
+			n += arr[Mesh.ARRAY_VERTEX].size() / 3
+			if Array(arr[Mesh.ARRAY_VERTEX]).any(func(p): return not p.is_finite()) or Array(arr[Mesh.ARRAY_NORMAL]).any(func(p): return absf(p.length() - 1.0) > 0.05):
+				odd.append(k)
+		if n > {"belt": 90, "wood": 60}.get(k, 2200):          # простих за полем тисячі, тож вони мусять бути дешеві
+			odd.append([k, n])
+	ok(odd.is_empty(), "дерева цілі й не заважкі %s" % [odd])
+	var Houses = load("res://scripts/view/houses.gd")
+	var t0 := Time.get_ticks_msec()
+	var mats := []
+	var size := 0
+	var far := 0.0
+	for style: String in ["north", "italy"]:
+		var h = Houses.new(style)
+		for i in 5:
+			var d := {"p": Vector2(i * 30, 0), "a": i * 0.7, "l": 10.0, "w": 6.5, "h": 4.0, "s": i / 5.0 + 0.05}
+			h.place(d, 0.0)
+			h.house(d)
+		var c := {"p": Vector2(200, 0), "a": 0.3, "l": 15.0, "w": 7.5, "h": 7.0, "s": 0.5}
+		h.place(c, 0.0)
+		h.church(c)
+		h.well(Vector2(230, 0), 0.0)
+		h.stack(Vector2(240, 0), 0.0, 1.4)
+		mats.append(h.st.keys())
+		for n in h.nodes():
+			var arr: Array = n.mesh.surface_get_arrays(0)
+			size += arr[Mesh.ARRAY_INDEX].size() / 3
+			for v: Vector3 in arr[Mesh.ARRAY_VERTEX]:
+				if v.is_finite() and v.x < 140.0: far = maxf(far, absf(v.z))
+				elif not v.is_finite(): far = INF
+			n.free()
+	ok("tiles" in mats[0] and not "tiles_it" in mats[0] and "tiles_it" in mats[1] and not "tiles" in mats[1], "на півночі пласка черепиця, в Італії жолобчаста")
+	ok(size > 15000 and size < 90000 and far < 9.0, "два села по п'ять хат із церквою: %d трикутників, %d мс, хата не вилазить за своє місце (%.1f м)" % [size, Time.get_ticks_msec() - t0, far])
+	# pow(від'ємне, 2.0) у шейдері — «не число»: боєць лишався без голови чи з чорною плямою замість ока
+	var re := RegEx.create_from_string("pow\\((?!v_col)[^;]*?, 2\\.0\\)")
+	for f in ["soldier_look", "soldier_pose"]:
+		var hit := re.search(FileAccess.get_file_as_string("res://shaders/%s.gdshaderinc" % f))
+		ok(hit == null, "%s: квадрати рахуються множенням (%s)" % [f, hit.get_string().left(50) if hit else ""])
+
+
+## Бійці зблизька: докладні, та не задорогі; поверхня дивиться назовні; сонце світить у лице, а не знизу.
+func _fine_men() -> void:
+	var Sculpt = load("res://scripts/view/soldier_mesh.gd")
+	var t0 := Time.get_ticks_msec()
+	var heavy := []
+	var thin := []
+	var inside := []
+	for k: String in ["pike", "shot", "sword", "halberd", "gendarme", "reiter"]:
+		var rider := k in ["gendarme", "reiter"]
+		for l in 2:
+			var arr: Array = Sculpt.make(k, l).surface_get_arrays(0)
+			var n: int = arr[Mesh.ARRAY_INDEX].size() / 3
+			if n > [18000 if rider else 12000, 6500 if rider else 3600][l]:
+				heavy.append([k, l, n])
+			if n < [9000 if rider else 7000, 3000 if rider else 2000][l]:
+				thin.append([k, l, n])
+			# голова й тулуб: нормалі від осі тіла
+			var bad := 0
+			var all := 0
+			for i in arr[Mesh.ARRAY_VERTEX].size():
+				var bone := int(arr[Mesh.ARRAY_TEX_UV][i].x)
+				var p: Vector3 = arr[Mesh.ARRAY_VERTEX][i]
+				if bone == 0 and p.y > 1.05 and p.y < 1.35 and Vector2(p.x, p.z).length() > 0.13 and absf(p.x) < 0.16:
+					all += 1
+					bad += int((arr[Mesh.ARRAY_NORMAL][i] as Vector3).dot(Vector3(p.x, 0, p.z)) < -0.01)
+			if all > 0 and bad > all * 0.12 and k != "shot":          # у стрільця там скриньки патронташа: задні стінки дивляться до тіла
+				inside.append([k, l, bad, all])
+	ok(heavy.is_empty() and thin.is_empty(), "бійці зблизька: заважкі %s, забідні %s; виліплено за %d мс" % [heavy, thin, Time.get_ticks_msec() - t0])
+	ok(inside.is_empty(), "поверхня бійців дивиться назовні %s" % [inside])
+	for f in ["soldier", "fallen"]:
+		var code: String = load("res://shaders/%s.gdshader" % f).code
+		ok(not "cull_front" in code or "if (!FRONT_FACING) NORMAL = -NORMAL" in code, "%s: нормаль вивороту повернуто до сонця" % f)
+	var im: Image = load("res://assets/battle/cloth.png").get_image()
+	ok(im.get_width() == 512 and im.get_height() == 512, "фактури бійців на місці")

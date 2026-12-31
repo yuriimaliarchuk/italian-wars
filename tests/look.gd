@@ -15,6 +15,7 @@ func _ready() -> void:
 	for q in OS.get_cmdline_user_args():
 		var kv := q.trim_prefix("--").split("=")
 		a[kv[0]] = kv[1] if kv.size() > 1 else ""
+	load("res://scripts/view/gfx.gd").quality = a.get("quality", "high")      # інакше без відеокарти картинка сама сповзає на найнижчу якість
 	seed(7)                       # та сама вдача — той самий бій у кожному прогоні
 	var m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
@@ -43,7 +44,7 @@ func _ready() -> void:
 			v.lens.yaw = atan2(-to.x, -to.z) + 0.25
 		else:
 			v.lens.yaw = home + q[2]
-		for i in 6: v._process(0.0001)
+		for i in 14: v._process(0.0001)          # полеглі міняють докладність раз на 0,2 с
 		RenderingServer.render_loop_enabled = true
 		for i in 5: await get_tree().process_frame
 		await RenderingServer.frame_post_draw

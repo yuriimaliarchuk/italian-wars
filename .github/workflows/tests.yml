@@ -7,30 +7,35 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # усі разом ідуть довше за 25 хвилин, тож чотири машини беруть по чверті
   tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
       - name: Ланцюжки без мовчазних перекрить
         run: python3 tools/lint.py
-      - name: Godot 4.4.1
+      - name: Godot 4.8
         run: |
-          curl -fsSL -o /tmp/g.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_linux.x86_64.zip
+          curl -fsSL -o /tmp/g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
           unzip -q /tmp/g.zip -d /tmp/godot
-          echo "G=/tmp/godot/Godot_v4.4.1-stable_linux.x86_64" >> "$GITHUB_ENV"
+          echo "G=/tmp/godot/Godot_v4.8-stable_linux.x86_64" >> "$GITHUB_ENV"
       - name: Імпорт
         run: timeout 600 $G --headless --path . --import || true
       - name: Усі перевірки
         run: |
           set -o pipefail
-          timeout 1500 $G --headless --path . res://tests/test_runner.tscn 2>&1 | tee /tmp/out.txt | grep -E '^FAIL|ПОМИЛОК|SCRIPT ERROR' || true
+          timeout 1500 $G --headless --path . res://tests/test_runner.tscn -- --part=${{ matrix.part }}/4 2>&1 | tee /tmp/out.txt | grep -E '^FAIL|ПОМИЛОК|SCRIPT ERROR' || true
           if grep -q 'SCRIPT ERROR' /tmp/out.txt; then exit 1; fi
           grep -q '^ПОМИЛОК: 0' /tmp/out.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: журнал
+          name: журнал-${{ matrix.part }}
           path: /tmp/out.txt
   # модуль на C++ збирають не на Windows, тож тут дивимось, що там він справді вантажиться й не сипле помилками
   windows:
@@ -41,11 +46,11 @@ jobs:
         shell: bash
     steps:
       - uses: actions/checkout@v5
-      - name: Godot 4.4.1
+      - name: Godot 4.8
         run: |
-          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.4.1-stable/Godot_v4.4.1-stable_win64.exe.zip
+          curl -fsSL -o g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_win64.exe.zip
           7z x -y -o"$RUNNER_TEMP/godot" g.zip > /dev/null
-          echo "G=$RUNNER_TEMP/godot/Godot_v4.4.1-stable_win64_console.exe" >> "$GITHUB_ENV"
+          echo "G=$RUNNER_TEMP/godot/Godot_v4.8-stable_win64_console.exe" >> "$GITHUB_ENV"
       - name: Імпорт
         run: timeout 600 "$G" --headless --path . --import > /dev/null 2>&1 || true
       - name: Модуль і стрільці

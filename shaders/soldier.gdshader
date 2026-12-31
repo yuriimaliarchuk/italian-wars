@@ -68,7 +68,9 @@ void vertex() {
 	float roll = m_roll(MODEL_MATRIX, alpha), swing_in = kind < 5 ? -roll : 0.0;
 	q = mul(heft(kind, id, cd, m_lean(MODEL_MATRIX, alpha), swing_in, now), q);
 	if (kind < 5) q = mul(blown(p, vec2(cos(cd.x), sin(cd.x)), cd.w, now), q);
-	vec3 vx = VERTEX;
+	vec3 vx = VERTEX; if (id == 1 && va < 50) vx = phiz(vx, cd.w);
+	// тінь кидає груба модель: її кути стирчать із гладкої, і на оці чи кірасі лежав чорний трикутник. Тож для тіні тіло трохи вужче
+	if (IN_SHADOW_PASS) { if (id == 1) vx = vec3(0.0, 1.67, 0.0) + (vx - vec3(0.0, 1.67, 0.0)) * vec3(0.78, 0.86, 0.78); else if (id < 6) vx.xz *= 0.86; }
 	if (kind >= 5) {
 		if (id >= 20) vx = horse_cloth(vx, id, floor(UV2.x * 0.5 + 0.01), cd, gt, now, speed);
 		// у повороті лягає всередину дуги
@@ -81,13 +83,16 @@ void vertex() {
 	if (!wears(va, cd.w, cd.z) || (id == 10 && v_job.x > 1.5)) w = vec3(0.0, -5.0, 0.0);
 	vec3 f = vec3(cos(cd.x), 0.0, sin(cd.x)), r = vec3(-f.z, 0.0, f.x);
 	float h = textureLod(hmap, (p + 450.0) / 900.0, 0.0).r;
-	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = cd.w; v_tint = tint; v_side = side_c; v_part = float(id);
+	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = cd.w; v_tint = tint; v_side = mix(vec3(dot(side_c, vec3(0.30, 0.55, 0.15))) * vec3(1.05, 1.0, 0.92), side_c, 0.68) * 0.84; v_on = NORMAL; v_part = float(id);
 	vec3 wp = vec3(p.x, h, p.y) + r * w.x + vec3(0.0, w.y, 0.0) + f * w.z;
 	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(r * n.x + vec3(0.0, n.y, 0.0) + f * n.z, 0.0)).xyz);
 }
 void fragment() {
-	float ro, me; ALBEDO = look(ro, me); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.4;
+	if (!FRONT_FACING) NORMAL = -NORMAL;          // малюємо «виворіт» (cull_front), а рушій для нього сам перевертає нормаль: без цього сонце світило знизу
+	float ro, me, h; ALBEDO = look(ro, me, h); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.4;
+	float close = 1.0 - smoothstep(14.0, 40.0, length(VERTEX)); vec3 flat_n = NORMAL;
+	if (close > 0.0) NORMAL = dent(NORMAL, VERTEX, h, close);          // здалеку рельєф лише мерехтів би
 	// світло по краю: темні постаті не зливаються з травою
-	EMISSION = vec3(1.0, 0.94, 0.82) * (0.015 + min(ALBEDO, vec3(0.2)) * 0.45) * pow(1.0 - abs(dot(normalize(NORMAL), normalize(VIEW))), 2.5);
+	EMISSION = vec3(1.0, 0.94, 0.82) * (0.006 + min(ALBEDO, vec3(0.2)) * 0.22) * pow(1.0 - abs(dot(normalize(flat_n), normalize(VIEW))), 2.5);
 }

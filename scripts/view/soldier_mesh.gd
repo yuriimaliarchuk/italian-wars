@@ -11,6 +11,7 @@ const LEATHER := Color("#6b4a2e")
 const LINEN := Color("#ddd2ba")
 const WOOD := Color("#7a5636")
 
+const Fine := preload("res://scripts/view/soldier_fine.gd")      # зблизька: складки, лати, обличчя
 const Own := preload("res://scripts/view/own_model.gd")
 const OWN_TRIS := [900, 400, 120, 40]      # скільки трикутників лишаємо чужій моделі на кожній докладності
 const BODY_TRIS := [3000, 1100, 420, 220]  # те саме для цілої фігури
@@ -181,8 +182,16 @@ func _man(kind: String) -> void:
 	var rider := kind in ["gendarme", "reiter"]
 	var plate := kind == "gendarme"
 	var mine := not rider and _own_body(kind)      # тіло зліплено руками: свого вбрання не малюємо, лише спорядження
+	var fine := q < 2 and not mine
+	if fine:
+		if plate:
+			Fine.plate_legs(self)
+			Fine.plate_torso(self)
+		else:
+			Fine.legs(self, kind)
+			Fine.torso(self, kind)
 	# --- ноги: пишні штани до коліна, панчохи, черевики ---
-	for s in ([] if mine else [-1.0, 1.0]):
+	for s in ([] if mine or fine else [-1.0, 1.0]):
 		var up := LTHIGH if s < 0 else RTHIGH
 		var lo := LSHIN if s < 0 else RSHIN
 		var x: float = 0.105 * s
@@ -202,7 +211,9 @@ func _man(kind: String) -> void:
 				lathe(Vector3(x, 0.62, 0), Vector3(x, 0.05, 0), [[0, 0.10], [0.25, 0.075], [0.85, 0.055], [1, 0.06]], 8)
 			box(Vector3(x, 0.045, 0.05), Vector3(0.095, 0.09, 0.26))
 	# --- тулуб ---
-	if plate:
+	if fine:
+		pass
+	elif plate:
 		brush(BODY, STEEL, 0.0, 0.9, 0.33)
 		lathe(Vector3(0, 0.90, 0), Vector3(0, 1.50, 0), [[0, 0.0], [0, 0.23], [0.12, 0.21], [0.25, 0.165], [0.55, 0.205], [0.85, 0.20], [0.97, 0.10], [1, 0.0]], 12, 1.0, 0.80)
 		brush(BODY, Color(0.75, 0.75, 0.75), 1.0, 0.0, 0.95, 1)     # спідничка в кольорах роти
@@ -217,7 +228,7 @@ func _man(kind: String) -> void:
 			brush(BODY, STEEL if kind != "reiter" else Color("#4a4d52"), 0.0, 0.85, 0.38, 0, 20 if kind != "reiter" else 0)
 			lathe(Vector3(0, 1.02, 0.012), Vector3(0, 1.48, 0.0), [[0, 0.18], [0.12, 0.172], [0.55, 0.215], [0.86, 0.19], [1.0, 0.09]], 12, 1.0, 0.80)
 			lathe(Vector3(0, 0.84, 0.0), Vector3(0, 1.04, 0.0), [[0, 0.235], [0.5, 0.21], [1, 0.17]], 12, 1.0, 0.82)
-	if q < 2 and not mine:
+	if q < 2 and not mine and not fine:
 		# комір: ряса або гофрований «млинець»
 		brush(BODY, LINEN, 0.0, 0.0, 1.0)
 		lathe(Vector3(0, 1.485, 0.01), Vector3(0, 1.54, 0.01), [[0, 0.07], [0.5, 0.115], [1, 0.08]], 10)
@@ -233,12 +244,21 @@ func _man(kind: String) -> void:
 		ball(Vector3(0.20, 0.93, 0.05), Vector3(0.05, 0.08, 0.035), 7, 4)
 	if kind in ["shot", "pike", "reiter", "halberd"] and q < 2:
 		# шпага на боці
+		if fine:
+			Fine.side_sword(self)
+	if kind in ["shot", "pike", "reiter", "halberd"] and q < 2 and not fine:
 		brush(BODY, DARK, 0.0, 0.0, 0.6)
 		tube(Vector3(-0.19, 0.98, 0.04), Vector3(-0.27, 0.36, -0.32), 0.017, 0.010, 5)
 		brush(BODY, STEEL, 0.0, 0.9, 0.35)
 		tube(Vector3(-0.19, 0.98, 0.04), Vector3(-0.165, 1.11, 0.12), 0.012, 0.018, 5)
 	# --- голова ---
 	if not plate and _own_head(kind):
+		_arms(kind, plate, mine)
+		return
+	if fine:
+		if not plate:
+			Fine.head(self)
+		_headgear(kind)
 		_arms(kind, plate, mine)
 		return
 	brush(HEAD, SKIN, 0.0, 0.0, 0.75)
@@ -263,7 +283,12 @@ func _man(kind: String) -> void:
 
 ## Руки й те, що в них.
 func _arms(kind: String, plate: bool, mine: bool) -> void:
-	for s in ([] if mine else [-1.0, 1.0]):
+	var fine := q < 2 and not mine
+	if fine and plate:
+		Fine.plate_arms(self)
+	elif fine:
+		Fine.arms(self, kind)
+	for s in ([] if mine or fine else [-1.0, 1.0]):
 		var up := LUP if s < 0 else RUP
 		var lo := LFORE if s < 0 else RFORE
 		if plate:
@@ -344,12 +369,13 @@ func _headgear(kind: String) -> void:
 	if who in ["captain", "drummer", "fifer", "horner", "ensign"]:
 		return
 	if kind == "gendarme":
-		brush(HEAD, STEEL, 0.0, 0.9, 0.3)
-		ball(Vector3(0, 1.67, 0.0), Vector3(0.115, 0.145, 0.135), 11, 7)
-		lathe(Vector3(0, 1.45, 0), Vector3(0, 1.60, 0.01), [[0, 0.13], [0.5, 0.10], [1, 0.105]], 10)
 		if q < 2:
-			brush(HEAD, Color("#17120f"))
-			box(Vector3(0, 1.685, 0.128), Vector3(0.15, 0.012, 0.03))
+			Fine.armet(self)
+		else:
+			brush(HEAD, STEEL, 0.0, 0.9, 0.3)
+			ball(Vector3(0, 1.67, 0.0), Vector3(0.115, 0.145, 0.135), 11, 7)
+			lathe(Vector3(0, 1.45, 0), Vector3(0, 1.60, 0.01), [[0, 0.13], [0.5, 0.10], [1, 0.105]], 10)
+		if q < 2:
 			brush(HEAD, Color(0.72, 0.72, 0.72), 0.97, 0.0, 1.0)
 			# султан: вигинається вгору й спадає назад
 			loft(_spine([[Vector3(0, 1.80, -0.06), 0.015, 0.015], [Vector3(0, 1.90, -0.12), 0.040, 0.030], [Vector3(0, 1.935, -0.22), 0.058, 0.036], [Vector3(0, 1.89, -0.33), 0.055, 0.032], [Vector3(0, 1.78, -0.41), 0.036, 0.022], [Vector3(0, 1.68, -0.44), 0.004, 0.004]]), 7)
@@ -360,14 +386,22 @@ func _headgear(kind: String) -> void:
 	var hel := STEEL if kind != "reiter" else Color("#55585e")
 	brush(HEAD, hel, 0.0, 0.85, 0.36, 0, 10)
 	if not _own("morion", 10):
-		_morion()
+		if q < 2:
+			Fine.morion(self)
+		else:
+			_morion()
 	brush(HEAD, hel, 0.0, 0.85, 0.4, 0, 13)
-	if not _own("cabasset", 13):
+	if not _own("cabasset", 13) and q < 2:
+		Fine.cabasset(self)
+	elif Own.variants("cabasset", folk, "", 1).is_empty():
 		lathe(Vector3(0, 1.69, 0), Vector3(0, 1.90, -0.01), [[0, 0.165], [0.06, 0.16], [0.10, 0.11], [0.5, 0.098], [0.85, 0.035], [1, 0.0]], 11, 0.86, 1.05)
 	brush(HEAD, Color("#4b3b2c"), 0.15, 0.0, 0.95, 2, 11)
 	if _own("hat", 11):
 		return
-	lathe(Vector3(0, 1.735, 0), Vector3(0, 1.90, -0.02), [[0, 0.0], [0, 0.21], [0.05, 0.205], [0.10, 0.10], [0.75, 0.088], [0.97, 0.07], [1, 0.0]], 12)
+	if q < 2:
+		Fine.hat(self)
+	else:
+		lathe(Vector3(0, 1.735, 0), Vector3(0, 1.90, -0.02), [[0, 0.0], [0, 0.21], [0.05, 0.205], [0.10, 0.10], [0.75, 0.088], [0.97, 0.07], [1, 0.0]], 12)
 	if q < 2:
 		brush(HEAD, Color(0.95, 0.92, 0.85), 0.35, 0.0, 1.0, 0, 11)
 		loft(_spine([[Vector3(0.10, 1.78, 0.05), 0.010, 0.010], [Vector3(0.115, 1.88, -0.02), 0.030, 0.030], [Vector3(0.13, 1.92, -0.12), 0.040, 0.034], [Vector3(0.14, 1.88, -0.23), 0.036, 0.028], [Vector3(0.145, 1.79, -0.30), 0.004, 0.004]]), 6)
@@ -564,11 +598,11 @@ func _weapon(kind: String) -> void:
 			lathe(Vector3(0, 0.05, 0), Vector3(0, 0.98, 0), [[0, 0.024], [0.85, 0.017], [1, 0.0]], 4, 0.3, 1.0)
 			# круглий щит — рондаш
 			brush(SHIELD, STEEL, 0.0, 0.8, 0.42)
-			lathe(Vector3(0, 0, 0.035), Vector3(0, 0, 0.105), [[0, 0.29], [0.3, 0.27], [0.75, 0.13], [1, 0.0]], 14)
+			lathe(Vector3(0, 0, 0.035), Vector3(0, 0, 0.105), [[0, 0.29], [0.3, 0.27], [0.75, 0.13], [1, 0.0]], 26)
 			brush(SHIELD, WOOD)
 			lathe(Vector3(0, 0, 0.034), Vector3(0, 0, 0.03), [[0, 0.285], [1, 0.0]], 10)
 			brush(SHIELD, Color(0.7, 0.7, 0.7), 1.0, 0.2, 0.6)
-			lathe(Vector3(0, 0, 0.062), Vector3(0, 0, 0.072), [[0, 0.225], [0.5, 0.225], [1, 0.19]], 14)
+			lathe(Vector3(0, 0, 0.062), Vector3(0, 0, 0.072), [[0, 0.225], [0.5, 0.225], [1, 0.19]], 26)
 		"halberd":
 			tube(Vector3(0, -0.75, 0), Vector3(0, 1.25, 0), 0.017, 0.015, 6)
 			brush(WEAPON, STEEL.lightened(0.1), 0.0, 0.92, 0.28)
@@ -594,7 +628,18 @@ func _weapon(kind: String) -> void:
 
 ## Тіло з кілець уздовж довільної лінії. rings: [середина, пів ширини, пів висоти (вектор), у скільки разів нижня половина більша].
 func loft(rings: Array, seg: int, dark := 1.0) -> void:
-	seg = maxi(3, [seg, int(seg * 0.7), int(seg * 0.5), int(seg * 0.4)][q])
+	seg = maxi(3, [int(seg * 1.5), seg, int(seg * 0.5), int(seg * 0.4)][q])
+	if q == 0 and rings.size() > 4:          # зблизька між кільцями ще по одному: кінь гладкий, а не з бочок
+		var more: Array = []
+		for i in rings.size() - 1:
+			more.append(rings[i])
+			var z: Array = [rings[maxi(0, i - 1)], rings[i], rings[i + 1], rings[mini(rings.size() - 1, i + 2)]]
+			var mid: Array = []
+			for k in rings[i].size():
+				mid.append((z[1][k] + z[2][k]) * 0.5625 - (z[0][k] + z[3][k]) * 0.0625)
+			more.append(mid)
+		more.append(rings[-1])
+		rings = more
 	if q >= 2 and rings.size() > 5 - (q - 2) * 2:
 		var few: Array = []
 		for i in rings.size():
@@ -736,7 +781,7 @@ func _horse(barded: bool) -> void:
 			loft([leg.call(0.082, hz0 + 0.036, 0.050, 0.046), leg.call(0.004, hz0 + 0.052, 0.068, 0.058), leg.call(0.0, hz0 + 0.052, 0.01, 0.01)], 7)
 			k += 1
 	# сідло з високими луками
-	brush(HORSE, LEATHER, 0.0, 0.0, 0.55)
+	brush(HORSE, LEATHER, 0.0, 0.0, 0.5, 9)
 	if q < 3:
 		_drape([[-0.34, 1.52, 0.335, 1.06], [-0.30, 1.52, 0.347, 0.98], [-0.05, 1.495, 0.350, 0.93], [0.16, 1.51, 0.342, 0.98], [0.21, 1.52, 0.330, 1.08]], 12)
 	if q < 3:

@@ -8,7 +8,8 @@ const GROUND := preload("res://assets/battle/ground.png")
 const GROUND_N := preload("res://assets/battle/ground_n.png")
 const GROUND2 := preload("res://assets/battle/ground2.png")          # щебінь, глина, солома, плями (tools/gen_ground.py)
 const GROUND2_N := preload("res://assets/battle/ground2_n.png")
-const LEAVES := preload("res://assets/battle/leaves.png")
+const Houses := preload("res://scripts/view/houses.gd")
+const Trees := preload("res://scripts/view/trees.gd")
 var mac := 600
 var sun: DirectionalLight3D
 var macro: ImageTexture
@@ -30,9 +31,9 @@ func build_world() -> void:
 	_paint_macro()
 	_land()
 	_lay = get_children().slice(k)
-	_grass_ring(0.5, 24.0, 0.0, 0.30)
-	_grass_ring(1.35, 44.0, 20.0, 0.36)
-	_grass_ring(1.35, 80.0, 44.0, 0.36, 5, 2.3)      # далі травинок менше, зате ширші: ока не обдурить, а трикутників утричі менше
+	_grass_ring(0.42, 28.0, 0.0, 0.33, 14)
+	_grass_ring(1.05, 50.0, 23.0, 0.38)
+	_grass_ring(1.15, 95.0, 50.0, 0.38, 5, 2.3)      # далі травинок менше, зате ширші: ока не обдурить, а трикутників утричі менше
 	_grass_ring(1.5, 46.0, 0.0, 0.40, 3, 0.8, true)      # квіти
 	k = get_child_count()
 	_woods()
@@ -524,71 +525,13 @@ func _grass_ring(cell: float, radius: float, inner: float, tall: float, blades :
 	_grass.append([ring, m, boxes, Vector2.INF])
 
 
-## Дерево: стовбур із гілками й крона з карток листя, нормалі дивляться від середини крони — світло лягає м'яко.
-func _tree_mesh(kind: int) -> ArrayMesh:
-	var rng := RandomNumberGenerator.new()
-	rng.seed = 31 + kind
-	var s = Sculpt.new()
-	# 3 — береза: висока, з білим стовбуром і рідкою кроною вгорі
-	s.brush(0, Color("#8d887a") if kind == 3 else Color("#4a3b2c"), 0.0, 0.0, 1.0)
-	var top := 9.0 if kind == 1 else (11.5 if kind == 3 else 4.6)
-	s.lathe(Vector3(0, -0.4, 0), Vector3(rng.randf_range(-0.2, 0.2), top, 0.1), [[0, 0.42], [0.12, 0.27], [0.6, 0.19], [1, 0.06]] if kind != 3 else [[0, 0.24], [0.1, 0.17], [0.6, 0.12], [1, 0.03]], 9 if kind < 2 else (4 if kind < 4 else 3))
-	var puffs: Array = []
-	if kind == 3:
-		for i in 8:
-			var a := i * 2.4
-			puffs.append([Vector3(cos(a) * (1.35 - i * 0.12), 5.2 + i * 0.92, sin(a) * (1.35 - i * 0.12)), 1.35 - absf(i - 2.5) * 0.09])
-	elif kind != 1:
-		for i in (9 if kind == 0 else (3 if kind == 4 else 6)):
-			var a := i * 2.4
-			var tip := Vector3(cos(a) * rng.randf_range(1.2, 2.5), rng.randf_range(4.0, 6.9), sin(a) * rng.randf_range(1.2, 2.5))
-			var root := rng.randf_range(2.2, 3.8)
-			if kind == 0:
-				s.tube(Vector3(0, root, 0), tip, 0.10, 0.03, 5)
-			puffs.append([tip, rng.randf_range(1.3, 1.9)])
-		puffs.append([Vector3(0, 7.3, 0), 1.9])
-		puffs.append([Vector3(0, 5.4, 0), 2.1])
-	else:
-		for i in 9:
-			puffs.append([Vector3(rng.randf_range(-0.2, 0.2), 1.6 + i * 1.02, rng.randf_range(-0.2, 0.2)), 1.05 - absf(i - 3.0) * 0.11])
-	var me: ArrayMesh = s.commit()
-	var bark := _mat("#ffffff")
-	bark.vertex_color_use_as_albedo = true
-	bark.vertex_color_is_srgb = true
-	me.surface_set_material(0, bark)
-	var st := SurfaceTool.new()
-	st.begin(Mesh.PRIMITIVE_TRIANGLES)
-	var mid := Vector3(0, 5.2 if kind != 3 else 8.4, 0)
-	for p in puffs:
-		for i in ([7, 6, 3, 3, 2][kind]):
-			var dir := Vector3(rng.randfn(), rng.randfn() * 0.8, rng.randfn()).normalized()
-			var c: Vector3 = p[0] + dir * float(p[1]) * rng.randf_range(0.25, 0.75)
-			var b := Basis.looking_at(Vector3(rng.randfn(), rng.randfn() * 0.6, rng.randfn()).normalized(), Vector3(0.1, 1, 0).normalized())
-			var sz: float = p[1] * rng.randf_range(0.75, 1.05) * (1.35 if kind == 2 else 1.75 if kind == 4 else (0.95 if kind == 3 else 1.0))
-			var qs := [Vector2(-1, -1), Vector2(1, -1), Vector2(1, 1), Vector2(-1, 1)]
-			for t in [0, 1, 2, 0, 2, 3]:
-				var q: Vector2 = qs[t]
-				var v: Vector3 = c + b * Vector3(q.x, q.y, 0) * sz
-				st.set_normal(((v - mid) * Vector3(1, 0.7, 1) + Vector3(0, 1.2, 0)).normalized())
-				st.set_uv(Vector2((q.x * 0.5 + 0.5 + kind % 2) * 0.5, 0.5 - q.y * 0.5))
-				var ao := clampf(0.45 + (v - mid).length() * 0.16 + (v.y - 4.0) * 0.05, 0.35, 1.15)
-				st.set_color(Color(ao, ao, ao))
-				st.add_vertex(v)
-	st.commit(me)
-	var lm := ShaderMaterial.new()
-	lm.shader = load("res://shaders/leaves.gdshader")
-	lm.set_shader_parameter("tex", Gfx.soft(LEAVES))
-	lm.set_shader_parameter("tone", [Color("#5d6b38"), Color("#46573a"), Color("#52602f"), Color("#69753f"), Color("#4b5a2e")][kind])
-	me.surface_set_material(1, lm)
-	return me
-
-
 func _woods() -> void:
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 6
-	var kinds: Array = [[], [], [], []]
+	var kinds := {"oak": [], "old": [], "poplar": [], "birch": []}
 	for q in sim.trees:
-		kinds[3 if fposmod(float(q["p"].x) * 7.31 + float(q["p"].y) * 3.17, 1.0) < 0.18 else 0].append(Transform3D(Basis(Vector3.UP, float(q["p"].x)).scaled(Vector3.ONE * float(q["s"])), to3(q["p"], -0.1)))
+		var pick := fposmod(float(q["p"].x) * 7.31 + float(q["p"].y) * 3.17, 1.0)
+		kinds["birch" if pick < 0.18 else ("old" if pick < 0.45 else "oak")].append(Transform3D(Basis(Vector3.UP, float(q["p"].x)).scaled(Vector3.ONE * float(q["s"])), to3(q["p"], -0.1)))
 	for g in 34:
 		var a := rng.randf() * TAU
 		var c := Vector2(cos(a), sin(a)) * rng.randf_range(320, 425)
@@ -598,20 +541,18 @@ func _woods() -> void:
 			var p: Vector2 = c + (d * i * 7.0 if row else Vector2(rng.randfn(), rng.randfn()) * 13.0)
 			if maxf(absf(p.x), absf(p.y)) > 440.0 or maxf(absf(p.x), absf(p.y)) < 304.0 or relief.shore(p):
 				continue
-			kinds[1 if row else 0].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.4)), to3(p, -0.1)))
-	for k in [0, 1, 3]:
+			kinds["poplar" if row else ("old" if i % 3 == 0 else "oak")].append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3.ONE * rng.randf_range(0.85, 1.4)), to3(p, -0.1)))
+	for k in kinds:
 		if not kinds[k].is_empty():
-			_scatter_mm(_tree_mesh(k), kinds[k])
+			_scatter_mm(Trees.mesh(k), kinds[k])
 	_belts(rng)
 	# кущі на полі: дрібні крони без стовбура
 	var bush: Array = []
 	for i in 46:
 		var p := Vector2(rng.randf_range(-300, 300), rng.randf_range(-300, 300))
 		if not sim.over_ditch(p, 6.0) and absf(p.x) > 60.0 and not relief.shore(p):
-			bush.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(0.28, 0.17, 0.28) * rng.randf_range(0.8, 1.6)), to3(p, -0.55)))
-	var low := _tree_mesh(0)
-	(low.surface_get_material(1) as ShaderMaterial).set_shader_parameter("tone", Color("#3f4a2c"))
-	_scatter_mm(low, bush)
+			bush.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, 0.8, 1.0) * rng.randf_range(0.5, 1.15)), to3(p, -0.1)))
+	_scatter_mm(Trees.mesh("bush"), bush)
 	_stones(rng)
 	_reeds(rng)
 	_farms(rng)
@@ -718,32 +659,28 @@ func _belts(rng: RandomNumberGenerator) -> void:
 			continue
 		var s := rng.randf_range(0.75, 1.55)
 		(birch if rng.randf() < 0.12 else items).append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s * rng.randf_range(0.8, 1.25), s * rng.randf_range(0.85, 1.35), s * rng.randf_range(0.8, 1.25))), to3(p, -0.4)))
-	for q in [[2, items], [3, birch]]:
-		_scatter_mm(_tree_mesh(q[0]), q[1])
+	for q in [["belt", items], ["birch", birch]]:
+		_scatter_mm(Trees.mesh(q[0]), q[1])
 		(get_child(get_child_count() - 1) as GeometryInstance3D).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF      # тіні з-за краю поля ніхто не бачить
 
 
+## Хутори за межею поля: ті самі хати, що й у селі, лише без дрібниць.
 func _farms(rng: RandomNumberGenerator) -> void:
-	var wall := BoxMesh.new()
-	wall.size = Vector3(9, 5, 7)
-	wall.material = _mat("#a99a7c")
-	var roof := PrismMesh.new()
-	roof.size = Vector3(10, 2.8, 8)
-	roof.material = _mat("#74503c")
-	var ws: Array = []
-	var rs: Array = []
+	var made := Houses.new("italy" if village.south() else "north", 77)
+	made.plain = true
 	for g in 9:
 		var a := rng.randf() * TAU
 		var c := Vector2(cos(a), sin(a)) * rng.randf_range(325, 390)
+		var put: Array = []
 		for i in rng.randi_range(2, 4):
 			var p := c + Vector2(rng.randf_range(-18, 18), rng.randf_range(-18, 18))
-			if relief.shore(p):
+			if relief.shore(p) or put.any(func(q): return q.distance_to(p) < 14.0):
 				continue
-			var b := Basis(Vector3.UP, rng.randf() * TAU)
-			ws.append(Transform3D(b, to3(p, 2.2)))
-			rs.append(Transform3D(b, to3(p, 6.0)))
-	_scatter_mm(wall, ws)
-	_scatter_mm(roof, rs)
+			put.append(p)
+			made.place({"p": p, "a": rng.randf() * TAU}, ground(p) - 0.3)
+			made.house({"l": rng.randf_range(8.5, 12.0), "w": rng.randf_range(6.0, 7.5), "h": rng.randf_range(3.2, 4.4), "s": rng.randf()})
+	for n in made.nodes():
+		add_child(n)
 
 
 ## За краєм поля світ не кінчається: ліси на пагорбах там, де їх малює hills.gdshader, і кілька сіл із дзвіницями.
@@ -763,7 +700,7 @@ func _beyond(rng: RandomNumberGenerator) -> void:
 		var s := rng.randf_range(1.0, 1.9) * (1.0 + p.length() / 2600.0)
 		wood.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(s, s * rng.randf_range(0.8, 1.15), s)), Vector3(p.x, hill_at(p) - 0.6, p.y)))
 	if not wood.is_empty():
-		_far_mm(_tree_mesh(4), wood)
+		_far_mm(Trees.mesh("wood"), wood)
 	var wall := BoxMesh.new()
 	wall.size = Vector3(10, 7, 7)
 	wall.material = _mat("#b9aa8b")
