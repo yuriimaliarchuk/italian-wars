@@ -6,7 +6,7 @@ extends Node
 ## Рахунок −1…1: чия частка сили (люди × дух) лишилась більша за 80 секунд бою.
 const Battle := preload("res://scripts/sim/battle.gd")
 const Forecast := preload("res://scripts/view/forecast.gd")
-const WHO := ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "arquebus", "dutch", "brigade", "gendarmes", "reiters", "battery"]
+const WHO := ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "arquebus", "dutch", "brigade", "gendarmes", "reiters", "mounted_arquebus", "stradiots", "battery"]
 const FIGHT := 80.0
 var arg := {"seeds": "4", "out": "", "check": "0", "seed": "1", "part": "0/1"}
 
@@ -90,7 +90,7 @@ func play(s, me, he) -> float:
 	var h0 := worth(he)
 	if h0 <= 0.0:          # зламався ще до нашого удару
 		return 1.0
-	s.order_attack(me, he, me.core_role() != "" or not me.has_shot())
+	s.order_attack(me, he, not me.blocks[0].carbine and (me.core_role() != "" or not me.has_shot()))      # кінні аркебузири стріляють, а не рубаються
 	var t0: float = s.t
 	var met := -1.0
 	while s.t - t0 < 150.0 and not s.done:

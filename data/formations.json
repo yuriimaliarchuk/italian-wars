@@ -8,7 +8,8 @@
 		"swedish": {"look": "drummer", "captain": "капітан", "music": "барабан", "disc": 0.05, "back": 18.0, "hit": 6.0, "psalm": 12.0, "note": "Коли стає зовсім скрутно, раз за бій заспівають псалом і зімкнуть стрій."},
 		"french": {"look": "trumpeter", "captain": "капітан роти", "music": "сурма", "disc": 0.05, "back": 30.0, "hit": 9.0, "gallop": 20.0, "note": "За сурмою переходять у галоп раніше й розганяються сильніше. Капітан — великий пан, без нього рота розгублена."},
 		"gascon": {"look": "drummer", "captain": "капітан", "music": "барабан", "disc": 0.03, "back": 22.0, "hit": 8.0, "note": "Капітан веде своїх земляків: доки він живий, стоять твердіше."},
-		"reiter": {"look": "trumpeter", "captain": "ротмістр", "music": "сурма", "disc": 0.08, "back": 18.0, "hit": 6.0, "recover": 1.3, "note": "За сурмою швидко збираються після наскоку й знову рушають."}
+		"reiter": {"look": "trumpeter", "captain": "ротмістр", "music": "сурма", "disc": 0.08, "back": 18.0, "hit": 6.0, "recover": 1.3, "note": "За сурмою швидко збираються після наскоку й знову рушають."},
+		"stradiot": {"look": "trumpeter", "captain": "капітан", "music": "сурма", "disc": 0.05, "back": 26.0, "hit": 7.0, "recover": 1.3, "note": "Капітан скаче першим і першим завертає: доки він живий, загін розсипається й збирається за його знаком."}
 	},
 	"_pikes": {
 		"_пояснення": "Школи піки. height — висота задньої руки (м), behind — скільки древка за нею, tilt — нахил першого ряду (радіани, менше нуля — вістрям донизу), step — на скільки вище тримає кожен наступний ряд, ranks — скільки рядів опускає піки, thrust — сила тичка, over — чи б'ють згори, carry — нахил на плечі в поході (1.57 — сторч), reach — на скільки далі дістають, serry — зімкнений стрій: у скільки разів довше змикаються, частка кроку, тиск, опір коням",
@@ -46,5 +47,5 @@
 		"lightgun": {"name": "Легка гармата", "short": "ЛГР", "morale": 0.7, "desc": "Полкова гармата: її можна перекотити й бити ворога збоку.", "modes": {
 			"battle": {"name": "Позиція", "desc": "Стріляє по тих, кого видно.", "speed": 0.7, "push": 0.3, "fire": "roll", "at": {}}}}
 	},
-	"_order": ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "general", "arquebus", "brigade", "dutch", "gendarmes", "reiters", "battery"]
+	"_order": ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "general", "arquebus", "brigade", "dutch", "gendarmes", "reiters", "mounted_arquebus", "stradiots", "battery"]
 }

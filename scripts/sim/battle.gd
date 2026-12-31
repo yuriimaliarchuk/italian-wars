@@ -282,7 +282,7 @@ func _move(f, dt: float) -> void:
 				if f.caracoles() and not f.close_in:
 					var q = f.tpart if f.tpart != null else f.target.blocks[0]
 					var u: Vector2 = (f.c - q.c).normalized()
-					stop = float(B["STOP_PISTOL"]) + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
+					stop = float(B["STOP_" + fire.arm(f.blocks[0])]) + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
 				# і хто йде лише на постріл, теж обходить своїх, що б'ються попереду: інакше впирається їм у спини назавжди
 				var to_shoot: bool = not f.close_in and f.has_shot() and not f.is_cav() and not f.in_place
 				if (f.close_in or to_shoot) and f.tpart == null and not f.engaged and not f.evading:
@@ -348,8 +348,8 @@ func _move(f, dt: float) -> void:
 			spd *= 0.12 if f.order == "attack" else 0.4        # спершу зібратись
 		spd *= serry.pace(f)
 		if (f.run or _riding_off(f) and _foe_close(f)) and f.fatigue < 85.0 and not f.breaking and serry.share(f) < 0.6:
-			spd *= float(B["GALLOP_RUN"] if f.gallop else B["RUN"])
-			f.fatigue = minf(100.0, f.fatigue + dt * 1.6 * f.tire_k)
+			spd *= (FLY if f.flies() else float(B["GALLOP_RUN"] if f.gallop else B["RUN"]))
+			f.fatigue = minf(100.0, f.fatigue + dt * (1.0 if f.flies() else 1.6) * f.tire_k)      # без лат кінь довше не втомлюється
 			# бігом щільного ряду не втримаєш
 			for b in f.blocks:
 				if b.role == "pike":
@@ -442,6 +442,9 @@ func _move(f, dt: float) -> void:
 	# частини йдуть на свої місця у формації: перешикування займає справжній час
 	var rt: Vector2 = f.right()
 	var bs: float = (crowd.base_speed(f) * 1.7 + 1.0) * f.drill(1.0)      # вишколені перешиковуються швидше
+	# вершники не відстають від центру загону: легкі ніколи, важкі — коли галоп затягнувся (був центр за 100 м попереду своїх людей)
+	if f.is_cav() and (f.blocks[0].heft < 0.9 or f.blocks[0].c.distance_to(f.c) > 30.0):
+		bs = maxf(bs, f.pace * 1.15)
 	if not f.is_cav():
 		bs = minf(bs, maxf(5.0 * f.drill(0.7), f.pace * 1.3 + 1.0))                 # і бігом людина не швидша за себе
 	for b in f.blocks:
@@ -885,7 +888,7 @@ func _hunt(dt: float) -> void:
 				m += b.pos[i]
 			b.c = b.c.lerp(m / b.n, 0.3)
 			for h in hunters:
-				if b.n > 0 and h.c.distance_to(b.c) < 40.0 and Dice.r.randf() < dt * 7.0:
+				if b.n > 0 and h.c.distance_to(b.c) < 40.0 and Dice.r.randf() < dt * 7.0 * h.blocks[0].chase_k:
 					if land.quarter(f, h):
 						land._capture(b, combat._pick(b, h.c), h)
 					else:
@@ -1020,6 +1023,7 @@ func order_attack(f, foe, close: bool, part = null, stand_off := false) -> void:
 			f.tpart = part
 
 
+const FLY := 2.0           # у скільки разів швидше за крок відскакують легкі вершники
 const STAND := 8.0         # с: стільки стоять, перш ніж знову рушити, коли ворог далеко
 const NEAR := 4.5          # те саме, коли ворог поруч
 

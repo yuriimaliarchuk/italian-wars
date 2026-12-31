@@ -188,7 +188,14 @@ var lowered := 0.0         # піки: 0 — вгору, 1 — опущені
 var fire_t := 0.0
 var ammo := 0
 var ammo0 := 0
-var pistol := false        # вершники з пістолями: вміють караколь
+var pistol := false        # вершники, що стріляють із сідла: вміють караколь
+var carbine := false       # …і стріляють з аркебуз, а не з пістолів: далі, рідше, самі легкі
+# вершник проти важкого, з якого писано правила: удар, витривалість, вага в розгоні, погоня, удар збоку
+var hit := 1.0
+var guard := 1.0
+var heft := 1.0
+var chase_k := 1.0
+var side_k := 1.0
 var last_fire := -99.0
 var tow := false              # рукав, що підтягується до своїх пік
 var wave_t := -99.0       # коли почали останню хвилю залпів
@@ -209,6 +216,12 @@ func setup(owner, d: Dictionary) -> void:
 	n0 = int(d["n"])
 	n = n0
 	pistol = bool(d.get("pistol", false))
+	carbine = pistol and bool(d.get("carbine", false))
+	hit = float(d.get("hit", 1.0))
+	guard = float(d.get("guard", 1.0))
+	heft = float(d.get("heft", 1.0))
+	chase_k = float(d.get("chase", 1.0))
+	side_k = float(d.get("side", 1.0))
 	sp = SPACING[role]
 	spy = RANKS.get(role, sp)
 	pos.resize(n)

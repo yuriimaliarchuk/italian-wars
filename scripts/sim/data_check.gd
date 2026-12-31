@@ -8,11 +8,11 @@ const FILES := ["balance", "formations", "battles", "doctrines"]
 const Lib := preload("res://scripts/sim/library.gd")
 const U := preload("res://scripts/data_util.gd")
 # ключі, які гра розуміє: решта — майже завжди одрук. Ключі з «_» попереду — нотатки для людей
-static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather", "spirit", "name", "desc", "sides", "hints", "army0", "army1", "goal", "goals", "works0", "works1", "deploy0", "deploy1", "powder_blast", "balance"] + Lib.FIELD
+static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather", "spirit", "name", "desc", "sides", "hints", "army0", "army1", "goal", "goals", "works0", "works1", "deploy0", "deploy1", "powder_blast", "bad_war", "balance"] + Lib.FIELD
 static var KNOW_MAP: Array = ["base", "name", "desc", "goal", "goals"] + Lib.FIELD
 const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "tongue", "set", "doctrine", "perks"]
 const Doctrine := preload("res://scripts/sim/doctrine.gd")
-const KNOW_UNIT := ["base", "kin", "staff", "tongue", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "eras", "card", "counter", "file"]
+const KNOW_UNIT := ["base", "kin", "staff", "tongue", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "mode", "eras", "card", "counter", "file"]
 
 static var bad: Array[String] = []
 
@@ -116,6 +116,10 @@ static func _forms(d: Dictionary) -> void:
 			if not b.get("role", "") in ROLES:
 				say(w, "частина «%s»: невідомий рід «%s».%s" % [id, b.get("role", ""), near(str(b.get("role", "")), ROLES)])
 			num(w + ", частина " + id, b, "n", 1, 1000)
+			for k in ["hit", "guard", "heft", "chase", "side"]:
+				num(w + ", частина " + id, b, k, 0.1, 5, false)
+		if f.has("mode") and not f["modes"].has(f["mode"]):
+			say(w, "нема шикування «%s».%s" % [f["mode"], near(str(f["mode"]), f["modes"].keys())])
 		if f["modes"].is_empty():
 			say(w, "нема жодного шикування")
 		for m in f["modes"]:

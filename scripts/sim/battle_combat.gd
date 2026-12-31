@@ -140,13 +140,13 @@ func _clash(att, vict) -> void:
 			var fm: float = war.steady.formed(att)
 			var rush: float = war.soil.rush(att)      # у багні не розженешся
 			att.formed_k = fm
-			x.j_mass = (1.15 if not x.pistol else 0.92) * lerpf(0.55, 1.0, fm)
+			x.j_mass = (1.15 if not x.pistol else 0.92) * lerpf(0.55, 1.0, fm) * x.heft
 			att.charge_t = float(war.B["CHARGE_TIME"]) * lerpf(0.45, 1.0, fm) * rush
 			att.clash_t = war.t
 			_crash(x, y, (0.6 + 0.6 * fm) * rush)
-			_shock(x, y, lerpf(0.55, 1.12, fm) * (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1) * rush)
-			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * lerpf(0.6, 1.08, fm) * float(att.md()["push"]) * rush)
-			vict.unnerve(9.0 * lerpf(0.5, 1.1, fm) * rush, "charge")
+			_shock(x, y, lerpf(0.55, 1.12, fm) * (3.4 if y.role != "pike" else 2.2) * clampf(att.pace / 13.0, 0.6, 1.1) * rush * x.heft)
+			y.shake = minf(0.9, y.shake + (0.5 if y.role != "pike" else 0.3) * lerpf(0.6, 1.08, fm) * float(att.md()["push"]) * rush * x.heft)
+			vict.unnerve(9.0 * lerpf(0.5, 1.1, fm) * rush * x.heft, "charge")
 			war.tell(att, ("%s: зімкнений удар по %s" if fm > 0.72 else "%s: врізались урозсип, удар по %s слабкий") % [att.name, _part_name(y)])
 		elif not att.is_cav() and spd > 1.2 and x.role == "pike":
 			att.charge_t = 3.0
@@ -304,6 +304,9 @@ func strike_power(att, vict, sv: int) -> float:
 		m *= 4.0
 	if att.role != "pike" or vict.role != "cav":       # проти піки кінь однаково великий з усіх боків
 		m *= [1.0, float(war.B["FLANK"]), float(war.B["REAR"])][sv]
+	m *= att.hit / vict.guard
+	if att.side_k != 1.0 and vict.role != "cav" and (sv != 0 or vict.is_shooter() or vict.order < 0.45):
+		m *= att.side_k          # легкі страшні там, де стрій не дивиться або де його нема
 	if fa.charge_t > 0.0 and not fa.is_cav():
 		m *= 1.4 * float(fa.md()["push"])
 	if att.role == "cav" and war.in_forest(vict.c):
@@ -424,6 +427,8 @@ func _way(b, cause: String, push: Vector3, way: int) -> int:
 	return [0, 1, 2, 3, 0, 3][Dice.r.randi() % 6]
 
 
+const GRUDGE := 0.67       # «погана війна»: страху від утрат на третину менше, бо пощади однаково не буде
+
 ## push — куди й як сильно відкидає тіло (y — вгору), м/с.
 func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way := -1) -> void:
 	# полководець падає не першим: доки є охорона, його заступають
@@ -442,6 +447,8 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way 
 	if b.staff == "":          # капітани й музика в силі загону не рахуються
 		b.f.losses[cause] = int(b.f.losses.get(cause, 0)) + 1
 	# товариш упав від удару ззаду чи збоку — це страшніше, ніж у чесному бою лицем до лиця
+	if by != null and war.land.bad_war(b.f, by):
+		fear *= GRUDGE
 	b.f.unnerve(float(war.B["LOSS"]) / b.f.n0 * fear * (1.0 + float(war.B["BEHIND"]) * b.f.behind), {"shot": "shot", "cannon": "cannon", "own": "own", "stakes": "pikes"}.get(cause, "melee"))
 	if by != null:
 		by.kills += 1

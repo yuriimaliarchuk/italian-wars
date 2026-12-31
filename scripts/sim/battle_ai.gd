@@ -325,8 +325,11 @@ func _cav_score(f, o) -> float:
 	for w in war.works:
 		if w["kind"] == "stakes" and int(w["side"]) != f.side and Geometry2D.segment_intersects_segment(f.c, o.c, w["a"], w["b"]) != null:
 			s -= 45.0
+	var easy: bool = light(f)
 	if o.is_cav():
-		return s + 28.0
+		if not easy and o.blocks[0].carbine and not o.engaged:
+			return s - 10.0          # кінного аркебузира латникові не наздогнати
+		return s + (-30.0 if easy and not o.engaged and not light(o) else 28.0)
 	if o.is_guns():
 		return s + 22.0
 	s += (1.0 - o.cohesion()) * 60.0 + (1.0 - o.morale / o.morale0) * 40.0
@@ -342,7 +345,60 @@ func _cav_score(f, o) -> float:
 		s -= 70.0
 	if war.path_ditch(f.c, o.c):
 		s -= 40.0
+	if easy and o.core_role() == "pike" and not o.engaged and o.cohesion() > 0.4:
+		s += 15.0 if f.caracoles() or f.blocks[0].carbine and f.blocks[0].ammo > 0 else -45.0
 	return s
+
+
+## Легкі вершники: без лат, зате швидкі. У лоб на стрій і на жандармів не йдуть.
+func light(f) -> bool:
+	return f.blocks[0].role == "cav" and f.blocks[0].heft < 0.9
+
+
+## Під'їхати на постріл і крутити караколь; ворог іде впритул — від'їхати.
+func _ride_and_fire(f, best) -> void:
+	var near := INF
+	for b in best.blocks:
+		if b.n > 0:
+			near = minf(near, _gap(b, f.c + f.face * f.blocks[0].hd))
+	if near < (30.0 if f.blocks[0].carbine else 9.0) and best.order == "attack":
+		f.ai_state = "back"
+		_go(f, f.c + (f.c - best.c).normalized() * 55.0, (best.c - f.c).normalized(), true)
+		return
+	if f.mode != "caracole":
+		f.set_mode("caracole")
+	f.ai_state = "caracole"
+	# дістали б, та заступили свої — не стояти мовчки, а бити того, кого видно
+	var p = f.blocks[0]
+	if p.target != null and p.target.f != best and p.target.f.active() and p.target.f.role() == "pike" \
+			and war.fire._edge(p, best.blocks[0]) < war.fire._stand_range(p) and not war.fire._clear(p, best.blocks[0]):
+		best = p.target.f
+	_hit(f, best, f.c.distance_to(best.c) > 110.0, false)
+
+
+## Втікачі поруч — здобич легкої кінноти: летить за ними, доки не заведуть під чужі мушкети.
+func _run_down(f) -> bool:
+	if f.stance == "hold" or f.blocks[0].carbine or not light(f):
+		return false
+	var prey = null
+	for o in war.forms:
+		if o.side != f.side and o.routed and not o.gone and o.men() > 0 and o.c.distance_to(f.c) < 130.0:
+			var at: Vector2 = _crowd_of(o)
+			if at.distance_to(f.c) < 130.0 and guns_on(f.side, at) < 40.0 and (prey == null or at.distance_to(f.c) < prey.distance_to(f.c)):
+				prey = at
+	if prey == null:
+		return false
+	f.ai_state = "chase"
+	_go(f, prey, (prey - f.c).normalized(), true)
+	return true
+
+
+func _crowd_of(o) -> Vector2:
+	var big = null
+	for b in o.blocks:
+		if b.n > 0 and (big == null or b.n > big.n):
+			big = b
+	return big.c
 
 
 ## Стрільці, що стоять найдалі від своїх пік: туди й бити кіннотою.
@@ -450,6 +506,8 @@ func _ai_cav(f) -> void:
 			_halt(f, f.dest_face)
 			f.ai_t = 3.0
 		return
+	if _run_down(f):
+		return
 	var best = null
 	var bs := -INF
 	for o in war.forms:
@@ -477,30 +535,23 @@ func _ai_cav(f) -> void:
 		if f.order == "attack":
 			_halt(f, (best.c - f.c).normalized())
 		return
-	if best.is_cav() or best.is_guns() or best.mode in ["front", "salvo"] or best.cohesion() < 0.4:
+	if f.blocks[0].carbine and not best.is_guns() and best.core_role() != "" and best.cohesion() > 0.4:
+		if f.blocks[0].ammo > 0:
+			_ride_and_fire(f, best)
+		elif f.c.distance_to(best.c) < best.body + 90.0:
+			_go(f, f.c + (f.c - best.c).normalized() * 60.0, (best.c - f.c).normalized(), true)
+		elif f.order != "idle":
+			_halt(f, (best.c - f.c).normalized())
+		return
+	var stiff: bool = light(f) and not best.engaged and best.cohesion() > 0.4 and (best.is_cav() and not light(best) or best.core_role() == "pike")
+	if not stiff and (best.is_cav() or best.is_guns() or best.mode in ["front", "salvo"] or best.cohesion() < 0.4):
 		f.ai_state = "hit"
 		_strike_part(f, best)
 		return
 	# пістолями по глибоких піках (тонкий стрій краще змести ударом): стати на постріл і крутити караколь; підійшли впритул — відскочити
 	if f.blocks[0].pistol and f.blocks[0].ammo > 0 and best.cohesion() > 0.4 and best.morale > best.morale0 * 0.3 \
 			and best.role() == "pike" and best.blocks[0].depth() > 9.0:
-		var near := INF
-		for b in best.blocks:
-			if b.n > 0:
-				near = minf(near, _gap(b, f.c + f.face * f.blocks[0].hd))
-		if near < 9.0 and best.order == "attack":
-			f.ai_state = "back"
-			_go(f, f.c + (f.c - best.c).normalized() * 55.0, (best.c - f.c).normalized(), true)
-			return
-		if f.mode != "caracole":
-			f.set_mode("caracole")
-		f.ai_state = "caracole"
-		# дістали б, та заступили свої — не стояти мовчки, а бити того, кого видно
-		var p = f.blocks[0]
-		if p.target != null and p.target.f != best and p.target.f.active() and p.target.f.role() == "pike" \
-				and war.fire._edge(p, best.blocks[0]) < war.fire._stand_range(p) and not war.fire._clear(p, best.blocks[0]):
-			best = p.target.f
-		_hit(f, best, f.c.distance_to(best.c) > 110.0, false)
+		_ride_and_fire(f, best)
 		return
 	# зайти збоку: точка на фланзі, звідти удар
 	var rt: Vector2 = best.right()

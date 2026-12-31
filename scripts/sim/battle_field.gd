@@ -432,8 +432,20 @@ func _veterans() -> void:
 			war.tell(f, "%s: загартувались у бою" % f.name)
 
 
-## Швейцарці й ландскнехти одне одного не милували — «погана війна».
+## «Погана війна» (ключ битви "bad_war"): швейцарська баталія проти ландскнехтів. Гасконці ходять баталією, та це не їхня сварка.
+func bad_war(a, b) -> bool:
+	if not war.spec.get("bad_war", false):
+		return false
+	var x = a.parent if a.parent != null else a
+	var y = b.parent if b.parent != null else b
+	return x.type == "battaglia" and x.pike_school == "swiss" and y.type == "landsknecht" \
+		or y.type == "battaglia" and y.pike_school == "swiss" and x.type == "landsknecht"
+
+
+## Швейцарці й ландскнехти одне одного не милували й без цього ключа.
 func quarter(vict, by) -> bool:
+	if bad_war(vict, by):
+		return false
 	var a: String = vict.pike_school
 	var b: String = by.pike_school
 	if a in ["swiss", "landsknecht"] and b in ["swiss", "landsknecht"] and a != b:

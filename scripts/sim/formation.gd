@@ -250,7 +250,7 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 		blocks.append(b)
 		n0 += b.n0
 	orig = blocks.duplicate()
-	set_mode(spec.get("mode", "battle"))
+	set_mode(spec.get("mode", d.get("mode", "battle")))
 	for b in blocks:
 		b.snap()
 
@@ -608,6 +608,11 @@ func right() -> Vector2:
 ## Вершники, що зараз воюють караколлю: стріляють із місця, поки є заряди.
 func caracoles() -> bool:
 	return blocks[0].pistol and blocks[0].ammo > 0 and md()["fire"] == "caracole"
+
+
+## Легкі вершники без лат відскакують учвал: жандармові їх не наздогнати.
+func flies() -> bool:
+	return evading and blocks[0].carbine
 
 
 ## Рід військ, що веде рукопашну: піки, а де їх нема — мечі чи алебарди. Порожньо — самі стрільці чи гармати.

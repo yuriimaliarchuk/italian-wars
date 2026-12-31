@@ -27,6 +27,7 @@ func _ready() -> void:
 			seed(r + 1)
 			var b := Battle.new()
 			b.ai_sides = [true, true]
+			Battle.BATTLES[k]["bad_war"] = OS.get_cmdline_user_args().has("--bad") or Battle.BATTLES[k].get("bad_war", false)      # чи міняє рахунок «погана війна»
 			b.setup(k)
 			var down := 0
 			while not b.done:
