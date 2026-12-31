@@ -44,7 +44,7 @@ func _ready() -> void:
 			v.lens.yaw = atan2(-to.x, -to.z) + 0.25
 		else:
 			v.lens.yaw = home + q[2]
-		for i in 6: v._process(0.0001)
+		for i in 14: v._process(0.0001)          # полеглі міняють докладність раз на 0,2 с
 		RenderingServer.render_loop_enabled = true
 		for i in 5: await get_tree().process_frame
 		await RenderingServer.frame_post_draw
