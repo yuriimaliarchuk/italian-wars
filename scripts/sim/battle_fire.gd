@@ -15,10 +15,17 @@ func _stand_range(b) -> float:
 	return _range(b)
 
 
+## З чого стріляє частина: за цим словом шукаємо числа в balance.json.
+func arm(b) -> String:
+	if b.carbine:
+		return "CARBINE"
+	return "PISTOL" if b.pistol else ("MUSKET" if b.role == "musket" else "SHOT")
+
+
 func _range_flat(b) -> float:
 	match b.role:
 		"shot": return float(war.B["RANGE_SHOT"])
-		"cav": return float(war.B["RANGE_PISTOL"])
+		"cav": return float(war.B["RANGE_" + arm(b)])
 		"musket": return float(war.B["RANGE_MUSKET"])
 		"gun": return float(war.B["CANISTER" if b.f.shell == 2 else "RANGE_GUN"])
 		"lightgun": return float(war.B["CANISTER_LIGHT" if b.f.shell == 2 else "RANGE_LIGHT"])
@@ -405,7 +412,7 @@ const VOLLEY_RANKS := 3        # без контрмаршу стріляють 
 ## Скільки секунд один боєць заряджає: зброя, капітан, втома, дощ, досвід і муштра.
 func _reload(b) -> float:
 	var f = b.f
-	var base: float = war.B["RELOAD_PISTOL"] if b.pistol else (war.B["RELOAD_MUSKET"] if b.role == "musket" else war.B["RELOAD_SHOT"])
+	var base: float = war.B["RELOAD_" + arm(b)]
 	return base * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + float(war.B["RELOAD_RAIN"]) * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 
 
@@ -479,9 +486,8 @@ func _edge(b, tg) -> float:
 
 func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 	var shooters := who.size()
-	var musket: bool = b.role == "musket"
 	var rng := _range(b)
-	var acc: float = float(war.B["ACC_PISTOL"] if b.pistol else (war.B["ACC_MUSKET"] if musket else war.B["ACC_SHOT"])) * maxf(0.12, 1.0 - 0.9 * d / rng)
+	var acc: float = float(war.B["ACC_" + arm(b)]) * maxf(0.12, 1.0 - 0.9 * d / rng)
 	acc *= 1.0 - float(war.B["SMOKE_BLIND"]) * war.smoke_between(b.c, tg.c)
 	acc *= clampf(1.0 + (war.height(b.c) - war.height(tg.c)) * 0.04, 0.8, 1.25)
 	if war.in_forest(tg.c):
@@ -542,9 +548,9 @@ func misfire() -> float:
 
 func _bullets(b, tg, who: Array, fear: float) -> void:
 	var s := PackedFloat32Array()
-	var v0: float = float(war.B["SPEED_BALL_MUSKET"] if b.role == "musket" else (war.B["SPEED_BALL_PISTOL"] if b.pistol else war.B["SPEED_BALL_SHOT"]))
-	var wob: float = float(war.B["SPREAD_PISTOL"] if b.pistol else war.B["SPREAD"]) * (1.0 + float(war.B["SMOKE_SPREAD"]) * war.smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 + float(war.B["NIGHT_SPREAD"]) * war.night) * (1.0 - 0.08 * (b.f.xp - 1))
-	var pw := float(war.B["LETHAL_MUSKET"] if b.role == "musket" else (war.B["LETHAL_PISTOL"] if b.pistol else war.B["LETHAL"]))
+	var v0: float = float(war.B["SPEED_BALL_" + arm(b)])
+	var wob: float = float(war.B["SPREAD_" + arm(b)] if b.pistol else war.B["SPREAD"]) * (1.0 + float(war.B["SMOKE_SPREAD"]) * war.smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 + float(war.B["NIGHT_SPREAD"]) * war.night) * (1.0 - 0.08 * (b.f.xp - 1))
+	var pw := float(war.B["LETHAL_MUSKET"] if b.role == "musket" else war.B["LETHAL_" + arm(b)] if b.pistol else war.B["LETHAL"])
 	var up0 := 2.0 if b.pistol else 1.45
 	for i in who:
 		if i >= b.n or tg.n == 0:

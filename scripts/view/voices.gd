@@ -6,7 +6,7 @@ extends RefCounted
 const BY_STAFF := {"spanish": "es", "swiss": "de", "landsknecht": "de", "reiter": "de", "french": "fr", "dutch": "nl", "swedish": "sv"}
 ## Гармаші, полководці й важка кіннота говорять мовою війська: її видно з прапора полководця.
 const BY_FLAG := {"#efe2c0": "es", "#33489a": "fr", "#2f5f9a": "sv", "#d9781e": "nl"}
-const HIRED := ["battery", "general", "gendarmes"]
+const HIRED := ["battery", "general", "gendarmes", "stradiots", "mounted_arquebus"]
 const AGAIN := 4000        # мс: той самий загін тим самим не гукає частіше
 const BREATH := 900        # мс: стільки попередній голос договорює, перш ніж його переб'ють
 
