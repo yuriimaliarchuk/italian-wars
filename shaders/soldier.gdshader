@@ -68,7 +68,9 @@ void vertex() {
 	float roll = m_roll(MODEL_MATRIX, alpha), swing_in = kind < 5 ? -roll : 0.0;
 	q = mul(heft(kind, id, cd, m_lean(MODEL_MATRIX, alpha), swing_in, now), q);
 	if (kind < 5) q = mul(blown(p, vec2(cos(cd.x), sin(cd.x)), cd.w, now), q);
-	vec3 vx = VERTEX;
+	vec3 vx = VERTEX; if (id == 1 && va < 50) vx = phiz(vx, cd.w);
+	// тінь кидає груба модель: її кути стирчать із гладкої, і на оці чи кірасі лежав чорний трикутник. Тож для тіні тіло трохи вужче
+	if (IN_SHADOW_PASS) { if (id == 1) vx = vec3(0.0, 1.67, 0.0) + (vx - vec3(0.0, 1.67, 0.0)) * vec3(0.78, 0.86, 0.78); else if (id < 6) vx.xz *= 0.86; }
 	if (kind >= 5) {
 		if (id >= 20) vx = horse_cloth(vx, id, floor(UV2.x * 0.5 + 0.01), cd, gt, now, speed);
 		// у повороті лягає всередину дуги

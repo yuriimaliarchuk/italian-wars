@@ -13,6 +13,7 @@ global uniform sampler2D war_cloth : filter_linear_mipmap_anisotropic, repeat_en
 uniform float gore = 0.0;          // яку частку загону вже забризкало кров'ю
 uniform float soot = 0.0;          // скільки пороху вже спалили: чорні руки й щоки стрільців
 uniform float mire = 0.0;          // наскільки розкисла земля: багно до колін і вище
+float sq(float a) { return a * a; }          // pow від від'ємного у шейдері — «не число»: замість ока виходила чорна пляма
 float h31(vec3 p) { return fract(sin(dot(p, vec3(127.1, 311.7, 74.7))) * 43758.5453); }
 float blot(vec3 p) {
 	vec3 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -38,6 +39,13 @@ vec3 own_cloth(float s) {
 float own_share(float s) { return fract(s * 7.7) < 0.46 ? 0.10 : 0.86; }
 // рослинна фарба: темніша й не така чиста, як на прапорі
 vec3 muted(vec3 t) { return mix(vec3(dot(t, vec3(0.30, 0.55, 0.15))) * vec3(1.08, 1.0, 0.88), t, 0.62) * 0.80; }
+// волосся, борода й брови одного кольору; у старших сиве
+vec3 mane(float s) {
+	float k = fract(s * 61.0);
+	vec3 c = k < 0.42 ? vec3(0.045, 0.024, 0.012) : (k < 0.62 ? vec3(0.090, 0.048, 0.020) : (k < 0.76 ? vec3(0.012, 0.010, 0.009) : (k < 0.86 ? vec3(0.190, 0.120, 0.050) : (k < 0.92 ? vec3(0.150, 0.050, 0.014) : vec3(0.22, 0.20, 0.17)))));
+	return c;
+}
+float years(float s) { return fract(s * 61.0) >= 0.92 ? 1.0 : pow(fract(s * 227.0), 1.6); }      // 0 — хлопець, 1 — старий вояк
 vec3 look(out float rough, out float metal, out float bump) {
 	vec4 tx = stuff(v_obj, 2.0), wide = stuff(v_obj, 0.61);      // дрібне й велике
 	int pat = int(v_pat + 0.5);
@@ -89,8 +97,7 @@ vec3 look(out float rough, out float metal, out float bump) {
 		}
 	}
 	if (pat == 6) {
-		float k = fract(v_seed * 61.0);
-		c = k < 0.5 ? vec3(0.045, 0.024, 0.012) : (k < 0.75 ? vec3(0.13, 0.065, 0.025) : (k < 0.9 ? vec3(0.012, 0.010, 0.009) : vec3(0.22, 0.20, 0.17)));
+		c = mane(v_seed);
 	}
 	else if (pat < 4 && v_metal < 0.5 && high < 0.62) {
 		// панчохи: небілена вовна, у кожного своя, внизу багно
@@ -100,18 +107,46 @@ vec3 look(out float rough, out float metal, out float bump) {
 	if (v_part > 0.5 && v_part < 1.5 && pat == 0 && v_metal < 0.5 && v_col.a < 0.3) {
 		// обличчя: засмага в кожного своя, очниці, очі, брови, ніс у світлі, рум'янець і рот. Лише там, де справді шкіра, а не капелюх.
 		vec3 q = (v_obj - vec3(0.0, 1.655, 0.012)) / vec3(0.083, 0.115, 0.098);
+		if (v_col.r > 0.6 && v_col.r > v_col.b * 1.25) c *= mix(vec3(0.66, 0.55, 0.46), vec3(1.04, 0.98, 0.95), fract(v_seed * 73.0));
 		if (length(q) < 1.34 && v_col.r > 0.6 && v_col.r > v_col.b * 1.25) {
-			c *= mix(vec3(0.66, 0.55, 0.46), vec3(1.04, 0.98, 0.95), fract(v_seed * 73.0));
 			if (q.z > 0.0) {
-				float x = abs(v_obj.x), y = v_obj.y - 1.655;
-				c *= 1.0 - 0.45 * exp(-(pow((x - 0.034) / 0.021, 2.0) + pow((y - 0.022) / 0.017, 2.0)));          // очниця
-				c = mix(c, vec3(0.42, 0.38, 0.34), step(pow((x - 0.034) / 0.0125, 2.0) + pow((y - 0.020) / 0.0058, 2.0), 1.0));
-				c = mix(c, vec3(0.020, 0.014, 0.010), step(length(vec2(x - 0.034, y - 0.020)), 0.0060));
-				c = mix(c, vec3(0.040, 0.024, 0.014), 0.8 * step(abs(y - 0.040 - (x - 0.034) * (0.5 * fract(v_seed * 41.0) - 0.35)), 0.0050) * step(abs(x - 0.035), 0.018));          // брова
-				c *= 1.0 + 0.16 * exp(-pow(x / 0.009, 2.0)) * smoothstep(0.03, 0.0, y) * step(-0.030, y);          // спинка носа
-				c *= 1.0 - 0.35 * exp(-(pow(x / 0.017, 2.0) + pow((y + 0.032) / 0.005, 2.0)));          // тінь під носом
-				c = mix(c, c * vec3(1.18, 0.78, 0.72), 0.55 * exp(-(pow((x - 0.045) / 0.020, 2.0) + pow((y + 0.018) / 0.018, 2.0))));          // щока
-				c = mix(c, vec3(0.17, 0.050, 0.038), 0.75 * step(abs(y + 0.049 + 0.25 * x), 0.0045) * step(x, 0.023));          // рот
+				float x = abs(v_obj.x), y = v_obj.y - 1.655, sg = sign(v_obj.x), old = years(v_seed), px = max(fwidth(v_obj.y), 0.0004);
+				vec3 hair = mane(v_seed);
+				float tilt = (fract(v_seed * 41.0) - 0.5) * 0.35, open = mix(0.0044, 0.0070, fract(v_seed * 233.0)) * mix(1.0, 0.82, old), ex = x - 0.034, ey = y - 0.020 - ex * tilt * 0.6;
+				c *= 1.0 - mix(0.36, 0.56, old) * exp(-(sq(ex / 0.021) + sq((y - 0.022) / 0.017)));          // очниця
+				// око: мигдаль, райдужка, зіниця, блиск, верхня повіка
+				float lid = open * (1.0 - sq(clamp(abs(ex) / 0.0135, 0.0, 1.0))), eye = (1.0 - smoothstep(-px, px, abs(ey) - lid)) * step(abs(ex), 0.0132), iris = length(vec2(ex - 0.0012 * sg * (fract(v_seed * 239.0) - 0.5), ey));
+				float hue = fract(v_seed * 241.0); vec3 ic = hue < 0.5 ? vec3(0.055, 0.026, 0.010) : (hue < 0.74 ? vec3(0.060, 0.095, 0.130) : (hue < 0.88 ? vec3(0.070, 0.080, 0.040) : vec3(0.110, 0.110, 0.100)));
+				vec3 ec = mix(vec3(0.40, 0.355, 0.31), ic, 1.0 - smoothstep(0.0058, 0.0066, iris)); ec = mix(ec, vec3(0.008), 1.0 - smoothstep(0.0024, 0.0030, iris));
+				ec += 0.5 * (1.0 - smoothstep(0.0008, 0.0014, length(vec2(ex - 0.0020, ey - 0.0022)))); c = mix(c, ec * smoothstep(-0.2, 0.7, (lid - ey) / (2.0 * open)), eye);
+				c *= 1.0 - 0.62 * (1.0 - smoothstep(0.0008, 0.0022 + px, abs(ey - lid))) * step(abs(ex), 0.0145);          // повіка
+				c *= 1.0 - 0.30 * old * (1.0 - smoothstep(0.001, 0.0045, abs(ey + open + 0.006 + abs(ex) * 0.10))) * step(abs(ex), 0.015);          // мішки
+				// брова: тонка чи кошлата, рівна чи зламана, з волосинами
+				float bw = mix(0.0028, 0.0066, fract(v_seed * 251.0)), by = y - 0.0415 - ex * tilt + 0.10 * abs(ex - 0.006);
+				c = mix(c, hair * 0.9 + 0.004, 0.85 * (1.0 - smoothstep(bw * 0.6, bw + px, abs(by))) * (1.0 - smoothstep(0.016, 0.022, abs(ex))));
+				c *= 1.0 + 0.16 * exp(-sq(x / 0.009)) * smoothstep(0.03, 0.0, y) * step(-0.030, y);          // спинка носа
+				c *= 1.0 - 0.22 * exp(-sq((x - 0.014) / 0.005)) * smoothstep(0.012, -0.018, y) * smoothstep(-0.034, -0.024, y);          // крила носа
+				c *= 1.0 - 0.40 * exp(-(sq(x / 0.017) + sq((y + 0.032) / 0.005)));          // тінь під носом
+				float ruddy = 0.35 + 0.65 * fract(v_seed * 257.0);
+				c = mix(c, c * vec3(1.22, 0.76, 0.70), ruddy * (0.60 * exp(-(sq((x - 0.045) / 0.020) + sq((y + 0.018) / 0.018))) + 0.55 * exp(-(sq(x / 0.012) + sq((y + 0.018) / 0.012)))));          // щоки й ніс, обвітрені
+				// рот: губи різної товщини, кутики вгору чи вниз
+				float mw = mix(0.019, 0.027, fract(v_seed * 263.0)), lip = mix(0.0030, 0.0062, fract(v_seed * 269.0)), my = y + 0.049 + (fract(v_seed * 271.0) - 0.35) * 0.35 * x * x / 0.02, mk = 1.0 - smoothstep(mw - 0.004, mw, x);
+				c = mix(c, c * vec3(0.90, 0.52, 0.48), 0.75 * mk * (1.0 - smoothstep(lip * 0.7, lip + px, abs(my + 0.0012))));
+				c = mix(c, vec3(0.055, 0.018, 0.014), 0.85 * mk * (1.0 - smoothstep(0.0006, 0.0014 + px, abs(my))));
+				c *= 1.0 - 0.18 * exp(-(sq(x / 0.016) + sq((y + 0.060) / 0.004)));
+				// роки: зморшки на чолі, гусячі лапки, складки від носа до рота
+				float fold = (1.0 - smoothstep(0.0006, 0.0022 + px, abs(x - 0.021 - (-0.022 - y) * 0.50))) * smoothstep(-0.056, -0.046, y) * smoothstep(-0.018, -0.026, y);
+				float brow = (1.0 - smoothstep(0.05, 0.40, abs(fract((y + 0.0015 * sin(v_obj.x * 90.0 + v_seed * 60.0)) * 105.0) - 0.5))) * smoothstep(0.050, 0.056, y) * smoothstep(0.045, 0.030, x);
+				float crow = (1.0 - smoothstep(0.05, 0.35, abs(fract((y - 0.020) / (0.004 + (x - 0.050) * 0.25)) - 0.5))) * smoothstep(0.049, 0.053, x) * smoothstep(0.066, 0.058, x) * step(abs(y - 0.020), 0.011);
+				c *= 1.0 - smoothstep(0.25, 0.8, old) * (0.42 * fold + 0.30 * brow + 0.28 * crow);
+				// щетина в кожного, хто не голився: темніє щелепа й під носом
+				float bristle = smoothstep(-0.018, -0.045, y - 0.35 * max(0.0, x - 0.035)) * (1.0 - 0.75 * mk * step(abs(my), 0.007)), when = fract(v_seed * 277.0);
+				c = mix(c, hair * 1.3 + c * 0.25, bristle * smoothstep(0.25, 1.0, when) * 0.55 * (0.75 + 0.25 * blot(v_obj * 620.0)));
+				// шрам навскоси через щоку чи брову в одного з семи, у ветеранів частіше
+				float cut = fract(v_seed * 281.0);
+				if (cut < 0.10 + 0.10 * old) { float sl = mix(-0.9, 0.9, fract(v_seed * 283.0)), side = fract(v_seed * 293.0) < 0.5 ? -1.0 : 1.0, at = (y - 0.004) + (v_obj.x * side - 0.040) * sl * 2.0 + 0.0012 * sin(y * 400.0);
+					c = mix(c, c * vec3(1.30, 0.86, 0.80) + 0.02, 0.8 * (1.0 - smoothstep(0.0008, 0.0024 + px, abs(at))) * step(abs(v_obj.x * side - 0.044), 0.016)); }
+				if (fract(v_seed * 307.0) < 0.14) c *= 1.0 - 0.30 * smoothstep(0.66, 0.76, blot(vec3(v_obj.xy * 330.0, v_seed * 90.0))) * exp(-sq((y + 0.005) / 0.022));          // ластовиння
 			}
 		}
 	}
@@ -122,7 +157,7 @@ vec3 look(out float rough, out float metal, out float bump) {
 	if (v_metal > 0.5) bump = tx.g * 0.0009 + wide.g * 0.0022;
 	else if (pat == 9 || (v_part > 9.5 && v_part < 11.5)) { bump = tx.b * 0.0022; c *= 0.62 + 0.62 * tx.b; }
 	else if (pat == 6 || pat == 7) { float st = sin(atan(v_obj.x, v_obj.z + 0.02) * 46.0 + tx.r * 9.0); bump = st * 0.0003; c *= 0.82 + 0.24 * st; }
-	else if (skin) { bump = tx.b * 0.0003; c *= vec3(0.80, 0.74, 0.70) * (0.92 + 0.16 * tx.a); }
+	else if (skin) { bump = tx.b * 0.00010; c *= vec3(0.80, 0.74, 0.70) * (0.95 + 0.10 * tx.a); }
 	else if (pat == 4) { bump = wide.r * 0.0020; c *= 0.90 + 0.20 * wide.a; }
 	else { bump = tx.r * 0.0012 + wide.r * 0.0060; c *= mix(0.62, 1.06, tx.r) * mix(0.90, 1.08, wide.r); }
 	// виношене вигоріло плямами, знизу пил і бруд: у кожного по-своєму

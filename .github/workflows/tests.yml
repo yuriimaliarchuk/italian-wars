@@ -7,8 +7,13 @@ concurrency:
   group: tests-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  # усі разом ідуть довше за 25 хвилин, тож чотири машини беруть по чверті
   tests:
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v5
@@ -24,13 +29,13 @@ jobs:
       - name: Усі перевірки
         run: |
           set -o pipefail
-          timeout 1500 $G --headless --path . res://tests/test_runner.tscn 2>&1 | tee /tmp/out.txt | grep -E '^FAIL|ПОМИЛОК|SCRIPT ERROR' || true
+          timeout 1500 $G --headless --path . res://tests/test_runner.tscn -- --part=${{ matrix.part }}/4 2>&1 | tee /tmp/out.txt | grep -E '^FAIL|ПОМИЛОК|SCRIPT ERROR' || true
           if grep -q 'SCRIPT ERROR' /tmp/out.txt; then exit 1; fi
           grep -q '^ПОМИЛОК: 0' /tmp/out.txt
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: журнал
+          name: журнал-${{ matrix.part }}
           path: /tmp/out.txt
   # модуль на C++ збирають не на Windows, тож тут дивимось, що там він справді вантажиться й не сипле помилками
   windows:

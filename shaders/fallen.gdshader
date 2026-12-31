@@ -115,7 +115,7 @@ void vertex() {
 		lay = mat3(1.0); mv = vec3(0.0, 0.06, 0.0);
 	}
 	if (fear != 0.0) q = mul(about(rz(fear), vec3(0.0, 1.26, 0.52), vec3(0.0)), q);
-	vec3 vx = VERTEX, nm = NORMAL; float pat = floor(UV2.x * 0.5 + 0.01);
+	vec3 vx = VERTEX, nm = NORMAL; if (id == 1 && va < 50) vx = phiz(vx, s); float pat = floor(UV2.x * 0.5 + 0.01);
 	if (id == 20 && way != 6 && way != 8 && (pat == 5.0 || pat == 2.0)) {
 		// кінь ліг на бік: попона вже не стоїть коробом, а спадає через черево до землі, а з-під коня розстелена полами
 		float sag = smoothstep(0.55, 1.0, u), t = clamp((1.10 - vx.y) / 0.50, 0.0, 1.0), fold = sin(vx.z * 11.0 + s * 40.0) * 0.6 + sin(vx.z * 23.0 + s * 90.0) * 0.4, hi = -sg * vx.x;

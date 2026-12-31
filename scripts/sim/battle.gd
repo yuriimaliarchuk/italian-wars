@@ -57,7 +57,7 @@ func head() -> void:
 			f.breaking = false
 			evolve.step(f, TICK)
 			serry.step(f, TICK)
-			f.break_t = 2.5 if f.engaged else maxf(0.0, f.break_t - TICK)
+			f.break_t = 2.5 if f.engaged and _held(f) else maxf(0.0, f.break_t - TICK)
 			if f.stale and not f.engaged and not (f.order == "move" and f.break_t > 0.0):      # спершу відірватись, тоді шикуватись
 				f.stale = false
 				f.set_mode(f.mode)
@@ -722,7 +722,7 @@ func _locked(f) -> bool:
 		if b == null or b.role != r or b.react != "":
 			continue
 		var e = ct[1] if b == ct[0] else ct[0]
-		if f.order != "attack" or e.n >= FEW or e.n * 3 >= e.f.men():
+		if f.order != "attack" or not _stray(e, f):
 			return true
 	return false
 
@@ -736,12 +736,22 @@ func _grip(f) -> Vector2:
 			continue
 		var gap := INF
 		for e in o.blocks:
-			if e.n > 0:
+			if e.n > 0 and not _stray(e, f):
 				gap = minf(gap, ai._gap(e, f.c) - f.body * 0.7)
 		if gap < near:
 			near = gap
 			out = (f.c - o.c).normalized()
 	return out
+
+
+## Рештки частини, що відбилась від свого загону: такого великого, як f, вони не зупинять.
+func _stray(e, f) -> bool:
+	return e.n * 3 < e.f.men() and e.n < maxf(FEW, f.men() * 0.05)
+
+
+## Чи є від кого відриватись. Десяток стрільців, що побігли слідом, загону не тримає: терція через них задкувала по 0,7 м/с аж до втечі.
+func _held(f) -> bool:
+	return contacts.any(func(ct): return ct[0].f == f and not _stray(ct[1], f) or ct[1].f == f and not _stray(ct[0], f))
 
 
 ## Куди йти, щоб дістати ворога. Піки полягли, лишився рукав збоку — йдуть до людей, а не до порожнього місця посередині.
