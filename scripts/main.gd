@@ -140,7 +140,6 @@ func to_menu() -> void:
 
 func _clear() -> void:
 	if view != null:
-		%Hud.view = null
-		%Hud.get_node("%Overlay").view = null
+		%Hud.unbind()
 		view.queue_free()
 		view = null

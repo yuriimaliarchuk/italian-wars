@@ -132,6 +132,14 @@ func frame_weather() -> void:
 	env.fog_density = lerpf(day["fog"], 0.0055 / far, pow(fg, 1.6)) + rn * 0.0022 / far
 	if Gfx.ink and Gfx.full:
 		env.fog_density *= 0.45        # гравер не розмиває далечінь
+	# згори, звідки ведуть бій, серпанок ховав цілі війська (Мариньяно, Павія): що вище камера, то він прозоріший
+	if not day.has("haze"):
+		day["haze"] = env.volumetric_fog_density
+		day["low_fog"] = env.fog_height_density
+	var high := smoothstep(45.0, 150.0, lens.cam.position.y - ground(lens.target)) if lens.cam != null else 0.0
+	env.volumetric_fog_density = float(day["haze"]) * lerpf(1.0, 0.18, high)
+	env.fog_height_density = float(day["low_fog"]) * lerpf(1.0, 0.3, high)
+	env.fog_density *= lerpf(1.0, 0.6, high * (1.0 - fg))
 	env.fog_light_color = (day["col"] as Color).lerp(gray, clampf(fg * 1.4 + rn, 0.0, 1.0))
 	env.fog_sky_affect = lerpf(day["sky"], 1.0, clampf(fg * 1.2 + rn * 0.9, 0.0, 1.0))
 	env.ambient_light_energy = day["amb"] * (1.0 - 0.25 * rn)

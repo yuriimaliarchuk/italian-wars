@@ -143,12 +143,19 @@ func ditch_strip() -> MeshInstance3D:
 	rng.seed = 3
 	var nx := int(a.distance_to(b) / 2.0) + 18
 	var ny := 44
+	var nz := FastNoiseLite.new()
+	nz.seed = 5
+	nz.frequency = 0.07
 	for i in nx + 1:
 		for j in ny + 1:
 			var v := (float(j) / ny * 2.0 - 1.0) * (w + 11.0)
 			var p := a - dir * 18.0 + dir * (i * 2.0) + nr * v
 			var z: float = sim.height_exact(p)
-			var edge := smoothstep(w + 11.0, w + 9.0, absf(v)) * smoothstep(0.0, 4.0, float(mini(i, nx - i)))
+			# викинута земля лежить нерівно й сходить у траву язиками, а не рівним прямокутником
+			var rough := nz.get_noise_2dv(p) * 0.65 + nz.get_noise_2dv(p * 3.1) * 0.35
+			var lim := w + 7.5 + rough * 6.0
+			var tail := mini(i, nx - i) * 2.0 - 7.0 + rough * 12.0 - absf(v) * 0.35
+			var edge := smoothstep(lim, lim - 4.5, absf(v)) * smoothstep(0.0, 9.0, tail) * smoothstep(w + 11.0, w + 9.0, absf(v)) * float(i > 0 and i < nx)
 			var d: float = sim.seg_dist(p, a, b) / w
 			var col := Color("#8d7445").lerp(Color("#3f2c1b"), clampf(1.15 - d, 0.0, 1.0))
 			col = col.lerp(Color("#b08e58"), clampf(1.0 - absf(d - 1.4) * 3.0, 0.0, 1.0) * 0.8).darkened(rng.randf() * 0.10)

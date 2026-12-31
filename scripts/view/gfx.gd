@@ -32,7 +32,11 @@ static func load_settings() -> void:
 		if a == "--noink": ink = false
 
 
+static var frozen := false            # перевірка клацає навмання (tests/monkey.gd): налаштувань гравця не чіпати
+
 static func save() -> void:
+	if frozen:
+		return
 	var c := ConfigFile.new()
 	c.load(PATH)
 	c.set_value("gfx", "full", full)

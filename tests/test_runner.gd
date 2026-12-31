@@ -146,7 +146,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -160,7 +160,7 @@ func _ready() -> void:
 		return
 	var all: Array[Callable] = [
 		_data, _data_forms, _field_look, _bodies, _hooves, _panel, _smart_line, _recalls, _steps, _omens,
-		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _pump_parts, _blast_feel,
+		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _pump_parts, _blast_feel,
 		_leave_field, _arrays, _many_goals, _told, _side_colors, _watched, _orders, _budget, _shape, _rules, _battles,
 		_horses, _routes, _doctrines, _cavalry, _weight, _near_attack, _obey, _evolve, _overhead, _behind, _ranks, _facing, _calm,
 		_ride_off, _serry, _halts, _swords, _gunners, _wave, _picture, _mark_part, _mouse, _own_fire, _jitter,
@@ -3560,6 +3560,9 @@ func _tape() -> void:
 	var mine: Array = v.hand.my_forms()
 	v.hand.select([mine[0]])
 	v.hand.order_at(mine[0].c + Vector2(12, 6), false)          # ще на розстановці
+	for i in 7:
+		v.hand.select([mine[i % mine.size()]])
+		v.changed.emit()                                        # кожен клік ставить військо на місця ще раз — і це теж мусить бути в записі
 	v.begin()
 	var rng := RandomNumberGenerator.new()
 	rng.seed = 11
@@ -5035,6 +5038,58 @@ func _wings_fair() -> void:
 	f.ai_t = 0.0
 	b.plan._ai(f, 0.05)
 	ok(b.ai.guns_on(0, f.dest) < 20.0, "на крилі чекають поза вогнем (місце %s, рушниць %d)" % [f.dest.round(), int(b.ai.guns_on(0, f.dest))])
+
+
+## Знахідки великого прогону 31.12.2026: загін на межі двох рішень крутився дзиґою, а картки лишались від закритого бою.
+func _no_tops() -> void:
+	# стрільці гравця без наказу між двома ворогами
+	var s = duel({"type": "arquebus", "x": 0, "y": 60}, {"type": "battaglia", "x": 58, "y": 8}, 0.1)
+	var f = s.forms[0]
+	var a = s.forms[2]
+	var b = s.forms[3]
+	for x in [[a, Vector2(55, 0)], [b, Vector2(-50, -8)]]:
+		x[0].c = x[1]; x[0].dest = x[1]; x[0].stance = "hold"; x[0].order = "hold"; x[0].alert = false; x[0].fire = false; x[0].skirmish = false
+		for q in x[0].blocks: q.snap()
+	f.alert = true
+	f.skirmish = false
+	var was: float = f.face.angle()
+	var turn := 0.0
+	var ammo: float = f.blocks[0].ammo
+	for i in 1200:
+		s.tick()
+		f.blocks[0].last_fire = minf(f.blocks[0].last_fire, s.t - 7.0)          # ніби лінію затуляють: саме тоді й починали крутитись
+		turn += absf(wrapf(f.face.angle() - was, -PI, PI))
+		was = f.face.angle()
+	ok(turn < 5.0, "стрільці без наказу не крутяться між двома ворогами (за хвилину %d°)" % rad_to_deg(turn))
+	# кіннота, що б'є в рукав: на самій межі «вже навпроти» не передумує
+	s = duel({"type": "gendarmes", "x": 0, "y": 120}, {"type": "tercio", "x": 0, "y": 0}, 0.1)
+	f = s.forms[0]
+	s.order_attack(f, s.forms[2], true, s.forms[2].blocks[1])
+	var p = f.tpart
+	var side := Vector2(-p.face.y, p.face.x)
+	var jumps := 0
+	var last := Vector2.INF
+	for i in 40:
+		f.c = p.c + p.face * 90.0 + side * (4.7 if i % 2 == 0 else 5.3)
+		var to: Vector2 = s._lane(f)
+		if last != Vector2.INF and to.distance_to(last) > 20.0: jumps += 1
+		last = to
+	ok(jumps == 0, "заїзд кінноти навпроти рукава не стрибає на межі (%d разів)" % jumps)
+	f.route = [f.c + side * 60.0]
+	f.c = p.c + p.face * 90.0 + side * 25.0
+	ok(s._lane(f).distance_to(last) < 1.0, "поїхали до рукава в обхід лісу — з півдороги не вертають")
+	s.close()
+	# бій закрито — карток не лишилось
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("push", 0)
+	await get_tree().process_frame
+	var n: int = m.get_node("%Hud").cards.get_child_count()
+	m.to_menu()
+	ok(n > 0 and m.get_node("%Hud").cards.get_child_count() == 0, "після бою карток загонів не лишається (було %d)" % n)
+	m.queue_free()
+	await get_tree().process_frame
 
 
 ## Дерева, хати й обличчя зблизька: сітки цілі, не заважкі, у півночі й Італії свої матеріали, а шейдер облич не рахує «не числа».
