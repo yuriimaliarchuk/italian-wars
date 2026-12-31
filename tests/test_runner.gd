@@ -146,7 +146,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -168,7 +168,7 @@ func _ready() -> void:
 	await _group(_recalls)
 	await _group(_steps)
 	await _group(_omens)
-	for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+	for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 	await _group(_told)
 	await _group(_side_colors)
 	await _group(_watched)
@@ -4888,3 +4888,53 @@ func _true_ranks() -> void:
 			elif b.is_shooter(): few += b.n0 - b.n
 	dice -= 3
 	ok(pikes < 75 and few < 20, "жандарми в чоло квадрата: за три удари пік полягло %d, стрільців %d" % [pikes, few])
+
+
+## Крила кінноти: у кінну сутичку своїх мушкети без наказу не б'ють, а переможці не стають чекати під чужим вогнем.
+func _wings_fair() -> void:
+	var res := {}
+	for how in ["сам", "наказ"]:
+		dice += 1
+		seed(11)
+		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""],
+			"army0": [{"type": "gendarmes", "x": 0, "y": 40}, {"type": "arquebus", "x": -75, "y": 20}],
+			"army1": [{"type": "gendarmes", "x": 0, "y": 40}, {"type": "battery", "x": 270, "y": 270}]}
+		var s = Battle.new()
+		s.ai_sides = [false, false]
+		s.setup("_t")
+		var m = s.forms[1]
+		m.face = Vector2(1, 0)
+		m.dest_face = m.face
+		m.skirmish = false
+		for x in m.blocks: x.snap()
+		for f in [s.forms[0], s.forms[2]]:
+			f.morale0 = 900.0
+			f.morale = 900.0
+		s.order_attack(s.forms[0], s.forms[2], true)
+		s.order_attack(s.forms[2], s.forms[0], true)
+		while s.t < 60.0 and not s.forms[0].engaged: s.tick()
+		var from := [int(s.forms[0].losses.get("own", 0)), int(s.forms[2].losses.get("shot", 0))]
+		if how == "наказ": s.order_attack(m, s.forms[2], false)
+		var t0: float = s.t
+		while s.t < t0 + 14.0 and s.forms[0].engaged: s.tick()
+		res[how] = [s.forms[0].losses.get("own", 0) - from[0], s.forms[2].losses.get("shot", 0) - from[1]]
+	dice -= 2
+	ok(res["сам"][0] + res["сам"][1] <= 3 and res["наказ"][1] > res["сам"][1], "мушкети поруч із кінною сутичкою: [своїх, ворогів] від куль %s" % res)
+	# відскок після перемоги: не вздовж чужих мушкетів
+	var b = duel({"type": "gendarmes", "x": 0, "y": 0}, {"type": "dutch", "x": 0, "y": 85}, 0.2)
+	var f = b.forms[0]
+	var out: Vector2 = b.ai._way_out(f, null)
+	ok(b.ai.guns_on(0, Vector2(0, -20)) > 100.0 and b.ai.guns_on(0, f.c + out * 85.0) < 20.0, "після перемоги відходять з-під вогню, а не вздовж нього (%s)" % out.round())
+	# чекати на крилі — поза вогнем, хоч своя піхота стоїть і ближче
+	Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""],
+		"army0": [{"type": "gendarmes", "x": 60, "y": 38}, {"type": "tercio", "x": 0, "y": 35}],
+		"army1": [{"type": "dutch", "x": 60, "y": 35}, {"type": "dutch", "x": 0, "y": 35}]}
+	b = Battle.new()
+	b.ai_sides = [true, false]
+	b.setup("_t")
+	b.tick()
+	f = b.forms[0]
+	f.duty = "wing"
+	f.ai_t = 0.0
+	b.plan._ai(f, 0.05)
+	ok(b.ai.guns_on(0, f.dest) < 20.0, "на крилі чекають поза вогнем (місце %s, рушниць %d)" % [f.dest.round(), int(b.ai.guns_on(0, f.dest))])

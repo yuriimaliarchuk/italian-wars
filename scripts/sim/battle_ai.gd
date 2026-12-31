@@ -400,6 +400,38 @@ func widen_back(f) -> void:
 		f.set_wide(w)
 
 
+## Скільки ворожих рушниць дістає сюди: стрільці, що дивляться в цей бік.
+func guns_on(side: int, p: Vector2) -> float:
+	var sum := 0.0
+	for o in war.forms:
+		if o.side == side or not o.active() or not war.known(o):
+			continue
+		for b in o.blocks:
+			if b.n > 0 and b.is_shooter() and b.ammo > 0:
+				var v: Vector2 = p - b.c
+				if v.length() < war.fire._range(b) + 10.0 and v.normalized().dot(b.face) > 0.35:
+					sum += b.n
+	return sum
+
+
+## Куди відскочити з сутички на розгін. Ворог живий — від нього, розбитий — будь-куди, аби не вздовж чужих мушкетів:
+## раніше після виграного крила напрям був випадковий, і переможців клали кулями.
+func _way_out(f, foe) -> Vector2:
+	var live: bool = foe != null and foe.active()
+	var base: Vector2 = (f.c - foe.c).normalized() if live else war.plan._back(f.side)
+	if base == Vector2.ZERO:
+		base = -f.face
+	var best := base
+	var bs := INF
+	for k in [0, 1, -1, 2, -2] if live else [0, 1, -1, 2, -2, 3, -3]:
+		var d := base.rotated(k * PI / 5.0)
+		var s: float = guns_on(f.side, f.c + d * 85.0) + guns_on(f.side, f.c + d * 42.0) + absf(k) * 12.0
+		if s < bs:
+			bs = s
+			best = d
+	return best
+
+
 func _ai_cav(f) -> void:
 	if f.engaged:
 		# загрузли без розгону — вирватись і зібратись для нового удару
@@ -408,7 +440,7 @@ func _ai_cav(f) -> void:
 			var busy: bool = foe != null and foe.active() and foe.is_cav()
 			if not busy:
 				f.ai_state = "back"
-				var dirv: Vector2 = (f.c - (foe.c if foe != null else f.c - f.face)).normalized()
+				var dirv := _way_out(f, foe)
 				widen_back(f)
 				_go(f, f.c + dirv * 85.0, -dirv)
 		return
