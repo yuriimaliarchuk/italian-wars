@@ -551,7 +551,7 @@ func _woods() -> void:
 	for i in 46:
 		var p := Vector2(rng.randf_range(-300, 300), rng.randf_range(-300, 300))
 		if not sim.over_ditch(p, 6.0) and absf(p.x) > 60.0 and not relief.shore(p):
-			bush.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, 0.8, 1.0) * rng.randf_range(0.7, 1.5)), to3(p, -0.1)))
+			bush.append(Transform3D(Basis(Vector3.UP, rng.randf() * TAU).scaled(Vector3(1.0, 0.8, 1.0) * rng.randf_range(0.5, 1.15)), to3(p, -0.1)))
 	_scatter_mm(Trees.mesh("bush"), bush)
 	_stones(rng)
 	_reeds(rng)
