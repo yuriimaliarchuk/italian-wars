@@ -3389,11 +3389,11 @@ func _mouse() -> void:
 	hud.card_click(hud._cards[1], false, true)
 	ok(v.hand.selected.size() == 2, "Shift по картках вибирає від і до")
 	# ручна група зветься за складом, а сам загін — своєю історичною назвою
-	var title := func(list: Array) -> String: return hud.GroupCard.title_of(list.map(func(q): return {"type": q[0], "is_gen": q[0] == "general", "orig": q[1].map(func(x): return {"role": x})}))
+	var title := func(list: Array) -> String: return hud.GroupCard.title_of(list.map(func(q): return {"type": "battaglia" if q[0] == "gascons" else q[0], "unit": q[0], "is_gen": q[0] == "general", "orig": q[1].map(func(x): return {"role": x})}))
 	var kinds := []
-	for q in [[["part", ["musket"]], ["part", ["musket"]]], [["part", ["pike"]], ["part", ["pike"]]], [["part", ["pike"]], ["part", ["musket"]]], [["tercio", ["pike", "shot"]], ["tercio", ["pike", "shot"]]], [["tercio", ["pike", "shot"]], ["arquebus", ["shot"]]]]:
+	for q in [[["part", ["musket"]], ["part", ["musket"]]], [["part", ["pike"]], ["part", ["pike"]]], [["part", ["pike"]], ["part", ["musket"]]], [["tercio", ["pike", "shot"]], ["tercio", ["pike", "shot"]]], [["tercio", ["pike", "shot"]], ["arquebus", ["shot"]]], [["gascons", ["pike", "shot"]], ["gascons", ["pike", "shot"]]]]:
 		kinds.append(title.call(q))
-	ok(kinds == ["Мушкетери", "Пікінери", "Піхотний полк", "Терції", "Піхотний полк"], "назва групи за складом: %s" % [kinds])
+	ok(kinds == ["Мушкетери", "Пікінери", "Піхотний полк", "Терції", "Піхотний полк", "Гасконці"], "назва групи за складом: %s" % [kinds])
 	var gap: Vector2 = b.c - a.c
 	_click(v, pa, 1, {"alt_pressed": true}, pa + Vector2(60, -40))
 	ok(a.order == "move" and b.order == "move" and (b.dest - a.dest).distance_to(gap) < 0.5 and a.dest.distance_to(a.c) > 3.0, "Alt: стрій перенесли, відстані ті самі")
