@@ -140,7 +140,7 @@ def fill(godot):
 	for r in range(5, 22):
 		for c in range(1, 19):
 			s.cell(r, c).value = None
-	for r in range(5, 182):
+	for r in range(5, 301):
 		for c in range(1, 13):
 			t.cell(r, c).value = None
 	line = 5
@@ -149,7 +149,7 @@ def fill(godot):
 		vals = [b["name"], k, *b["sides"], *b["spirit"], *b["spirit"]]
 		for c, v in enumerate(vals, 1):
 			s.cell(r, c).value = v
-		pick = lambda col, side: f"=SUMIFS('Війська'!${col}$5:${col}$181,'Війська'!$B$5:$B$181,$B{r},'Війська'!$C$5:$C$181,{side})"
+		pick = lambda col, side: f"=SUMIFS('Війська'!${col}$5:${col}$300,'Війська'!$B$5:$B$300,$B{r},'Війська'!$C$5:$C$300,{side})"
 		for c, v in {9: pick("G", 1), 10: pick("G", 2), 11: pick("K", 1), 12: pick("K", 2), 13: f"=K{r}/(K{r}+L{r})", 14: f"={pick('L', 1)[1:]}/({pick('L', 1)[1:]}+{pick('L', 2)[1:]})", 15: f"=M{r}-N{r}"}.items():
 			s.cell(r, c).value = v
 		for c, v in zip((16, 17, 18), score.get(k, [None] * 3)):
@@ -160,6 +160,8 @@ def fill(godot):
 			g = "G" if f["side"] == 0 else "H"
 			e = "E" if f["side"] == 0 else "F"
 			total = sum(blocks(unit(f["type"])).values())
+			if line > 181:          # далі 181-го рядка таблиця без вигляду: беремо з сусіда
+				row_like(t, line - 1, line, 12)
 			vals = [b["name"], k, f["side"] + 1, title, None if f["name"] == title else f["name"], f["xp"], f"='Загони'!$J${ur}" if f["n"] == total else f["n"],
 				None if own == unit(f["type"])["morale"] else num(own),
 				f"=IF(ISNUMBER(H{line}),H{line},'Загони'!$M${ur})+6*(F{line}-1)+'Битви'!${g}${r}", f"=IF(ISNUMBER(H{line}),H{line},'Загони'!$L${ur})+6*(F{line}-1)+'Битви'!${e}${r}",
@@ -221,7 +223,7 @@ def collect(path):
 		if r <= 21:
 			out[("дух битви", k, 0)], out[("дух битви", k, 1)] = s.cell(r, 7).value, s.cell(r, 8).value
 	s, nth = w["Війська"], {}
-	for r in range(5, 182):
+	for r in range(5, 301):
 		k = s.cell(r, 2).value
 		if k:
 			nth[k] = nth.get(k, 0) + 1
