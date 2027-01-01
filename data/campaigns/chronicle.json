@@ -14,8 +14,10 @@
 			{"key": "siena", "pin": [43.32, 11.33], "years": "1552–1557", "name": "Остання республіка"}]},
 		{"id": "thirty", "name": "Тридцятилітня війна", "land": "germany", "view": [50.8, 11.5, 1.7], "color": "#3f5f8c", "parts": [
 			{"key": "bohemia", "pin": [50.08, 14.3], "years": "1618–1623", "name": "Чеський бунт"},
+			{"key": "denmark", "pin": [52.1, 9.6], "years": "1625–1629", "name": "Данський король"},
 			{"key": "germany", "pin": [51.4, 12.3], "years": "1630–1635", "name": "Лев із півночі"},
-			{"key": "rhine", "pin": [48.05, 7.6], "years": "1638–1643", "name": "Рейн"}]}
+			{"key": "rhine", "pin": [48.05, 7.6], "years": "1638–1643", "name": "Рейн"},
+			{"key": "peace", "pin": [49.2, 16.0], "years": "1645–1648", "name": "Останні постріли"}]}
 	],
 	"legacy": {"trust": 8, "gold": 25, "sour": -6, "xp": 2, "mood": 0.25, "mood_most": 8, "spite_gold": 5, "spite_gold_most": 60, "spite_troop": 10, "spite_troops_most": 2}
 }

@@ -6246,7 +6246,7 @@ func _campaign_chronicle() -> void:
 	var book: String = Chronicle.BOOK
 	Chronicle.BOOK = "user://test_chronicle.json"
 	if FileAccess.file_exists(Chronicle.BOOK): DirAccess.remove_absolute(Chronicle.BOOK)
-	ok(Chronicle.beside("charles", 1)["key"] == "sforza" and Chronicle.beside("italy", -1)["key"] == "league" and Chronicle.beside("germany", 1)["key"] == "rhine" and Chronicle.beside("germany", -1)["key"] == "bohemia" and Chronicle.beside("milan", 1).is_empty() and Chronicle.beside("charles", -1).is_empty() and Chronicle.beside("bohemia", -1)["war"] != "thirty", "хроніка: сусіди, і війни йдуть одна по одній")
+	ok(Chronicle.beside("charles", 1)["key"] == "sforza" and Chronicle.beside("italy", -1)["key"] == "league" and Chronicle.beside("germany", 1)["key"] == "rhine" and Chronicle.beside("germany", -1)["key"] == "denmark" and Chronicle.beside("milan", 1).is_empty() and Chronicle.beside("charles", -1).is_empty() and Chronicle.beside("bohemia", -1)["war"] != "thirty", "хроніка: сусіди, і війни йдуть одна по одній")
 	for pair in _neighbours(Chronicle):
 		var key: String = pair[0]
 		var c := Campaign.new()

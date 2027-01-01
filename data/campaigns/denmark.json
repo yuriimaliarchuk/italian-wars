@@ -1,0 +1,125 @@
+{
+	"name": "Данський король, 1625–1629",
+	"desc": "Кристіан IV має власні гроші, власне військо і дуже хоче бути оборонцем віри, доки це місце не зайняв шведський сусід. Проти нього Тіллі, а за пів року ще й якийсь Валленштайн, що пообіцяв імператорові військо задарма.",
+	"base": "germany",
+	"events_from": "denmark",
+	"events_also": {"germany": ["boors", "tross", "leaflet", "deserters", "spy", "horses", "duel", "thaw", "gifts", "paidwell"], "bohemia": ["levy", "typhus", "wheels2", "unpaid"]},
+	"start": {"year": 1625, "month": 6},
+	"last": 94,
+	"late": 0.25,
+	"prologue": [["Літо 1625-го. Чехію втихомирено, Пфальц забрано, і війна могла б скінчитись. Та на Нижню Саксонію йде данський король.", -1], ["Везер твій, за спиною море. Бий Тіллі, доки він сам: узимку їх стане двоє.", 0], ["Тіллі на Везері сам. Дочекайся Валленштайна й загони короля назад у море.", 1]],
+	"end": "Війна тривала від літа 1625-го",
+	"goal": {"towns": ["vulfenbiutel", "halbershtadt", "minden", "vismar", "hettinhen"], "need": [["vulfenbiutel", "halbershtadt", "minden"], ["vulfenbiutel", "halbershtadt", "vismar"]], "land": [], "hold": 10, "from": 30, "said": "Вольфенбюттель, Гальберштадт і {last}", "last": ["Мінден", "Вісмар"], "text": "Тримай Вольфенбюттель, Гальберштадт і {last} %d ходів поспіль, починаючи з вересня 1626-го. Ніхто не зміг до травня 1629-го — перемагає той, у кого більше з п'яти міст: Вольфенбюттель, Гальберштадт, Мінден, Вісмар, Геттінген."},
+	"sides": [
+		{"name": "Данія", "who": "данці", "color": "#8a2f3a", "flag": ["#a8262c", "#f2ead6", "cross"], "gold": 100, "court": 270, "lead": ["Кристіан IV", "Кристіан Брауншвейзький", "Граф Фукс", "Йоганн Ернст Веймарський", "Барон Моргенштерн", "Полковник Маккей"]},
+		{"name": "Імперія", "who": "імперці", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "gold": 60, "court": 120, "lead": ["Йоганн Тіллі", "Йоганн Якоб Ангольт", "Йоганн Альдрінген", "Рудольф Коллоредо", "Франц Альбрехт Лауенбурзький", "Ганс Георг Арнім"]}
+	],
+	"court": {"every": 12, "start": 50, "least": 0.7, "swing": 0.6, "town": 5, "win": 4, "milan": 6, "seat": "vulfenbiutel", "forget": 0.25, "kept": 12, "broken": -18, "more_win": 0.1, "more_town": 0.2, "more_beg": 0.15, "begged": -8},
+	"pacts": {"need": 70, "leave": 34, "steal": 22, "calm": 14, "slur": 6, "slur_mood": -8, "caught": 0.3, "tread": -1, "bite": 0.02, "host": 84, "take": true, "flip": 14, "wind": 3},
+	"heroes": {
+		"Кристіан IV": {"spirit": 7, "rash": 0.08, "text": "Двадцять три роки воював, будував і пив, і все міцно. Сам веде військо, сам рахує цвяхи на верфі.", "fall": {"text": "Короля витягли з-під третього за день коня. Данія питає, навіщо їй Німеччина.", "do": {"trust": -12, "spirit": [-8, 5], "army": -0.06}}},
+		"Ернст фон Мансфельд": {"spirit": 3, "moves": 3, "text": "Вічно побитий і завжди з новим військом. Ніхто не знає, за чиї гроші.", "fall": {"text": "Мансфельда втрачено. Кредитори просять показати тіло.", "do": {"trust": -2}}},
+		"Кристіан Брауншвейзький": {"spirit": 5, "rash": 0.12, "text": "Шалений Гальберштадтець. Носить на капелюсі рукавичку королеви Богемії, а замість лівої руки — залізну.", "fall": {"text": "Шаленого герцога втрачено. Рукавичку поклали з ним.", "do": {"trust": -2, "spirit": [-4, 3]}}},
+		"Граф Фукс": {"spirit": 3, "siege": 1, "text": "Старий генерал, радить обережно. Слухають його після битви.", "fall": {"text": "Графа Фукса втрачено.", "do": {"trust": -2}}},
+		"Йоганн Тіллі": {"spirit": 7, "siege": 1, "text": "Чернець у латах. Сім перемог, жодної чарки, жодної жінки.", "fall": {"text": "Тіллі втрачено.", "do": {"trust": -9, "spirit": [-7, 5]}}},
+		"Альбрехт Валленштайн": {"spirit": 5, "siege": -1, "text": "Найбагатший підприємець імперії. Війна — найбільше з його підприємств. Радиться із зорями, лічить сам.", "fall": {"text": "Валленштайна втрачено. Військо питає, в кого тепер контракти.", "do": {"trust": -8, "army": -0.08}}},
+		"Готфрід Паппенгайм": {"spirit": 8, "moves": 2, "rash": 0.12, "text": "Сто шрамів, і на лобі два схрещені мечі, коли гнівається.", "fall": {"text": "Паппенгайма втрачено.", "do": {"trust": -3, "spirit": [-4, 4]}}},
+		"Йоганн Альдрінген": {"spirit": 3, "siege": 1, "text": "Був писарем. Боронить мости, ніби то папери.", "fall": {"text": "Альдрінгена втрачено.", "do": {"trust": -3}}}
+	},
+	"temper": {
+		"swede": {"after": 3, "does": "desert", "text": "Шведи й фіни прийшли за королем і терплять без платні довго. Та й вони зрештою йдуть."},
+		"league": {"after": 2, "does": "loot", "text": "Старі солдати Ліги. Без платні беруть своє самі: грабують місто, де стоять, а в полі розходяться."},
+		"german": {"after": 2, "does": "desert", "text": "Німецькі полки служать тому, хто платить. Без платні щоходу тікає кожен дванадцятий."},
+		"croat": {"after": 1, "does": "loot", "text": "Хорвати живуть зі здобичі. Забув заплатити — заплатить найближче місто."},
+		"noble": {"after": 3, "does": "desert", "text": "Служать за честь, та їсти теж хочуть."},
+		"native": {"after": 2, "does": "desert", "text": "Без платні потроху тікають."},
+		"danish": {"after": 2, "does": "desert", "text": "Данський король платить зі своєї кишені, доки Зундська митниця її наповнює. Без платні щоходу тікає кожен дванадцятий."}
+	},
+	"troops": {
+		"bryhada": {"type": "brigade", "name": "Шведська бригада", "short": "Бригада", "pay": 8, "cost": 18, "power": 9.5, "temper": "swede"},
+		"tertsiia": {"type": "tercio", "name": "Терція", "pay": 8, "cost": 17, "power": 9, "temper": "league"},
+		"polk": {"type": "dutch", "name": "Німецький полк", "short": "Полк", "pay": 6, "cost": 12, "power": 7, "temper": "german", "flagged": true},
+		"mushketery": {"type": "arquebus", "name": "Стрільці", "pay": 3, "cost": 7, "power": 3.2, "temper": "german", "flagged": true},
+		"reitary": {"type": "reiters", "name": "Рейтари", "pay": 5, "cost": 14, "power": 5, "temper": "german", "flagged": true},
+		"kirasyry": {"type": "reiters", "name": "Кірасири", "pay": 6, "cost": 17, "power": 5.5, "temper": "league", "flagged": true},
+		"finy": {"type": "croats", "name": "Гакапеліти", "pay": 4, "cost": 12, "power": 4.5, "temper": "swede", "flagged": true},
+		"horvaty": {"type": "croats", "name": "Хорвати", "pay": 4, "cost": 11, "power": 4, "temper": "croat", "flagged": true},
+		"puhy": {"type": "battery", "name": "Гармати", "pay": 4, "cost": 18, "power": 4, "temper": "swede", "flagged": true},
+		"danska": {"type": "dutch", "name": "Данський полк", "short": "Данці", "pay": 6, "cost": 12, "power": 7.2, "temper": "danish", "flagged": true}
+	},
+	"lands": [
+		{"id": "scots", "name": "Шотландія", "troop": "danska", "n": 1, "every": 7, "text": "Молодших синів багато, а землі мало. Данський король — швагер їхнього короля.", "sides": [{"mood": 68, "cost": 12, "at": "vismar", "names": ["Полк Маккея", "Полк Синклера", "Полк Нітсдейла"]}, {}]},
+		{"id": "walloons", "name": "Валлонія", "troop": "tertsiia", "n": 1, "every": 8, "text": "Іспанці зайняті Бредою, але полк позичать.", "sides": [{}, {"mood": 60, "cost": 16, "at": "keln", "names": ["Валлонська терція", "Терція Ґронсфельда"]}]}
+	],
+	"bands": [
+		{"id": "lisov", "name": "Лісовчики", "fee": 10, "mood": [14, 58], "text": "Польська кіннота без платні й без карти. Живуть із того, що трапиться.", "men": [{"troop": "horvaty", "xp": 2, "name": "Лісовчики"}, {"troop": "horvaty", "xp": 1, "name": "Козаки Стройновського"}]},
+		{"id": "knyphausen", "name": "Додо Кніпгаузен", "fee": 11, "mood": [60, 24], "text": "Фриз, служив уже всім протестантам по черзі.", "men": [{"troop": "polk", "xp": 2, "name": "Полк Кніпгаузена"}, {"troop": "mushketery", "xp": 1, "name": "Фризькі стрільці"}]},
+		{"id": "holk", "name": "Генріх Гольк", "fee": 11, "mood": [56, 40], "text": "Данець, одноокий. Сьогодні боронить Штральзунд від Валленштайна, завтра служитиме Валленштайнові.", "men": [{"troop": "reitary", "xp": 1, "name": "Рейтари Голька"}, {"troop": "polk", "xp": 1, "name": "Полк Голька"}]}
+	],
+	"condotta": {"turns": 6, "loyal": 12, "win": 3, "ready": 0.5, "rest": 0.1, "at": [["vismar", "vulfenbiutel", "halbershtadt", "hameln", "niinburh"], ["minden", "eher", "praha", "miunster", "keln", "halbershtadt"]]},
+	"states": [
+		{"id": "saxony", "name": "Саксонія", "with": -1, "mood": [38, 56], "faith": 0, "shame": -14, "fee": 18, "gold": 6, "soul": "wind", "towns": ["leiptsyh", "drezden", "vittenberh", "torhau", "liuttsen", "naumburh", "khemnits", "plauen", "bautsen", "herlits", "dessau"], "text": "Йоганн Георг дістав від імператора Лужицю в заставу й тепер боїться, що її викуплять.", "gives": "Багато грошей, Лейпциг за плечима, а в біді — справжнє військо з гарматами.", "host": {"lead": "Ганс Георг фон Арнім", "squads": [{"troop": "polk", "name": "Саксонська лейбгвардія"}, {"troop": "polk", "name": "Полк Арніма"}, {"troop": "reitary", "name": "Саксонські рейтари"}, {"troop": "puhy", "name": "Дрезденські гармати"}]}, "since": 20},
+		{"id": "brandenburg", "name": "Бранденбург", "with": -1, "mood": [52, 40], "faith": 0, "shame": -12, "fee": 10, "gold": 2, "soul": "wind", "towns": ["berlin", "brandenburh", "kiustrin", "krossen", "havelberh", "tanhermiunde"], "text": "Курфюрст — швагер усіх, хто воює. Нейтралітет його такий малий, що крізь нього ходять без стуку.", "gives": "Переправи через Одер і Гафель, трохи грошей, а як притисне — невелике військо.", "host": {"lead": "Конрад фон Бургсдорф", "squads": [{"troop": "polk", "name": "Бранденбурзька піхота"}, {"troop": "reitary", "name": "Вершники Бургсдорфа"}]}, "since": 6},
+		{"id": "welfs", "name": "Вельфи", "with": -1, "mood": [52, 46], "faith": 0, "shame": -8, "fee": 10, "gold": 3, "soul": "wind", "towns": ["braunshveih", "hannover", "liuneburh"], "text": "Герцог у Целле за імператора, герцог у Вольфенбюттелі за короля, третій герцог п'є за обох.", "gives": "Гроші й дорога від Ельби до Везеру.", "host": {"lead": "Георг Люнебурзький", "squads": [{"troop": "polk", "name": "Люнебурзький полк"}, {"troop": "reitary", "name": "Брауншвейзькі рейтари"}]}, "since": 8},
+		{"id": "hansa", "name": "Ганза", "with": -1, "mood": [50, 46], "faith": 0, "fee": 14, "gold": 7, "soul": "balance", "towns": ["hamburh", "liubek", "bremen"], "text": "Ганза любить Данію так, як купець любить митника. Король щойно збудував під Гамбургом ще одну митницю.", "gives": "Найбільше грошей за союз, але жодного солдата.", "since": 6},
+		{"id": "pomerania", "name": "Померанія", "with": -1, "mood": [46, 44], "faith": 0, "fee": 12, "gold": 4, "soul": "strong", "towns": ["shtettin", "shtralzund", "volhast", "hraifsvald", "kolberh", "demmin", "pazevalk", "harts"], "since": 10, "text": "Старий герцог Богуслав останній у роді, не має ні війська, ні дітей, ні думки, яку сказав би вголос.", "gives": "Гроші й балтійські гавані."},
+		{"id": "magdeburg", "name": "Магдебург", "with": -1, "mood": [58, 30], "faith": 0, "fee": 12, "gold": 3, "soul": "strong", "towns": ["mahdeburh"], "since": 10, "text": "Місто пам'ятає, що сто років тому витримало імператора, і думає, що так буде завжди.", "gives": "Міст через Ельбу й трохи грошей."},
+		{"id": "hesse", "name": "Гессен-Кассель", "with": -1, "mood": [62, 26], "faith": 0, "shame": -10, "fee": 8, "gold": 2, "soul": "strong", "towns": ["kassel", "marburh", "eizenakh"], "text": "Ландграф Моріц зостався без половини земель і без терпіння станів. Синові, Вільгельмові, скоро приймати борги.", "gives": "Вірний друг посеред Німеччини й невелике завзяте військо.", "host": {"lead": "Вільгельм Гессенський", "squads": [{"troop": "polk", "name": "Гессенський зелений полк"}, {"troop": "reitary", "name": "Гессенські вершники"}]}, "since": 6},
+		{"id": "wurttemberg", "name": "Вюртемберг", "with": -1, "mood": [50, 34], "faith": 0, "shame": -8, "fee": 10, "gold": 3, "soul": "wind", "towns": ["shtuttgart", "tiubinhen"], "text": "Імператор забрав у герцога монастирі, а з ними третину доходу. Він образився, та армії в нього обмаль.", "gives": "Ситий край над Неккаром і гроші.", "since": 24},
+		{"id": "strasbourg", "name": "Страсбург", "with": -1, "mood": [55, 38], "faith": 0, "fee": 12, "gold": 4, "soul": "balance", "towns": ["shtrasburh"], "text": "Вільне місто з мостом через Рейн. Хто має цей міст, тому відчинено Ельзас.", "gives": "Гроші та міст через Рейн.", "since": 24},
+		{"id": "bavaria", "name": "Баварія", "with": 1, "mood": [8, 84], "faith": 1, "fee": 24, "gold": 8, "soul": "wind", "towns": ["miunkhen", "inholshtadt", "rehensburh", "landshut", "amberh", "donauvert"], "text": "Максиміліан уже курфюрст. Гроші Ліги, військо Ліги, Тіллі — теж Ліги. Валленштайна він боїться більше, ніж данців.", "gives": "Гроші та полки Ліги.", "host": {"lead": "Готфрід Паппенгайм", "squads": [{"troop": "kirasyry", "name": "Паппенгаймівці"}, {"troop": "tertsiia", "name": "Баварська терція"}, {"troop": "polk", "name": "Полк Ліги"}]}},
+		{"id": "cleves", "name": "Нідерланди", "with": 0, "mood": [76, 8], "faith": 0, "fee": 12, "gold": 5, "soul": "balance", "towns": ["vezel"], "text": "Гаага платить королю триста тисяч флоринів на місяць. Точніше, обіцяє платити.", "gives": "Голландське золото."}
+	],
+	"tale": [
+		[{"id": "s1", "title": "Король на Везері", "tale": "Кристіан упав із конем із муру в Гамельні, пролежав два дні без пам'яті й опритомнів ще впертішим. Бий Тіллі на Везері.", "want": {"holds": ["minden"]}, "turns": 18, "gold": 50, "trust": 10, "scene": "fall"}, {"id": "s2", "title": "Поки нема Валленштайна", "tale": "Якийсь чеський шляхтич пообіцяв імператорові п'ятдесят тисяч війська задарма. Дай бій Тіллі, доки той шляхтич іще рахує.", "want": {"win": 1}, "turns": 16, "gold": 55, "trust": 12, "scene": "fight"}, {"id": "s3", "title": "Дівчина з вінком", "tale": "Магдебург має ключ від Ельби і дівчину з вінком на гербі. Умов обох.", "want": {"ally": "magdeburg"}, "turns": 18, "gold": 50, "trust": 10, "scene": "pay"}, {"id": "s4", "title": "Не віддати моря", "tale": "Генералісимус Балтійського моря ще не бачив моря. Не показуй йому. Тримай Вісмар.", "want": {"keep": ["vismar"]}, "turns": 26, "gold": 70, "trust": 14, "scene": "town"}],
+		[{"id": "e1", "title": "Ущелини Гарцу", "tale": "Військо Ліги стоїть на Везері вже другий рік, і хлопи в горах палять йому обози. Візьми Геттінген.", "want": {"holds": ["hettinhen"]}, "turns": 18, "gold": 45, "trust": 10, "scene": "fire"}, {"id": "e2", "title": "Лютер-на-Баренберзі", "tale": "Король відступає дощовою дорогою, а обоз застряг у вузькому місці. Іншої нагоди Тіллі не чекатиме.", "want": {"win": 1}, "turns": 18, "gold": 55, "trust": 12, "scene": "fight"}, {"id": "e3", "title": "Фортеця в болоті", "tale": "Вольфенбюттель пустив воду на три милі довкола. Паппенгайм поставив гребло й пускає воду назад.", "want": {"holds": ["vulfenbiutel"]}, "turns": 20, "gold": 65, "trust": 12, "scene": "fall"}, {"id": "e4", "title": "Генерал двох морів", "tale": "Імператорові потрібен флот, а флотові — гавань. Герцоги Мекленбурзькі вибрали не той бік, тож їхні гавані вільні.", "want": {"holds": ["vismar", "rostok"]}, "turns": 24, "gold": 90, "trust": 18, "scene": "town"}]
+	],
+	"more_events": [],
+	"armies": [
+		{"side": 0, "at": "hameln", "lead": "Кристіан IV", "squads": [{"troop": "danska", "xp": 2, "name": "Червоний полк короля"}, {"troop": "danska", "xp": 1, "name": "Полк Лімбаха"}, {"troop": "reitary", "xp": 1, "name": "Данські рейтари"}, {"troop": "puhy", "xp": 2, "name": "Королівські гармати"}]},
+		{"side": 0, "at": "halbershtadt", "lead": "Кристіан Брауншвейзький", "squads": [{"troop": "reitary", "xp": 2, "name": "Рейтари Шаленого герцога"}, {"troop": "polk", "xp": 1, "name": "Нижньосаксонський полк"}]},
+		{"side": 0, "at": "vismar", "lead": "Граф Фукс", "squads": [{"troop": "danska", "xp": 0, "name": "Ютландський полк"}, {"troop": "reitary", "xp": 1, "name": "Голштинські рейтари"}]},
+		{"side": 1, "at": "minden", "lead": "Йоганн Тіллі", "squads": [{"troop": "tertsiia", "xp": 3, "name": "Баварська терція"}, {"troop": "tertsiia", "xp": 2, "name": "Кельнська терція"}, {"troop": "kirasyry", "xp": 2, "name": "Кірасири Кронберга"}, {"troop": "puhy", "xp": 1, "name": "Гармати Ліги"}]},
+		{"side": 1, "at": "miunster", "lead": "Йоганн Якоб Ангольт", "squads": [{"troop": "polk", "xp": 1, "name": "Полк Ангольта"}, {"troop": "horvaty", "xp": 1, "name": "Хорвати Ліги"}]}
+	],
+	"treaty": {"text": "Чехію й Пфальц імператор уже має в руках, титул Фрідріха віддав баварцеві. Ніхто, крім данця, не заперечив.", "towns": ["praha", "lints", "heidelberh", "amberh", "eher", "litomerzhytse", "filipsburh", "brno", "breslau", "hlohau", "libnits", "vismar", "rostok", "shverin", "halbershtadt", "vulfenbiutel", "niinburh", "hameln", "hettinhen"]},
+	"all": {"bare": true},
+	"set": {
+		"shtettin": {"owner": -1},
+		"shtralzund": {"owner": -1},
+		"volhast": {"owner": -1},
+		"hraifsvald": {"owner": -1},
+		"kolberh": {"owner": -1},
+		"demmin": {"owner": -1},
+		"pazevalk": {"owner": -1},
+		"harts": {"owner": -1},
+		"mahdeburh": {"owner": -1},
+		"vismar": {"owner": 0, "gold": 6, "walls": 8, "hire": [{"troop": "danska", "n": 2, "every": 6}, {"troop": "reitary", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 12}]},
+		"rostok": {"owner": 0, "gold": 2},
+		"shverin": {"owner": 0, "gold": 2},
+		"noibrandenburh": {"owner": 0, "gold": 1},
+		"niinburh": {"owner": 0, "gold": 2, "walls": 6, "hire": [{"troop": "danska", "n": 1, "every": 8}]},
+		"hameln": {"owner": 0, "gold": 2, "walls": 5, "hire": [{"troop": "polk", "n": 1, "every": 8}]},
+		"vulfenbiutel": {"owner": 0, "gold": 4, "walls": 8, "hire": [{"troop": "polk", "n": 1, "every": 7}, {"troop": "reitary", "n": 1, "every": 8}]},
+		"halbershtadt": {"owner": 0, "gold": 3, "walls": 4},
+		"hettinhen": {"owner": 0, "gold": 2, "walls": 5},
+		"minden": {"owner": 1, "gold": 2, "walls": 6, "hire": [{"troop": "polk", "n": 1, "every": 8}, {"troop": "mushketery", "n": 1, "every": 7}]},
+		"paderborn": {"owner": 1, "gold": 2},
+		"osnabriuk": {"owner": 1, "gold": 2},
+		"dortmund": {"owner": 1, "gold": 2},
+		"miunster": {"owner": 1, "gold": 3, "hire": [{"troop": "polk", "n": 1, "every": 8}]},
+		"fulda": {"owner": 1, "gold": 2},
+		"praha": {"owner": 1, "gold": 5, "hire": [{"troop": "polk", "n": 1, "every": 8}, {"troop": "kirasyry", "n": 1, "every": 9}]},
+		"eher": {"owner": 1, "gold": 2, "hire": [{"troop": "polk", "n": 2, "every": 6}, {"troop": "horvaty", "n": 1, "every": 7}, {"troop": "kirasyry", "n": 1, "every": 9}, {"troop": "puhy", "n": 1, "every": 12}]},
+		"viden": {"gold": 5, "hire": [{"troop": "tertsiia", "n": 1, "every": 9}, {"troop": "horvaty", "n": 1, "every": 8}, {"troop": "kirasyry", "n": 1, "every": 10}]},
+		"keln": {"hire": [{"troop": "tertsiia", "n": 1, "every": 8}, {"troop": "polk", "n": 1, "every": 9}]},
+		"mains": {"hire": [{"troop": "polk", "n": 1, "every": 10}]},
+		"viurtsburh": {"hire": [{"troop": "polk", "n": 1, "every": 10}]},
+		"bamberh": {"hire": [{"troop": "polk", "n": 1, "every": 10}]}
+	},
+	"tips": [
+		{"id": "pick", "title": "Почнімо", "text": "Клацни на {army}. Унизу побачиш полки: скільки в них людей і скільки кожен коштує."},
+		{"id": "go", "title": "Край годує армію", "text": "Унизу написано, скільки дає край, де стоїть армія, і наскільки він іще ситий. З'їдений край не годує: рушай далі, доки не спорожнів. Клацни правою кнопкою в межах світлої плями."},
+		{"id": "end", "title": "Хід — це пів місяця", "text": "Наказав усе, що хотів, — натискай годинник. До грудня знайди армії місто під зиму: у полі взимку люди замерзають."}
+	]
+}
