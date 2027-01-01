@@ -2,6 +2,6 @@
 	"base": "mounted_arquebus",
 	"staff": "stradiot", "tongue": "hr", "name": "Хорвати", "card": "Хорвати", "short": "ХОР", "nation": "Імперія, 1620–1640-ві", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "disc": 0.4, "morale": 78, "cost": 60,
 	"desc": "Летюча кіннота Тридцятилітньої війни: карабін, шабля, червоний плащ. Під'їхали, вистрілили, зникли; найстрашніші для тих, хто вже біжить.",
-	"blocks": [{"id": "cav", "dress": "croat", "hit": 0.6, "chase": 1.8, "side": 1.4}],
+	"blocks": [{"id": "cav", "dress": "croat", "arms": 2, "hit": 0.6, "chase": 1.8, "side": 1.4}],
 	"modes": {"battle": {"desc": "Шаблі наголо: на гармати, розбитих і втікачів.", "speed": 1.25}, "caracole": {"speed": 1.25}}
 }

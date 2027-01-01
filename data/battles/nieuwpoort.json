@@ -14,7 +14,7 @@
 		{"type": "dutch", "x": 0, "y": 140, "stance": "advance", "xp": 1},
 		{"type": "dutch", "x": 125, "y": 105, "stance": "advance", "xp": 1},
 		{"type": "battery", "x": -92, "y": 100, "stance": "hold", "xp": 2},
-		{"type": "reiters", "x": 200, "y": 130, "mode": "battle", "stance": "advance", "xp": 1, "name": "Кірасири Республіки", "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"]},
+		{"type": "cuirassiers", "x": 200, "y": 130, "stance": "advance", "xp": 1, "name": "Кірасири Республіки", "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"]},
 		{"type": "general", "name": "Моріц Оранський", "x": 40, "y": 185, "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"], "stance": "hold", "xp": 2}
 	],
 	"army1": [

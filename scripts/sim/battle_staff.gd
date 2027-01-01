@@ -104,7 +104,7 @@ func _staff_step(dt: float) -> void:
 		var h = s.host
 		var f = h.f
 		s.f = f
-		if s.staff == "afoot":
+		if s.staff in ["afoot", "led"]:
 			continue
 		if s.staff == "flag":
 			_flag_step(s, dt)

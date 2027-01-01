@@ -55,7 +55,7 @@ func _evade(f) -> void:
 			if o.caracoles() and not o.close_in:
 				continue          # такий самий стрілець верхи: перестрілюються, а не ганяють одне одного
 			if o.is_cav() and o.order == "attack" and o.target == f:
-				lim *= 1.7          # скачуть просто на нас: рушати треба завчасу
+				lim *= 0.55 if b.dart and war.riders.ready(b) > 0 else 1.7 if war.riders.ready(b) < b.rank_count() else 1.1          # скачуть просто на нас: рушати треба завчасу, та заряджені спершу стріляють
 		if o.c.distance_to(b.c) > lim + o.radius + f.radius:
 			continue
 		var g := INF
@@ -150,7 +150,7 @@ func _spend(b) -> void:
 				y.set_layout(f.md()["at"][y.id], f.shape())
 				y.off -= f.pivot
 			break
-	war.tell(f, "%s: %s" % [f.name, {"shot": "арбалетники без болтів" if b.xbow else "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "сагайдаки порожні" if b.xbow else "аркебузи порожні" if b.carbine else "пістолі порожні"}.get(b.role, "ядра скінчились")])
+	war.tell(f, "%s: %s" % [f.name, {"shot": "арбалетники без болтів" if b.xbow else "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "дротиків більше нема" if b.dart else "сагайдаки порожні" if b.xbow else "аркебузи порожні" if b.carbine else "пістолі порожні"}.get(b.role, "ядра скінчились")])
 	if f.order == "attack" and not f.close_in and lone_shooters(f):
 		f.order = "idle"
 		f.target = null

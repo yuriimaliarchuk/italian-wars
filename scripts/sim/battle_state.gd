@@ -26,6 +26,7 @@ var battery: WarBattery
 var ai: WarAi
 var react: WarReact
 var skirmish: WarSkirmish
+var riders: WarRiders
 var crowd: WarCrowd
 var parts: WarParts
 var command: WarCommand
@@ -137,7 +138,7 @@ func setup(k: String, dice := -1) -> void:
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
 			f.morale = f.morale0
 			for b in f.blocks:
-				b.ammo = int(B["CARBINE_SHOTS"]) if b.carbine else int(B["PISTOL_SHOTS"]) if b.pistol else int(B["BALLS"] if b.role in ["gun", "lightgun"] else B["SHOTS"])
+				b.ammo = b.arms if b.dart else int(B["CARBINE_SHOTS"]) if b.carbine else int(B["PISTOL_SHOTS"]) if b.pistol else int(B["BALLS"] if b.role in ["gun", "lightgun"] else B["SHOTS"])
 				b.ammo0 = b.ammo
 				if b.role == "pike":
 					b.style = FORMS["_pikes"][str(a.get("pikes", d.get("pikes", "spanish")))]
@@ -146,12 +147,14 @@ func setup(k: String, dice := -1) -> void:
 				b.fire_t = Dice.r.randf_range(1.0, 4.0)
 			if f.is_cav() and f.blocks[0].pistol:
 				f.skirmish = f.md()["fire"] == "caracole"
+			riders.saddle(f)
 			forms.append(f)
 			by_id[f.id] = f
 			next_id = f.id
 	_ground_cache()
 	crowd.number_men()
 	crew.muster_staff()
+	riders.muster_led()
 	steady.muster_coh()
 	serry.muster()
 	afoot.muster_afoot()

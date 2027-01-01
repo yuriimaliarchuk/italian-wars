@@ -9,7 +9,7 @@ var _now: Array = []             # склад, за яким картку скл
 ## Як звуться кілька однакових: за частиною, коли загін з одних пік чи мушкетів, або за формацією.
 const MANY := {"pike": "Пікінери", "shot": "Аркебузири", "musket": "Мушкетери", "sword": "Мечники", "halberd": "Алебардники", "lightgun": "Легкі гармати",
 	"tercio": "Терції", "colunela": "Колунели", "battaglia": "Баталії", "landsknecht": "Ландскнехти", "gascons": "Гасконці", "brigade": "Бригади", "dutch": "Батальйони",
-	"gendarmes": "Жандарми", "reiters": "Рейтари", "mounted_arquebus": "Кінні аркебузири", "stradiots": "Страдіоти", "ginetes": "Хінети", "light_horse": "Легка кіннота",
+	"cuirassiers": "Кірасири", "swedes": "Шведська кіннота", "dragoons": "Драгуни", "forlorn": "Забуті", "musketeers": "Мушкетери", "gendarmes": "Жандарми", "reiters": "Рейтари", "mounted_arquebus": "Кінні аркебузири", "stradiots": "Страдіоти", "ginetes": "Хінети", "light_horse": "Легка кіннота",
 	"croats": "Хорвати", "crossbows": "Арбалетники", "italians": "Італійці", "condottieri": "Кондотьєри", "mounted_crossbows": "Кінні арбалетники", "provisionati": "Провізіонати"}
 
 
