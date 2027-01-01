@@ -274,6 +274,9 @@ func _unit(o: Dictionary) -> void:
 		ed.sel = ["unit", x, ed.doc.spec["army%d" % x].size() - 1])
 	_pick("Шикування", fo["modes"].values().map(func(m): return m["name"]), fo["modes"].keys(), o.get("mode", fo.get("mode", "battle")), MapField.ARMY, func(x): o["mode"] = x)
 	_pick("Що робить на початку", ["Наступає", "Стоїть на місці"], ["advance", "hold"], o.get("stance", "advance"), MapField.ARMY, func(x): o["stance"] = x)
+	_num("Куди стоїть: від ворога праворуч", float(o.get("turn", 0)), -180, 180, 15, MapField.ARMY, func(x):
+		o["turn"] = x
+		if x == 0.0: o.erase("turn"), "°")
 	_pick("Досвід", XP, [0, 1, 2, 3], int(o.get("xp", 1)), MapField.ARMY, func(x): o["xp"] = x)
 	_num("Бойовий дух", o.get("morale", fo["morale"]), 20, 180, 1, MapField.ARMY, func(x): o["morale"] = x)
 	# люди: однакові частини (чотири рукави) міняємо разом
@@ -350,6 +353,10 @@ func _battle() -> void:
 	_pick("Швейцарці й ландскнехти", ["Як усі", "«Погана війна»: без пощади"], [false, true], bool(s.get("bad_war", false)), 0, func(x):
 		s["bad_war"] = x
 		if not x: s.erase("bad_war"))
+	_pick("Заскочені зненацька", ["Ніхто"] + s["sides"], [-1, 0, 1], int(s.get("surprise", -1)), 0, func(x):
+		s["surprise"] = x
+		if x < 0: s.erase("surprise"))
+	_small("Заскоченим нема часу розставлятись: бій починається, як стояли.")
 	_pick("Час дня", MOODS.values(), MOODS.keys(), s.get("mood", "overcast"), MapField.SKY, func(x): s["mood"] = x)
 	_far(s)
 	var sky = null

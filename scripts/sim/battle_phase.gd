@@ -55,8 +55,8 @@ func begin() -> void:
 	war.land.place_works()
 	war.route.warm_routes()
 	war.land._spot()
-	war.say(0, "До бою!")
-	war.say(1, "До бою!")
+	for s in 2:
+		war.say(s, "Ворог поруч! Розставлятись нема коли." if int(war.spec.get("surprise", -1)) == s else "До бою!")
 
 
 ## Хитаються: ще тримаються, але от-от побіжать.
