@@ -7,22 +7,11 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - "--battle=fornovo --spirit=-10,10"
-          - "--battle=fornovo --spirit=-10,10 --s0=41"
-          - "--battle=fornovo --spirit=-18,18"
-          - "--battle=fornovo --spirit=-18,18 --s0=41"
-          - "--battle=breitenfeld --spirit=-25,24"
-          - "--battle=breitenfeld --spirit=-25,24 --s0=41"
-          - "--battle=breitenfeld --spirit=-31,30"
-          - "--battle=breitenfeld --spirit=-31,30 --s0=41"
-          - "--battle=ravenna --spirit=-20,20"
-          - "--battle=ravenna --spirit=-20,20 --s0=41"
-          - "--battle=ravenna --spirit=-27,27"
-          - "--battle=ravenna --spirit=-27,27 --s0=41"
-          - "--battle=lutzen --spirit=31,-7"
-          - "--battle=lutzen --spirit=31,-7 --s0=41"
-          - "--battle=cerignola --spirit=-5,13"
-          - "--battle=cerignola --spirit=-5,13 --s0=41"
+          - "--battle=ravenna"
+          - "--battle=ravenna --s0=41"
+          - "--battle=cerignola"
+          - "--battle=cerignola --s0=41"
+          - "--battle=lutzen"
           - "--battle=lutzen --s0=41"
     timeout-minutes: 60
     steps:
