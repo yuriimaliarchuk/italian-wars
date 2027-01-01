@@ -22,7 +22,7 @@ const LAND := Color("#e6d7ae")
 
 # Берег на око: широта, довгота
 const COAST := [
-	[[55.6, 8.1], [54.9, 8.6], [54.3, 8.7], [53.9, 8.9], [53.55, 8.5], [53.7, 7.8], [53.4, 7.0], [53.3, 5.5], [52.9, 4.75], [52.1, 4.25], [51.4, 3.5], [51.1, 2.6], [50.9, 1.7], [50.2, 1.5], [49.7, 0.2], [49.35, 0.1], [49.3, -1.1], [49.7, -1.3], [49.7, -1.9], [48.65, -1.6], [48.85, -3.2], [48.4, -4.75], [47.8, -4.2], [47.3, -2.5], [46.2, -1.3], [45.5, -1.1], [44.6, -1.25], [43.4, -1.6],
+	[[55.6, 8.1], [54.9, 8.6], [54.3, 8.7], [53.9, 8.9], [53.55, 8.5], [53.7, 7.8], [53.4, 7.0], [53.3, 5.5], [53.05, 5.4], [52.65, 5.85], [52.35, 5.35], [52.5, 5.08], [52.75, 5.2], [52.95, 4.85], [52.8, 4.65], [52.1, 4.25], [51.4, 3.5], [51.1, 2.6], [50.9, 1.7], [50.2, 1.5], [49.7, 0.2], [49.35, 0.1], [49.3, -1.1], [49.7, -1.3], [49.7, -1.9], [48.65, -1.6], [48.85, -3.2], [48.4, -4.75], [47.8, -4.2], [47.3, -2.5], [46.2, -1.3], [45.5, -1.1], [44.6, -1.25], [43.4, -1.6],
 		[43.45, -3.8], [43.65, -6.0], [43.75, -7.9], [43.1, -9.2], [42.1, -8.85], [40.6, -8.75], [38.75, -9.45], [37.0, -8.95], [37.1, -7.3], [36.2, -6.0], [36.05, -5.5], [36.75, -4.4], [36.75, -2.2], [37.6, -0.8], [38.7, 0.15], [39.5, -0.3], [40.7, 0.8], [41.4, 2.2], [42.3, 3.2], [43.1, 3.1], [43.5, 4.0], [43.35, 5.2], [43.1, 6.2], [43.7, 7.3], [44.35, 8.6], [44.05, 9.9],
 		[43.5, 10.3], [42.6, 11.1], [41.8, 12.25], [41.2, 13.5], [40.8, 14.2], [40.3, 14.95], [40.0, 15.7], [39.0, 16.15], [38.2, 15.7], [37.95, 16.05], [38.9, 16.6], [39.4, 17.1], [39.8, 16.5], [40.5, 17.0], [40.0, 18.0], [39.85, 18.4], [40.6, 18.0], [41.2, 16.7], [41.6, 15.95], [41.9, 16.15], [42.0, 15.1], [42.7, 14.05], [43.6, 13.55], [44.1, 12.6], [45.0, 12.45], [45.5, 12.35],
 		[45.75, 13.6], [45.0, 13.7], [44.85, 13.95], [45.3, 14.5], [44.2, 15.2], [43.5, 16.3], [42.6, 18.1], [41.9, 19.3], [40.5, 19.35], [39.5, 20.2], [38.3, 21.2], [36.7, 21.7], [36.5, 22.6], [37.5, 23.0], [38.0, 24.0], [39.3, 23.1], [40.5, 22.8], [40.9, 24.5], [40.7, 26.3], [41.3, 31.0], [59.4, 31.0], [59.4, 24.5], [58.3, 23.6], [57.1, 24.2], [57.5, 21.6], [55.7, 21.1], [54.7, 20.0],
@@ -173,11 +173,11 @@ func _draw_map() -> void:
 		_map.draw_texture_rect(_own, Rect2(a, to_map(Vector2(1000, world(SOUTH, 0).y)) - a), false)
 	else:
 		_draw_land(font)
-	# шлях хроніки: від розділу до розділу
-	var l: Array = range(parts.size()).filter(func(i): return not parts[i]["school"])
-	for j in l.size() - 1:
-		if parts[l[j]]["war"] == parts[l[j + 1]]["war"]:
-			_dash(to_map(_pin(l[j])), to_map(_pin(l[j + 1])), Color(wars[parts[l[j]]["war"]]["color"]))
+	# звідки прийшли й куди далі: лише сусіди вибраного розділу, інакше павутиння
+	for d in [-1, 1]:
+		var near: Dictionary = Campaign.Chronicle.beside(parts[pick]["key"], d)
+		var i := parts.find_custom(func(p): return p["key"] == near.get("key", ""))
+		if i >= 0: _dash(to_map(_pin(pick)), to_map(_pin(i)), Color(wars[parts[i]["war"]]["color"]))
 	_shields(font)
 
 
@@ -247,13 +247,14 @@ func _shields(font: Font) -> void:
 	order.sort_custom(func(x, y): return int(x == pick) < int(y == pick))
 	for i in order:
 		var p := to_map(_pin(i))
+		_map.draw_line(p, at[i], Color(S.INK, 0.6), 1.5, true)
+		_map.draw_circle(p, 5.0, S.INK, true, -1.0, true)
+		_map.draw_circle(p, 3.6, S.GOLD.lightened(0.3) if i in [pick, over] else Color(wars[parts[i]["war"]]["color"]), true, -1.0, true)
+	for i in order:
 		var c: Vector2 = at[i]
 		var col := Color(wars[parts[i]["war"]]["color"])
 		var on: bool = i == pick
 		var lit: bool = on or i == over
-		_map.draw_line(p, c, Color(S.INK, 0.6), 1.5, true)
-		_map.draw_circle(p, 5.0, S.INK, true, -1.0, true)
-		_map.draw_circle(p, 3.6, S.GOLD.lightened(0.3) if lit else col, true, -1.0, true)
 		var r := Rect2(c - Vector2(44, 18), Vector2(88, 36))
 		_map.draw_rect(Rect2(r.position + Vector2(2, 3), r.size), Color(0, 0, 0, 0.35))
 		_map.draw_rect(r.grow(2.5 if on else 1.5), S.GOLD.lightened(0.25) if lit else S.INK)
@@ -370,8 +371,14 @@ func _tell() -> void:
 	var d: Dictionary = Campaign.file(p["key"])
 	var Lore := Campaign.Lore
 	if Campaign.saved(): _button("Продовжити свою війну", func(): go.emit(-1))
-	_text(p["war_name"], 14, Color(wars[p["war"]]["color"]).darkened(0.15))
-	_text("%s, %s" % [p["name"], p["years"]], 24)
+	_text("%s, %s" % [p["war_name"], p["years"]], 14, Color(wars[p["war"]]["color"]).darkened(0.15))
+	_text(p["name"], 24)
+	var pic := TextureRect.new()
+	pic.texture = Ui.scene(d["tale"][0][0]["scene"] if d.has("tale") else "fight")
+	pic.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	pic.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
+	pic.custom_minimum_size.y = 118
+	_card.add_child(pic)
 	_text(d["desc"], 15)
 	var n: int = 0 if p["school"] else Lore.owed(Campaign.Chronicle.before(p["key"]))
 	if n > 0: _text("Почнеш звідси — за пропущені війни вибереш доктрин: %d." % n, 13, Color("#6a5236"))

@@ -5,7 +5,7 @@ func _ready() -> void:
 	add_child(w)
 	w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	for i in 4: await get_tree().process_frame
-	for k in ["charles", "germany", "dutch"]:
+	for k in ["charles", "germany", "revolt", "cognac"]:
 		var n: int = w.parts.find_custom(func(p): return p["key"] == k)
 		if n < 0: continue
 		w.choose(n, true)

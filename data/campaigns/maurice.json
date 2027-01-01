@@ -28,8 +28,8 @@
 	"end": "Війна тривала від зими 1597-го",
 	"goal": {"towns": ["ostende", "niuport", "hrolle", "breda", "reinberh"], "need": [["ostende", "niuport", "hrolle"], ["ostende", "breda", "reinberh"]], "land": [], "hold": 8, "from": 40, "said": "{last}", "last": ["Остенде, Ньївпорт і Гролле", "Остенде, Бреду й Рейнберг"], "text": "Тримай {last} %d ходів поспіль, починаючи з вересня 1598-го. Ніхто не зміг до вересня 1601-го — перемагає той, у кого більше з п'яти міст: Остенде, Ньївпорт, Гролле, Бреда, Рейнберг."},
 	"sides": [
-		{"name": "Штати", "who": "голландці", "color": "#c96f2a", "flag": ["#d9812e", "#f2ead6", "triband"], "gold": 100, "court": 220, "lead": ["Моріц Оранський", "Людвіг Ґюнтер Нассау", "Френсіс Вір", "Вільгельм Людвіг Нассау", "Граф Сольмс", "Юстин Нассау"]},
-		{"name": "Іспанія", "who": "іспанці", "color": "#a8862e", "flag": ["#efe2c0", "#a8262c", "saltire"], "gold": 60, "court": 170, "lead": ["Граф Варакс", "Фредерік ван ден Берг", "Ерцгерцог Альберт", "Луїс дель Вільяр", "Франсіско де Мендоса", "Граф Бюкуа"]}
+		{"name": "Штати", "who": "голландці", "color": "#c96f2a", "flag": ["#d9812e", "#f2ead6", "triband"], "gold": 70, "court": 130, "lead": ["Моріц Оранський", "Людвіг Ґюнтер Нассау", "Френсіс Вір", "Вільгельм Людвіг Нассау", "Граф Сольмс", "Юстин Нассау"]},
+		{"name": "Іспанія", "who": "іспанці", "color": "#a8862e", "flag": ["#efe2c0", "#a8262c", "saltire"], "gold": 100, "court": 330, "lead": ["Граф Варакс", "Фредерік ван ден Берг", "Ерцгерцог Альберт", "Луїс дель Вільяр", "Франсіско де Мендоса", "Граф Бюкуа"]}
 	],
 	"court": {"every": 12, "start": 50, "least": 0.7, "swing": 0.6, "town": 6, "win": 4, "milan": 6, "seat": "ostende", "forget": 0.25, "kept": 12, "broken": -18, "more_win": 0.1, "more_town": 0.2, "more_beg": 0.15, "begged": -8},
 	"pacts": {"need": 66, "leave": 34, "steal": 18, "calm": 12, "slur": 6, "slur_mood": -8, "caught": 0.3, "tread": -1, "bite": 0.03, "host": 82, "take": true, "flip": 14, "wind": 2},
@@ -107,7 +107,7 @@
 		"breda": {"owner": 0, "gold": 2, "walls": 8, "hire": [{"troop": "reitary", "n": 1, "every": 9}]},
 		"hertruidenberh": {"owner": 0, "gold": 1, "walls": 8},
 		"berhen": {"owner": 0, "gold": 1, "walls": 8},
-		"ostende": {"owner": 0, "walls": 10},
+		"ostende": {"owner": 0, "walls": 8},
 		"hrolle": {"owner": 1, "gold": 1, "walls": 6},
 		"oldenzal": {"owner": 1, "gold": 1, "walls": 6},
 		"linhen": {"owner": 1, "gold": 1, "walls": 6},
