@@ -1,5 +1,5 @@
 {
-	"staff": "reiter", "name": "Рейтари", "short": "РЕЙ", "nation": "Німеччина, 1550–1630-ті", "color": "#4a5f80", "flag": ["#2f5f9a", "#e3b93c", "cross"], "disc": 0.6, "morale": 84,
+	"staff": "reiter", "name": "Рейтари", "short": "РЕЙ", "nation": "Німеччина, 1550–1630-ті", "color": "#4a5f80", "flag": ["#2f5f9a", "#e3b93c", "cross"], "disc": 0.6, "morale": 84, "cost": 90,
 	"desc": "Кіннота з пістолями. Караколлю розстрілює піки, до яких ланцями не підступишся; у рубанні слабша за жандармів.",
 	"blocks": [{"id": "cav", "role": "cav", "n": 80, "pistol": true}],
 	"modes": {

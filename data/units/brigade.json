@@ -1,6 +1,6 @@
 {
 	"counter": true,
-	"staff": "swedish", "pikes": "swedish", "name": "Шведська бригада", "card": "Бригада", "short": "БРИ", "nation": "Швеція, 1630", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "disc": 0.75, "morale": 80,
+	"staff": "swedish", "pikes": "swedish", "name": "Шведська бригада", "card": "Бригада", "short": "БРИ", "nation": "Швеція, 1630", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "disc": 0.75, "morale": 80, "cost": 160,
 	"desc": "Тонкий клин із малих загонів: мушкетери між піками й легка гармата в проміжку між ними. Багато вогню, мало глибини.",
 	"blocks": [
 		{"id": "p1", "role": "pike", "n": 96}, {"id": "p2", "role": "pike", "n": 96}, {"id": "p3", "role": "pike", "n": 96},

@@ -1,5 +1,5 @@
 {
-	"staff": "french", "name": "Жандарми", "short": "ЖАН", "nation": "Франція, 1494–1559", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "disc": 0.45, "morale": 86,
+	"staff": "french", "name": "Жандарми", "short": "ЖАН", "nation": "Франція, 1494–1559", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "disc": 0.45, "morale": 86, "cost": 110,
 	"desc": "Латна кіннота. Один страшний удар з розгону — але не в піки, що дивляться на тебе.",
 	"blocks": [{"id": "cav", "role": "cav", "n": 80}],
 	"modes": {

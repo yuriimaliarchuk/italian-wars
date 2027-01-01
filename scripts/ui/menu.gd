@@ -30,6 +30,20 @@ func _ready() -> void:
 		b.set_meta("tab", q[0])
 		b.pressed.connect(func(): Snd.play("click"); open_tab(q[0]))
 		%Tabs.add_child(b)
+	var own := Button.new()
+	own.text = "Своя битва"
+	own.tooltip_text = "Вибрати поле, погоду й набрати два війська за гроші."
+	own.focus_mode = Control.FOCUS_NONE
+	own.custom_minimum_size = Vector2(170, 44)
+	own.set_meta("tab", "")
+	own.pressed.connect(func():
+		Snd.play("click")
+		own.button_pressed = false
+		var w := OwnBattle.new()
+		add_child(w)
+		w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		w.go.connect(func(): play.emit(Levy.KEY, 0)))
+	%Tabs.add_child(own)
 	var ed := Button.new()
 	ed.text = "+  Редактор карт"
 	ed.tooltip_text = "Зробити свою битву: пагорби, села, річища, загони — усе мишею."

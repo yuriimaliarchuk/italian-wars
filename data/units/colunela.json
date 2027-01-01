@@ -1,5 +1,5 @@
 {
-	"staff": "spanish", "pikes": "spanish", "name": "Колунела", "short": "КОЛ", "nation": "Іспанія, 1503", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "disc": 0.65, "morale": 102,
+	"staff": "spanish", "pikes": "spanish", "name": "Колунела", "short": "КОЛ", "nation": "Іспанія, 1503", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "disc": 0.65, "morale": 102, "cost": 125,
 	"desc": "Предок терції: піки, аркебузири й мечники з круглими щитами, що пірнають під піки.",
 	"blocks": [
 		{"id": "pike", "role": "pike", "n": 192},
