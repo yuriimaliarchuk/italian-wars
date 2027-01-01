@@ -277,7 +277,7 @@ func _fx_volley(e: Dictionary) -> void:
 			break
 	var fw: Vector2 = b.face
 	var rt := Vector2(-fw.y, fw.x)
-	if b.xbow:          # ні спалаху, ні диму: лише тятиви, а болти малює frame_shots
+	if b.xbow or b.dart:          # ні спалаху, ні диму: лише тятиви, а болти малює frame_shots
 		_bang("bow", b.c, 0.0, 1.0)
 		return
 	_bang("salvo" if salvo else "shot", b.c, 0.0, 1.0)

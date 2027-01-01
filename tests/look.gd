@@ -1,6 +1,6 @@
 extends Node
 ## Оглядини: ті самі точки в кожній битві, щоб порівнювати картинку «було — стало».
-## --battle=ceresole --t=55 --views=far,mid,near,sun --out=/tmp/look_a → /tmp/look_a_ceresole_far.png. --hud — із панеллю.
+## --battle=ceresole --t=55 --views=far,mid,near,sun --out=/tmp/look_a → /tmp/look_a_ceresole_far.png. --hud — із панеллю. --unit=croats — камера на цьому загоні.
 const VIEWS := {          # відстань, нахил, поворот від «своєї» сторони, за ким дивимось
 	"far": [170.0, 0.55, 0.0, "field"],
 	"mid": [70.0, 0.35, 0.35, "own"],
@@ -37,6 +37,11 @@ func _ready() -> void:
 		var list: Array = v.sim.forms.filter(func(f): return f.side == side and f.active() and f.blocks.size() > 1)
 		list.sort_custom(func(x, y): return absf(x.c.x) < absf(y.c.x))
 		v.lens.target = Vector2.ZERO if q[3] == "field" or list.is_empty() else list[0].c
+		if a.has("unit"):          # --unit=dragoons: камера на цьому загоні, чий би він не був
+			for f in v.sim.forms:
+				if f.unit == a["unit"]:
+					v.lens.target = f.c
+					v.player_side = f.side
 		v.lens.dist = q[0]
 		v.lens.pitch = q[1]
 		var home: float = 0.0 if v.player_side == 0 else PI

@@ -76,6 +76,15 @@ var xp_up := 0
 var taken := 0               # скільки взяли в полон
 var seen_t := -99.0          # коли ворог востаннє бачив
 var ambush_t := -99.0
+var rd := ""                 # вершники-стрільці: in — до ворога, out — геть, load — набивають (battle_riders.gd)
+var rd_to := Vector2.INF
+var rd_t := 0.0
+var rd_side := 1.0
+var rd_slow := false
+var spare                    # драгуни: друга подоба загону — пішки, коли їдуть верхи, і навпаки
+var ponies                   # їхні коні, що стоять позаду
+var swap_to := ""
+var swap_t := 0.0
 var work := ""               # укриття, поставлене перед боєм
 var pike_school := ""
 var pace := 0.0            # теперішня швидкість: розгін і гальмування

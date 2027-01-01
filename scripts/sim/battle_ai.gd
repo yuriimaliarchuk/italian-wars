@@ -25,6 +25,8 @@ func _ai(f, dt: float) -> void:
 		war.command._ai_part(f)
 	elif not war.known(foe) and not f.engaged and not f.is_guns():
 		_ai_blind(f, foe)
+	elif f.spare != null and war.riders.ride_ai(f, foe):
+		pass
 	elif f.type == "arquebus":
 		_ai_shots(f, foe)
 	elif f.is_guns():
@@ -178,7 +180,7 @@ func _cav_threat(f):
 	for o in war.forms:
 		if o.is_gen and o.target != f:
 			continue
-		if o.side != f.side and o.active() and o.is_cav():
+		if o.side != f.side and o.active() and o.is_cav() and not (o.caracoles() and not o.close_in):      # наскок не топче: їжаком від нього не сховаєшся, лише прогавиш бій
 			var d: Vector2 = f.c - o.c
 			if d.length() < 115.0 + f.body and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.body) and o.order != "idle" and o.order != "hold" and not o.engaged:
 				return o
@@ -327,11 +329,11 @@ func _cav_score(f, o) -> float:
 			s -= 45.0
 	var easy: bool = light(f)
 	if o.is_cav():
-		if not easy and o.blocks[0].carbine and not o.engaged:
+		if not easy and o.blocks[0].carbine and not o.blocks[0].dart and not o.engaged:
 			return s - 10.0          # кінного аркебузира латникові не наздогнати
 		return s + (-30.0 if easy and not o.engaged and not light(o) else 28.0)
 	if o.is_guns():
-		return s + 22.0
+		return s + (42.0 if f.blocks[0].chase_k >= 1.7 else 22.0)          # гармаші — здобич хорватів і страдіотів
 	if f.blocks[0].carbine and o.core_role() == "" and o.cohesion() > 0.4:
 		return s - 30.0          # піша шеренга стріляє далі й рівніше: хай нею займаються інші
 	s += (1.0 - o.cohesion()) * 60.0 + (1.0 - o.morale / o.morale0) * 40.0
@@ -341,6 +343,8 @@ func _cav_score(f, o) -> float:
 		s += 12.0
 	if o.engaged:
 		s += 40.0
+		if f.blocks[0].side_k >= 1.4 and (f.c - o.c).normalized().dot(o.face) < 0.2:
+			s += 20.0          # легкі чекають, доки хтось зчепиться, і б'ють у спину
 	if o.mode in ["front", "salvo"]:
 		s += 30.0
 	if o.mode in ["hedgehog", "wall"] and not (f.blocks[0].pistol and f.blocks[0].ammo > 0):
@@ -363,7 +367,7 @@ func _ride_and_fire(f, best) -> void:
 	for b in best.blocks:
 		if b.n > 0:
 			near = minf(near, _gap(b, f.c + f.face * f.blocks[0].hd))
-	if near < (30.0 if f.blocks[0].carbine else 9.0) and best.order == "attack":
+	if near < (10.0 if f.blocks[0].dart else 30.0 if f.blocks[0].carbine else 9.0) and best.order == "attack":
 		f.ai_state = "back"
 		_go(f, f.c + (f.c - best.c).normalized() * 55.0, (best.c - f.c).normalized(), true)
 		return
@@ -380,7 +384,7 @@ func _ride_and_fire(f, best) -> void:
 
 ## Втікачі поруч — здобич легкої кінноти: летить за ними, доки не заведуть під чужі мушкети.
 func _run_down(f) -> bool:
-	if f.stance == "hold" or f.blocks[0].carbine or not light(f):
+	if f.stance == "hold" or f.blocks[0].carbine and not f.blocks[0].dart or not light(f):
 		return false
 	var prey = null
 	for o in war.forms:
@@ -429,8 +433,9 @@ func _gap(x, p: Vector2) -> float:
 
 
 func _strike_part(f, foe) -> void:
-	if f.has_mode("caracole"):
-		f.set_mode("battle") if f.mode != "battle" else null
+	var blade := "dash" if f.has_mode("dash") else "battle"          # рубати йдуть лавою, а не колоною караколі
+	if f.has_mode("caracole") and f.mode != blade:
+		f.set_mode(blade)
 	_hit(f, foe, f.c.distance_to(foe.c) < 110.0)
 	aim_part(f, _soft_part(foe))
 
@@ -537,7 +542,13 @@ func _ai_cav(f) -> void:
 		if f.order == "attack":
 			_halt(f, (best.c - f.c).normalized())
 		return
-	if f.blocks[0].carbine and not best.is_guns() and best.cohesion() > 0.4:
+	# хінети: хто погнався за ними й розсипався, того рубають, обернувшись
+	if f.blocks[0].dart and best.is_cav() and best.order == "attack" and best.target == f and best.cohesion() < 0.5:
+		f.evading = false
+		_hit(f, best, true)
+		return
+	var tease: bool = f.blocks[0].dart and (f.blocks[0].ammo <= 0 or best.engaged or best.core_role() == "")      # без дротиків чи по зайнятих — як звичайна легка кіннота
+	if f.blocks[0].carbine and not tease and not best.is_guns() and best.cohesion() > 0.4:
 		if f.blocks[0].ammo > 0:
 			_ride_and_fire(f, best)
 		elif f.c.distance_to(best.c) < best.body + 90.0:
@@ -551,7 +562,7 @@ func _ai_cav(f) -> void:
 		_strike_part(f, best)
 		return
 	# пістолями по глибоких піках (тонкий стрій краще змести ударом): стати на постріл і крутити караколь; підійшли впритул — відскочити
-	if f.blocks[0].pistol and f.blocks[0].ammo > 0 and best.cohesion() > 0.4 and best.morale > best.morale0 * 0.3 \
+	if f.blocks[0].pistol and f.has_mode("caracole") and f.blocks[0].ammo > 0 and best.cohesion() > 0.4 and best.morale > best.morale0 * 0.3 \
 			and best.role() == "pike" and best.blocks[0].depth() > 9.0:
 		_ride_and_fire(f, best)
 		return

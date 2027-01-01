@@ -1,7 +1,7 @@
 {
 	"year": 1495,
 	"mood": "overcast",
-	"spirit": [0, 0],
+	"spirit": [-10, 10],
 	"tab": "italy",
 	"name": "Форново, 1495",
 	"map": "fornovo",

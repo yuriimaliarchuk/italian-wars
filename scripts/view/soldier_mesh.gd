@@ -171,7 +171,8 @@ static func make(kind: String, lod: int, type := "") -> ArrayMesh:
 		m.based_reiter = base == "reiter"
 		if base in ["gendarme", "reiter"] and kind != "afoot":
 			m._horse(base == "gendarme")
-		m._man(base)
+		if kind != "led":          # кінь драгуна, що чекає без вершника
+			m._man(base)
 		if m.who != "" and not m.easy():
 			m._staff_dress(kind)
 		_cache[key] = m.commit()
@@ -179,10 +180,15 @@ static func make(kind: String, lod: int, type := "") -> ArrayMesh:
 
 
 ## Легкі вершники: тіло рейтара, та без кіраси, зі своїм убором і зброєю.
-const EASY := ["stradiot", "carbine", "ginete", "lancer", "croat", "bow", "crossbow"]
+const EASY := ["stradiot", "carbine", "ginete", "lancer", "croat", "bow", "crossbow", "cuirass", "swede", "dopp", "led"]
+const MAIL := ["lancer", "cuirass", "dopp"]          # хто з них лишається в кірасі
 
 func easy() -> bool:
 	return who in EASY
+
+
+func mail() -> bool:
+	return not easy() or who in MAIL
 
 
 func _man(kind: String) -> void:
@@ -231,7 +237,7 @@ func _man(kind: String) -> void:
 		brush(BODY, LEATHER.darkened(0.3), 0.0, 0.0, 0.6)
 		lathe(Vector3(0, 0.985, 0), Vector3(0, 1.035, 0), [[0, 0.175], [1, 0.172]], 10, 1.0, 0.78)
 		# кіраса: у пікінерів перших рядів, у рейтарів — у всіх
-		if kind in ["pike", "halberd", "reiter"] and (not easy() or who == "lancer"):
+		if kind in ["pike", "halberd", "reiter"] and mail():
 			brush(BODY, STEEL if kind != "reiter" or who == "lancer" else Color("#4a4d52"), 0.0, 0.85, 0.38, 0, 20 if kind != "reiter" else 0)
 			lathe(Vector3(0, 1.02, 0.012), Vector3(0, 1.48, 0.0), [[0, 0.18], [0.12, 0.172], [0.55, 0.215], [0.86, 0.19], [1.0, 0.09]], 12, 1.0, 0.80)
 			lathe(Vector3(0, 0.84, 0.0), Vector3(0, 1.04, 0.0), [[0, 0.235], [0.5, 0.21], [1, 0.17]], 12, 1.0, 0.82)
@@ -401,6 +407,26 @@ func _headgear(kind: String) -> void:
 		lathe(Vector3(0, 1.70, 0), Vector3(0, 1.80, 0), [[0, 0.0], [0, 0.120], [0.3, 0.138], [0.8, 0.132], [1, 0.10]], 12)
 		brush(HEAD, Color(0.75, 0.75, 0.75), 1.0, 0.0, 1.0, 2)
 		loft(_spine([[Vector3(0, 1.79, 0), 0.10, 0.10], [Vector3(0.03, 1.87, -0.03), 0.075, 0.07], [Vector3(0.09, 1.88, -0.11), 0.045, 0.04], [Vector3(0.14, 1.79, -0.15), 0.01, 0.01]]), 8)
+		return
+	if who == "cuirass":          # глухий чорний шолом із козирком і гребенем
+		var iron := Color("#3f4248")
+		brush(HEAD, iron, 0.0, 0.9, 0.34)
+		ball(Vector3(0, 1.685, -0.005), Vector3(0.118, 0.142, 0.135), 13, 8)
+		lathe(Vector3(0, 1.45, 0), Vector3(0, 1.60, 0.005), [[0, 0.135], [0.45, 0.104], [1, 0.108]], 12)
+		if q < 2:
+			box(Vector3(0, 1.805, -0.02), Vector3(0.014, 0.05, 0.20))
+			box(Vector3(0, 1.738, 0.125), Vector3(0.17, 0.012, 0.09), Basis(Vector3.RIGHT, 0.25))
+			brush(HEAD, Color("#101114"), 0.0, 0.2, 0.8)
+			box(Vector3(0, 1.700, 0.124), Vector3(0.125, 0.012, 0.022))
+			for i in 3:
+				box(Vector3(0, 1.655 - i * 0.022, 0.126 - i * 0.004), Vector3(0.06, 0.006, 0.018))
+		return
+	if who == "swede":          # крислатий повстяний капелюх, поля загнуто збоку
+		brush(HEAD, Color("#55483a"), 0.0, 0.0, 1.0, 2)
+		if q < 2:
+			Fine.hat(self)
+		else:
+			lathe(Vector3(0, 1.735, 0), Vector3(0, 1.90, -0.02), [[0, 0.0], [0, 0.21], [0.05, 0.205], [0.10, 0.10], [0.75, 0.088], [0.97, 0.07], [1, 0.0]], 12)
 		return
 	if who == "stradiot":          # високий повстяний капелюх без крис
 		brush(HEAD, Color("#5a2a22"), 0.35, 0.0, 1.0, 2)
@@ -674,6 +700,30 @@ func _weapon(kind: String) -> void:
 			brush(WEAPON, STEEL, 0.0, 0.9, 0.3)
 			lathe(Vector3(0, 1.52, 0), Vector3(0, 1.80, 0), [[0, 0.014], [0.3, 0.032], [1, 0.0]], 4, 0.35, 1.0)
 			lathe(Vector3(0, -1.03, 0), Vector3(0, -1.22, 0), [[0, 0.014], [0.3, 0.026], [1, 0.0]], 4, 0.35, 1.0)
+		"dopp":          # з кожних трьох двоє з алебардою, третій — із дворучним мечем
+			var a0 := v.size()
+			who = ""
+			_weapon("halberd")
+			who = "dopp"
+			for i in range(a0, v.size()):
+				uv[i].y = 81
+			var a1 := v.size()
+			var half := ix.size()
+			for i in range(a0, a1):          # та сама алебарда ще раз: для другого з трьох
+				v.append(v[i]); nn.append(nn[i]); cc.append(cc[i]); uv.append(Vector2(uv[i].x, 82)); uv2.append(uv2[i])
+			for i in range(0, half):
+				if ix[i] >= a0: ix.append(ix[i] + a1 - a0)
+			brush(WEAPON, LEATHER.darkened(0.3), 0.0, 0.0, 0.7, 0, 80)
+			tube(Vector3(0, -0.52, 0), Vector3(0, -0.06, 0), 0.016, 0.018, 6)
+			brush(WEAPON, STEEL, 0.0, 0.9, 0.3, 0, 80)
+			ball(Vector3(0, -0.56, 0), Vector3(0.034, 0.044, 0.034), 7, 5)
+			tube(Vector3(0, -0.05, -0.25), Vector3(0, -0.05, 0.25), 0.011, 0.011, 5)
+			ball(Vector3(0, -0.05, -0.26), Vector3.ONE * 0.022, 5, 3)
+			ball(Vector3(0, -0.05, 0.26), Vector3.ONE * 0.022, 5, 3)
+			brush(WEAPON, STEEL.lightened(0.15), 0.0, 0.95, 0.24, 0, 80)
+			lathe(Vector3(0, -0.04, 0), Vector3(0, 1.22, 0), [[0, 0.022], [0.12, 0.022], [0.13, 0.034], [0.93, 0.026], [1, 0.0]], 4, 0.28, 1.0)
+			blade([Vector2(0.10, 0.02), Vector2(0.20, 0.10), Vector2(0.16, 0.02)], 0.006)
+			blade([Vector2(0.10, -0.02), Vector2(0.16, -0.02), Vector2(0.20, -0.10)], 0.006)
 		"halberd":
 			tube(Vector3(0, -0.75, 0), Vector3(0, 1.25, 0), 0.017, 0.015, 6)
 			brush(WEAPON, STEEL.lightened(0.1), 0.0, 0.92, 0.28)
@@ -686,7 +736,12 @@ func _weapon(kind: String) -> void:
 			brush(WEAPON, STEEL, 0.0, 0.9, 0.3)
 			lathe(Vector3(0, 0.08, 0), Vector3(0, 0.18, 0), [[0, 0.11], [1, 0.03]], 9)
 			lathe(Vector3(0, 2.75, 0), Vector3(0, 2.95, 0), [[0, 0.022], [1, 0.0]], 5)
-		"reiter":
+		"reiter", "cuirass", "swede":
+			if who == "cuirass":          # чорні набедреники до коліна
+				for s: float in [-1.0, 1.0]:
+					brush(LTHIGH if s < 0 else RTHIGH, Color("#3f4248"), 0.0, 0.88, 0.36)
+					lathe(Vector3(0.108 * s, 0.96, 0.01), Vector3(0.108 * s, 0.50, 0.01), [[0, 0.118], [0.3, 0.136], [0.7, 0.122], [0.92, 0.088], [1.0, 0.094]], 10)
+				brush(WEAPON, WOOD, 0.0, 0.0, 0.7)
 			tube(Vector3(0, -0.10, 0.04), Vector3(0, 0.10, 0.0), 0.022, 0.020, 6)
 			ball(Vector3(0, -0.12, 0.05), Vector3.ONE * 0.036, 6, 4)
 			brush(WEAPON, Color("#5b5f66"), 0.0, 0.9, 0.4)

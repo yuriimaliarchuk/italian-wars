@@ -1,7 +1,7 @@
 {
 	"staff": "landsknecht", "pikes": "landsknecht", "name": "Гевальтгауфен", "card": "Ландскнехти", "short": "ЛАН", "nation": "Німеччина, 1490–1550", "color": "#7a4f9a", "flag": ["#c9a227", "#1e1a17", "saltire"], "morale": 139, "cost": 155,
 	"desc": "Ландскнехти: великий квадрат пік, алебарди подвійних найманців і жменя аркебуз на крилах.",
-	"blocks": [{"id": "pike", "role": "pike", "n": 380}, {"id": "dopp", "role": "halberd", "n": 70}, {"id": "l", "role": "shot", "n": 35}, {"id": "r", "role": "shot", "n": 35}],
+	"blocks": [{"id": "pike", "role": "pike", "n": 380}, {"id": "dopp", "role": "halberd", "n": 70, "dress": "dopp"}, {"id": "l", "role": "shot", "n": 35}, {"id": "r", "role": "shot", "n": 35}],
 	"modes": {
 		"battle": {"name": "Квадрат", "desc": "Піки в центрі, аркебузи на крилах, подвійні найманці позаду. Мірний крок і міцний стрій.", "speed": 0.95, "push": 1.1, "fire": "roll", "at": {"pike": {"x": 0, "y": 0, "cols": 22}, "dopp": {"x": 0, "y": -16, "cols": 22}, "l": {"x": -18, "y": 3, "cols": 9}, "r": {"x": 18, "y": 3, "cols": 9}}},
 		"ram": {"name": "Натиск", "desc": "Колона пік іде вперед, подвійні найманці заходять ворогові в бік.", "speed": 1.15, "push": 1.2, "fire": "hold", "at": {"pike": {"x": 0, "y": 4, "cols": 19}, "dopp": {"x": 0, "y": -13.5, "cols": 19}, "l": {"x": -16, "y": 0, "cols": 9}, "r": {"x": 16, "y": 0, "cols": 9}}},

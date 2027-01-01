@@ -46,8 +46,9 @@ func men_head() -> void:
 		if s.n > 0:
 			jobs.append(s)
 	_crowds(jobs)
-	for b in jobs:
-		_prepare(b)
+	for i in jobs.size():
+		_prepare(jobs[i])
+		jobs[i].job = i
 	_jobs = jobs
 
 
