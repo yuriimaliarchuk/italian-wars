@@ -91,7 +91,7 @@ func set_counter(f, on: bool) -> void:
 	f.counter = on
 	for b in f.blocks:
 		if b.role in ["shot", "musket"] and not on and b.n > 0:
-			b.fire_t = maxf(b.fire_t, war.fire._reload_foot(b) * float(war.fire.VOLLEY_RANKS - 1) / b.rank_count())
+			b.fire_t = maxf(b.fire_t, war.fire._reload(b) * float(war.fire.VOLLEY_RANKS - 1) / b.rank_count())
 	for g in war.parts.children(f):
 		g.counter = on
 
