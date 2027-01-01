@@ -6391,6 +6391,13 @@ func _campaign_lore(Chronicle) -> void:
 	w = Campaign.new()
 	w.start("milan", 0, dice)
 	ok(Lore.known(w, 0).is_empty() and w.s["ask"].all(func(q): return q["kind"] != "lore"), "доктрини: у навчальній їх нема")
+	w.start("peace", 0, dice, {})
+	for q in w.s["ask"].filter(func(x): return x["kind"] == "lore"): Lore.choose(w, q, "")
+	w.s["lore"][0] = ["shot", "deep", "wheels", "ditch", "edge"]
+	Lore.choose(w, {"kind": "lore", "side": 0}, "sabre")
+	ok(Lore.known(w, 0).size() == 5 and not "sabre" in Lore.known(w, 0), "доктрини: шостій місця нема")
+	Lore.choose(w, {"kind": "lore", "side": 0}, "sabre", "deep")
+	ok(Lore.known(w, 0).size() == 5 and "sabre" in Lore.known(w, 0) and not "deep" in Lore.known(w, 0), "доктрини: нова витісняє стару")
 	# поле: кожна доктрина лишає загін таким, який бій приймає
 	var bad: Array = []
 	for q in Lore.book()["lore"]:
@@ -6410,6 +6417,25 @@ func _campaign_lore(Chronicle) -> void:
 	var men := func(l2: Array, role: String): return l2.filter(func(b): return b.get("role", "") == role).reduce(func(k, b): return k + int(b["n"]), 0)
 	var now: Dictionary = Lib.patch(u.duplicate(true), out["set"])
 	ok(men.call(now["blocks"], "shot") > men.call(u["blocks"], "shot") and men.call(now["blocks"], "pike") < men.call(u["blocks"], "pike"), "доктрини: більше рушниць — менше пік")
+	# справжній бій із карти: доктрини доходять до поля, і воно їх приймає
+	const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
+	var m := Campaign.new()
+	m.start("milan", 0, dice)
+	m.s["lore"] = [["shot", "edge", "regiment"], ["deep", "ditch", "musket"]]
+	var a: Dictionary = m.at("milan", 0)[0]
+	m.at("bolonia", 1)[0]["at"] = "lodi"
+	m.look()
+	m.go(a, "lodi")
+	Battle.BATTLES[Bridge.KEY] = Bridge.spec(m)
+	ok(preload("res://scripts/sim/data_check.gd").map(Battle.BATTLES[Bridge.KEY], Battle.FORMS).is_empty() and int(Battle.BATTLES[Bridge.KEY]["works0"]) >= 1, "доктрини: бій із карти справний, хто чекає — окопаний")
+	var sim = Battle.new()
+	sim.ai_sides = [true, true]
+	sim.setup(Bridge.KEY, dice)
+	while sim.t < 40.0 and not sim.done:
+		sim.tick()
+		sim.events.clear()
+	ok(sim.side_forms(0).size() + sim.side_forms(1).size() >= 4, "доктрини: бій іде")
+	sim.close()
 
 
 ## Річка: поза бродом глибоко, брід мілкий; кіннота сама їде бродом, а не навпростець, і з води в чардж не зривається.

@@ -110,7 +110,7 @@ func _real(c, sums: Dictionary, i: int) -> void:
 
 func _chain(id: String, n: int, from: int) -> void:
 	const Chronicle := preload("res://scripts/campaign/campaign_chronicle.gd")
-	var parts: Array = Chronicle.parts().filter(func(p): return p["war"] == id)
+	var parts: Array = Chronicle.parts().filter(func(p): return not p["school"] and (id == "all" or p["war"] == id))
 	var win := {}
 	for r in n:
 		var side := r % 2

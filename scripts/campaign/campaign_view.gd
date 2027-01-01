@@ -1553,6 +1553,20 @@ func _world_text(q: Dictionary) -> String:
 	return "\n".join(out)
 
 
+func _adopt(q: Dictionary, id: String, drop: String) -> void:
+	war.Lore.choose(war, q, id, drop)
+	_done()
+
+
+## Котру стару забути заради нової.
+func _forget(q: Dictionary, x: Dictionary) -> void:
+	var rows: Array = war.Lore.known(war, me()).map(func(id):
+		var old: Dictionary = war.Lore.find(id)
+		return [old["name"], func(): _adopt(q, x["id"], id), war.Lore.gist(old), false, old["icon"]])
+	rows.append(["Передумати", func(): _choice(q), "", false, "all"])
+	_dialog("Що забути", "Вчимо нове: %s. Котра зі старих доктрин іде в архів?" % x["name"].to_lower(), rows, [], "spoils")
+
+
 ## Після перемоги чи взяття міста: що робити з тими, хто тепер у наших руках.
 func _choice(q: Dictionary) -> void:
 	if q["kind"] == "lore":
@@ -1561,9 +1575,11 @@ func _choice(q: Dictionary) -> void:
 			war.Lore.choose(war, q, "")
 			_done()
 			return
-		var had: Array = war.Lore.known(war, me()).map(func(id): return war.Lore.find(id)["name"].to_lower())
-		_dialog("Чого навчила війна", "Вибери одну доктрину: вона лишиться з тобою до кінця хроніки." + ("" if had.is_empty() else " Уже маєш: %s." % ", ".join(had)),
-			l.map(func(x): return [x["name"], func(): war.Lore.choose(war, q, x["id"]); _done(), war.Lore.gist(x), false, x["icon"]]), [], "spoils")
+		var mine: Array = war.Lore.known(war, me())
+		var full: bool = war.Lore.full(war, me())
+		var rows: Array = l.map(func(x): return [x["name"], func(): _forget(q, x) if full else _adopt(q, x["id"], ""), war.Lore.gist(x), false, x["icon"]])
+		if full: rows.append(["Лишити все, як є", func(): _adopt(q, "", ""), "", false, "all"])
+		_dialog("Чого навчила війна", ("Вибери одну доктрину: вона піде з тобою далі." if not full else "Більше ніж %d доктрин військо не засвоїть. Нова витіснить котрусь зі старих." % mine.size()) + ("" if mine.is_empty() else " Уже маєш: %s." % ", ".join(mine.map(func(id): return war.Lore.find(id)["name"].to_lower()))), rows, [], "spoils")
 		return
 	if q["kind"] == "dare":
 		var foe := war.army(q["foe"])

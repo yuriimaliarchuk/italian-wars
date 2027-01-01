@@ -117,14 +117,21 @@ static func begin(c, had: Array, n: int) -> void:
 	c.s["lore"][me] = had.filter(func(id): return not find(id).is_empty())
 	for i in maxi(0, n - c.s["lore"][me].size()):
 		c.s["ask"].append({"kind": "lore", "side": me, "army": -1, "at": "", "i": i})
-	while c.s["lore"][1 - me].size() < n:    # ворог теж учився
+	while c.s["lore"][1 - me].size() < mini(n, int(book()["hold"])):    # ворог теж учився
 		var l := offer(c.year(), c.s["lore"][1 - me], c.rng)
 		if l.is_empty(): break
 		c.s["lore"][1 - me].append(l[c.rng.randi() % l.size()]["id"])
 
 
-static func choose(c, q: Dictionary, id: String) -> void:
+## Чи нова має витіснити стару.
+static func full(c, side: int) -> bool:
+	return known(c, side).size() >= int(book()["hold"])
+
+
+static func choose(c, q: Dictionary, id: String, drop := "") -> void:
 	c.s["ask"].erase(q)
+	if drop != "": c.s["lore"][q["side"]].erase(drop)
+	if id != "" and full(c, q["side"]): return
 	if id != "" and not id in c.s["lore"][q["side"]]: c.s["lore"][q["side"]].append(id)
 
 
