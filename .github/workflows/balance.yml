@@ -7,12 +7,10 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - "--battle=ravenna"
-          - "--battle=ravenna --s0=41"
-          - "--battle=cerignola"
-          - "--battle=cerignola --s0=41"
-          - "--battle=lutzen"
-          - "--battle=lutzen --s0=41"
+          - "--battle=lutzen --spirit=35,-18"
+          - "--battle=lutzen --spirit=35,-18 --s0=41"
+          - "--battle=lutzen --spirit=35,-26"
+          - "--battle=lutzen --spirit=35,-26 --s0=41"
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
