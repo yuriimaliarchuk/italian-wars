@@ -46,12 +46,12 @@ static func spare(c, side: int) -> int:
 
 
 static func flow(c, side: int) -> int:
-	return c.income(side) + roundi(share(c, side)) - c.pay_of(side)
+	return c.income(side) + roundi(c.Feed.total(c, side) * 0.8) + roundi(share(c, side)) - c.pay_of(side)
 
 
 ## На скільки ходів вистачить скрині за нинішніх витрат; 99 — не меншає.
 static func lasts(c, side: int) -> int:
-	var lose: int = c.pay_of(side) - c.income(side)
+	var lose: int = c.pay_of(side) - c.income(side) - c.Feed.total(c, side)
 	return 99 if lose <= 0 else int(c.s["gold"][side]) / lose
 
 
@@ -76,7 +76,8 @@ static func verdict(c, side: int) -> Array:
 	if by.call("win") > 0: out.append(["Виграно битв: %d" % by.call("win"), mini(12, by.call("win") * int(num(c, "win")))])
 	if by.call("lose") > 0: out.append(["Програно битв: %d" % by.call("lose"), maxi(-12, -by.call("lose") * int(num(c, "win")))])
 	if by.call("cheat") > 0: out.append(["Найманці пішли без платні", maxi(-9, by.call("cheat") * -3)])
-	out.append(["Мілан наш", int(num(c, "milan"))] if c.owner("milan") == side else ["Мілан не наш", -int(num(c, "milan"))])
+	var seat: String = c.d["court"].get("seat", "milan")
+	out.append(["%s наш" % c.title(seat), int(num(c, "milan"))] if c.owner(seat) == side else ["%s не наш" % c.title(seat), -int(num(c, "milan"))])
 	var calm := roundi((50 - int(state(c, side)["trust"])) * num(c, "forget"))
 	if calm != 0: out.append(["Старе забувається", calm])
 	return out
@@ -119,7 +120,7 @@ static func begin(c, side: int) -> void:
 
 ## Яке місто двір хоче найбільше: з мети, а тоді найбагатше.
 static func prize(c, side: int) -> String:
-	var l: Array = c.towns.keys().filter(func(k): return c.owner(k) == 1 - side and not c.small(k) and c.may_enter(k, side) and int(c.towns[k]["gold"]) > 0)
+	var l: Array = c.towns.keys().filter(func(k): return (c.owner(k) == 1 - side or c.prey(k, side)) and not c.small(k) and c.may_enter(k, side) and int(c.towns[k]["gold"]) > 0)
 	l.sort_custom(func(x, y): return _want(c, x) > _want(c, y))
 	return l[0] if not l.is_empty() else ""
 

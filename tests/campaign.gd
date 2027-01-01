@@ -59,7 +59,8 @@ func _ready() -> void:
 		print("справжні бої: %d; хто йшов, переміг %d, нічиїх %d, автобій чекав %.1f; лишається у переможця %.2f, у переможеного %.2f; %d с" % [shown, sums["won"], sums["draw"], sums["p"], sums["keep_w"] / maxi(1, shown), sums["keep_l"] / maxi(1, shown), sums["t"] / shown])
 	else:
 		turns.sort()
-		print("Франція %d : %d Імперія, нічиїх %d; ходів: половина до %d, найдовша %d, дійшли до кінця %d" % [win[0], win[1], win[-1], turns[turns.size() / 2], turns[-1], turns.count(104)])
+		var first: String = Campaign.file(str(arg.get("map", "milan")))["sides"][0]["name"]
+		print("%s %d : %d Імперія, нічиїх %d; ходів: половина до %d, найдовша %d, дійшли до кінця %d" % [first, win[0], win[1], win[-1], turns[turns.size() / 2], turns[-1], turns.count(104)])
 		for k in stat: stat[k] = snappedf(float(stat[k]) / n, 0.1)
 		print("за війну: ", stat)
 	get_tree().quit()

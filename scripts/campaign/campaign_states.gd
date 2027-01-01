@@ -31,7 +31,7 @@ static func num(c, what: String) -> float:
 static func fresh(c) -> Dictionary:
 	var out := {}
 	for q in list(c):
-		out[q["id"]] = {"with": int(q["with"]), "mood": q["mood"].map(func(x): return int(x)), "bid": [{}, {}]}
+		out[q["id"]] = {"with": int(q["with"]), "mood": q["mood"].map(func(x): return int(x)), "bid": [{}, {}], "set": int(q.get("since", 0))}
 	return out
 
 
@@ -63,7 +63,27 @@ static func feel(c, id: String, side: int, by: int) -> void:
 
 ## Гроші від союзників: [[хто, скільки], …].
 static func gold(c, side: int) -> Array:
-	return list(c).filter(func(q): return ally(c, q["id"], side)).map(func(q): return [q["name"], int(q["gold"])])
+	return list(c).filter(func(q): return ally(c, q["id"], side)).map(func(q): return [q["name"], roundi(int(q["gold"]) * whole(c, q))])
+
+
+## Яка частка земель князя ще в його руках.
+static func whole(c, q: Dictionary) -> float:
+	if not c.d["pacts"].get("take", false) or q["towns"].is_empty():
+		return 1.0
+	return float(q["towns"].filter(func(k): return c.owner(k) < 0).size()) / q["towns"].size()
+
+
+## Кому дістанеться взяте місто: землю союзного князя вертають князеві.
+static func heir(c, k: String, side: int) -> int:
+	if c.d["pacts"].get("take", false):
+		for q in list(c):
+			if k in q["towns"] and ally(c, q["id"], side): return -1
+	return side
+
+
+## Княже місто боронить своя залога.
+static func guard(c, k: String) -> int:
+	return 1 if c.d["pacts"].get("take", false) and c.owner(k) < 0 else 0
 
 
 ## Скільки кроків коштує дорога цій стороні; 99 — не пустять.
@@ -94,6 +114,8 @@ static func weight(c, side: int, id: String, tier: int) -> int:
 ## Чи вистачить слова на союз; порожньо — вистачить.
 static func doubt(c, side: int, id: String, tier: int) -> String:
 	var t := state(c, id)
+	if c.d["pacts"].has("calm") and int(c.s["turn"]) < int(t.get("set", 0)):
+		return "ще зважують, не до %d-го ходу" % (int(t["set"]) + 1)
 	var w := weight(c, side, id, tier)
 	if w < int(num(c, "need")):
 		return "довіра %d, треба %d" % [w, int(num(c, "need"))]
@@ -165,7 +187,12 @@ static func settle(c) -> void:
 				c.tell("%s відмовляє: %s. Гроші вернулись%s." % [q["name"], no, ", дарунки — ні" if gift > 0 else ""], side, "", "envoy")
 		t["bid"] = [{}, {}]
 		_drift(c, q, t)
-		if t["with"] >= 0 and int(t["mood"][t["with"]]) < int(num(c, "leave")):
+		if t["with"] < 0:
+			continue
+		var was: int = t["with"]
+		if c.d["pacts"].has("flip") and int(t["mood"][1 - was]) >= 50 and int(t["mood"][was]) + int(num(c, "flip")) < int(t["mood"][1 - was]):
+			_flip(c, q)
+		elif int(t["mood"][was]) < int(num(c, "leave")):
 			_part(c, q)
 
 
@@ -173,7 +200,34 @@ static func _side_with(c, q: Dictionary, side: int) -> void:
 	if state(c, q["id"])["with"] == 1 - side:
 		_part(c, q)
 	state(c, q["id"])["with"] = side
+	state(c, q["id"])["set"] = int(c.s["turn"]) + int(c.d["pacts"].get("calm", 0))
+	if c.d["pacts"].get("take", false):
+		for k in q["towns"]:                 # зайняте вертаємо новому другові
+			if c.owner(k) == side: c.s["towns"][k]["owner"] = -1
 	c.tell("%s стає на бік: %s." % [q["name"], c.d["sides"][side]["name"]], -1, q["towns"][0] if not q["towns"].is_empty() else "", "envoy")
+	c.look()
+
+
+## Князь переходить до ворога просто серед війни, і його військо разом із ним.
+static func _flip(c, q: Dictionary) -> void:
+	var was: int = state(c, q["id"])["with"]
+	var own: Array = c.armies(was).filter(func(a): return a["squads"].all(func(x): return x.get("host", "") == q["id"]))
+	for a in own: a["side"] = 1 - was
+	c.tell("%s міняє бік! Учора союзник, сьогодні ворог: %s." % [q["name"], c.d["sides"][1 - was]["name"]], -1, q["towns"][0], "envoy")
+	_side_with_quiet(c, q, was, own)
+	for a in own:
+		a["shut"] = false
+		if c.s["armies"].has(a) and not c.field_foe(a["at"], a["side"]).is_empty(): c._retreat(a)          # учорашні друзі стоять у тому ж таборі
+
+
+static func _side_with_quiet(c, q: Dictionary, was: int, keep: Array) -> void:
+	state(c, q["id"])["with"] = 1 - was
+	state(c, q["id"])["set"] = int(c.s["turn"]) + int(c.d["pacts"].get("calm", 0))
+	for a in c.s["armies"]:
+		if not a in keep: a["squads"] = a["squads"].filter(func(x): return x.get("ally", "") != q["id"])
+	for k in q["towns"]:                     # що зайняв новий друг, те він вертає
+		if c.owner(k) == 1 - was: c.s["towns"][k]["owner"] = -1
+	c._sweep()
 	c.look()
 
 
@@ -196,7 +250,12 @@ static func _drift(c, q: Dictionary, t: Dictionary) -> void:
 			t["mood"][side] = int(move_toward(float(t["mood"][side]), float(q["mood"][side]), 1.0))
 		if q["soul"] == "balance" and c.d["goal"]["towns"].all(func(k): return c.owner(k) == side):
 			feel(c, q["id"], side, -1)
-		if q["soul"] == "strong" and c.owner("milan") == side:
+		if q["soul"] == "wind":                  # куди вітер: хто щойно виграв битву, до того й хиляться
+			var n: Array = c.s["notes"][side].get("win", [0, -9])
+			if int(n[1]) == int(c.s["turn"]):
+				feel(c, q["id"], side, int(num(c, "wind")))
+				feel(c, q["id"], 1 - side, -int(num(c, "wind")))
+		if q["soul"] == "strong" and c.owner(c.d["court"].get("seat", "milan")) == side:
 			feel(c, q["id"], side, 1)
 
 
@@ -284,3 +343,10 @@ static func think(c, side: int) -> void:
 		if t["bid"][side].is_empty() and rich > 1.6 and c.rng.randf() < 0.15:
 			send(c, side, id, SLUR if t["with"] == 1 - side and c.rng.randf() < 0.5 else GIFT)
 		rich = float(c.Court.spare(c, side)) / maxf(1.0, c.pay_of(side))
+
+
+## Ультиматум чи договір: князь стає союзником без посольської торгівлі.
+static func join_now(c, id: String, side: int) -> void:
+	var t := state(c, id)
+	t["mood"][side] = maxi(int(t["mood"][side]), 62)
+	if t["with"] != side: _side_with(c, find(c, id), side)

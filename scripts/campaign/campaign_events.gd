@@ -4,8 +4,8 @@ extends RefCounted
 ## Стан: s["past"] — коли що вже було, s["due"] — що ще прийде, s["notes"] — вчинки сторін, s["flags"] — позначки.
 
 const Envoys := preload("res://scripts/campaign/campaign_envoys.gd")
-const WHEN := ["turn", "months", "side", "gold", "holds", "foe_holds", "after", "flag", "not", "mood", "troop", "both", "owed", "all_paid", "still", "home", "marsh", "lead", "near_foe", "room", "xp_max", "town", "ally", "foe_ally"]
-const DO := ["gold", "foe_gold", "army", "all", "squad", "xp", "leave", "join", "foe_join", "mood", "stock", "loot", "spirit", "foe_spirit", "moves", "spy", "feud", "state", "flag", "later", "chance"]
+const WHEN := ["turn", "months", "side", "gold", "holds", "foe_holds", "after", "flag", "not", "mood", "troop", "both", "owed", "all_paid", "still", "home", "marsh", "lead", "near_foe", "room", "xp_max", "town", "ally", "foe_ally", "on", "who", "foe_who", "friend"]
+const DO := ["gold", "foe_gold", "army", "all", "squad", "xp", "leave", "join", "foe_join", "mood", "stock", "loot", "spirit", "foe_spirit", "moves", "spy", "feud", "state", "flag", "later", "chance", "trust", "pact", "come", "gone", "walls"]
 
 
 static func fresh() -> Dictionary:
@@ -56,6 +56,10 @@ static func fit(c, side: int, e: Dictionary) -> Dictionary:
 	for id in w.get("mood", {}):
 		if Envoys.deal(c, id, side).is_empty() or not _in(Envoys.state(c, id)["mood"][side], w["mood"][id]):
 			return {}
+	if w.has("friend") and c.States.state(c, w["friend"])["with"] != int(w.get("with", -1)):
+		return {}
+	if w.has("who") and not c.armies(side).any(func(a): return a["lead"] == w["who"]) or w.has("foe_who") and not c.armies(1 - side).any(func(a): return a["lead"] == w["foe_who"]):
+		return {}
 	if w.has("all_paid") and c.armies(side).any(func(a): return a["squads"].any(func(q): return q["owed"] > 0)):
 		return {}
 	var out := {"army": -1, "squad": -1, "town": ""}
@@ -69,6 +73,8 @@ static func fit(c, side: int, e: Dictionary) -> Dictionary:
 		if a["shut"] or w.has("lead") and a["lead"] == "" or w.has("still") and int(a["still"]) < int(w["still"]) or w.has("room") and a["squads"].size() >= int(c.d["most_squads"]):
 			continue
 		if w.has("home") and (c.owner(a["at"]) == side) != bool(w["home"]) or w.has("marsh") and not c.place(a["at"]).get("marsh", false):
+			continue
+		if w.has("on") and c.States.of(c, a["at"]) != w["on"] or w.has("who") and a["lead"] != w["who"]:
 			continue
 		if w.has("near_foe") and not c.armies(1 - side).any(func(b): return c.sees(side, b) and c.hops(a["at"], b["at"]) <= (2 if c.free else 1)):
 			continue
@@ -141,7 +147,9 @@ static func _happen(c, side: int, e: Dictionary, who: Dictionary) -> void:
 		c.s["ask"].append(q)
 		return
 	var l: Array = range(e["options"].size()).filter(func(i): return why_not(c, q, i) == "")
-	choose(c, q, l[c.rng.randi() % l.size()])
+	var pick: int = l[c.rng.randi() % l.size()]
+	if e.has("ai") and int(e["ai"]) in l and c.rng.randf() < 0.85: pick = int(e["ai"])
+	choose(c, q, pick)
 
 
 static func place(c, who: Dictionary) -> String:
@@ -177,6 +185,20 @@ static func choose(c, q: Dictionary, i: int) -> void:
 static func _shift(l: Array, by: float) -> void:
 	for q in l:
 		q["part"] = clampf(float(q["part"]) + by, 0.0, 1.0) if by > 0.0 else float(q["part"]) * (1.0 + by)
+
+
+## З'являється нова армія: at — де (перше вільне зі своїх), lead, squads.
+static func _come(c, side: int, v: Dictionary) -> void:
+	for k in v["at"]:
+		if c.owner(k) != side and c.States.friend(c, k) != side or not c.field_foe(k, side).is_empty() or not c.at(k, side).is_empty():
+			continue
+		var taken: bool = c.s["armies"].any(func(x): return x["lead"] == v["lead"])          # він уже при війську — полки веде хтось інший
+		var b: Dictionary = c.raise(side, k, c._free_lead(side) if taken else v["lead"])
+		b["moves"] = int(c.d["points"])
+		b["guest"] = true                    # двір прислав понад лік
+		for q in v["squads"]: b["squads"].append(c.squad(q["troop"], q.get("name", ""), int(q.get("xp", 1))))
+		c.s["lost"] = c.s.get("lost", []).filter(func(n): return n != v["lead"])
+		return
 
 
 ## Виконати. Повертає, чим скінчилось випадкове ("chance"), словами.
@@ -222,6 +244,15 @@ static func act(c, side: int, fx: Dictionary, who: Dictionary) -> String:
 					c.States.feel(c, id, side, int(v[id][0]))
 					c.States.feel(c, id, 1 - side, int(v[id][1]))
 			"feud": c.Deeds.stir(c, int(v))
+			"trust": c.Court.trust(c, side, int(v))
+			"pact": c.States.join_now(c, v, side)
+			"come": _come(c, side, v)
+			"walls":
+				for id in v: c.s["towns"][id]["loyal"] = int(c.s["towns"][id]["loyal"]) + int(v[id])
+			"gone":
+				for b in c.armies(side):
+					if b["lead"] == v: b["lead"] = ""
+				c.s["lost"] = c.s.get("lost", []) + [v]
 			"flag":
 				if not v in c.s["flags"][side]: c.s["flags"][side].append(v)
 			"later": c.s["due"].append({"side": side, "turn": int(c.s["turn"]) + int(v["turns"]), "id": v["id"]})
@@ -267,6 +298,12 @@ static func told(c, side: int, fx: Dictionary, luck := true) -> String:
 					if int(v[id][0]) != 0: l.append("%s: довіра %+d" % [who, int(v[id][0])])
 					if int(v[id][1]) != 0: l.append("%s: до ворога %+d" % [who, int(v[id][1])])
 			"feud": l.append("ворожнеча швейцарців і ландскнехтів %s" % ("росте" if int(v) > 0 else "вщухає"))
+			"trust": l.append("довіра двору %+d" % int(v))
+			"pact": l.append("%s стає нашим союзником" % c.States.find(c, v)["name"])
+			"come": l.append("приходить %s, загонів: %d" % [v["lead"], v["squads"].size()])
+			"walls":
+				for id in v: l.append("%s: мури %+d" % [c.title(id), int(v[id]) * 2])
+			"gone": l.append("%s лишає військо" % v)
 			"later": l.append(v.get("hint", "про це ще нагадають"))
 			"chance":
 				if luck:
@@ -294,6 +331,11 @@ static func check(c) -> Array:
 			for k in fx:
 				if not k in DO: bad.append("%s: наслідок %s" % [e["id"], k])
 			if fx.has("chance"): all.append_array([fx["chance"]["yes"].get("do", {}), fx["chance"]["no"].get("do", {})])
+			if fx.has("pact") and c.States.find(c, fx["pact"]).is_empty(): bad.append("%s: нема держави %s" % [e["id"], fx["pact"]])
+			for at in fx.get("come", {}).get("at", []) + fx.get("walls", {}).keys():
+				if not c.towns.has(at): bad.append("%s: нема міста %s" % [e["id"], at])
+			for q in fx.get("come", {}).get("squads", []):
+				if not c.d["troops"].has(q["troop"]): bad.append("%s: нема війська %s" % [e["id"], q["troop"]])
 			if fx.has("later") and not ids.has(fx["later"]["id"]): bad.append("%s: нема події %s" % [e["id"], fx["later"]["id"]])
 			for k in ["join", "foe_join"]:
 				if fx.has(k) and not c.d["troops"].has(fx[k]["troop"]): bad.append("%s: нема війська %s" % [e["id"], fx[k]["troop"]])

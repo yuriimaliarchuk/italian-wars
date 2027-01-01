@@ -18,6 +18,8 @@ const Events := preload("res://scripts/campaign/campaign_events.gd")
 const Bands := preload("res://scripts/campaign/campaign_bands.gd")
 const States := preload("res://scripts/campaign/campaign_states.gd")
 const Court := preload("res://scripts/campaign/campaign_court.gd")
+const Feed := preload("res://scripts/campaign/campaign_feed.gd")
+const Heroes := preload("res://scripts/campaign/campaign_heroes.gd")
 const Tale := preload("res://scripts/campaign/campaign_tale.gd")
 const Frame := preload("res://scripts/ui/frame.gd")
 const DIM := Color("#6a5236")
@@ -215,14 +217,14 @@ func _show_help() -> void:
 
 func _show_goal() -> void:
 	var g: Dictionary = war.d["goal"]
-	var l: Array = g["towns"].map(func(k): return "%s — %s" % [war.title(k), "наше" if war.owner(k) == me() else ("вороже" if war.owner(k) >= 0 else "нічиє")])
+	var l: Array = war.needs(me()).map(func(k): return "%s — %s" % [war.title(k), "наше" if war.owner(k) == me() else ("вороже" if war.owner(k) >= 0 else "нічиє")])
 	for side in 2:
 		if war.s["hold"][side] > 0:
 			l.append("%s тримає всі три вже %d із %d ходів." % [war.d["sides"][side]["name"], war.s["hold"][side], g["hold"]])
 	var e := Tale.now(war, me())
 	if not e.is_empty():
 		l.append("\nЗавдання «%s», ходів лишилось: %d\n%s" % [e["title"], int(war.s["tale"][me()]["till"]) - int(war.s["turn"]), Tale.told(war, me())])
-	_dialog("Мета війни", "\n".join(l) + "\n\n" + g.get("text", "Тримай ці три міста %d ходів поспіль, починаючи з весни 1522-го, і щоб у герцогстві не було ворожого війська. Ніхто не зміг до січня 1526-го — перемагає той, у кого з них більше.") % int(g["hold"]), [["Далі", func(): _shut()]], [], "town")
+	_dialog("Мета війни", "\n".join(l) + "\n\n" + g.get("text", "Тримай ці три міста %d ходів поспіль, починаючи з весни 1522-го, і щоб у герцогстві не було ворожого війська. Ніхто не зміг до січня 1526-го — перемагає той, у кого з них більше.").replace("{last}", g.get("last", ["", ""])[me()]) % int(g["hold"]), [["Далі", func(): _shut()]], [], "town")
 
 
 func _shut() -> void:
@@ -335,14 +337,14 @@ func refresh() -> void:
 	if a.is_empty() or not war.sees(me(), a):
 		picked = -1
 	_way = war.reach(a) if picked >= 0 and a["side"] == me() and my_turn() else {}
-	var got := war.income(me())
+	var got: int = war.income(me()) + Feed.total(war, me())
 	var pay := war.pay_of(me())
 	var short: bool = war.s["gold"][me()] + got < pay
 	_date.text = war.date() if war.s["side"] == me() or war.s["over"] != -2 else "Ходить %s" % war.d["sides"][war.s["side"]]["name"]
 	_gold.text = str(war.s["gold"][me()])
 	_gold.add_theme_color_override("font_color", Color("#ff9c80") if short else Ui.CREAM)
 	_flow.text = "+%d  −%d" % [got, pay]
-	_flow.tooltip_text = "Прийде за хід (двір — окремо, раз на пів року)\n" + "\n".join(war.income_parts(me()).map(func(q): return "   %s: %d" % q)) + "\n\nПлатня за хід\n" + "\n".join(war.armies(me()).map(func(x): return "   %s: %d" % [war.called(x), _pay_of(x)]))
+	_flow.tooltip_text = "Прийде за хід (двір — окремо, раз на пів року)\n" + "\n".join((war.income_parts(me()) + (war.armies(me()).map(func(x): return ["Контрибуція, " + war.called(x), Feed.gain(war, x)]) if Feed.on(war) else [])).map(func(q): return "   %s: %d" % q)) + "\n\nПлатня за хід\n" + "\n".join(war.armies(me()).map(func(x): return "   %s: %d" % [war.called(x), _pay_of(x)]))
 	_gold.tooltip_text = ("Наступного ходу на всіх не стане!\n\n" if short else "") + _flow.tooltip_text
 	var enough := Court.lasts(war, me()) > Court.left(war, me())
 	_chest.text = "Двір за %d · %s" % [Court.left(war, me()) + 1, "стане" if enough else "стане на %d" % Court.lasts(war, me())]
@@ -384,7 +386,7 @@ func _show_hold() -> void:
 			c.custom_minimum_size = Vector2(36, 24)
 			c.draw.connect(func(): CampaignMap.flag(c, Rect2(1, 2, 32, 20), war.d["sides"][side]["flag"]))
 			h.add_child(c)
-			_text(h, "%s тримає %s" % [war.d["sides"][side]["name"], war.d["goal"].get("said", "Мілан, Павію й Геную")], 15)
+			_text(h, "%s тримає %s" % [war.d["sides"][side]["name"], war.d["goal"].get("said", "Мілан, Павію й Геную").replace("{last}", war.d["goal"].get("last", ["", ""])[side])], 15)
 			var n: int = war.s["hold"][side]
 			var all := int(war.d["goal"]["hold"])
 			var dots := Control.new()
@@ -435,10 +437,40 @@ func _show_deck(a: Dictionary) -> void:
 			b.add_theme_stylebox_override(st, f)
 		for c in ["font_color", "font_hover_color", "font_pressed_color"]:
 			b.add_theme_color_override(c, S.INK if _tab == q[0] else Ui.CREAM)
+	if Feed.on(war): _plate(a, k)
 	if _tab == "army" or not war.towns.has(k):
 		_show_army(a)
 	else:
 		_show_town(k)
+
+
+## Табличка над дошкою: що дає край і надовго його стане.
+func _plate(a: Dictionary, k: String) -> void:
+	var land := Feed.land(war, k)
+	var mine: bool = not a.is_empty() and a["side"] == me()
+	if land == "" and not mine:
+		return
+	var v := Feed.store(war, land)
+	var t := "Край порожній: армія голодує"
+	if land != "": t = "Край %s, %d%%" % [Feed.word(war, land), roundi(v * 100.0)]
+	if mine and land != "":
+		var n := Feed.lasts(war, a)
+		t += ": %+d за хід" % Feed.gain(war, a) + (", ходів іще %d" % n if n > 0 else ", час іти далі")
+	if mine and Feed.winter(war): t += ". Зимові квартири" if Feed.quarters(war, me(), a["at"]) else ". Зимує просто неба"
+	var p := PanelContainer.new()
+	var f := StyleBoxFlat.new()
+	f.bg_color = Color("#3b2717")
+	f.border_color = S.GOLD.darkened(0.15)
+	f.set_border_width_all(1)
+	f.border_width_bottom = 0
+	f.content_margin_left = 12
+	f.content_margin_right = 12
+	p.add_theme_stylebox_override("panel", f)
+	p.size_flags_vertical = SIZE_SHRINK_END
+	p.mouse_filter = MOUSE_FILTER_STOP
+	p.tooltip_text = "Армія живе з землі: що ситіший і багатший край, то більше грошей за хід.\nЩо більше загонів, то швидше він порожніє. З весни до осені земля росте сама.\nУ спустошеному краї люди голодують; узимку в полі ще й мерзнуть — шукай місто."
+	_tabs.add_child(p)
+	_text(p, t, 14, Color("#ff9c80") if v < Feed.num(war, "lean") or land == "" else (Color("#ecd08a") if v < 0.45 else Color("#c9dca0")))
 
 
 ## Портрет ліворуч, картки загонів, накази праворуч.
@@ -451,6 +483,7 @@ func _show_army(a: Dictionary) -> void:
 	_row.add_child(v)
 	var face := _portrait(v, "general" if a["lead"] != "" else "pike", a["side"], 78.0)
 	face.tooltip_text = "%s\n%s%s" % [war.called(a), war.title(a["at"]), ", за мурами" if a["shut"] else (", окопалась" if a["still"] > 0 else "")]
+	if Heroes.told(war, a["lead"]) != "": face.tooltip_text += "\n\n" + _wrap(Heroes.told(war, a["lead"]))
 	var sum := _text(v, "%d вояків\nсила %d" % [n, roundi(war.power(a))], 13, Ui.CREAM)
 	sum.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	sum.add_theme_constant_override("line_spacing", -3)
@@ -704,9 +737,9 @@ func _show_lists() -> void:
 ## Скарбниця: на скільки стане грошей, що про нас думає двір і що він присудив би сьогодні.
 func _show_court() -> void:
 	var t := Court.state(war, me())
-	var lose := war.pay_of(me()) - war.income(me())
+	var lose: int = war.pay_of(me()) - war.income(me()) - Feed.total(war, me())
 	_title("Скарбниця: %d" % war.s["gold"][me()])
-	_para(_side, "За хід: міста й союзники %d, платня %d. %s" % [war.income(me()), war.pay_of(me()), "Скриня не меншає." if lose <= 0 else "Скриня меншає на %d: стане на ходів %d." % [lose, Court.lasts(war, me())]], 14, S.RED if Court.lasts(war, me()) <= Court.left(war, me()) else S.INK)
+	_para(_side, "За хід: міста й союзники %d%s, платня %d. %s" % [war.income(me()), ", контрибуції %d" % Feed.total(war, me()) if Feed.on(war) else "", war.pay_of(me()), "Скриня не меншає." if lose <= 0 else "Скриня меншає на %d: стане на ходів %d." % [lose, Court.lasts(war, me())]], 14, S.RED if Court.lasts(war, me()) <= Court.left(war, me()) else S.INK)
 	_text(_side, "Довіра двору: %d" % t["trust"], 17)
 	_bar(_side, t["trust"] / 100.0)
 	_para(_side, "Наступна каса прийде за ходів: %d. За нинішньої довіри — %d." % [Court.left(war, me()) + 1, Court.grant(war, me())], 13, DIM)
@@ -978,7 +1011,7 @@ func _hint() -> void:
 		var text: String = q["text"]
 		if q["id"] == "pick" and not war.armies(me()).is_empty():
 			var first: Dictionary = war.armies(me())[0]
-			text = text.replace("Лотрека біля Мілана", "армію: %s, %s" % [war.called(first), war.title(first["at"])])
+			text = text.replace("Густава Адольфа біля Штеттіна", "армію: %s, %s" % [war.called(first), war.title(first["at"])]).replace("Лотрека біля Мілана", "армію: %s, %s" % [war.called(first), war.title(first["at"])])
 			map.flash[first["at"]] = ["fall", 4.0]
 		_text(v, q["title"] if q["id"] != "pick" else "Почнімо", 18)
 		_para(v, text, 15).custom_minimum_size.x = 350
@@ -1340,8 +1373,8 @@ func _end_text() -> String:
 	var sum := func(what: String) -> Array: return war.s.get("tally", {}).get(what, [0, 0])
 	var own: int = war.towns.keys().filter(func(k): return war.owner(k) == me() and not war.small(k)).size()
 	var men := func(side: int) -> int: return war.armies(side).reduce(func(n, a): return n + a["squads"].reduce(func(x, q): return x + Bridge.men(war, q), 0), 0)
-	return "%s\n\nВійна тривала від осені 1521-го, ходів: %d.\nБитв виграно: %d, програно: %d.\nМіст узято: %d, утрачено: %d. Зараз наших: %d.\nВояків лишилось: у нас %d, у ворога %d." % [
-		war.s["log"][-1]["text"], war.s["turn"], sum.call("won")[me()], sum.call("won")[foe], sum.call("took")[me()], sum.call("took")[foe], own, men.call(me()), men.call(foe)]
+	return "%s\n\n%s, ходів: %d.\nБитв виграно: %d, програно: %d.\nМіст узято: %d, утрачено: %d. Зараз наших: %d.\nВояків лишилось: у нас %d, у ворога %d." % [
+		war.s["log"][-1]["text"], war.d.get("end", "Війна тривала від осені 1521-го"), war.s["turn"], sum.call("won")[me()], sum.call("won")[foe], sum.call("took")[me()], sum.call("took")[foe], own, men.call(me()), men.call(foe)]
 
 
 ## Чи чекає щось на рішення: бій або кінець війни.
@@ -1396,6 +1429,10 @@ func _choice(q: Dictionary) -> void:
 		var e := Tale.now(war, me())
 		_dialog("%s. %s" % [Tale.HEADS[mini(int(q["i"]), 9)], e["title"]], "%s\n\n%s\nСтрок: %d ходів. Нагорода: %d до скарбниці, довіра %+d." % [e["tale"], Tale.told(war, me()), int(e["turns"]), int(e["gold"]), int(e["trust"])],
 			[["До справи", func(): war.s["ask"].erase(q); _done(), "", false, "goal"]], [], {"fall": "town"}.get(e["scene"], e["scene"]))
+		return
+	if q["kind"] == "fell":
+		var h := Heroes.find(war, q["who"])
+		_dialog("%s загинув" % q["who"], "%s\n\n%s" % [h["fall"]["text"], q["gist"].left(1).to_upper() + q["gist"].substr(1)], [["Далі", func(): war.s["ask"].erase(q); _done(), "", false, "fight"]], [], "pay")
 		return
 	if q["kind"] == "court":
 		var mine := func(how: String) -> Callable: return func(): Court.choose(war, q, how); _done()

@@ -109,7 +109,8 @@ hollow = np.clip((nd.gaussian_filter(h3, 7 * S) - h3) * 5, -.18, .45); g *= (1 -
 Image.fromarray(np.clip(g, 0, 255).astype("uint8")).save(OUT + "ground.webp", quality=90, method=6)
 
 # ---- ліс, дороги, берег ----
-w = step(.50, .60, wood_n := noise(48, 3)) * step(.02, .06, h3) + step(.60, .68, wood_n) * .8
+WOOD = GEO.get("WOOD", 0)
+w = step(.50 - WOOD, .60 - WOOD, wood_n := noise(48, 3)) * step(.02, .06, h3) + step(.60 - WOOD, .68 - WOOD, wood_n) * .8
 w = w * (1 - step(.22, .32, h3)) * (1 - step(1.0, 1.7, slope)) * (dt > 25) * (dr2 > 4) * (dw > 3) * (ds > 5)
 rd = np.zeros((H, W), F)
 for i, r in enumerate(D["roads"]):

@@ -857,7 +857,7 @@ func _draw_all() -> void:
 	_named.clear()
 	for t in order:                          # назви понад усім: місто має читатись, хто б біля нього не стояв
 		_name(t, size_at(town_at(t)))
-	for t in war.Tale.marks(war, war.s["human"]):      # куди веде завдання: стяг над містом
+	for t in war.Tale.marks(war, war.s["human"]).filter(_on):      # куди веде завдання: стяг над містом
 		var p := spot(t) + Vector2(0, -(wide(t) * 0.62 + 10.0 + 3.0 * sin(_t * 2.4)) * size_at(town_at(t)))
 		var u := clampf(size_at(town_at(t)), 0.8, 1.4)
 		_ink.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, -16) * u, p + Vector2(9, -16) * u, p + Vector2(9, -5) * u, p, p + Vector2(-9, -5) * u]), S.INK)
@@ -1093,7 +1093,7 @@ func wide(t: String) -> float:
 func look_of(t: String) -> int:
 	if war.small(t):
 		return 0 if war.open_place(t) else 1
-	return 3 if t == "milan" else (2 if t in BIG or t in war.d["goal"]["towns"] or int(war.towns[t]["walls"]) >= 8 else (1 if int(war.towns[t]["walls"]) >= 4 or war.owner(t) < 0 else 0))
+	return 3 if t == war.d.get("land", {}).get("tall", "milan") else (2 if t in BIG or t in war.d.get("land", {}).get("big", []) or t in war.d["goal"]["towns"] or int(war.towns[t]["walls"]) >= 8 else (1 if int(war.towns[t]["walls"]) >= 4 or war.owner(t) < 0 else 0))
 
 
 func _town(t: String, k: float) -> void:
@@ -1126,7 +1126,7 @@ var _named: Array[Rect2] = []      # де вже стоять назви
 
 func _weight(t: String) -> float:
 	var q: Dictionary = war.towns[t]
-	return (1000.0 if t == over else 0.0) + (500.0 if war.s["towns"][t]["siege"] > 0 else 0.0) + (100.0 if t in war.d["goal"]["towns"] or t in BIG else 0.0) \
+	return (1000.0 if t == over else 0.0) + (500.0 if war.s["towns"][t]["siege"] > 0 else 0.0) + (100.0 if t in war.d["goal"]["towns"] or t in BIG or t in war.d.get("land", {}).get("big", []) else 0.0) \
 		+ float(q["gold"]) * 4.0 + float(q["walls"]) - (50.0 if war.small(t) else 0.0) + (int(q["x"]) % 97) * 0.001
 
 
@@ -1159,6 +1159,11 @@ func _name(t: String, k: float) -> void:
 	_ink.draw_polyline(band + PackedVector2Array([band[0]]), S.GOLD.lightened(0.25) if key else S.INK, 1.8 * k if key else 1.2 * k, true)
 	_ink.draw_string(f, Vector2(r.position.x + 8 * k, y + h * 0.98), text, HORIZONTAL_ALIGNMENT_LEFT, -1, h, S.PAPER)
 	var s: Dictionary = war.s["towns"][t]
+	if war.d.has("feed") and not little and s["siege"] == 0 and war.sees_town(war.s["human"], t):      # ситість краю — смужкою під назвою
+		var fat := Rect2(c.x - 20 * k, r.end.y + 2 * k, 40 * k, 3.5 * k)
+		var full := int(s.get("store", 1000)) / 1000.0
+		_ink.draw_rect(fat.grow(1.0), Color(S.INK, 0.8))
+		_ink.draw_rect(Rect2(fat.position, Vector2(fat.size.x * full, fat.size.y)), Color("#9dbb55") if full > 0.45 else (Color("#dca63a") if full > 0.18 else Color("#b8402c")))
 	if s["siege"] > 0:                       # скільки ще триматись
 		var b := Rect2(c.x - 26 * k, r.end.y + 3 * k, 52 * k, 6 * k)
 		_ink.draw_rect(b.grow(1.5), S.INK)

@@ -55,7 +55,7 @@ static func paid(c, a: Dictionary) -> void:
 
 ## Надбавка до духу всієї армії в бою.
 static func spirit(c, a: Dictionary) -> float:
-	var n := 0.0
+	var n: float = c.Heroes.gift(c, a, "spirit")
 	if a["lead"] != "":
 		for t in book(c, a["lead"])["got"]:
 			n += float(c.d["traits"][t].get("spirit", 0.0))
@@ -71,7 +71,7 @@ static func spirit(c, a: Dictionary) -> float:
 # ---------- Режими ----------
 
 static func may_mode(c, a: Dictionary, m: String) -> bool:
-	return a["mode"] == "" and not a["shut"] and a["moves"] == int(c.d["points"]) and c.s["fight"].is_empty() \
+	return a["mode"] == "" and not a["shut"] and a["moves"] == int(a.get("full", c.d["points"])) and c.s["fight"].is_empty() \
 		and (m != "ambush" or c.owner(a["at"]) != 1 - a["side"] and int(c.place(a["at"])["walls"]) < HIDE)
 
 
@@ -270,6 +270,7 @@ static func raid(c, a: Dictionary, k: String) -> bool:
 	var got := roundi(int(c.towns[k]["gold"]) * num(c, "raid") * (1.5 if has(c, a, "burner") else 1.0))
 	c.s["gold"][a["side"]] += got
 	c.s["towns"][k]["looted"] = int(num(c, "raid_turns"))
+	c.Feed.ruin(c, k, 0.45)
 	c.tell("%s спустошує околиці міста %s: здобич %d." % [c.called(a), c.title(k), got], -1, k, "fire")
 	c.news.append({"at": k, "kind": "fire"})
 	mark(c, a, "burner")
@@ -330,6 +331,7 @@ static func choose(c, q: Dictionary, how: String) -> void:
 		match how:
 			"sack":
 				t["looted"] = int(num(c, "sack_turns"))
+				c.Feed.ruin(c, q["at"], 0.1)
 				for x in a.get("squads", []):
 					x["owed"] = 0
 					x["ask"] = false
@@ -337,7 +339,9 @@ static func choose(c, q: Dictionary, how: String) -> void:
 				c.news.append({"at": q["at"], "kind": "fire"})
 				c.States.shame(c, side)
 				mark(c, a, "burner")
-			"tribute": c.tell("%s платить контрибуцію: %d." % [c.title(q["at"]), town_gold(c, q["at"], how)], side)
+			"tribute":
+				c.Feed.ruin(c, q["at"], 0.7)
+				c.tell("%s платить контрибуцію: %d." % [c.title(q["at"]), town_gold(c, q["at"], how)], side)
 			"spare":
 				t["loyal"] = 1
 				c.tell("%s помилувано. Городяни самі стануть на мури." % c.title(q["at"]), side)

@@ -4550,6 +4550,7 @@ func _campaign() -> void:
 	_campaign_court()
 	_campaign_italy()
 	_campaign_units()
+	_campaign_germany()
 	await _campaign_deeds()
 
 
@@ -4841,6 +4842,93 @@ func _campaign_units() -> void:
 	ok(absf(at["ginetes"].x) >= 150.0 and absf(at["gendarmes"].x) >= 150.0 and at["crossbows"].y < at["italians"].y and at["battery"].y > at["italians"].y, "роди: легкі коні на крилі, арбалети попереду %s" % [at])
 	while Air.at(c, "krema") != "rain": c.s["sky"] += 1
 	ok(Air.dim(c, "krema", [c.squad("arbalety")]) == 1.0 and Air.dim(c, "krema", [c.squad("arkebuzy")]) < 0.8, "роди: у дощ арбалети б'ють, аркебузи мокнуть")
+
+
+## Тридцятилітня війна: край годує й порожніє, зима, великі полководці, князі міняють бік.
+func _campaign_germany() -> void:
+	const Feed := preload("res://scripts/campaign/campaign_feed.gd")
+	const States := preload("res://scripts/campaign/campaign_states.gd")
+	const Events := preload("res://scripts/campaign/campaign_events.gd")
+	var c := Campaign.new()
+	c.start("germany", 0, dice)
+	c.s["ask"].clear()
+	ok(Events.check(c).is_empty() and Events.list(c).size() > 40, "німці: події цілі %s" % [Events.check(c)])
+	var go: Dictionary = c.reach({"side": 0, "at": "shtettin", "moves": 9999, "shut": false, "squads": []}, 300)
+	var cut: Array = c.towns.keys().filter(func(k): return k != "shtettin" and not go.has(k))
+	ok(cut.is_empty(), "німці: від Штеттіна доходять усюди %s" % [cut])
+	ok(c.year() == 1630 and c.month() == 7 and c.s["log"][0]["text"].begins_with("Літо 1630"), "німці: війна починається влітку 1630-го")
+	# край
+	var a: Dictionary = c.armies(0)[0]
+	ok(a["lead"] == "Густав Адольф" and a["moves"] == int(c.d["points"]) + 2, "німці: король ходить швидше")
+	c.s["armies"] = [a]
+	var full := Feed.gain(c, a)
+	var g: int = c.s["gold"][0]
+	Feed.begin(c, 0)
+	ok(full > 8 and c.s["gold"][0] == g + full and Feed.store(c, "shtettin") < 1.0, "край: годує військо (+%d) і порожніє" % full)
+	c.s["towns"]["shtettin"]["store"] = 100
+	var was: float = a["squads"][0]["part"]
+	Feed.begin(c, 0)
+	ok(float(a["squads"][0]["part"]) < was and Feed.gain(c, a) < full / 3, "край: спустошений не годує, люди голодують")
+	c.s["turn"] = 11                         # середина грудня
+	ok(Feed.winter(c), "зима: настала")
+	c.s["towns"]["shtettin"]["store"] = 1000
+	for q in a["squads"]: q["part"] = 0.8
+	Feed.begin(c, 0)
+	ok(float(a["squads"][0]["part"]) > 0.8, "зима: на квартирах одужують")
+	a["at"] = "pazevalk"
+	c.s["towns"]["pazevalk"]["store"] = 1000
+	for q in a["squads"]: q["part"] = 0.8
+	a["still"] = 0
+	Feed.begin(c, 0)
+	ok(float(a["squads"][0]["part"]) < 0.8, "зима: просто неба мерзнуть")
+	var n := Feed.store(c, "ulm")
+	c.s["towns"]["ulm"]["store"] = 500
+	Feed.begin(c, 0)
+	ok(Feed.store(c, "ulm") == 0.5 and n == 1.0, "зима: земля не росте")
+	# вільне місто й княже
+	c.start("germany", 0, dice)
+	ok(c.prey("mahdeburh", 1) and c.prey("mahdeburh", 0) and not c.prey("leiptsyh", 0) and not c.prey("miunkhen", 1) and c.prey("miunkhen", 0), "німці: вільне місто бере хто дужчий, нічийного князя не чіпають, союзника ворога — можна")
+	var b: Dictionary = c.armies(1)[0]
+	c.s["armies"] = [b]
+	b["at"] = "halle"
+	for i in 9:
+		if c.owner("halle") == 1: break
+		c.finish(1)
+	ok(c.owner("halle") == 1, "німці: вільне місто здається облозі")
+	# князь міняє бік разом із військом
+	c.start("germany", 0, dice)
+	c.s["ask"].clear()
+	var t := States.state(c, "saxony")
+	t["with"] = 0
+	t["mood"] = [80, 20]
+	c.s["turn"] = 20
+	States._march(c, 0, States.find(c, "saxony"))
+	t["mood"] = [84, 20]
+	States._march(c, 0, States.find(c, "saxony"))
+	var host: Array = c.armies(0).filter(func(x): return x["lead"] == "Ганс Георг фон Арнім")
+	ok(host.size() == 1, "князі: Саксонія вивела військо")
+	t["mood"] = [40, 60]
+	States.settle(c)
+	ok(t["with"] == 1 and host[0]["side"] == 1, "князі: Саксонія перейшла до ворога, і військо з нею")
+	ok(States.doubt(c, 0, "saxony", 2) != "", "князі: щойно вирішивши, назад не бігають")
+	c.s["towns"]["leiptsyh"]["owner"] = 0
+	ok(States.heir(c, "leiptsyh", 1) == -1 and States.heir(c, "leiptsyh", 0) == 0, "князі: союзникові місто вертають")
+	# смерть короля
+	c.start("germany", 0, dice)
+	c.s["ask"].clear()
+	a = c.armies(0)[0]
+	b = c.armies(1)[0]
+	b["at"] = "pazevalk"
+	c.s["fight"] = {"att": a["id"], "def": b["id"], "at": "pazevalk", "from": a["at"], "aid": [{}, {}], "ambush": false, "sortie": false}
+	var trust: int = c.Court.state(c, 0)["trust"]
+	c.finish_fight(1, {}, [a["id"]])
+	ok(c.Court.state(c, 0)["trust"] == trust - 15 and c.s["ask"].any(func(q): return q["kind"] == "fell") and c.Deeds.spirit(c, a) > 8.0, "полководці: короля вбито — двір у жалобі, військо мститься")
+	c.s["turn"] = 3
+	ok(not Events.fit(c, 0, Events.find(c, "heilbronn")).is_empty(), "полководці: далі канцлер скликає Гайльбронн")
+	# прихід Валленштайна
+	var k: int = c.armies(1).size()
+	Events.act(c, 1, {"come": Events.find(c, "recall")["options"][0]["do"]["come"]}, {"army": -1, "squad": -1, "town": ""})
+	ok(c.armies(1).size() == k + 1 and c.armies(1).any(func(x): return x["lead"] == "Альбрехт Валленштайн"), "полководці: Валленштайн вернувся")
 
 
 func _campaign_court() -> void:

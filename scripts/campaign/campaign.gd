@@ -14,6 +14,8 @@ const States := preload("res://scripts/campaign/campaign_states.gd")
 const Court := preload("res://scripts/campaign/campaign_court.gd")
 const Field := preload("res://scripts/campaign/campaign_field.gd")
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
+const Feed := preload("res://scripts/campaign/campaign_feed.gd")
+const Heroes := preload("res://scripts/campaign/campaign_heroes.gd")
 const Tale := preload("res://scripts/campaign/campaign_tale.gd")
 const VERSION := 4               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"
@@ -43,7 +45,7 @@ static func file(key: String) -> Dictionary:
 
 func _index(key: String) -> void:
 	d = file(key)
-	d["events"] = file(d.get("base", key) + "_events")["events"] + d.get("more_events", [])
+	d["events"] = file(d.get("events_from", d.get("base", key)) + "_events")["events"] + d.get("more_events", [])
 	free = d.get("free", false)
 	for t in d["troops"].values():        # рід, якого ще нема в бою: з'явиться файл — візьмемо його
 		if t.has("want") and FileAccess.file_exists("res://data/units/%s.json" % t["want"]):
@@ -78,9 +80,12 @@ func start(key: String, human: int, dice := -1) -> void:
 		var b := raise(int(a["side"]), a["at"], str(a["lead"]))
 		for q in a["squads"]:
 			b["squads"].append(squad(q["troop"], q.get("name", ""), int(q.get("xp", 1))))
-	tell("Осінь 1521-го. Французи тримають Мілан уже шостий рік. З півдня йде Просперо Колонна з імперцями й папським військом.")
-	tell("Швейцарці Лотрека служать, поки їм платять. Гроші з Парижа обіцяно, але обіцянками не платять.", 0)
-	tell("Скарбниця повна, та ненадовго. Мілан треба взяти, доки є чим платити ландскнехтам.", 1)
+	for q in d.get("prologue", []):
+		tell(q[0], int(q[1]))
+	if not d.has("prologue"):
+		tell("Осінь 1521-го. Французи тримають Мілан уже шостий рік. З півдня йде Просперо Колонна з імперцями й папським військом.")
+		tell("Швейцарці Лотрека служать, поки їм платять. Гроші з Парижа обіцяно, але обіцянками не платять.", 0)
+		tell("Скарбниця повна, та ненадовго. Мілан треба взяти, доки є чим платити ландскнехтам.", 1)
 	look()
 	begin(0)
 	if human != 0:                   # першою ходить Франція
@@ -151,6 +156,20 @@ func owner(k: String) -> int:
 	return s["towns"][k]["owner"] if s["towns"].has(k) else -1
 
 
+## Що мусить тримати ця сторона, щоб виграти до строку.
+func needs(side: int) -> Array:
+	return d["goal"].get("need", [d["goal"]["towns"], d["goal"]["towns"]])[side]
+
+
+## Чи може ця сторона взяти місто облогою: вороже; а де князі воюють по-справжньому ("take") — ще й вільне місто та землю ворожого союзника.
+func prey(k: String, side: int) -> bool:
+	if not towns.has(k) or not may_enter(k, side):
+		return false
+	if owner(k) == 1 - side:
+		return true
+	return owner(k) < 0 and d.get("pacts", {}).get("take", false) and (towns[k].get("free", false) or States.friend(self, k) == 1 - side)
+
+
 ## Мале місце: застава, переправа, замок. Грошей не дає, військо там не гоїться.
 func small(k: String) -> bool:
 	return place(k).get("small", false)
@@ -186,7 +205,7 @@ func armies(side: int) -> Array:
 
 ## Скільки армій годує сама сторона: союзне військо годує союзник.
 func crowd(side: int) -> int:
-	return armies(side).filter(func(a): return not a["squads"].any(func(q): return q.has("host"))).size()
+	return armies(side).filter(func(a): return not a.has("guest") and not a["squads"].any(func(q): return q.has("host"))).size()
 
 
 ## Хто стоїть у цьому місті: спершу ті, що в полі, тоді зачинені за мурами.
@@ -282,17 +301,22 @@ func income(side: int) -> int:
 	var n := 0
 	for k in towns:
 		if owner(k) == side and s["towns"][k]["looted"] == 0 and field_foe(k, side).is_empty():
-			n += int(towns[k]["gold"])
+			n += yields(k)
 	for q in States.gold(self, side):
 		n += int(q[1])
 	return n
+
+
+## Дохід міста за хід; де армії живуть з землі, з'їдений край платить і господареві менше.
+func yields(k: String) -> int:
+	return roundi(int(towns[k]["gold"]) * (0.3 + 0.7 * Feed.store(self, k))) if Feed.on(self) else int(towns[k]["gold"])
 
 
 ## З чого складається дохід: [[що, скільки], …].
 func income_parts(side: int) -> Array:
 	var out: Array = []
 	for k in towns:
-		var g := int(towns[k]["gold"])
+		var g := yields(k)
 		if owner(k) == side and g > 0:
 			var t: Dictionary = s["towns"][k]
 			out.append([title(k) + (" (пограбоване)" if t["looted"] > 0 else (" (в облозі)" if not field_foe(k, side).is_empty() else "")), g if t["looted"] == 0 and field_foe(k, side).is_empty() else 0])
@@ -415,6 +439,8 @@ func why_not_hire(side: int, k: String, i: int) -> String:
 	var h: Dictionary = towns[k]["hire"][i]
 	if owner(k) == 1 - side or not may_enter(k, side):
 		return "Не наше місто"
+	if d.get("pacts", {}).get("take", false) and States.of(self, k) != "" and States.friend(self, k) != side:
+		return "Князь не дозволяє вербувати"
 	if not field_foe(k, side).is_empty():
 		return "Місто в облозі"
 	if s["towns"][k]["stock"][i] <= 0:
@@ -499,7 +525,7 @@ func _sweep() -> void:
 		if a["shut"] and field_foe(a["at"], a["side"]).is_empty():
 			a["shut"] = false
 	for k in s["towns"]:
-		if owner(k) < 0 or field_foe(k, owner(k)).is_empty():
+		if s["towns"][k]["siege"] > 0 and (field_foe(k, owner(k)).is_empty() if owner(k) >= 0 else not s["armies"].any(func(a): return a["at"] == k and not a["shut"] and prey(k, a["side"]))):
 			s["towns"][k]["siege"] = 0
 
 
@@ -541,7 +567,7 @@ func go(a: Dictionary, k: String) -> bool:
 ## У полі на засідку натрапляєш, пройшовши поруч.
 func _lurks(k: String, side: int) -> Dictionary:
 	for b in armies(1 - side):
-		if not b["shut"] and not sees(side, b) and Field.far(self, k, b["at"]) < 34.0:
+		if not b["shut"] and not sees(side, b) and Field.far(self, k, b["at"]) < 1.2 * Field.step(self):
 			return b
 	return {}
 
@@ -701,6 +727,7 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 	s["sites"] = s["sites"].filter(func(q): return q["at"] != f["at"]).slice(-7) + [{"at": f["at"], "turn": s["turn"]}]
 	for q in help[0] + help[1]:
 		q["part"] = clampf(float(parts.get(q["id"], q["part"])), 0.0, 1.0)
+	var fell_leads: Array = []
 	for x in [a, b]:
 		x["dread"] = 0
 		var won: bool = win == (1 if x == a else 0)
@@ -713,7 +740,9 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 		if x["id"] in lost and x["lead"] != "":
 			tell("%s: полководця втрачено." % called(x), x["side"], f["at"], "fight")
 			s["lost"] = s.get("lost", []) + [x["lead"]]
+			fell_leads.append([x, x["lead"]])
 			x["lead"] = ""
+	for q in fell_leads: Heroes.fall(self, q[0], q[1])
 	var where := title(f["at"])
 	if win < 0:
 		tell("%s: війська розійшлись, ніхто не взяв гору." % where, -1, f["at"], "fight")
@@ -792,9 +821,11 @@ func begin(side: int) -> void:
 	s["gold"][side] += got
 	Court.begin(self, side)
 	Tale.begin(self, side)
+	Feed.begin(self, side)
 	var all: Array = []
 	for a in armies(side):
-		a["moves"] = int(d["points"])
+		a["moves"] = int(d["points"]) + int(Heroes.gift(self, a, "moves"))
+		a["full"] = a["moves"]
 		a["fled"] = false
 		a["mode"] = ""
 		a["cut"] = 0 if linked(a["at"], side) else int(a.get("cut", 0)) + 1
@@ -873,24 +904,24 @@ func finish(side: int) -> void:
 			tell("%s не дочекались ні платні, ні бою й пішли додому." % q["name"], side, a["at"], "pay")
 			Envoys.cheated(self, side, q)
 			a["squads"].erase(q)
-		a["still"] = int(a["still"]) + 1 if int(a["moves"]) == int(d["points"]) and a["mode"] == "" or a["mode"] in ["camp", "ambush"] else 0
+		a["still"] = int(a["still"]) + 1 if int(a["moves"]) == int(a.get("full", d["points"])) and a["mode"] == "" or a["mode"] in ["camp", "ambush"] else 0
 		if a["mode"] == "camp":
 			for q in a["squads"]:
 				if q["owed"] == 0: q["part"] = minf(1.0, float(q["part"]) + 0.05)
 	_sweep()
 	for a in armies(side):
 		var k: String = a["at"]
-		if a["shut"] or owner(k) != 1 - side:
+		if a["shut"] or not prey(k, side):
 			continue
 		var t: Dictionary = s["towns"][k]
 		t["siege"] += 2 if a["squads"].any(func(q): return troop(q)["type"] == "battery") else 1
-		t["siege"] += 1 if Deeds.has(self, a, "besieger") else 0
+		t["siege"] += 1 if Deeds.has(self, a, "besieger") or Heroes.gift(self, a, "siege") > 0.0 else 0
 		_lose(a, 0.02 if a["mode"] != "camp" else 0.0)
 		var inside := at(k, 1 - side)
 		for b in inside:
 			_lose(b, 0.05)
 		if t["siege"] >= walls(k):
-			t["owner"] = side
+			t["owner"] = States.heir(self, k, side)
 			t["siege"] = 0
 			t["loyal"] = 0
 			news.append({"at": k, "kind": "fall"})
@@ -911,7 +942,7 @@ func finish(side: int) -> void:
 
 
 func walls(k: String) -> int:
-	return int(towns[k]["walls"]) + 2 * int(s["towns"][k]["loyal"]) + (2 if owner(k) >= 0 and not at(k, owner(k)).is_empty() else 0)
+	return int(towns[k]["walls"]) + 2 * int(s["towns"][k]["loyal"]) + States.guard(self, k) + (2 if owner(k) >= 0 and not at(k, owner(k)).is_empty() else 0)
 
 
 ## Обидві сторони походили: рахуємо, чи не скінчилась війна.
@@ -921,7 +952,7 @@ func _round() -> void:
 	States.settle(self)
 	var g: Dictionary = d["goal"]
 	for side in 2:
-		var mine: bool = g["towns"].all(func(k): return owner(k) == side)
+		var mine: bool = needs(side).all(func(k): return owner(k) == side)
 		var clear: bool = armies(1 - side).all(func(a): return not a["at"] in g["land"])
 		s["hold"][side] = s["hold"][side] + 1 if mine and clear and int(s["turn"]) >= int(g["from"]) else 0
 		if s["hold"][side] >= int(g["hold"]):

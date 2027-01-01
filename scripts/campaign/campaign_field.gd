@@ -92,6 +92,11 @@ static func flood(c, side: int, from: String, left: int, stop := {}, shut := {},
 	return out
 
 
+## Крок сітки в точках світу.
+static func step(c) -> float:
+	return float(c.d["land"].get("step", 28))
+
+
 ## Чи дійде обоз: своє чи союзне місто не далі за LEASH, і дорогу ніхто не заступив. cork — вузол, що його подумки зайняв ворог.
 static func linked(c, k: String, side: int, cork := "") -> bool:
 	var shut := {}
@@ -107,7 +112,7 @@ static func linked(c, k: String, side: int, cork := "") -> bool:
 	for x in c.towns:
 		if c.States.friend(c, x) == side or c.owner(x) == side and not c.small(x) and (x == k or c.s["towns"][x]["siege"] == 0):
 			if x == k: return true
-			if far(c, k, x) < LEASH * 28.0: mine[x] = true          # далі обоз не дійде й прямою дорогою
+			if far(c, k, x) < LEASH * step(c): mine[x] = true          # далі обоз не дійде й прямою дорогою
 	return not mine.is_empty() and flood(c, side, k, LEASH + 1, {}, shut, mine).has("!")
 
 

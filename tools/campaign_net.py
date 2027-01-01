@@ -11,11 +11,12 @@ from scipy.interpolate import splprep, splev
 from scipy.spatial import Delaunay, cKDTree
 R = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 KEY = sys.argv[1]
-STEP = 28.0
 def scenario(key):
     d = json.load(open(R + "/data/campaigns/%s.json" % key, encoding="utf8"))
     return {**scenario(d["base"]), **d} if "base" in d else d
-D = scenario(KEY); L = D["land"]; A = R + "/assets/campaign/" + L["art"]
+D = scenario(KEY); L = D["land"]
+STEP = float(L.get("step", 28)); FAR = float(L.get("far", 1e9))          # густина сітки; далі FAR від міст ходити нема чого
+A = R + "/assets/campaign/" + L["art"]
 X0, Y0, WW, HH = L["world"]
 rel = np.asarray(Image.open(A + "relief.png"), float); high = nd.gaussian_filter((rel[..., 0] * 256 + rel[..., 1]) / 65535, 4)
 zones = np.asarray(Image.open(A + "zones.png")); land = zones[..., 2] > 127
@@ -52,7 +53,7 @@ while y < Y0 + HH - 110:
     x = X0 + 250 + (STEP / 2 if row % 2 else 0)
     while x < X0 + WW - 130:
         p = (x, y)
-        if at(land, p) and tree.query(p)[0] > 17 and height(p) < .42 and not shut(p): extra.append(p)
+        if at(land, p) and np.hypot(*(np.array(towns) - p).T).min() < FAR and tree.query(p)[0] > 17 * STEP / 28 and height(p) < .42 and not shut(p): extra.append(p)
         x += STEP
     y += STEP * .87; row += 1
 nodes += extra; P = np.array(nodes)
@@ -87,7 +88,7 @@ for i, j in roads: edge(i, j)
 live = {k: v for k, v in edges.items() if v}
 to = {}
 for i, j in live: to.setdefault(i, []).append(j); to.setdefault(j, []).append(i)
-seen = {idx["milan"]}; q = [idx["milan"]]
+root = idx[D["goal"]["towns"][0]]; seen = {root}; q = [root]
 while q:
     for j in to.get(q.pop(), []):
         if j not in seen: seen.add(j); q.append(j)
@@ -108,7 +109,8 @@ def way(a, b):
         if i == idx[b]: return v
         for j, c in adj[i]:
             if v + c < d.get(j, 1e9): d[j] = v + c; heapq.heappush(h, (v + c, j))
-for a, b in (("nitstsa", "milan"), ("hrenobl", "milan"), ("trento", "milan"), ("bolonia", "milan"), ("mantuia", "milan"), ("venetsiia", "milan"), ("rym", "bolonia"), ("rym", "milan"), ("milan", "paviia"), ("rym", "neapol"), ("neapol", "bari"), ("neapol", "messina"), ("messina", "palermo"), ("henuia", "florentsiia")):
+PAIRS = D["land"].get("pairs") or (("nitstsa", "milan"), ("hrenobl", "milan"), ("trento", "milan"), ("bolonia", "milan"), ("mantuia", "milan"), ("venetsiia", "milan"), ("rym", "bolonia"), ("rym", "milan"), ("milan", "paviia"), ("rym", "neapol"), ("neapol", "bari"), ("neapol", "messina"), ("messina", "palermo"), ("henuia", "florentsiia"))
+for a, b in PAIRS:
     c = way(a, b); print(a, b, c, "ходів %.1f" % (c / D["points"]))
 im = Image.open("/tmp/relief_view.png") if os.path.exists("/tmp/relief_view.png") else Image.open(A + "land.webp")
 from PIL import ImageDraw

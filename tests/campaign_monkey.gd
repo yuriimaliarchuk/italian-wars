@@ -36,7 +36,7 @@ func _world(w: Campaign) -> void:
 		if w.crowd(side) > int(w.d["most_armies"]): _bad("армій більше, ніж можна")
 	for k in w.towns:
 		var t: Dictionary = w.s["towns"][k]
-		if t["siege"] > 0 and w.field_foe(k, t["owner"]).is_empty(): _bad("облога без облоги")
+		if t["siege"] > 0 and not w.s["armies"].any(func(a): return a["at"] == k and not a["shut"] and w.prey(k, a["side"])): _bad("облога без облоги")
 		if t["looted"] < 0 or t["stock"].any(func(x): return x < 0): _bad("від'ємне в місті")
 	for id in w.s["lands"]:
 		var l: Dictionary = w.s["lands"][id]
@@ -52,7 +52,7 @@ func _world(w: Campaign) -> void:
 			if x[0]["side"] != b["side"] or b["wait"]: _bad("ватага %s не в свого наймача" % id)
 		if b["men"].size() != 2 or b["side"] >= 0 and int(b["till"]) <= int(w.s["turn"]): _bad("контракт %s прострочено" % id)
 	for q in w.s["ask"]:
-		if not q["kind"] in ["court", "story"] and w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
+		if not q["kind"] in ["court", "story", "fell"] and w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
 
 func _buttons(c: Node, out: Array) -> void:
 	for x in c.get_children():

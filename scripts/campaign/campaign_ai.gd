@@ -155,7 +155,7 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 		if c.owner(k) == 1 - side:           # село саме по собі не варте походу; замок — трохи, бо заступає дорогу
 			w += 0.2 if c.open_place(k) else 1.4 - 0.35 * c.walls(k) + 0.8 * int(c.s["towns"][k]["siege"])
 		w += _gate(c, a, k, mine)
-	elif c.owner(k) == 1 - side:
+	elif c.owner(k) == 1 - side or c.prey(k, side):
 		w += 2.0 + float(c.towns[k]["gold"]) * 0.35 - 0.35 * c.walls(k) + 0.8 * int(c.s["towns"][k]["siege"])
 	elif c.owner(k) == side:
 		w += 0.2 + float(c.towns[k]["gold"]) * 0.05
@@ -164,9 +164,10 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 	# ближче до діла: армія в глибокому тилу лише проїдає платню
 	var front := 9
 	for x in c.towns:
-		if c.owner(x) == 1 - side and not c.small(x):
+		if (c.owner(x) == 1 - side or c.prey(x, side)) and not c.small(x):
 			front = mini(front, c.hops(k, x))
 	w -= 0.4 * front
+	w += c.Feed.worth(c, a, k, turns)
 	if k in c.Tale.marks(c, side):              # туди шле двір
 		w += 1.5
 	if States.friend(c, k) == 1 - side:         # там нас ріжуть потроху

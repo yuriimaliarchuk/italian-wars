@@ -29,7 +29,9 @@ rng = np.random.default_rng(7)
 F = np.float64 if KEY == "milan" else np.float32          # велика карта інакше не влазить у вісім гігабайтів
 
 
-def ll(la, lo): return ((lo - 5.55) * .71 * 255 + 26, (46.42 - la) * 255 + 20)
+ALONE = GEO.get("ALONE", False)              # карта без Італії: усе своє
+LLQ = GEO.get("LL", (5.55, .71 * 255, 26, 46.42, 255, 20))
+def ll(la, lo): return ((lo - LLQ[0]) * LLQ[1] + LLQ[2], (LLQ[3] - la) * LLQ[4] + LLQ[5])
 def px(p): return ((p[0] - X0) * S, (p[1] - Y0) * S)
 def geo(l): return [px(ll(*p)) for p in l]
 
@@ -172,6 +174,7 @@ if GEO: sea = ~np.logical_or.reduce([mask(geo(l)) for l in GEO["SHORES"](liguria
 sea = ragged(sea, 13 * S)
 plain = mask(geo([(44.40, 7.55), (44.64, 7.42), (45.07, 7.42), (45.30, 7.62), (45.47, 7.85), (45.57, 8.1), (45.70, 8.5), (45.80, 8.85), (45.79, 9.1), (45.72, 9.5), (45.69, 9.85), (45.60, 10.2), (45.50, 10.6), (45.50, 11.0), (45.68, 11.5), (45.85, 12.0), (46.05, 12.8), (45.9, 14.5),
              (44.1, 14.5), (44.02, 12.4), (44.20, 12.0), (44.42, 11.3), (44.60, 10.7), (44.72, 10.2), (44.88, 9.6), (44.98, 9.1), (44.76, 8.8), (44.68, 8.5), (44.80, 8.1), (44.62, 7.95), (44.38, 7.85)]))
+if ALONE: plain[:] = False
 for l in GEO.get("PLAINS", []): plain |= mask(geo(l))
 plain = ragged(plain, 16 * S)
 towns = {t["id"]: px((t["x"], t["y"])) for t in D["towns"]}
@@ -189,7 +192,7 @@ def road(i, r):
 dp = (nd.distance_transform_edt(~plain) / S).astype(F)
 ds = (nd.distance_transform_edt(~sea) / S).astype(F)
 base = (1 - np.exp(-dp / 42)) * (1 - np.exp(-ds / 26))
-lon = (xx / S + X0 - 26) / (.71 * 255) + 5.55; lat = 46.42 - (yy / S + Y0 - 20) / 255
+lon = (xx / S + X0 - LLQ[2]) / LLQ[1] + LLQ[0]; lat = LLQ[3] - (yy / S + Y0 - LLQ[5]) / LLQ[4]
 def step(a, b, v): t = np.clip((v - a) / (b - a), 0, 1); return t * t * (3 - 2 * t)
 alps = step(44.15, 44.75, lat + (7.6 - lon) * .35) * step(4.7, 6.9, lon + (noise(110, 3) - .5) * 2.6)        # Альпи високі, Апенніни нижчі, Прованс і Тоскана — горби
 apen = np.maximum(.55 * (1 - step(20, 120, np.abs(dp - 45))) + .22, .22)
@@ -252,18 +255,23 @@ def paint(lines, width):      # маска води з м'яким краєм
             e = w * S; d.ellipse([q[k][0] * 2 - e, q[k][1] * 2 - e, q[k][0] * 2 + e, q[k][1] * 2 + e], fill=255)
     return np.asarray(im.resize((W, H), Image.LANCZOS), F) / 255
 def riv(l, seed): return curve(geo(l), .9, 5, seed)
-po = curve([px(p) for p in D["rivers"][0][1:]] + geo([(44.96, 12.1), (44.96, 12.55)]), .55, 5, 3)
-big = [po]
-mid = [curve([px(p) for p in l[1:]] , .5, 5, 4 + i) for i, l in enumerate(D["rivers"][1:3])]
-mid.append(curve([px(p) for p in D["rivers"][3][1:]] + geo([(45.15, 12.3)]), .5, 5, 9))
+if ALONE:
+    big = [curve([px(p) for p in D["rivers"][0][1:]], .55, 5, 3)]; mid = [curve([px(p) for p in l[1:]], .5, 5, 4 + i) for i, l in enumerate(D["rivers"][1:])]
+else:
+    po = curve([px(p) for p in D["rivers"][0][1:]] + geo([(44.96, 12.1), (44.96, 12.55)]), .55, 5, 3)
+    big = [po]
+    mid = [curve([px(p) for p in l[1:]] , .5, 5, 4 + i) for i, l in enumerate(D["rivers"][1:3])]
+    mid.append(curve([px(p) for p in D["rivers"][3][1:]] + geo([(45.15, 12.3)]), .5, 5, 9))
 small = [riv(l, 20 + i) for i, l in enumerate([
     [(44.15, 7.75), (44.55, 7.85), (44.78, 8.05), (44.93, 8.35), (44.93, 8.62), (45.01, 8.80)], [(45.85, 7.95), (45.6, 8.25), (45.35, 8.42), (45.15, 8.55)], [(45.75, 7.2), (45.6, 7.75), (45.4, 7.85), (45.18, 7.92)], [(45.1, 6.9), (45.12, 7.3), (45.08, 7.72)],
     [(45.75, 10.0), (45.45, 9.95), (45.2, 10.25), (45.05, 10.65)], [(45.42, 10.72), (45.2, 10.78), (45.05, 10.95)], [(44.55, 9.3), (44.8, 9.45), (45.05, 9.6)], [(44.45, 9.8), (44.7, 10.1), (45.0, 10.35)], [(44.3, 10.5), (44.6, 10.75), (45.0, 11.15)], [(44.15, 11.2), (44.5, 11.2), (44.75, 11.6), (44.62, 12.1)],
     [(43.75, 11.7), (43.77, 11.2), (43.68, 10.7), (43.68, 10.28)], [(45.55, 6.6), (45.3, 6.05), (45.18, 5.7), (45.05, 5.2), (45.0, 4.85)], [(44.9, 6.65), (44.55, 6.45), (44.3, 5.95), (43.85, 5.4), (43.92, 4.8)], [(46.5, 5.0), (45.75, 4.84), (45.0, 4.83), (44.2, 4.7), (43.4, 4.7)], [(44.2, 6.85), (43.95, 7.1), (43.66, 7.2)], [(46.2, 11.9), (45.8, 11.75), (45.45, 11.95), (45.42, 12.3)]])]
+if ALONE: small = []
 small += [riv(l, 50 + i) for i, l in enumerate(GEO.get("SMALL", []))]
 rivw = np.maximum.reduce([paint(big, lambda q, k: 1.7 + 2.1 * k / len(q)), paint(mid, lambda q, k: 1.2 + 1.1 * k / len(q)), paint(small, lambda q, k: .7 + .9 * k / len(q))])
 lakes = [([(46.17, 8.80), (46.0, 8.70), (45.93, 8.55), (45.75, 8.60)], 4.5), ([(46.17, 9.40), (46.03, 9.28), (45.98, 9.22), (45.90, 9.13)], 3.8), ([(45.98, 9.24), (45.86, 9.39)], 3), ([(45.88, 10.85), (45.70, 10.72), (45.58, 10.66), (45.47, 10.68)], 7.5), ([(45.80, 10.06), (45.67, 9.96)], 3.2),
          ([(46.40, 6.90), (46.48, 6.55), (46.36, 6.25), (46.21, 6.15)], 8), ([(45.97, 8.97), (45.93, 8.90)], 2.6)]
+if ALONE: lakes = []
 lakes += GEO.get("LAKES", [])
 lak = paint([curve(geo(l), .5, 3, 60 + i) for i, (l, w) in enumerate(lakes)], lambda q, k: 0)
 lak = np.maximum.reduce([paint([curve(geo(l), .5, 3, 60 + i)], lambda q, k, w=w: w * (.55 + .75 * k / len(q))) for i, (l, w) in enumerate(lakes)])
@@ -286,7 +294,7 @@ wood = noise(48, 3); taken = np.minimum(dt - 24, dr2 - 5)
 pts = []
 for x, y in rng.random((TREES, 2)) * [W - 1, H - 1]:
     i, j = int(y), int(x); z = h[i, j]
-    want = 1.0 if wood[i, j] > (.60 if z < .06 else .50) and z < .36 else (.012 if z < .1 else 0)
+    want = 1.0 if wood[i, j] > (.60 if z < .06 else .50) - GEO.get("WOOD", 0) and z < .36 else (.012 if z < .1 else 0)
     if sea[i, j] or taken[i, j] < 0 or bank[i, j] > .15 or rng.random() > want * .55: continue
     pts.append((y, x, z))
 for y, x, z in sorted(pts):

@@ -197,6 +197,6 @@ static func auto(c, forced := -1) -> void:
 		for q in x["squads"] + Deeds.aid_squads(c, 0 if x["id"] == f["att"] else 1):
 			var cut: float = c.rng.randf_range(0.14, 0.26) + 0.10 * close if won else c.rng.randf_range(0.36, 0.56)
 			parts[q["id"]] = float(q["part"]) * (1.0 - cut)
-		if not won and c.rng.randf() < 0.2:
+		if c.Heroes.falls(c, x, won):
 			lost.append(x["id"])
 	c.finish_fight(win, parts, lost)
