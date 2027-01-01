@@ -7,6 +7,7 @@ signal pressed(town: String, send: bool)
 signal hovered(town: String)
 
 const S := preload("res://scripts/ui/style.gd")
+const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
 const Look := preload("res://scripts/ui/skin.gd")
 const Gfx := preload("res://scripts/view/gfx.gd")
 static var ART := "res://assets/campaign/"      # тека землі: у кожного сценарію своя
@@ -1189,7 +1190,7 @@ func figure_of(a: Dictionary) -> String:
 static func role(type: String) -> String:
 	if Look.tex("cards/" + type) != null:
 		return type
-	return {"arquebus": "shot", "gendarmes": "gendarmes", "mounted_arquebus": "gendarmes", "stradiots": "gendarmes", "battery": "gun"}.get(type, "pike")
+	return {"shot": "shot", "cav": "gendarmes", "gun": "gun"}.get(Bridge.arm(type), "pike")
 
 
 func _army(id: int, k: float) -> void:

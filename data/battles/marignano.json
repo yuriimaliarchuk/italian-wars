@@ -3,7 +3,7 @@
 	"bad_war": true,
 	"tab": "italy",
 	"mood": "dusk",
-	"spirit": [16, 11],
+	"spirit": [0, 22],
 	"name": "Мариньяно, 1515",
 	"map": "marignano",
 	"desc": "Битва велетнів: швейцарські баталії проти ландскнехтів, гармат і жандармів Франциска I. Почали надвечір, а рубались і при місяці.",
@@ -14,8 +14,9 @@
 		{"type": "landsknecht", "x": -36, "y": 80, "stance": "hold", "xp": 1},
 		{"type": "landsknecht", "x": 38, "y": 80, "stance": "hold", "xp": 1},
 		{"type": "battery", "x": 0, "y": 96, "stance": "hold", "xp": 1},
-		{"type": "arquebus", "x": -112, "y": 74, "stance": "hold", "name": "Гасконські стрільці", "tongue": "fr", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "morale": 80},
+		{"type": "crossbows", "x": -112, "y": 74, "stance": "hold", "name": "Гасконські арбалетники", "morale": 80},
 		{"type": "gendarmes", "x": 135, "y": 105, "stance": "advance", "xp": 1},
+		{"type": "stradiots", "x": 205, "y": 205, "name": "Страдіоти д'Альвіано", "stance": "hold", "xp": 2},
 		{"type": "general", "name": "Король Франциск I", "x": 0, "y": 135, "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
 	],
 	"army1": [

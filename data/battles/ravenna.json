@@ -1,7 +1,7 @@
 {
 	"year": 1512,
 	"mood": "clear",
-	"spirit": [-11, 8],
+	"spirit": [-3, 4],
 	"tab": "italy",
 	"name": "Равенна, 1512",
 	"map": "ravenna",
@@ -12,14 +12,17 @@
 		{"type": "colunela", "x": -46, "y": 72, "name": "Піхота Наварро", "mode": "front", "stance": "hold", "xp": 2},
 		{"type": "colunela", "x": 18, "y": 72, "mode": "front", "stance": "hold", "xp": 1},
 		{"type": "arquebus", "x": 76, "y": 68, "stance": "hold", "xp": 1},
+		{"type": "italians", "x": 20, "y": 132, "name": "Папська піхота Рамассотто", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 1},
 		{"type": "battery", "x": -10, "y": 112, "stance": "hold", "xp": 1},
 		{"type": "gendarmes", "x": 130, "y": 100, "name": "Кіннота Колонни", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 1},
-		{"type": "gendarmes", "x": -110, "y": 105, "name": "Кіннота Пескари", "stance": "hold", "xp": 1},
+		{"type": "ginetes", "x": -110, "y": 105, "name": "Хінети Пескари", "stance": "hold", "xp": 1},
+		{"type": "mounted_arquebus", "x": -165, "y": 120, "name": "Італійські кінні аркебузири", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 1},
 		{"type": "general", "x": 0, "y": 150, "name": "Рамон де Кардона", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 	],
 	"army1": [
 		{"type": "landsknecht", "x": -40, "y": 120, "name": "Ландскнехти Емпзера", "stance": "advance", "xp": 2},
-		{"type": "gascons", "x": 40, "y": 130, "stance": "advance", "xp": 1},
+		{"type": "gascons", "x": 40, "y": 130, "name": "Пікардійці Боє", "stance": "advance", "xp": 1},
+		{"type": "crossbows", "x": 95, "y": 112, "name": "Гасконські арбалетники", "stance": "advance", "xp": 1},
 		{"type": "battery", "x": 0, "y": 95, "stance": "hold", "xp": 2},
 		{"type": "battery", "x": 120, "y": 60, "name": "Гармати д'Есте", "stance": "hold", "xp": 2},
 		{"type": "gendarmes", "x": -110, "y": 135, "stance": "advance", "xp": 2},

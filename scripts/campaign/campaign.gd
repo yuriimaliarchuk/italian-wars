@@ -13,6 +13,7 @@ const Bands := preload("res://scripts/campaign/campaign_bands.gd")
 const States := preload("res://scripts/campaign/campaign_states.gd")
 const Court := preload("res://scripts/campaign/campaign_court.gd")
 const Field := preload("res://scripts/campaign/campaign_field.gd")
+const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
 const Tale := preload("res://scripts/campaign/campaign_tale.gd")
 const VERSION := 4               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"

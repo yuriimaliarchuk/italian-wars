@@ -88,12 +88,14 @@ static func dim(c, k: String, squads: Array) -> float:
 	for q in squads:
 		var p: float = c.sum([q])
 		var cut := 0.0
-		match c.troop(q)["type"]:
-			"arquebus": cut = 0.25 * wet + (0.08 if sky == "fog" else 0.0)
-			"battery": cut = 0.25 * wet + (0.15 if sky == "fog" else 0.0) + (0.10 if marshy(c, k) else 0.0)
-			"colunela": cut = 0.08 * wet
-			"mounted_arquebus": cut = 0.20 * wet + (0.12 if marshy(c, k) else 0.0)
-			"gendarmes", "stradiots": cut = 0.08 * wet + (0.12 if marshy(c, k) else 0.0)
+		var type: String = c.troop(q)["type"]
+		match c.Bridge.arm(type):
+			"shot": cut = 0.08 if sky == "fog" else 0.0
+			"gun": cut = 0.25 * wet + (0.15 if sky == "fog" else 0.0) + (0.10 if marshy(c, k) else 0.0)
+			"cav": cut = (0.20 if c.Bridge._has(type, "carbine") else 0.08) * wet + (0.12 if marshy(c, k) else 0.0)
+			"foot": cut = 0.08 * wet if type in ["colunela", "gascons", "italians"] else 0.0
+		if c.Bridge.arm(type) == "shot" and not c.Bridge._has(type, "bow"):      # арбалетові дощ не страшний
+			cut += 0.25 * wet
 		all += p
 		left += p * (1.0 - cut)
 	return left / all if all > 0.0 else 1.0

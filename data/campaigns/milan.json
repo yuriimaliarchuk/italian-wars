@@ -113,7 +113,7 @@
 		{"id": "medici", "name": "Джованні Медічі", "fee": 14, "mood": [40, 58], "text": "Молодий, а вже найкращий капітан Італії. Його аркебузири б'ють із сідла. Служив папі, та слухає всіх.", "men": [
 			{"troop": "arkebuzy", "name": "Аркебузири Медічі", "xp": 2}, {"troop": "kinni", "name": "Вершники Медічі", "xp": 2}]},
 		{"id": "renzo", "name": "Ренцо да Чері", "fee": 11, "mood": [58, 28], "text": "Римлянин, що не любить іспанців. Уміє тримати мури й водити стрільців.", "men": [
-			{"troop": "arkebuzy", "name": "Стрільці Ренцо", "xp": 1}, {"troop": "arkebuzy", "name": "Римські стрільці", "xp": 1}]},
+			{"troop": "arkebuzy", "name": "Стрільці Ренцо", "xp": 1}, {"troop": "italiitsi", "name": "Римська піхота", "xp": 1}]},
 		{"id": "ranhoni", "name": "Гвідо Рангоні", "fee": 11, "mood": [42, 46], "text": "Граф із Модени. Рід давній, вершники добрі, а присяга — на строк контракту.", "men": [
 			{"troop": "lehki", "name": "Вершники Рангоні", "xp": 1}, {"troop": "arkebuzy", "name": "Моденські стрільці", "xp": 0}]}
 	],
@@ -135,14 +135,18 @@
 		"lands": {"type": "landsknecht", "name": "Ландскнехти", "pay": 9, "cost": 14, "power": 9, "temper": "lands"},
 		"colunela": {"type": "colunela", "name": "Іспанська колунела", "short": "Колунела", "pay": 7, "cost": 16, "power": 8, "temper": "native"},
 		"arkebuzy": {"type": "arquebus", "name": "Аркебузири", "pay": 3, "cost": 8, "power": 3.5, "temper": "native", "flagged": true},
-		"hasconci": {"type": "arquebus", "name": "Гасконські стрільці", "short": "Гасконці", "pay": 3, "cost": 8, "power": 3.5, "temper": "native", "tongue": "fr", "flagged": true},
+		"pihota": {"type": "gascons", "name": "Гасконська піхота", "short": "Гасконці", "pay": 6, "cost": 15, "power": 7, "temper": "native", "flagged": true},
+		"italiitsi": {"type": "italians", "name": "Італійська піхота", "short": "Італійці", "pay": 5, "cost": 12, "power": 6, "temper": "native", "flagged": true},
+		"arbalety": {"type": "crossbows", "name": "Гасконські арбалетники", "short": "Арбалетники", "pay": 3, "cost": 7, "power": 3.2, "temper": "native", "flagged": true},
+		"hinety": {"type": "ginetes", "name": "Хінети", "pay": 4, "cost": 11, "power": 3.5, "temper": "native", "flagged": true},
+		"hasconci": {"type": "arquebus", "name": "Гасконські стрільці", "short": "Гаск. стрільці", "pay": 3, "cost": 8, "power": 3.5, "temper": "native", "tongue": "fr", "flagged": true},
 		"gendarmes": {"type": "gendarmes", "name": "Жандарми", "pay": 8, "cost": 24, "power": 6, "temper": "noble", "flagged": true},
-		"lehki": {"type": "gendarmes", "name": "Італійська кіннота", "short": "Кіннота", "pay": 6, "cost": 16, "power": 5, "temper": "native", "flagged": true},
+		"lehki": {"type": "light_horse", "name": "Італійська легка кіннота", "short": "Легка кіннота", "pay": 5, "cost": 13, "power": 4, "temper": "native", "flagged": true},
 		"puhy": {"type": "battery", "name": "Гармати", "pay": 4, "cost": 20, "power": 4, "temper": "noble", "flagged": true}
 	},
 	"armies": [
 		{"side": 0, "at": "milan", "lead": "Лотрек", "squads": [{"troop": "swiss", "name": "Швейцарці з Берна", "xp": 2}, {"troop": "swiss", "name": "Швейцарці з Люцерна", "xp": 1}, {"troop": "gendarmes", "name": "Жандарми Лотрека", "xp": 2}, {"troop": "hasconci", "xp": 1}, {"troop": "puhy", "xp": 1}]},
-		{"side": 0, "at": "parma", "lead": "Лескен", "squads": [{"troop": "lands", "name": "Чорна смуга", "xp": 3}, {"troop": "gendarmes", "name": "Жандарми Лескена", "xp": 2}, {"troop": "hasconci", "xp": 1}]},
+		{"side": 0, "at": "parma", "lead": "Лескен", "squads": [{"troop": "lands", "name": "Чорна смуга", "xp": 3}, {"troop": "gendarmes", "name": "Жандарми Лескена", "xp": 2}, {"troop": "arbalety", "xp": 1}]},
 		{"side": 1, "at": "bolonia", "lead": "Просперо Колонна", "squads": [{"troop": "colunela", "name": "Іспанці Пескари", "xp": 2}, {"troop": "colunela", "xp": 1}, {"troop": "arkebuzy", "name": "Аркебузири Пескари", "xp": 2}, {"troop": "lands", "xp": 1}, {"troop": "lehki", "name": "Кіннота Колонни", "xp": 1}, {"troop": "puhy", "xp": 1}]},
 		{"side": 1, "at": "mantuia", "lead": "Маркіз Пескара", "squads": [{"troop": "lands", "xp": 1}, {"troop": "lehki", "name": "Мантуанська кіннота", "xp": 1}, {"troop": "arkebuzy", "xp": 1}]}
 	],
@@ -211,7 +215,7 @@
 		{"a": "kazal", "b": "mantuia"}
 	],
 	"towns": [
-		{"id": "hrenobl", "name": "Гренобль", "x": 71, "y": 334, "owner": 0, "gold": 0, "walls": 10, "map": "ceresole", "hire": [{"troop": "gendarmes", "n": 1, "every": 8}, {"troop": "hasconci", "n": 2, "every": 5}, {"troop": "puhy", "n": 1, "every": 10}], "open": [0]},
+		{"id": "hrenobl", "name": "Гренобль", "x": 71, "y": 334, "owner": 0, "gold": 0, "walls": 10, "map": "ceresole", "hire": [{"troop": "gendarmes", "n": 1, "every": 8}, {"troop": "pihota", "n": 1, "every": 10}, {"troop": "hasconci", "n": 1, "every": 7}, {"troop": "arbalety", "n": 1, "every": 7}, {"troop": "puhy", "n": 1, "every": 10}], "open": [0]},
 		{"id": "ambren", "name": "Амбрен", "x": 196, "y": 494, "owner": 0, "gold": 0, "walls": 8, "map": "poligon", "open": [0]},
 		{"id": "turyn", "name": "Турин", "x": 413, "y": 364, "owner": -1, "gold": 0, "walls": 0, "map": "ceresole"},
 		{"id": "salutstso", "name": "Салуццо", "x": 377, "y": 474, "owner": 0, "gold": 2, "walls": 3, "map": "push"},
@@ -220,7 +224,7 @@
 		{"id": "asti", "name": "Асті", "x": 499, "y": 408, "owner": 0, "gold": 3, "walls": 3, "map": "ceresole"},
 		{"id": "aleksandriia", "name": "Алессандрія", "x": 589, "y": 415, "owner": 0, "gold": 4, "walls": 5, "map": "push"},
 		{"id": "novara", "name": "Новара", "x": 593, "y": 249, "owner": 0, "gold": 4, "walls": 5, "map": "marignano"},
-		{"id": "milan", "name": "Мілан", "x": 685, "y": 255, "owner": 0, "gold": 14, "walls": 8, "map": "bicocca", "hire": [{"troop": "arkebuzy", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 14}]},
+		{"id": "milan", "name": "Мілан", "x": 685, "y": 255, "owner": 0, "gold": 14, "walls": 8, "map": "bicocca", "hire": [{"troop": "italiitsi", "n": 1, "every": 10}, {"troop": "arkebuzy", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 14}]},
 		{"id": "paviia", "name": "Павія", "x": 669, "y": 344, "owner": 0, "gold": 6, "walls": 8, "map": "pavia"},
 		{"id": "komo", "name": "Комо", "x": 654, "y": 170, "owner": 0, "gold": 3, "walls": 3, "map": "pikes"},
 		{"id": "bellintsona", "name": "Беллінцона", "x": 647, "y": 71, "owner": -1, "gold": 0, "walls": 0, "map": "poligon", "open": [0]},
@@ -232,10 +236,10 @@
 		{"id": "savona", "name": "Савона", "x": 546, "y": 576, "owner": 0, "gold": 3, "walls": 3, "map": "cerignola"},
 		{"id": "bresha", "name": "Брешія", "x": 872, "y": 239, "owner": -1, "gold": 0, "walls": 0, "map": "ceresole"},
 		{"id": "verona", "name": "Верона", "x": 1013, "y": 270, "owner": -1, "gold": 0, "walls": 0, "map": "pikes"},
-		{"id": "mantuia", "name": "Мантуя", "marsh": true, "x": 967, "y": 357, "owner": 1, "gold": 5, "walls": 6, "map": "marignano", "hire": [{"troop": "lehki", "n": 1, "every": 10}]},
+		{"id": "mantuia", "name": "Мантуя", "marsh": true, "x": 967, "y": 357, "owner": 1, "gold": 5, "walls": 6, "map": "marignano", "hire": [{"troop": "lehki", "n": 1, "every": 8}, {"troop": "italiitsi", "n": 1, "every": 12}]},
 		{"id": "trento", "name": "Тренто", "x": 1034, "y": 109, "owner": 1, "gold": 0, "walls": 10, "map": "ceresole", "open": [1]},
-		{"id": "bolonia", "name": "Болонья", "x": 1067, "y": 512, "owner": 1, "gold": 8, "walls": 8, "map": "ravenna", "hire": [{"troop": "colunela", "n": 2, "every": 6}, {"troop": "arkebuzy", "n": 1, "every": 5}]},
-		{"id": "neapol", "name": "Неаполь", "gate": "до Неаполя  →", "x": 1150, "y": 715, "owner": 1, "gold": 0, "walls": 10, "map": "cerignola", "open": [1], "hire": [{"troop": "colunela", "n": 2, "every": 6}, {"troop": "lehki", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 10}]},
+		{"id": "bolonia", "name": "Болонья", "x": 1067, "y": 512, "owner": 1, "gold": 8, "walls": 8, "map": "ravenna", "hire": [{"troop": "colunela", "n": 2, "every": 6}, {"troop": "italiitsi", "n": 1, "every": 10}, {"troop": "arkebuzy", "n": 1, "every": 5}]},
+		{"id": "neapol", "name": "Неаполь", "gate": "до Неаполя  →", "x": 1150, "y": 715, "owner": 1, "gold": 0, "walls": 10, "map": "cerignola", "open": [1], "hire": [{"troop": "colunela", "n": 2, "every": 6}, {"troop": "hinety", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 10}]},
 		{"id": "marinjano", "name": "Мариньяно", "small": true, "x": 717, "y": 283, "owner": 0, "gold": 0, "walls": 0, "map": "marignano"},
 		{"id": "binasko", "name": "Бінаско", "small": true, "x": 672, "y": 302, "owner": 0, "gold": 0, "walls": 1, "map": "pavia"},
 		{"id": "abbiate", "name": "Аббіатеграссо", "small": true, "x": 640, "y": 272, "owner": 0, "gold": 0, "walls": 0, "map": "bicocca"},

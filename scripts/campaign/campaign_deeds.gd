@@ -147,7 +147,7 @@ static func aid_squads(c, side_of_fight: int) -> Array:
 
 ## Чи є кому йти на піки: самі стрільці, кіннота й гармати чужого поля не беруть.
 static func has_foot(c, l: Array) -> bool:
-	return l.any(func(q): return not c.troop(q)["type"] in ["arquebus", "gendarmes", "mounted_arquebus", "stradiots", "battery"])
+	return l.any(func(q): return c.Bridge.arm(c.troop(q)["type"]) == "foot")
 
 
 ## Чого варта армія в наступі.

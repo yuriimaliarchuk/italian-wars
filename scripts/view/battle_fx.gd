@@ -238,6 +238,9 @@ func frame_shots() -> void:
 		var w := (lens.cam.position - p).cross(v).normalized() * maxf(0.02, lens.cam.position.distance_to(p) * 0.0007)
 		# куля біля самої камери розтягується на пів екрана білою дошкою: зблизька слід тане
 		var c := Color(1.0, 0.93, 0.75, 0.55 * smoothstep(5.0, 18.0, lens.cam.position.distance_to(p)))
+		if s[i + 6] != 1.0 and v.length_squared() < 95.0 * 95.0:          # арбалетний болт: темний, видно, як летить
+			c = Color(0.16, 0.11, 0.07, 0.9 * smoothstep(5.0, 18.0, lens.cam.position.distance_to(p)))
+			tail = p - v.normalized() * 1.5
 		for q in [[p - w, c], [p + w, c], [tail, Color(c, 0.0)]]:
 			_shot_mesh.surface_set_color(q[1])
 			_shot_mesh.surface_add_vertex(q[0])
@@ -274,6 +277,9 @@ func _fx_volley(e: Dictionary) -> void:
 			break
 	var fw: Vector2 = b.face
 	var rt := Vector2(-fw.y, fw.x)
+	if b.xbow:          # ні спалаху, ні диму: лише тятиви, а болти малює frame_shots
+		_bang("bow", b.c, 0.0, 1.0)
+		return
 	_bang("salvo" if salvo else "shot", b.c, 0.0, 1.0)
 	# широкий ряд світиться весь, а не посередині
 	var lamps := clampi(int(b.hw / 7.0), 1, 3) if salvo else 1

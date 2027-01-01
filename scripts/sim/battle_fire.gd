@@ -19,12 +19,14 @@ func _stand_range(b) -> float:
 func arm(b) -> String:
 	if b.carbine:
 		return "CARBINE"
+	if b.xbow:
+		return "BOW"
 	return "PISTOL" if b.pistol else ("MUSKET" if b.role == "musket" else "SHOT")
 
 
 func _range_flat(b) -> float:
 	match b.role:
-		"shot": return float(war.B["RANGE_SHOT"])
+		"shot": return float(war.B["RANGE_" + arm(b)])
 		"cav": return float(war.B["RANGE_" + arm(b)])
 		"musket": return float(war.B["RANGE_MUSKET"])
 		"gun": return float(war.B["CANISTER" if b.f.shell == 2 else "RANGE_GUN"])
@@ -413,7 +415,7 @@ const VOLLEY_RANKS := 3        # без контрмаршу стріляють 
 func _reload(b) -> float:
 	var f = b.f
 	var base: float = war.B["RELOAD_" + arm(b)]
-	return base * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 + float(war.B["RELOAD_RAIN"]) * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+	return base * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 if b.xbow else 1.0 + float(war.B["RELOAD_RAIN"]) * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 
 
 ## Рукави однієї формації стріляють разом: хто зарядив раніше, чекає на решту, але не довше за WAVE_WAIT.
@@ -504,13 +506,13 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 		acc *= 1.4
 	var dir: Vector2 = (tg.c - b.c).normalized()
 	war.events.append({"k": "volley", "b": b, "count": shooters, "who": who, "dir": dir, "salvo": fear > 1.5})
-	war.mood._duck(tg, clampf(shooters / 60.0, 0.1, 0.45) * (1.6 if fear > 1.5 else 1.0))
+	war.mood._duck(tg, clampf(shooters / 60.0, 0.1, 0.45) * (1.6 if fear > 1.5 else 1.0) * (0.5 if b.xbow else 1.0))      # стріли не гримлять
 	war.land._ambush(tg.f, b.f)
 	b.last_fire = war.t
 	if war.t - b.over_t < 0.2 and not b.over_said:
 		b.over_said = true
 		war.tell(b.f, "%s: б'ють згори, понад головами своїх" % b.f.name)
-	for i in 3:
+	for i in 0 if b.xbow else 3:
 		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
 		war.add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
 	# залп тріщить кілька десятих секунди, а не лунає однією миттю
@@ -549,13 +551,15 @@ func misfire() -> float:
 func _bullets(b, tg, who: Array, fear: float) -> void:
 	var s := PackedFloat32Array()
 	var v0: float = float(war.B["SPEED_BALL_" + arm(b)])
-	var wob: float = float(war.B["SPREAD_" + arm(b)] if b.pistol else war.B["SPREAD"]) * (1.0 + float(war.B["SMOKE_SPREAD"]) * war.smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 + float(war.B["NIGHT_SPREAD"]) * war.night) * (1.0 - 0.08 * (b.f.xp - 1))
-	var pw := float(war.B["LETHAL_MUSKET"] if b.role == "musket" else war.B["LETHAL_" + arm(b)] if b.pistol else war.B["LETHAL"])
+	var wob: float = float(war.B.get("SPREAD_" + arm(b), war.B["SPREAD"])) * (1.0 + float(war.B["SMOKE_SPREAD"]) * war.smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 + float(war.B["NIGHT_SPREAD"]) * war.night) * (1.0 - 0.08 * (b.f.xp - 1))
+	var pw := float(war.B.get("LETHAL_" + arm(b), war.B["LETHAL"]))
+	if b.xbow and tg.role == "cav" and tg.heft >= 0.9:
+		pw *= float(war.B["BOW_PLATE"])          # болт об лати
 	var up0 := 2.0 if b.pistol else 1.45
 	for i in who:
 		if i >= b.n or tg.n == 0:
 			break
-		if Dice.r.randf() < misfire():
+		if Dice.r.randf() < (float(war.B["MISFIRE_BOW"]) if b.xbow else misfire()):
 			continue
 		var m: int = war.combat._pick(tg, b.pos[i])
 		if not b.pistol:

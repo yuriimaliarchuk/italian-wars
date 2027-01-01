@@ -2,7 +2,7 @@ extends Node3D
 ## Стенд бійців: --what=men — усі роди зблизька (спереду й ззаду), --what=face — обличчя, --what=faces — чотирнадцять різних, --what=crowd --n=500 — юрба й ціна кадру.
 ## --out=/tmp/a.png — знімок і вихід; --lod=0…3 — котра докладність.
 const Sculpt := preload("res://scripts/view/soldier_mesh.gd")
-const KINDS := {"pike": 0, "shot": 1, "sword": 2, "halberd": 3, "gendarme": 5, "reiter": 6, "stradiot@reiter": 5, "carbine@reiter": 6}
+const KINDS := {"pike": 0, "shot": 1, "sword": 2, "halberd": 3, "gendarme": 5, "reiter": 6, "stradiot@reiter": 5, "carbine@reiter": 6, "ginete@reiter": 5, "lancer@reiter": 5, "croat@reiter": 6, "bow@shot": 1}
 var a := {"what": "men", "n": "500", "lod": "0", "out": "", "tint": "#a8262c", "side": "#2c4a86"}
 var hm: ImageTexture
 
@@ -89,11 +89,17 @@ func _ready() -> void:
 		cam.look_at(Vector3(-1.5, 1.2, -4.0))
 	else:
 		var x := -4.6
-		for k in ["pike", "shot", "halberd", "sword"]:
+		for k in ["pike", "shot", "halberd", "sword"] if a["what"] != "new" else []:
 			men(k, [[x, 0.0, PI / 2.0, 0.13, 0.0], [x + 0.9, 0.0, PI / 2.0 + 0.5, 0.77, 0.0], [x + 0.45, -1.6, -PI / 2.0 + 0.3, 0.41, 5.0]], Color(a["tint"]))
 			x += 2.0
-		if a["what"] != "light": men("gendarme", [[x + 0.8, -0.6, PI / 2.0 + 0.9, 0.3, 0.0]], Color(a["tint"]))
-		if a["what"] == "light":
+		if not a["what"] in ["light", "new"]: men("gendarme", [[x + 0.8, -0.6, PI / 2.0 + 0.9, 0.3, 0.0]], Color(a["tint"]))
+		if a["what"] == "new":
+			men("ginete@reiter", [[x + 1.5, -0.6, PI / 2.0 + 0.9, 0.3, 0.0]], Color(a["tint"]))
+			men("lancer@reiter", [[x + 4.6, -0.6, PI / 2.0 + 0.9, 0.52, 0.0]], Color(a["tint"]))
+			men("croat@reiter", [[x + 7.6, -0.6, PI / 2.0 + 0.9, 0.72, 0.0]], Color(a["tint"]))
+			men("ginete@reiter", [[x + 10.2, -0.6, -PI / 2.0 + 0.5, 0.3, 0.0]], Color(a["tint"]))
+			men("bow@shot", [[x + 3.2, 2.2, PI / 2.0 + 0.4, 0.13, 0.0], [x + 8.2, 2.2, PI / 2.0 - 0.4, 0.57, 0.0]], Color(a["tint"]))
+		elif a["what"] == "light":
 			men("stradiot@reiter", [[x + 0.8, -0.6, PI / 2.0 + 0.9, 0.3, 0.0]], Color(a["tint"]))
 			men("carbine@reiter", [[x + 3.6, -0.6, PI / 2.0 + 0.9, 0.62, 0.0]], Color(a["tint"]))
 		else: men("reiter", [[x + 3.6, -0.6, PI / 2.0 + 0.9, 0.62, 0.0]], Color(a["tint"]))
@@ -118,10 +124,14 @@ func _ready() -> void:
 			cam.fov = 26
 			cam.position = Vector3(-0.8 if a.get("at", "") == "" else float(a["at"]), 1.3, 5.6)
 			cam.look_at(Vector3(cam.position.x, 0.95, 0.0))
-		elif a["what"] in ["horse", "light"]:
+		elif a["what"] in ["horse", "light", "new"]:
 			cam.fov = 34
 			cam.position = Vector3(5.4, 2.0, 6.2)
 			cam.look_at(Vector3(5.4, 1.35, -0.6))
+			if a["what"] == "new":
+				cam.fov = 40
+				cam.position = Vector3(3.0, 2.2, 11.0)
+				cam.look_at(Vector3(3.0, 1.2, -0.6))
 	for i in 8:
 		await get_tree().process_frame
 	await RenderingServer.frame_post_draw

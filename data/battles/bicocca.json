@@ -2,7 +2,7 @@
 	"year": 1522,
 	"bad_war": true,
 	"mood": "overcast",
-	"spirit": [13, 0],
+	"spirit": [27, 0],
 	"tab": "italy",
 	"name": "Бікокка, 1522",
 	"map": "bicocca",
@@ -16,6 +16,7 @@
 		{"type": "landsknecht", "x": -32, "y": 100, "name": "Ландскнехти Фрундсберга", "stance": "hold", "xp": 2},
 		{"type": "gendarmes", "x": 140, "y": 105, "name": "Міланська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 1},
 		{"type": "landsknecht", "x": 45, "y": 100, "stance": "hold", "xp": 1},
+		{"type": "italians", "x": 118, "y": 150, "name": "Міланці Сфорци", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 1},
 		{"type": "battery", "x": 0, "y": 128, "stance": "hold", "xp": 1},
 		{"type": "general", "x": 0, "y": 160, "name": "Просперо Колонна", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 	],
@@ -25,6 +26,8 @@
 		{"type": "battaglia", "x": -10, "y": 185, "name": "Другий ешелон", "stance": "advance", "xp": 0},
 		{"type": "battery", "x": 90, "y": 130, "stance": "hold", "xp": 1},
 		{"type": "gendarmes", "x": 155, "y": 140, "name": "Жандарми Лескена", "stance": "advance", "xp": 2},
+		{"type": "mounted_arquebus", "x": -140, "y": 150, "name": "Чорні загони Медічі", "color": "#2e2a28", "flag": ["#2e2a28", "#efe2c0", "cross"], "stance": "hold", "xp": 2},
+		{"type": "stradiots", "x": 200, "y": 205, "name": "Венеціанські страдіоти", "stance": "hold", "xp": 1},
 		{"type": "general", "x": 0, "y": 215, "name": "Маршал Лотрек", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
 	],
 	"goal": {"x": 0, "y": 100, "r": 26, "name": "Маєток Бікокка", "owner": 0, "limit": 480},

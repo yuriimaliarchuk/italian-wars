@@ -21,7 +21,7 @@ NOTES = {
 	"OPEN_RANK": "Метрів між рядами в похідному строю", "SERRY_TURN": "Зімкнений стрій: частка швидкості повороту", "SERRY_FOOT": "За скільки метрів до піхоти змикаються самі",
 	"SERRY_CALM": "Скільки секунд спокою, щоб розімкнутись", "SERRY_TIRE": "Втома зімкнених за секунду", "OPEN_PUSH": "Тиск незімкнених пік", "OPEN_HOLD": "Як незімкнена піка тримає коня",
 	"OPEN_BALL": "Утрати від ядра в похідному строю", "SERRY_BALL": "Утрати від ядра в зімкненому строю", "WAVE_GAP": "Через скільки секунд після ряду стріляє наступний",
-	"WAVE_WAIT": "Скільки секунд рукави чекають одне на одного", "STOP_PISTOL": "За скільки метрів від ворога стає караколь", "STOP_CARBINE": "Те саме для кінних аркебузирів", "RANGE_CARBINE": "Дальність аркебузи з сідла, м", "ACC_CARBINE": "Влучність аркебузи з сідла",
+	"WAVE_WAIT": "Скільки секунд рукави чекають одне на одного", "STOP_PISTOL": "За скільки метрів від ворога стає караколь", "CARBINE_SHOTS": "Набоїв у кінного аркебузира", "RANGE_BOW": "Дальність арбалета, м", "RELOAD_BOW": "Скільки секунд його накручують", "LETHAL_BOW": "Сила болта (на льоту слабшає)", "BOW_PLATE": "Частка сили болта проти лат", "STOP_CARBINE": "Те саме для кінних аркебузирів", "RANGE_CARBINE": "Дальність аркебузи з сідла, м", "ACC_CARBINE": "Влучність аркебузи з сідла",
 	"RELOAD_CARBINE": "Скільки секунд її заряджають", "SPREAD_CARBINE": "Розкид кулі, радіани", "LETHAL_CARBINE": "Шанс, що влучання виведе з бою", "SPEED_BALL_CARBINE": "Швидкість кулі, м/с",
 }
 
@@ -29,7 +29,23 @@ NOTES = {
 def read(p): return open(ROOT + p, encoding="utf-8").read()
 def num(x): return int(x) if float(x) == int(float(x)) else round(float(x), 6)
 def blocks(u): return {c: sum(b["n"] for b in u["blocks"] if b["role"] in r) for c, r in COLS.items()}
-def unit(k): return json.loads(read(f"data/units/{k}.json"))
+
+## Рід цілком: дописано все, чого він сам не каже, а бере з "base" (як patch() у scripts/sim/library.gd).
+def unit(k):
+	u = json.loads(read(f"data/units/{k}.json"))
+	return _patch(unit(u["base"]), u) if "base" in u else u
+
+
+def _patch(base, over):
+	if isinstance(base, dict) and isinstance(over, dict):
+		out = {**base, **{k: _patch(base[k], v) if k in base else v for k, v in over.items()}}
+		return {k: v for k, v in out.items() if v is not None}
+	named = lambda q: isinstance(q, list) and q and all(isinstance(e, dict) and "id" in e for e in q)
+	if named(base) and named(over):
+		mine = {e["id"]: e for e in over}
+		return [_patch(e, mine.pop(e["id"])) if e["id"] in mine else e for e in base] + list(mine.values())
+	return over
+
 
 
 def balance():
@@ -48,6 +64,28 @@ def row_like(s, frm, to, width):
 
 def rows(s, col=2, first=5):
 	return {s.cell(r, col).value: r for r in range(first, s.max_row + 1) if s.cell(r, col).value}
+
+
+## Роди на аркуші «Загони»: ключ → рядок. Нижче на тому ж аркуші — припущення, там у стовпчику B числа.
+def kinds(s):
+	return {k: r for k, r in rows(s).items() if isinstance(k, str)}
+
+
+## Кожен рід із data/units має свій рядок: нових дописуємо, а припущення під ними зсуваємо, разом із посиланнями.
+def _room(s):
+	have = kinds(s)
+	new = [f[:-5] for f in sorted(os.listdir(os.path.join(ROOT, "data/units"))) if f.endswith(".json") and f[:-5] not in have]
+	last = max(have.values())
+	if new:
+		s.move_range(f"A{last + 1}:P{s.max_row}", rows=len(new))
+	for i, k in enumerate(new, 1):
+		s.cell(last + i, 1).value, s.cell(last + i, 2).value = unit(k)["name"], k
+	at = next(r for r in range(last, s.max_row + 1) if s.cell(r, 1).value == "Припущення для удару в тил")
+	for r in range(5, last + len(new) + 1):
+		row_like(s, 5, r, 16)
+		s.cell(r, 10).value, s.cell(r, 14).value = f"=SUM(C{r}:I{r})", f"=M{r}-L{r}"
+		s.cell(r, 15).value = f"=MIN(0.78,M{r}/'Числа'!$D$101)"
+		s.cell(r, 16).value = f"=MAX(0,MIN(0.78,(M{r}-$B${at + 2}-$B${at + 3}-'Числа'!$D$103*$B${at + 1})/('Числа'!$D$101*(1+'Числа'!$D$104))))"
 
 
 # ---------- дані гри → таблиця ----------
@@ -84,9 +122,8 @@ def fill(godot):
 	s = w["Загони"]
 	s["A2"] = "Правиш жовте: людей, дисципліну, дух. Дух тут для досвіду 1; кожен ступінь досвіду додає 6 духу й 0,08 дисципліни. Джерело: data/units."
 	names = {}
-	for k, r in rows(s).items():
-		if r > 16:
-			continue
+	_room(s)
+	for k, r in kinds(s).items():
 		u = unit(k)
 		names[k] = (s.cell(r, 1).value, r)
 		n = blocks(u)
@@ -96,7 +133,7 @@ def fill(godot):
 		s.cell(r, 12).value = s.cell(r, 13).value = u["morale"]
 	s, t = w["Битви"], w["Війська"]
 	s["P4"], s["Q4"] = "Рахунок 25.12, застарів", "Рахунок, останній замір"
-	s["A23"] = "Рахунок: комп'ютер проти комп'ютера, по 16 боїв (дві останні — по 20). Останній замір — 31.12.2026, після зміни складу швейцарців, терцій і гасконців."
+	s["A23"] = "Рахунок: комп'ютер проти комп'ютера, вісім битв, змінених 01.01.2027 (Чериньйола, Равенна, Мариньяно, Бікокка, Павія, Черезоле, Лютцен, Рокруа), — по 40 боїв, решта — по 16 від 31.12.2026. Дух перших зрівняно вже під новий склад."
 	s["A25"] = "Людей і дух загонів порахувала сама гра: доби й поправки окремих загонів уже враховано."
 	score = {s.cell(r, 2).value: [s.cell(r, c).value for c in (16, 17, 18)] for r in range(5, 22)}
 	for r in range(5, 22):
@@ -174,11 +211,10 @@ def collect(path):
 		for j, b in enumerate(ROLES):
 			out[("хто кого", a, b)] = w["Хто кого"].cell(6 + i, 2 + j).value
 	s = w["Загони"]
-	for k, r in rows(s).items():
-		if r <= 16:
-			out[("дух", k)], out[("дисципліна", k)] = s.cell(r, 13).value, s.cell(r, 11).value
-			for c in COLS:
-				out[("люди", k, c)] = s.cell(r, c).value
+	for k, r in kinds(s).items():
+		out[("дух", k)], out[("дисципліна", k)] = s.cell(r, 13).value, s.cell(r, 11).value
+		for c in COLS:
+			out[("люди", k, c)] = s.cell(r, c).value
 	s = w["Битви"]
 	for k, r in rows(s).items():
 		if r <= 21:
@@ -234,6 +270,9 @@ def write(key, v):
 		bl = [b for b in u["blocks"] if b["role"] in COLS[key[2]]]
 		if not bl or v <= 0:
 			return f"частини «{key[2]}» додати чи прибрати можна лише руками"
+		own = {b["id"] for b in json.loads(read(p)).get("blocks", []) if "n" in b}
+		if any(b["id"] not in own for b in bl):
+			return "кількість людей цей рід бере з основи: вписати в його файл руками"
 		old, left = sum(b["n"] for b in bl), int(v)
 		for i, b in enumerate(bl):
 			n = left if i == len(bl) - 1 else round(v * b["n"] / old)

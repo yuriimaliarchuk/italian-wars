@@ -17,6 +17,30 @@ static func side_of(c, human: int) -> int:
 	return 0 if c.army(c.s["fight"]["def"])["side"] == human else 1
 
 
+static var _arms := {}
+
+## Що це за військо: foot, shot, cav, gun. Читається з файлу роду, тож новий рід у бою карта розуміє сама.
+static func arm(type: String) -> String:
+	if not _arms.has(type):
+		var roles: Array = Battle.era(type, 1525)["blocks"].map(func(b): return b.get("role", ""))
+		_arms[type] = "gun" if type == "battery" else ("cav" if "cav" in roles else ("shot" if roles.all(func(r): return r == "shot") else "foot"))
+	return _arms[type]
+
+
+## Опис роду з файлу бою: що він уміє на полі.
+static func about(type: String) -> String:
+	return Battle.era(type, 1525).get("desc", "")
+
+
+static func _has(type: String, key: String) -> bool:
+	return Battle.era(type, 1525)["blocks"].any(func(b): return b.get(key, false))
+
+
+## Вага вершника: жандарм 1, страдіот близько половини.
+static func heft(type: String) -> float:
+	return float(Battle.era(type, 1525)["blocks"][0].get("heft", 1.0))
+
+
 static func spec(c) -> Dictionary:
 	var f: Dictionary = c.s["fight"]
 	var b: Dictionary = c.army(f["def"])
@@ -49,7 +73,8 @@ static func spec(c) -> Dictionary:
 static func _line(c, a: Dictionary, stance: String) -> Array:
 	var rows := {"foot": [], "shot": [], "cav": [], "gun": []}
 	for q in a["squads"]:
-		rows[{"arquebus": "shot", "gendarmes": "cav", "mounted_arquebus": "cav", "stradiots": "cav", "battery": "gun"}.get(c.troop(q)["type"], "foot")].append(q)
+		rows[arm(c.troop(q)["type"])].append(q)
+	rows["cav"].sort_custom(func(x, y): return heft(c.troop(x)["type"]) > heft(c.troop(y)["type"]))       # легкі коні — скраю
 	var out: Array = []
 	for r in rows:
 		var n: int = rows[r].size()

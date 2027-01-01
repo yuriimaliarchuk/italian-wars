@@ -90,13 +90,13 @@ func _kind(b) -> Array:
 		return [2 if b.role != "cav" else (6 if b.look == "trumpeter" else 5), b.look]
 	match b.role:
 		"pike": return [0, "pike"]
-		"shot", "musket": return [1, "shot"]
+		"shot", "musket": return [1, "bow@shot" if b.xbow else "shot"]
 		"sword": return [2, "sword"]
 		"halberd": return [3, "halberd"]
 		"cav":
 			if b.pistol:
-				return [6, "carbine@reiter" if b.carbine else "reiter"]
-			return [5, "gendarme" if _mail(b.f) else "stradiot@reiter"]
+				return [6, (b.dress if b.dress != "" else "carbine") + "@reiter" if b.carbine else "reiter"]
+			return [5, "gendarme" if _mail(b.f) else (b.dress if b.dress != "" else "stradiot") + "@reiter"]
 	return [4, "gun"]
 
 
@@ -359,8 +359,8 @@ func _serve(b, live: bool, alpha := 1.0) -> void:
 			o["mats"][1].set_shader_parameter("crew_done", done)
 
 
-const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter", "stradiot@reiter", "carbine@reiter"]
-const RIDDEN := {5: 5, 6: 6, 9: 5, 10: 6}      # котрі з них верхи → рід для шейдера
+const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter", "stradiot@reiter", "carbine@reiter", "ginete@reiter", "lancer@reiter", "croat@reiter", "bow@shot"]
+const RIDDEN := {5: 5, 6: 6, 9: 5, 10: 6, 11: 5, 12: 5, 13: 6}      # котрі з них верхи → рід для шейдера
 var _fallen: Array = []         # матеріали за родом
 
 ## Полеглі лежать клітинками поля: далекі клітинки прості й без тіней, а ті, що поза кадром, відеокарта пропускає.
@@ -373,7 +373,7 @@ var _graves_t := 0.0
 func _build_fallen() -> void:
 	for k in FALLEN.size():
 		var m := _shader_mat("fallen")
-		m.set_shader_parameter("kind", RIDDEN.get(k, k if k < 7 else 2))
+		m.set_shader_parameter("kind", 1 if FALLEN[k] == "bow@shot" else RIDDEN.get(k, k if k < 7 else 2))
 		m.set_shader_parameter("side_a", side_color(0))
 		m.set_shader_parameter("side_b", side_color(1))
 		m.set_shader_parameter("hmap", relief.hmap)
@@ -422,6 +422,10 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "cav": 5, "afoot": 7}.get(role, 4)
 	if role == "cav" and not _mail(f):
 		k = (10 if f.orig[0].carbine else 6) if f.orig[0].pistol else 9
+	if f.orig[0].dress != "" and role == "cav":
+		k = FALLEN.find(f.orig[0].dress + "@reiter")
+	if role == "shot" and f.orig.any(func(q): return q.xbow):
+		k = FALLEN.find("bow@shot")
 	if role == "afoot" and not _mail(f):
 		k = 8
 	var g := _grave(k, p)
@@ -464,7 +468,9 @@ var _quad: QuadMesh
 
 ## Легкі вершники здалеку — ті самі рейтари: лат не видно.
 static func far_of(kind: String) -> String:
-	return "reiter" if kind.get_slice("@", 0) in ["stradiot", "carbine"] else kind
+	if not "@" in kind or not kind.get_slice("@", 0) in Sculpt.EASY:
+		return kind
+	return kind.get_slice("@", 1)
 
 
 func _far_quad() -> QuadMesh:
@@ -510,7 +516,7 @@ func _pour(v: Dictionary, eye: Vector3) -> void:
 	var b = v["b"]
 	# аркебузири в рукопашній — з мечами
 	var kind: String = v["mesh"]
-	if kind == "shot" and b.f.active() and b.blade:
+	if far_of(kind) == "shot" and b.f.active() and b.blade:
 		kind = "sword"
 	if kind != v["kind"]:
 		v["kind"] = kind
@@ -570,7 +576,7 @@ func _stain(v: Dictionary, m: ShaderMaterial, b) -> void:
 	elif b.contact:
 		v["gore"] = minf(0.80, float(v.get("gore", 0.0)) + dt * 0.013)
 	_put(m, "gore", float(v.get("gore", 0.0)))
-	_put(m, "soot", 0.0 if b.ammo0 <= 0 or b.role == "gun" else clampf(1.0 - float(b.ammo) / b.ammo0, 0.0, 1.0))
+	_put(m, "soot", 0.0 if b.ammo0 <= 0 or b.role == "gun" or b.xbow else clampf(1.0 - float(b.ammo) / b.ammo0, 0.0, 1.0))
 	_put(m, "mire", clampf(sim.soil.mud(b.c), 0.0, 1.0))
 
 

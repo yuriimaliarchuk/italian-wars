@@ -124,7 +124,7 @@
 {"id": "swabia", "weight": 1, "when": {"side": 1}, "title": "Барабан у Швабії", "text": "Вербувальники ходять ярмарками, і за ними йдуть.", "do": {"stock": {"tyrol": 1}}},
 {"id": "rumors", "title": "Балакучий утікач", "text": "Утікач із ворожого табору розповів усе за миску юшки.", "do": {"spy": 1}},
 {"id": "court", "title": "Двір щедрий", "text": "Цього разу прийшло навіть більше, ніж обіцяли.", "do": {"gold": 7}},
-{"id": "horses", "weight": 1.2, "when": {"troop": ["gendarmes", "lehki"]}, "title": "Хворі коні", "text": "{squad} втратили частину коней.", "do": {"squad": -0.07}},
+{"id": "horses", "weight": 1.2, "when": {"troop": ["gendarmes", "lehki", "hinety", "kinni", "stradioty"]}, "title": "Хворі коні", "text": "{squad} втратили частину коней.", "do": {"squad": -0.07}},
 {"id": "drill", "weight": 1.5, "when": {"still": 2, "xp_max": 1}, "title": "Муштра", "text": "{squad} не сидять без діла: щодня шикуються й перешиковуються.", "do": {"xp": 1}},
 {"id": "convoy", "when": {"near_foe": true}, "title": "Ворожий обоз", "text": "Вершники відбили кілька возів просто з-під носа.", "do": {"gold": 5, "foe_gold": -5}}
 ]

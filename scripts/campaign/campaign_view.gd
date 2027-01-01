@@ -552,6 +552,7 @@ func _show_info(a: Dictionary, q: Dictionary, mine: bool, card: Control) -> void
 	_text(head, "★".repeat(int(q["xp"])), 16, S.GOLD.darkened(0.2))
 	_bar(v, float(q["part"]))
 	_para(v, "%s. Вояків %d із %d, сила %.1f, платня %d за хід." % [t["name"], Bridge.men(war, q), Bridge.men(war, q, 1.0), war.sum([q]), war.wage(q)]).custom_minimum_size.x = 330
+	_para(v, Bridge.about(t["type"]), 13, DIM).custom_minimum_size.x = 330
 	_para(v, war.temper(q)["text"], 13, DIM).custom_minimum_size.x = 330
 	if q.has("band"):
 		var left := int(Bands.state(war, q["band"])["till"]) - int(war.s["turn"])
@@ -1085,7 +1086,8 @@ func _show_town(k: String) -> void:
 	var o := war.owner(k)
 	var t: Dictionary = war.s["towns"][k]
 	var pic := Control.new()
-	pic.custom_minimum_size = Vector2(196, 138)
+	var many: bool = war.towns[k].get("hire", []).size() > 4       # п'ять карток найму: малюнок міста вужчий, щоб усе влізло
+	pic.custom_minimum_size = Vector2(112 if many else 196, 138)
 	pic.size_flags_vertical = SIZE_SHRINK_CENTER
 	pic.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	pic.clip_contents = true
@@ -1094,7 +1096,7 @@ func _show_town(k: String) -> void:
 		pic.draw_rect(Rect2(0, 0, pic.size.x, 70), Color("#c7d3cd"))
 		pic.draw_colored_polygon(PackedVector2Array([Vector2(0, 78), Vector2(40, 52), Vector2(78, 70), Vector2(120, 44), Vector2(160, 66), Vector2(196, 50), Vector2(196, 138), Vector2(0, 138)]), Color("#9aa883"))
 		pic.draw_rect(Rect2(0, 92, pic.size.x, 46), Color("#a8a567"))
-		CampaignMap.piece(pic, map.look_of(k), Rect2(8, -22, 180, 180), Color(0.6, 0.5, 0.45) if t["looted"] > 0 else Color.WHITE)
+		CampaignMap.piece(pic, map.look_of(k), Rect2(-4, 10, 120, 120) if many else Rect2(8, -22, 180, 180), Color(0.6, 0.5, 0.45) if t["looted"] > 0 else Color.WHITE)
 		if t["looted"] > 0:
 			for i in 3:
 				CampaignMap.piece(pic, CampaignMap.FLAME, Rect2(46 + i * 34, 66 + (i % 2) * 8, 34, 34))
@@ -1145,11 +1147,14 @@ func _show_town(k: String) -> void:
 		c.stock = t["stock"][i]
 		c.coin = int(tr["cost"])
 		c.disabled = why != "" or not my_turn()
-		c.tooltip_text = "Найняти: %s\nЦіна %d, далі платня %d за хід\n\n%s" % [tr["name"], int(tr["cost"]), int(tr["pay"]), why if why != "" else _wrap(war.d["temper"][tr["temper"]]["text"])]
+		c.tooltip_text = "Найняти: %s\nЦіна %d, далі платня %d за хід\n\n%s" % [tr["name"], int(tr["cost"]), int(tr["pay"]), _wrap(Bridge.about(tr["type"])) + "\n\n" + (why if why != "" else _wrap(war.d["temper"][tr["temper"]]["text"]))]
 		c.pressed.connect(func(): war.hire(me(), k, i); _done())
 		h.add_child(c)
 	var mine := war.at(k, me())
-	_text(_row, "Стануть до армії:\n%s" % war.called(mine[0]) if not mine.is_empty() else "Збереться нова армія", 13, Ui.SOFT)
+	var who := _para(_row, "Стануть до армії: %s" % war.called(mine[0]) if not mine.is_empty() else "Збереться нова армія", 13, Ui.SOFT)
+	who.custom_minimum_size.x = 92
+	who.size_flags_horizontal = SIZE_SHRINK_BEGIN
+	who.size_flags_vertical = SIZE_SHRINK_CENTER
 
 
 func _dialog(title: String, body: String, l: Array, foes: Array = [], scene := "", rep := {}) -> void:
