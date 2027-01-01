@@ -37,6 +37,7 @@ func run(k: String, from: float, to: float) -> void:
 	var v = m.view
 	v.sim.ai_sides = [true, true]
 	v.begin()
+	v.paused = false          # заскочені починають на паузі (Ландріано)
 	v.set_process(false)
 	v.pump.finish()
 	while v.sim.t < from and not v.sim.done:

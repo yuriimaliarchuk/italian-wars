@@ -101,6 +101,9 @@ func start(key: String, side: int) -> void:
 	%Hud.get_node("%Menu").text = "Меню" if map == null else "На карту"
 	view.deploy()
 	%Hud.bind(view)
+	if int(d.get("surprise", -1)) == side:          # заскочені: розстановки нема, але хвилину на роздум даємо паузою
+		view.begin()
+		view.paused = true
 	if key == Lesson.KEY:
 		Lesson.open(%Hud, view)
 

@@ -151,7 +151,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _caught, _more_wars, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -165,7 +165,7 @@ func _ready() -> void:
 		return
 	var all: Array[Callable] = [
 		_campaign, _data, _data_forms, _field_look, _bodies, _hooves, _panel, _smart_line, _recalls, _steps, _omens,
-		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _pump_parts, _blast_feel,
+		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _caught, _more_wars, _pump_parts, _blast_feel,
 		_leave_field, _arrays, _many_goals, _told, _side_colors, _watched, _orders, _budget, _shape, _rules, _battles,
 		_horses, _routes, _cavalry, _weight, _near_attack, _obey, _evolve, _overhead, _behind, _ranks, _facing, _calm,
 		_ride_off, _serry, _halts, _swords, _gunners, _wave, _picture, _mark_part, _mouse, _own_fire, _jitter,
@@ -6406,3 +6406,51 @@ func _fornovo() -> void:
 			if f.side == 1 and f.c.y > 20.0: over[f.id] = true
 	ok(over.size() >= 2, "Ліга перейшла річку: загонів на тому березі %d" % over.size())
 	s.close()
+
+
+## Заскочені зненацька (Ландріано): колона стоїть боком, розстановки в гравця нема, бій починається на паузі; у ворога все як завжди.
+func _caught() -> void:
+	seed(5)
+	var s = Battle.new()
+	s.setup("landriano")
+	ok(s.side_forms(0).all(func(f): return absf(rad_to_deg(f.face.angle_to(Vector2(0, -1)))) > 60.0), "французи на марші: боком до ворога")
+	ok(s.side_forms(1).all(func(f): return f.face.dot(Vector2(0, 1)) > 0.99), "іспанці — лицем")
+	s.phase.begin()
+	ok(s.log.any(func(l): return "Розставлятись нема коли" in str(l)), "журнал каже, що розставлятись нема коли")
+	s.ai_sides = [true, true]
+	var t := 0.0
+	while s.t < 60.0 and not s.done and t == 0.0:
+		s.tick()
+		s.events.clear()
+		if s.side_forms(0).filter(func(f): return f.active() and f.face.y < -0.5).size() >= 4: t = s.t
+	ok(t > 2.0, "комп'ютер повертає колону лицем, та не за мить (%.0f с)" % t)
+	s.close()
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("landriano", 0)
+	ok(not m.view.sim.phase.deploying and m.view.paused, "за французів: без розстановки, на паузі")
+	m.start("landriano", 1)
+	ok(m.view.sim.phase.deploying, "за іспанців розстановка є")
+	m.to_menu()
+	m.queue_free()
+	await get_tree().process_frame
+
+
+## Кожна з італійських воєн, де була польова битва, має свою: роки битв на вкладці потрапляють у всі сім проміжків. Нові битви доходять до діла.
+func _more_wars() -> void:
+	var years: Array = Battle.BATTLES.values().filter(func(b): return b is Dictionary and b.get("tab") == "italy").map(func(b): return int(b["year"]))
+	for w in [[1494, 1498], [1499, 1504], [1508, 1516], [1521, 1526], [1526, 1530], [1542, 1546], [1551, 1559]]:
+		ok(years.any(func(y): return y >= w[0] and y <= w[1]), "війна %d–%d має битву" % w)
+	for k in ["agnadello", "landriano", "marciano"]:
+		seed(6)
+		var s = Battle.new()
+		s.ai_sides = [true, true]
+		s.setup(k)
+		ok(s.forms.all(func(f): return s.soil.marsh(f.c) < 0.1), "%s: війська стоять на сухому" % k)
+		while s.t < 120.0 and not s.done:
+			s.tick()
+			s.events.clear()
+		var hurt: Array = [0, 1].map(func(i): return s.forms.filter(func(f): return f.side == i and f.men() < f.n0).size())
+		ok(hurt[0] >= 3 and hurt[1] >= 3, "%s: за дві хвилини б'ються обидва війська (%d і %d загонів)" % [k, hurt[0], hurt[1]])
+		s.close()

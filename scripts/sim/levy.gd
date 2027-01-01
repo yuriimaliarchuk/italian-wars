@@ -22,7 +22,7 @@ const SIDES := {
 	"sweden": {"name": "Швеція", "general": "Шведський полководець", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "love": ["brigade", "reiters"]},
 	"dutch": {"name": "Нідерланди", "general": "Нідерландський полководець", "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"], "love": ["dutch", "reiters"]},
 }
-const MAPS := ["push", "fornovo", "ceresole", "ravenna", "marignano", "bicocca", "cerignola", "pavia", "nieuwpoort", "whitemountain", "breitenfeld", "lutzen", "rocroi"]
+const MAPS := ["push", "fornovo", "ceresole", "ravenna", "marignano", "bicocca", "cerignola", "agnadello", "pavia", "landriano", "marciano", "nieuwpoort", "whitemountain", "breitenfeld", "lutzen", "rocroi"]
 const SKIES := {"": "ясно", "overcast": "хмарно", "rain": "злива", "fog": "туман", "dusk": "смеркає", "night": "ніч"}
 
 
