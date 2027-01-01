@@ -3021,7 +3021,8 @@ func _staff_men() -> void:
 		if k.begins_with("_"):
 			continue
 		var b: Dictionary = Battle.BATTLES[k]
-		ok(Battle.BATTLES["_tabs"].any(func(q): return q[0] == b.get("tab", "")), "%s: є у вкладці" % k)
+		if b.get("tab") != "lesson":          # навчання відкриває своя кнопка
+			ok(Battle.BATTLES["_tabs"].any(func(q): return q[0] == b.get("tab", "")), "%s: є у вкладці" % k)
 
 
 ## Ніхто не ходить задом; рукави перебігають за піки врозсип, а не їдуть квадратом; капітани не відстають на розстановці.
