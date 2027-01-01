@@ -180,7 +180,7 @@ func _cav_threat(f):
 	for o in war.forms:
 		if o.is_gen and o.target != f:
 			continue
-		if o.side != f.side and o.active() and o.is_cav():
+		if o.side != f.side and o.active() and o.is_cav() and not (o.caracoles() and not o.close_in):      # наскок не топче: їжаком від нього не сховаєшся, лише прогавиш бій
 			var d: Vector2 = f.c - o.c
 			if d.length() < 115.0 + f.body and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.body) and o.order != "idle" and o.order != "hold" and not o.engaged:
 				return o
