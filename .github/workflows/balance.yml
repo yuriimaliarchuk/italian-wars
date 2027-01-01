@@ -7,13 +7,11 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - "--battle=agnadello"
-          - "--battle=agnadello --spirit=8,-6"
-          - "--battle=agnadello --spirit=14,-10"
           - "--battle=marciano"
           - "--battle=marciano --s0=41"
-          - "--battle=landriano"
           - "--battle=landriano --s0=41"
+          - "--battle=landriano --s0=81"
+          - "--battle=agnadello --s0=41"
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
