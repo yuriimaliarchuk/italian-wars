@@ -5834,3 +5834,11 @@ func _bad_war() -> void:
 	ok(absf(fell[true] / fell[false] - 0.67) < 0.03, "дух від утрат падає на третину повільніше (%.1f замість %.1f)" % [fell[true], fell[false]])
 	ok(ran[true] > ran[false] * 1.4, "за розбитим ворогом женуться охочіше (%d замість %d)" % [ran[true], ran[false]])
 	ok(held == 0, "та з наказом стояти чи йти не женеться ніхто")
+	# увімкнено там, де вони справді стоять одне проти одного, і лише там
+	for k: String in Battle.BATTLES:
+		if k.begins_with("_") or not Battle.BATTLES[k].has("spirit"): continue
+		var q = Battle.new()
+		q.setup(k, dice)
+		var foes: bool = q.forms.any(func(a): return a.type == "battaglia" and a.pike_school == "swiss" and q.forms.any(func(b): return b.side != a.side and b.type == "landsknecht"))
+		ok(foes == bool(Battle.BATTLES[k].get("bad_war", false)), "%s: «погана війна» %s" % [k, "є" if foes else "ні до чого"])
+		q.close()
