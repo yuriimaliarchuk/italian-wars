@@ -5564,7 +5564,7 @@ func _riders_fire() -> void:
 					shots += int(e["count"])
 					near = s.ai._gap(s.forms[2].blocks[0], s.forms[0].c)
 			s.events.clear()
-		ok(shots >= 40 and shots <= 60 and near < 22.0 and s.forms[0].engaged, "%s: залп (%d) за %.0f м до удару й одразу в рубку" % [u, shots, near])
+		ok(shots >= 20 and shots <= 40 and near < 22.0 and s.forms[0].engaged, "%s: залп (%d) за %.0f м до удару й одразу в рубку" % [u, shots, near])
 		s.close()
 
 

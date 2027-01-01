@@ -96,7 +96,7 @@ func shoot(b, dt: float) -> void:
 	_spent(b, 1)
 
 
-## Залп і палаш: два передні ряди розряджають пістолі впритул, на скаку, і врубуються, доки дим не розійшовся.
+## Залп і палаш: передній ряд розряджає пістолі впритул, на скаку, і врубуються, доки дим не розійшовся.
 func _dash(b) -> void:
 	var f = b.f
 	b.fire_t = 0.05
@@ -110,9 +110,8 @@ func _dash(b) -> void:
 	var d: float = war.ai._gap(tg, b.c + b.face * b.hd)
 	if d > DASH or absf(b.face.angle_to(tg.c - b.c)) > 0.8:
 		return
-	var rows := mini(2, b.rank_count())
 	b.target = tg
-	war.fire._volley(b, tg, range(mini(rows * b.cols, b.n)), maxf(1.0, d), float(war.B["SALVO_FEAR"]))
+	war.fire._volley(b, tg, range(mini(b.cols, b.n)), maxf(1.0, d), 1.0)
 	# розрядили — і забули: доки не від'їдуть, набивати нема коли
 	b.loaded = maxi(0, b.loaded - b.rank_count())
 	b.fired = 0

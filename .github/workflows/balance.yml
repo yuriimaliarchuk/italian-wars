@@ -7,21 +7,20 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - "--battle=fornovo"
           - "--battle=cerignola"
-          - "--battle=agnadello"
+          - "--battle=cerignola --spirit=5,4"
           - "--battle=ravenna"
-          - "--battle=marignano"
-          - "--battle=bicocca"
-          - "--battle=pavia"
-          - "--battle=landriano"
-          - "--battle=ceresole"
-          - "--battle=marciano"
+          - "--battle=ravenna --spirit=-10,10"
           - "--battle=nieuwpoort"
-          - "--battle=whitemountain"
+          - "--battle=nieuwpoort --spirit=-25,25"
           - "--battle=breitenfeld"
+          - "--battle=breitenfeld --spirit=-8,8"
           - "--battle=lutzen"
+          - "--battle=lutzen --spirit=18,6"
           - "--battle=rocroi"
+          - "--battle=rocroi --spirit=-26,22"
+          - "--battle=whitemountain"
+          - "--battle=agnadello"
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5

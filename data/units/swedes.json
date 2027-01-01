@@ -1,8 +1,8 @@
 {
 	"base": "reiters",
-	"staff": "reiter", "tongue": "sv", "name": "Шведська кіннота", "card": "Шведська кіннота", "short": "ШВЕ", "nation": "Швеція й Фінляндія, 1630-ті", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "disc": 0.7, "morale": 106, "cost": 105,
+	"staff": "reiter", "tongue": "sv", "name": "Шведська кіннота", "card": "Шведська кіннота", "short": "ШВЕ", "nation": "Швеція й Фінляндія, 1630-ті", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "disc": 0.7, "morale": 92, "cost": 105,
 	"desc": "Густав Адольф відучив їх від караколі: неглибока лава, один залп упритул і чвалом у палаші. Лат майже нема, зате коней не шкодують. Фіни тут найлютіші.",
 	"mode": "dash",
-	"blocks": [{"id": "cav", "dress": "swede", "arms": 2, "hit": 1.2, "guard": 0.9, "heft": 0.95}],
+	"blocks": [{"id": "cav", "dress": "swede", "arms": 2, "hit": 1.0, "guard": 0.88, "heft": 0.95}],
 	"modes": {"battle": null, "caracole": null, "dash": {"name": "Залп і палаш", "desc": "Передній ряд стріляє, побачивши білки очей, і вся лава врубується чвалом.", "speed": 1.08, "push": 1.0, "fire": "dash", "at": {"cav": {"x": 0, "y": 0, "cols": 27}}}}
 }
