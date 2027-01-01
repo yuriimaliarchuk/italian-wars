@@ -110,6 +110,19 @@ def melee():
     return room(b, 0.6, 0.35, 2600)
 
 
+def bow(k):
+    """Залп арбалетів: кілька тятив врізнобій. Удар дуги, коротке дерево й шелест болтів."""
+    r = np.random.default_rng(40 + k); n = int(SR * 0.9); x = np.zeros(n)
+    for _ in range(9 + k):
+        m = int(SR * 0.22); t = np.arange(m) / SR; f = r.uniform(95, 150)
+        snap = r.standard_normal(m) * np.exp(-t * 420) * 0.8
+        body = np.sin(2 * np.pi * f * t * (1 - 0.6 * t)) * np.exp(-t * 38) + 0.5 * np.sin(2 * np.pi * f * 3.1 * t) * np.exp(-t * 75)
+        i = int(r.uniform(0, 0.30) * SR); x[i:i + m] += (snap + body) * r.uniform(0.5, 1.0)
+    t = np.arange(n) / SR
+    x += 0.10 * shaped(n, band(1800, 5200)) * np.clip((t - 0.05) / 0.12, 0, 1) * np.exp(-t * 5.5)
+    return np.stack([x, np.roll(x, 90)])
+
+
 def field():
     sec = 40; n = sec * SR; t = np.arange(n) / SR; b = np.zeros((2, n))
     gust = lambda p: 0.55 + 0.25 * np.sin(2 * np.pi * t * 2 / sec + p) + 0.14 * np.sin(2 * np.pi * t * 5 / sec + 2 * p) + 0.10 * np.sin(2 * np.pi * t * 11 / sec + 3 * p)
@@ -132,7 +145,8 @@ def rain():
     return b
 
 
-ALL = {"hooves": (hooves, -17), "trot": (trot, -19), "march": (march, -21), "melee": (melee, -19), "field": (field, -25), "rain": (rain, -21)}
+ALL = {"hooves": (hooves, -17), "trot": (trot, -19), "march": (march, -21), "melee": (melee, -19), "field": (field, -25), "rain": (rain, -21),
+       "bow_1": (lambda: bow(1), -17), "bow_2": (lambda: bow(2), -17), "bow_3": (lambda: bow(3), -17)}
 for name in sys.argv[1:] or ALL:
     fn, rms = ALL[name]; b = fn(); b -= b.mean(axis=1, keepdims=True)
     b *= 10 ** (rms / 20) / np.sqrt(np.mean(b * b)); b = np.tanh(b / 0.85) * 0.85      # м'який обмежувач

@@ -14,8 +14,9 @@
 		{"type": "dutch", "x": 70, "y": 95, "name": "Швейцарці Моллондена", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 1},
 		{"type": "dutch", "x": 0, "y": 150, "name": "Резерв Сіро", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 2},
 		{"type": "battery", "x": 35, "y": 100, "stance": "hold", "xp": 1},
-		{"type": "gendarmes", "x": 135, "y": 115, "name": "Кіннота Гассіона", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 3},
+		{"type": "reiters", "x": 135, "y": 115, "name": "Кіннота Гассіона", "mode": "battle", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 3},
 		{"type": "reiters", "x": -140, "y": 115, "name": "Кіннота Лаферте", "mode": "battle", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 1},
+		{"type": "croats", "x": 200, "y": 100, "name": "Хорвати Шака й Рааба", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 1},
 		{"type": "general", "x": 80, "y": 150, "name": "Герцог Енгієн", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
 	],
 	"army1": [
@@ -24,7 +25,7 @@
 		{"type": "tercio", "x": -20, "y": 165, "name": "Італійці Строцці", "morale": 108, "stance": "advance", "xp": 1},
 		{"type": "battery", "x": 60, "y": 110, "stance": "hold", "xp": 2},
 		{"type": "reiters", "x": -145, "y": 120, "name": "Ельзасці Ізенбурга", "mode": "battle", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2},
-		{"type": "gendarmes", "x": 150, "y": 120, "name": "Фландрська кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1},
+		{"type": "reiters", "x": 150, "y": 120, "name": "Фландрська кіннота", "mode": "battle", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1},
 		{"type": "general", "x": 0, "y": 200, "name": "Франсіско де Мело", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 	],
 	"goal": {"x": 0, "y": 0, "r": 28, "name": "Дорога на Рокруа", "owner": -1, "limit": 460}

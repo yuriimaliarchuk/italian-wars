@@ -169,8 +169,8 @@ static func torso(m, kind: String) -> void:
 		m.brush(BODY, LEATHER, 0.0, 0.0, 0.7, 9, 32)
 		m.ball(Vector3(0.155, 0.925, 0.085), Vector3(0.042, 0.055, 0.028), 8, 5)
 		m.box(Vector3(0.158, 0.962, 0.092), Vector3(0.076, 0.034, 0.040), Basis(Vector3.UP, 0.5))
-	if kind in ["pike", "halberd", "reiter"] and not m.easy():
-		_cuirass(m, STEEL if kind != "reiter" else Color("#4a4d52"), PLATE if kind != "reiter" else 0, kind != "reiter")
+	if kind in ["pike", "halberd", "reiter"] and (not m.easy() or m.who == "lancer"):
+		_cuirass(m, STEEL if kind != "reiter" or m.who == "lancer" else Color("#4a4d52"), PLATE if kind != "reiter" else 0, kind != "reiter")
 	_ruff(m)
 
 

@@ -179,8 +179,10 @@ static func make(kind: String, lod: int, type := "") -> ArrayMesh:
 
 
 ## Легкі вершники: тіло рейтара, та без кіраси, зі своїм убором і зброєю.
+const EASY := ["stradiot", "carbine", "ginete", "lancer", "croat", "bow"]
+
 func easy() -> bool:
-	return who in ["stradiot", "carbine"]
+	return who in EASY
 
 
 func _man(kind: String) -> void:
@@ -229,15 +231,21 @@ func _man(kind: String) -> void:
 		brush(BODY, LEATHER.darkened(0.3), 0.0, 0.0, 0.6)
 		lathe(Vector3(0, 0.985, 0), Vector3(0, 1.035, 0), [[0, 0.175], [1, 0.172]], 10, 1.0, 0.78)
 		# кіраса: у пікінерів перших рядів, у рейтарів — у всіх
-		if kind in ["pike", "halberd", "reiter"] and not easy():
-			brush(BODY, STEEL if kind != "reiter" else Color("#4a4d52"), 0.0, 0.85, 0.38, 0, 20 if kind != "reiter" else 0)
+		if kind in ["pike", "halberd", "reiter"] and (not easy() or who == "lancer"):
+			brush(BODY, STEEL if kind != "reiter" or who == "lancer" else Color("#4a4d52"), 0.0, 0.85, 0.38, 0, 20 if kind != "reiter" else 0)
 			lathe(Vector3(0, 1.02, 0.012), Vector3(0, 1.48, 0.0), [[0, 0.18], [0.12, 0.172], [0.55, 0.215], [0.86, 0.19], [1.0, 0.09]], 12, 1.0, 0.80)
 			lathe(Vector3(0, 0.84, 0.0), Vector3(0, 1.04, 0.0), [[0, 0.235], [0.5, 0.21], [1, 0.17]], 12, 1.0, 0.82)
 	if q < 2 and not mine and not fine:
 		# комір: ряса або гофрований «млинець»
 		brush(BODY, LINEN, 0.0, 0.0, 1.0)
 		lathe(Vector3(0, 1.485, 0.01), Vector3(0, 1.54, 0.01), [[0, 0.07], [0.5, 0.115], [1, 0.08]], 10)
-	if kind == "shot" and q < 2:
+	if who == "bow" and q < 2:          # сагайдак із болтами на поясі
+		brush(BODY, LEATHER, 0.0, 0.0, 0.7)
+		tube(Vector3(0.20, 0.72, 0.02), Vector3(0.23, 1.02, 0.05), 0.050, 0.060, 7)
+		brush(BODY, WOOD, 0.0, 0.0, 0.7)
+		for i in 4:
+			tube(Vector3(0.20 + 0.02 * (i % 2), 0.95, 0.01 + 0.025 * i), Vector3(0.21 + 0.02 * (i % 2), 1.10, 0.02 + 0.025 * i), 0.006, 0.006, 4)
+	if kind == "shot" and q < 2 and who != "bow":
 		# бандольєра з дванадцятьма зарядами
 		brush(BODY, LEATHER, 0.0, 0.0, 0.7)
 		for i in 9:
@@ -388,11 +396,17 @@ func _headgear(kind: String) -> void:
 	if _own("head", 0):          # зліплено один убір для всіх (обличчя в ньому нема)
 		return
 	# 10: моріон, 11: капелюх із пером, 12: сама чуприна (вище), 13: кабасет
+	if who == "croat":          # хутряна шапка з суконним верхом
+		brush(HEAD, Color("#3a281c"), 0.0, 0.0, 1.0, 6)
+		lathe(Vector3(0, 1.70, 0), Vector3(0, 1.80, 0), [[0, 0.0], [0, 0.120], [0.3, 0.138], [0.8, 0.132], [1, 0.10]], 12)
+		brush(HEAD, Color(0.75, 0.75, 0.75), 1.0, 0.0, 1.0, 2)
+		loft(_spine([[Vector3(0, 1.79, 0), 0.10, 0.10], [Vector3(0.03, 1.87, -0.03), 0.075, 0.07], [Vector3(0.09, 1.88, -0.11), 0.045, 0.04], [Vector3(0.14, 1.79, -0.15), 0.01, 0.01]]), 8)
+		return
 	if who == "stradiot":          # високий повстяний капелюх без крис
 		brush(HEAD, Color("#5a2a22"), 0.35, 0.0, 1.0, 2)
 		lathe(Vector3(0, 1.70, 0), Vector3(0, 1.985, -0.035), [[0, 0.0], [0, 0.108], [0.08, 0.116], [0.18, 0.108], [0.7, 0.090], [0.95, 0.070], [1, 0.0]], 12)
 		return
-	var hel := STEEL if kind != "reiter" else Color("#55585e")
+	var hel := STEEL if kind != "reiter" or who == "lancer" else Color("#55585e")
 	brush(HEAD, hel, 0.0, 0.85, 0.36, 0, 10)
 	if not _own("morion", 10):
 		if q < 2:
@@ -619,6 +633,42 @@ func _weapon(kind: String) -> void:
 			tube(Vector3(0, 0.30, 0.012), Vector3(0, 0.84, 0.012), 0.023, 0.019, 6)
 			brush(WEAPON, Color("#5b5f66"), 0.0, 0.9, 0.42)
 			tube(Vector3(0, 0.30, -0.02), Vector3(0, 1.02, -0.02), 0.020, 0.015, 6)
+		"bow":          # арбалет: ложе, сталевий лук упоперек, тятива, стремено
+			lathe(Vector3(0, -0.06, 0), Vector3(0, 0.78, 0), [[0, 0.0], [0, 0.034], [0.3, 0.030], [0.7, 0.026], [1, 0.022]], 6, 0.8, 1.2)
+			brush(WEAPON, Color("#6a6e74"), 0.0, 0.9, 0.38)
+			var arch := [Vector3(-0.40, 0.56, 0.0), Vector3(-0.24, 0.69, 0.0), Vector3(0, 0.74, 0.0), Vector3(0.24, 0.69, 0.0), Vector3(0.40, 0.56, 0.0)]
+			for i in 4:
+				tube(arch[i], arch[i + 1], 0.013 if i in [0, 3] else 0.018, 0.018 if i == 0 else (0.013 if i == 3 else 0.018), 5)
+			if q < 2:
+				tube(Vector3(-0.045, 0.80, 0), Vector3(0.045, 0.80, 0), 0.007, 0.007, 4)
+				tube(Vector3(-0.045, 0.80, 0), Vector3(-0.045, 0.88, 0), 0.007, 0.007, 4)
+				tube(Vector3(0.045, 0.80, 0), Vector3(0.045, 0.88, 0), 0.007, 0.007, 4)
+				tube(Vector3(-0.045, 0.88, 0), Vector3(0.045, 0.88, 0), 0.007, 0.007, 4)
+			brush(WEAPON, LINEN.darkened(0.25))
+			tube(Vector3(-0.40, 0.56, 0.0), Vector3(0, 0.40, -0.025), 0.005, 0.005, 3)
+			tube(Vector3(0.40, 0.56, 0.0), Vector3(0, 0.40, -0.025), 0.005, 0.005, 3)
+		"ginete":          # тонкий спис
+			tube(Vector3(0, -0.95, 0), Vector3(0, 1.45, 0), 0.014, 0.012, 6)
+			brush(WEAPON, STEEL, 0.0, 0.9, 0.3)
+			lathe(Vector3(0, 1.42, 0), Vector3(0, 1.66, 0), [[0, 0.013], [0.35, 0.036], [1, 0.0]], 4, 0.3, 1.0)
+			# адарга: шкіряний щит серцем, на спині
+			brush(BODY, Color("#7d5a36"), 0.0, 0.0, 0.8, 9)
+			ball(Vector3(0, 1.17, -0.215), Vector3(0.20, 0.27, 0.030), 12, 7)
+			brush(BODY, Color(0.8, 0.8, 0.8), 1.0, 0.0, 0.9)
+			ball(Vector3(0, 1.22, -0.243), Vector3(0.055, 0.055, 0.010), 8, 4)
+		"lancer":          # спис, коротший за жандармський, без щитка, з прапорцем
+			tube(Vector3(0, -0.75, 0), Vector3(0, 2.05, 0), 0.020, 0.014, 6)
+			brush(WEAPON, STEEL, 0.0, 0.9, 0.3)
+			lathe(Vector3(0, 2.02, 0), Vector3(0, 2.24, 0), [[0, 0.015], [0.25, 0.026], [1, 0.0]], 4)
+			brush(WEAPON, Color(1, 1, 1), 1.0, 0.0, 0.95)
+			blade([Vector2(1.98, 0.02), Vector2(1.80, 0.02), Vector2(1.89, 0.27)], 0.006)
+		"croat":          # короткий карабін; червоний плащ за плечима
+			brush(BODY, Color("#8e241f"), 0.0, 0.0, 1.0, 2)
+			ball(Vector3(0, 1.14, -0.13), Vector3(0.235, 0.36, 0.115), 11, 7)
+			brush(WEAPON, WOOD, 0.0, 0.0, 0.7)
+			lathe(Vector3(0, -0.02, 0), Vector3(0, 0.30, 0), [[0, 0.0], [0, 0.046], [0.4, 0.032], [0.7, 0.024], [1, 0.024]], 6, 0.55, 1.15)
+			brush(WEAPON, Color("#5b5f66"), 0.0, 0.9, 0.42)
+			tube(Vector3(0, 0.26, -0.015), Vector3(0, 0.74, -0.015), 0.018, 0.014, 6)
 		"stradiot":          # легкий спис із вістрям на обох кінцях
 			tube(Vector3(0, -1.05, 0), Vector3(0, 1.55, 0), 0.016, 0.014, 6)
 			brush(WEAPON, STEEL, 0.0, 0.9, 0.3)

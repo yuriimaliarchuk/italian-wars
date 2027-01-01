@@ -9,7 +9,7 @@ const VOICES := "res://assets/voices/"      # відгуки загонів: scr
 const VOICE := -2.0                         # їхня гучність, дБ
 ## назва → [гучність у дБ, запасний звук: інша назва зі списку або старий файл "audio:…"]
 const SFX := {
-	"shot": [-9.0, "audio:shot"], "salvo": [1.0, "shot"], "cannon": [-2.0, "audio:cannon"], "clash": [-11.0, "audio:clash"],
+	"shot": [-9.0, "audio:shot"], "salvo": [1.0, "shot"], "cannon": [-2.0, "audio:cannon"], "bow": [-8.0, ""], "clash": [-11.0, "audio:clash"],
 	"shout": [-7.0, ""], "groan": [-10.0, ""], "panic": [-6.0, ""], "cheer": [-6.0, ""], "neigh": [-9.0, ""], "horn": [-8.0, ""],
 	"win": [-5.0, "audio:built"], "lose": [-5.0, "audio:sad"], "click": [-14.0, "audio:click"],
 }
