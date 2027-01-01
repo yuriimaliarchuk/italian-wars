@@ -30,6 +30,15 @@ func _ready() -> void:
 		b.set_meta("tab", q[0])
 		b.pressed.connect(func(): Snd.play("click"); open_tab(q[0]))
 		%Tabs.add_child(b)
+	var school := Button.new()
+	school.text = "Навчання"
+	school.tooltip_text = "П'ять хвилин: камера, накази, піки проти кінноти, вогонь, удар у бік."
+	school.focus_mode = Control.FOCUS_NONE
+	school.custom_minimum_size = Vector2(150, 44)
+	school.set_meta("tab", "")
+	school.pressed.connect(func(): Snd.play("click"); play.emit(Lesson.KEY, 0))
+	%Tabs.add_child(school)
+	%Tabs.move_child(school, 0)
 	var own := Button.new()
 	own.text = "Своя битва"
 	own.tooltip_text = "Вибрати поле, погоду й набрати два війська за гроші."

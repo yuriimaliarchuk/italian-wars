@@ -89,6 +89,8 @@ func start(key: String, side: int) -> void:
 	%Hud.show()
 	view.deploy()
 	%Hud.bind(view)
+	if key == Lesson.KEY:
+		Lesson.open(%Hud, view)
 
 
 ## Редактор карт. key: битва, яку відкрити; порожньо — що було відкрито.

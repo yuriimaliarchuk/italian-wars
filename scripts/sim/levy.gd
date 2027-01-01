@@ -59,13 +59,18 @@ static func pick(forms: Dictionary, age: String, side: String, purse: int, rng: 
 		var need: Array = can.map(func(k): return kind(forms, k))
 		need.sort_custom(func(a, b): return float(spent[a]) / share[a] < float(spent[b]) / share[b])
 		var of: Array = can.filter(func(k): return kind(forms, k) == need[0])
+		# гаманець великий, а місць обмаль: дрібних загонів не набираємо, інакше гроші лишаться
+		var each := float(left) / (MAX - 1 - count(army))
+		var big: Array = of.filter(func(k): return cost(forms, k) >= each)
+		if big.is_empty(): big = can.filter(func(k): return cost(forms, k) >= each)
+		if not big.is_empty(): of = big
 		var bag: Array = []
 		for k: String in of:
 			for i in (4 if k in SIDES[side]["love"] else 1): bag.append(k)
 		var k: String = bag[rng.randi() % bag.size()]
 		army[k] = int(army.get(k, 0)) + 1
 		left -= cost(forms, k)
-		spent[need[0]] += cost(forms, k)
+		spent[kind(forms, k)] += cost(forms, k)
 	return army
 
 
@@ -105,7 +110,7 @@ static func place(forms: Dictionary, army: Dictionary, side: String, stance: Str
 static func battle(forms: Dictionary, plan: Dictionary) -> Dictionary:
 	var a: String = plan["sides"][0]
 	var b: String = plan["sides"][1]
-	var d := {"year": AGES[plan["age"]]["year"], "mood": {"overcast": "overcast", "rain": "overcast", "fog": "morning", "dusk": "dusk", "night": "dusk"}.get(plan["sky"], "clear"), "tab": "test", "name": "Своя битва", "map": plan["map"],
+	var d := {"year": AGES[plan["age"]]["year"], "mood": {"overcast": "overcast", "rain": "overcast", "fog": "morning", "dusk": "dusk", "night": "dusk"}.get(plan["sky"], "clear"), "tab": "own", "name": "Своя битва", "map": plan["map"],
 		"desc": "", "sides": [SIDES[a]["name"], SIDES[b]["name"]], "hints": ["", ""], "bad_war": true, "goal": null, "goals": null,
 		"army0": place(forms, plan["armies"][0], a, "hold"), "army1": place(forms, plan["armies"][1], b, "advance")}
 	if preload("res://scripts/sim/battle_state.gd").WEATHERS.has(plan["sky"]):

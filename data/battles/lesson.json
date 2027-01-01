@@ -1,0 +1,22 @@
+{
+	"year": 1522,
+	"mood": "clear",
+	"still": true,
+	"tab": "lesson",
+	"name": "Навчальна битва",
+	"map": "push",
+	"desc": "П'ять хвилин, щоб руки запам'ятали головне.",
+	"sides": ["Іспанія", "Франція"],
+	"hints": ["", ""],
+	"army0": [
+		{"type": "colunela", "x": 0, "y": 120, "stance": "hold", "xp": 2},
+		{"type": "arquebus", "x": -85, "y": 112, "stance": "hold", "xp": 2},
+		{"type": "gendarmes", "x": 105, "y": 140, "name": "Кіннота", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2},
+		{"type": "general", "x": 0, "y": 190, "name": "Твій полководець", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
+	],
+	"army1": [
+		{"type": "gendarmes", "x": 60, "y": 170, "name": "Ворожа кіннота", "stance": "hold", "xp": 1, "morale": 70},
+		{"type": "crossbows", "x": -85, "y": 66, "name": "Ворожі стрільці", "stance": "hold", "xp": 1, "morale": 50},
+		{"type": "gascons", "x": 30, "y": 125, "name": "Ворожа піхота", "stance": "hold", "xp": 1, "morale": 70}
+	]
+}
