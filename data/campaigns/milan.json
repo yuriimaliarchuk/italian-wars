@@ -142,6 +142,9 @@
 		"hasconci": {"type": "arquebus", "name": "Гасконські стрільці", "short": "Гаск. стрільці", "pay": 3, "cost": 8, "power": 3.5, "temper": "native", "tongue": "fr", "flagged": true},
 		"gendarmes": {"type": "gendarmes", "name": "Жандарми", "pay": 8, "cost": 24, "power": 6, "temper": "noble", "flagged": true},
 		"lehki": {"type": "light_horse", "name": "Італійська легка кіннота", "short": "Легка кіннота", "pay": 5, "cost": 13, "power": 4, "temper": "native", "flagged": true},
+		"condot": {"type": "condottieri", "name": "Італійські латники", "short": "Латники", "pay": 6, "cost": 18, "power": 5, "temper": "native", "flagged": true},
+		"kinarb": {"type": "mounted_crossbows", "name": "Кінні арбалетники", "short": "Кін. арбал.", "pay": 4, "cost": 11, "power": 3.5, "temper": "native", "flagged": true},
+		"provis": {"type": "provisionati", "name": "Міська піхота", "pay": 4, "cost": 10, "power": 5, "temper": "native", "flagged": true},
 		"puhy": {"type": "battery", "name": "Гармати", "pay": 4, "cost": 20, "power": 4, "temper": "noble", "flagged": true}
 	},
 	"armies": [

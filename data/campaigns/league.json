@@ -41,7 +41,7 @@
 		{"id": "baglioni", "name": "Джампаоло Бальйоні", "fee": 11, "mood": [46, 48], "text": "Пан Перуджі. Одного разу мав у руках папу без охорони й не наважився. Макіавеллі йому цього не пробачив.", "men": [{"troop": "lehki", "xp": 1, "name": "Вершники Бальйоні"}, {"troop": "arkebuzy", "xp": 1, "name": "Перуджинські стрільці"}]}
 	],
 	"states": [
-		{"id": "pope", "name": "Папа", "with": 1, "mood": [18, 78], "fee": 18, "gold": 6, "soul": "balance", "towns": ["rym", "viterbo", "chyvita", "spoleto", "peruja", "ankona", "urbino", "rieti", "askoli", "terracina", "benevento"], "text": "Юлій II носить обладунок під ризою й бороду, доки не вижене французів. «Геть варварів!» — каже він і наймає швейцарців.", "gives": "Гроші Святого престолу й військо з Романьї.", "shame": -8, "host": {"lead": "Маркантоніо Колонна", "squads": [{"troop": "italiitsi", "name": "Романьольська піхота"}, {"troop": "lehki", "name": "Папські вершники"}, {"troop": "puhy", "name": "Гармати папи"}]}},
+		{"id": "pope", "name": "Папа", "with": 1, "mood": [18, 78], "fee": 18, "gold": 6, "soul": "balance", "towns": ["rym", "viterbo", "chyvita", "spoleto", "peruja", "ankona", "urbino", "rieti", "askoli", "terracina", "benevento"], "text": "Юлій II носить обладунок під ризою й бороду, доки не вижене французів. «Геть варварів!» — каже він і наймає швейцарців.", "gives": "Гроші Святого престолу й військо з Романьї.", "shame": -8, "host": {"lead": "Маркантоніо Колонна", "squads": [{"troop": "italiitsi", "name": "Романьольська піхота"}, {"troop": "condot", "name": "Папські латники"}, {"troop": "puhy", "name": "Гармати папи"}]}},
 		{"id": "venice", "name": "Венеція", "with": 1, "mood": [34, 68], "fee": 18, "gold": 4, "soul": "balance", "towns": ["verona", "krema", "padua", "venetsiia", "vichentsa", "trevizo"], "text": "Три роки тому проти республіки воювала вся Європа. Вона вижила, нікому не пробачила й дружить із тим, хто сьогодні слабший.", "gives": "Гроші республіки, страдіоти й гармати Арсеналу.", "since": 6, "aid": {"troop": "stradioty", "name": "Страдіоти республіки", "every": 12, "near": 2}, "host": {"lead": "Бартоломео д'Альвіано", "squads": [{"troop": "stradioty", "name": "Страдіоти д'Альвіано"}, {"troop": "italiitsi", "name": "Брізігельська піхота"}, {"troop": "arkebuzy", "name": "Венеційські стрільці"}, {"troop": "puhy", "name": "Гармати Арсеналу"}]}},
 		{"id": "cantons", "name": "Швейцарія", "with": -1, "mood": [32, 58], "fee": 20, "gold": 0, "soul": "strong", "towns": ["bellintsona"], "text": "Король пошкодував грошей і назвав горян мужиками. Кардинал Шиннер їздить долинами й нагадує про це щонеділі.", "gives": "Військо кантонів, якого боїться вся Європа.", "since": 10, "shame": -8, "host": {"lead": "Матвій Шиннер", "squads": [{"troop": "swiss", "name": "Баталія Цюриха"}, {"troop": "swiss", "name": "Баталія лісових кантонів"}, {"troop": "swiss", "name": "Баталія Берна"}]}},
 		{"id": "emperor", "name": "Імператор", "with": 0, "mood": [60, 46], "fee": 14, "gold": 2, "soul": "wind", "towns": ["trento", "boltsano", "insbruk"], "text": "Максиміліан завжди без грошей і завжди з великим задумом. Цього року він хоче стати папою.", "gives": "Дорога через Тіроль і ландскнехти.", "since": 8, "shame": -4, "host": {"lead": "Якоб Емпзер", "squads": [{"troop": "lands", "name": "Ландскнехти Емпзера"}, {"troop": "puhy", "name": "Гармати Інсбрука"}]}},
@@ -61,7 +61,7 @@
 		{"side": 0, "at": "bolonia", "lead": "Ла Палісс", "squads": [{"troop": "gendarmes", "xp": 2, "name": "Роти Ла Палісса"}, {"troop": "pihota", "xp": 1, "name": "Пікардійці"}, {"troop": "arbalety", "xp": 1, "name": "Гасконські арбалетники"}]},
 		{"side": 0, "at": "bresha", "lead": "Джан Джакомо Тривульціо", "squads": [{"troop": "gendarmes", "xp": 2, "name": "Рота Тривульціо"}, {"troop": "italiitsi", "xp": 1, "name": "Ломбардська піхота"}, {"troop": "hasconci", "xp": 1}]},
 		{"side": 1, "at": "ravenna", "lead": "Рамон де Кардона", "squads": [{"troop": "colunela", "xp": 3, "name": "Колунела Самудіо"}, {"troop": "colunela", "xp": 2, "name": "Колунела Паредеса"}, {"troop": "hinety", "xp": 1, "name": "Хінети Пескари"}, {"troop": "arkebuzy", "xp": 2, "name": "Аркебузири Наварро"}, {"troop": "puhy", "xp": 1, "name": "Вози Наварро"}]},
-		{"side": 1, "at": "rimini", "lead": "Фабріціо Колонна", "squads": [{"troop": "lehki", "xp": 3, "name": "Вершники Колонни"}, {"troop": "italiitsi", "xp": 1, "name": "Папська піхота"}, {"troop": "arkebuzy", "xp": 1, "name": "Римські стрільці"}]}
+		{"side": 1, "at": "rimini", "lead": "Фабріціо Колонна", "squads": [{"troop": "condot", "xp": 3, "name": "Латники Колонни"}, {"troop": "italiitsi", "xp": 1, "name": "Папська піхота"}, {"troop": "arkebuzy", "xp": 1, "name": "Римські стрільці"}]}
 	],
 	"all": {"bare": true, "owner": -1, "gold": 0},
 	"set": {
@@ -99,7 +99,7 @@
 		"ravenna": {"owner": 1, "gold": 4, "walls": 6, "hire": [{"troop": "italiitsi", "n": 1, "every": 8}, {"troop": "arkebuzy", "n": 1, "every": 8}]},
 		"rimini": {"owner": 1, "gold": 3, "hire": [{"troop": "lehki", "n": 1, "every": 8}]},
 		"faentsa": {"owner": 1, "gold": 2, "walls": 4},
-		"neapol": {"owner": 1, "gold": 7, "hire": [{"troop": "colunela", "n": 1, "every": 6}, {"troop": "hinety", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 11}]},
+		"neapol": {"owner": 1, "open": [0, 1], "gold": 7, "hire": [{"troop": "colunela", "n": 1, "every": 6}, {"troop": "hinety", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 11}]},
 		"palermo": {"owner": 1, "gold": 3, "hire": [{"troop": "colunela", "n": 1, "every": 9}]},
 		"messina": {"owner": 1, "gold": 3, "hire": [{"troop": "colunela", "n": 1, "every": 9}]},
 		"akvila": {"owner": 1, "gold": 2},
@@ -121,6 +121,8 @@
 		"syrakuza": {"owner": 1, "gold": 1},
 		"trapani": {"owner": 1, "gold": 1},
 		"dzhyrdzhenti": {"owner": 1, "gold": 1},
+		"trento": {"open": [0, 1]},
+		"bellintsona": {"open": [0, 1]},
 		"pescara": {"owner": 1},
 		"kassino": {"owner": 1},
 		"termoli": {"owner": 1},

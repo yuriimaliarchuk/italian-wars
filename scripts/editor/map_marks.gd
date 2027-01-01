@@ -86,7 +86,7 @@ func _outline(r: Array, col: Color, w: float) -> void:
 			_circle(c, 2.5, col, w)
 		"work", "ditch":
 			_line(_long(Vector2(o["ax"], o["ay"]), Vector2(o["bx"], o["by"])), col, w)
-		"ravine":
+		"ravine", "river":
 			var l: Array = []
 			for i in o["pts"].size() - 1:
 				l += _long(ed.doc._v(o["pts"][i]), ed.doc._v(o["pts"][i + 1]))

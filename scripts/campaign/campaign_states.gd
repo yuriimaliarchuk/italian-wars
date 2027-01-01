@@ -293,15 +293,18 @@ static func _march(c, side: int, q: Dictionary) -> void:
 	for k in q["towns"]:
 		if not c.at(k).is_empty() or c.small(k):
 			continue
-		var a: Dictionary = c.raise(side, k, q["host"]["lead"])
+		var lead: String = q["host"]["lead"]
+		if c.s["armies"].any(func(x): return x["lead"] == lead) or lead in c.s.get("lost", []): lead = c._free_lead(side)      # він уже деінде при війську чи загинув
+		var a: Dictionary = c.raise(side, k, lead)
 		a["moves"] = int(c.d["points"])
+		a["guest"] = true                # понад лік, навіть коли союзник піде, а наші загони лишаться
 		for x in q["host"]["squads"]:
 			var one: Dictionary = c.squad(x["troop"], x["name"], 1)
 			one["ally"] = q["id"]
 			one["host"] = q["id"]
 			a["squads"].append(one)
 		t["rest"] = int(c.s["turn"]) + 20
-		c.tell("%s береться за зброю (%s)! %s виводить військо: %s." % [q["name"], "її землю топчуть" if trod else ("ворог узяв забагато" if greedy else "союз міцний"), q["host"]["lead"], c.title(k)], -1, k, "envoy")
+		c.tell("%s береться за зброю (%s)! %s виводить військо: %s." % [q["name"], "її землю топчуть" if trod else ("ворог узяв забагато" if greedy else "союз міцний"), c.called(a), c.title(k)], -1, k, "envoy")
 		c.look()
 		return
 

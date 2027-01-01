@@ -1437,6 +1437,10 @@ func _offer() -> void:
 func _choice(q: Dictionary) -> void:
 	if q["kind"] == "story":
 		var e := Tale.now(war, me())
+		if e.is_empty() or int(war.s["tale"][me()]["i"]) != int(q["i"]):       # поки не читали, завдання вже минуло
+			war.s["ask"].erase(q)
+			_done()
+			return
 		_dialog("%s. %s" % [Tale.HEADS[mini(int(q["i"]), 9)], e["title"]], "%s\n\n%s\nСтрок: %d ходів. Нагорода: %d до скарбниці, довіра %+d." % [e["tale"], Tale.told(war, me()), int(e["turns"]), int(e["gold"]), int(e["trust"])],
 			[["До справи", func(): war.s["ask"].erase(q); _done(), "", false, "goal"]], [], {"fall": "town"}.get(e["scene"], e["scene"]))
 		return

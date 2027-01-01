@@ -179,7 +179,7 @@ static func make(kind: String, lod: int, type := "") -> ArrayMesh:
 
 
 ## Легкі вершники: тіло рейтара, та без кіраси, зі своїм убором і зброєю.
-const EASY := ["stradiot", "carbine", "ginete", "lancer", "croat", "bow"]
+const EASY := ["stradiot", "carbine", "ginete", "lancer", "croat", "bow", "crossbow"]
 
 func easy() -> bool:
 	return who in EASY
@@ -633,7 +633,7 @@ func _weapon(kind: String) -> void:
 			tube(Vector3(0, 0.30, 0.012), Vector3(0, 0.84, 0.012), 0.023, 0.019, 6)
 			brush(WEAPON, Color("#5b5f66"), 0.0, 0.9, 0.42)
 			tube(Vector3(0, 0.30, -0.02), Vector3(0, 1.02, -0.02), 0.020, 0.015, 6)
-		"bow":          # арбалет: ложе, сталевий лук упоперек, тятива, стремено
+		"bow", "crossbow":          # арбалет: ложе, сталевий лук упоперек, тятива, стремено
 			lathe(Vector3(0, -0.06, 0), Vector3(0, 0.78, 0), [[0, 0.0], [0, 0.034], [0.3, 0.030], [0.7, 0.026], [1, 0.022]], 6, 0.8, 1.2)
 			brush(WEAPON, Color("#6a6e74"), 0.0, 0.9, 0.38)
 			var arch := [Vector3(-0.40, 0.56, 0.0), Vector3(-0.24, 0.69, 0.0), Vector3(0, 0.74, 0.0), Vector3(0.24, 0.69, 0.0), Vector3(0.40, 0.56, 0.0)]

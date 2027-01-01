@@ -151,7 +151,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -165,7 +165,7 @@ func _ready() -> void:
 		return
 	var all: Array[Callable] = [
 		_campaign, _data, _data_forms, _field_look, _bodies, _hooves, _panel, _smart_line, _recalls, _steps, _omens,
-		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _pump_parts, _blast_feel,
+		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _pump_parts, _blast_feel,
 		_leave_field, _arrays, _many_goals, _told, _side_colors, _watched, _orders, _budget, _shape, _rules, _battles,
 		_horses, _routes, _cavalry, _weight, _near_attack, _obey, _evolve, _overhead, _behind, _ranks, _facing, _calm,
 		_ride_off, _serry, _halts, _swords, _gunners, _wave, _picture, _mark_part, _mouse, _own_fire, _jitter,
@@ -2131,8 +2131,8 @@ func _omens() -> void:
 	var whole := true
 	for w in ["front", "side"]:
 		for a in Forecast.table()[w]:
-			whole = whole and Forecast.table()[w][a].size() == 18 and Forecast.table()[w][a].values().all(func(x): return is_finite(x) and absf(x) <= 1.0)
-	ok(whole and Forecast.table()["front"].size() == 17, "таблиця поєдинків ціла")
+			whole = whole and Forecast.table()[w][a].size() == 21 and Forecast.table()[w][a].values().all(func(x): return is_finite(x) and absf(x) <= 1.0)
+	ok(whole and Forecast.table()["front"].size() == 20, "таблиця поєдинків ціла")
 	var s = duel({"type": "gendarmes", "x": 0, "y": 60}, {"type": "tercio", "x": 0, "y": 60}, 0.2)
 	var g: Dictionary = Forecast.look(s, [s.forms[0]], s.forms.filter(func(f): return f.unit == "tercio")[0])
 	ok(g["word"] == "не лізьмо" and "піки" in g["why"], "жандармам на піки: «%s: %s»" % [g["word"], g["why"]])
@@ -6126,7 +6126,7 @@ func _own_field() -> void:
 					if s.forms.any(func(f): return not is_finite(f.c.x) or f.routed): say.append("зламалось на перших секундах")
 					s.close()
 				if not say.is_empty(): wrong.append("%s/%s/%d: %s" % [age, map, purse, say[0]])
-	ok(wrong.is_empty() and n == 72, "своя битва справна на всіх полях (%d) %s" % [n, str(wrong.slice(0, 3))])
+	ok(wrong.is_empty() and n == Levy.AGES.size() * Levy.MAPS.size() * 3, "своя битва справна на всіх полях (%d) %s" % [n, str(wrong.slice(0, 3))])
 	var w := OwnBattle.new()
 	add_child(w)
 	w._change(0, "battery", 1)
@@ -6246,7 +6246,7 @@ func _campaign_chronicle() -> void:
 	Chronicle.BOOK = "user://test_chronicle.json"
 	if FileAccess.file_exists(Chronicle.BOOK): DirAccess.remove_absolute(Chronicle.BOOK)
 	ok(Chronicle.beside("naples", 1)["key"] == "league" and Chronicle.beside("italy", -1)["key"] == "league" and Chronicle.beside("germany", 1)["key"] == "rhine" and Chronicle.beside("germany", -1)["key"] == "bohemia" and Chronicle.beside("milan", 1).is_empty() and Chronicle.beside("italy", 1).is_empty(), "хроніка: сусіди по війні")
-	for pair in [["naples", "league", "neapol"], ["league", "italy", "milan"], ["bohemia", "germany", "praha"], ["germany", "rhine", "mains"]]:
+	for pair in [["charles", "naples", "neapol"], ["naples", "league", "neapol"], ["league", "italy", "milan"], ["bohemia", "germany", "praha"], ["germany", "rhine", "mains"]]:
 		var key: String = pair[0]
 		var c := Campaign.new()
 		c.start(key, 0, dice)
@@ -6276,6 +6276,28 @@ func _campaign_chronicle() -> void:
 		c.s["towns"] = was
 		var cut: Array = c.towns.keys().filter(func(k): return k != from and c.owner(k) >= 0 and not go.has(k))
 		ok(cut.is_empty(), "%s: дорога є всюди %s" % [key, cut])
+		for side in 2:                           # не просять утримати те, чого вже не маємо
+			for i in c.d["tale"][side].size():
+				var keep: Array = c.d["tale"][side][i]["want"].get("keep", [])
+				if keep.is_empty(): continue
+				var d := Campaign.new()
+				d.start(key, 1 - side, dice)
+				for t in keep: d.s["towns"][t]["owner"] = 1 - side
+				d.s["tale"][side] = {"i": i - 1, "till": 0, "had": 0, "done": 0}
+				if i > 0: d.s["turn"] = 99
+				preload("res://scripts/campaign/campaign_tale.gd").begin(d, side)
+				ok(int(d.s["tale"][side]["i"]) != i, "%s: завдання «%s» без міста не дають" % [key, c.d["tale"][side][i]["title"]])
+		for q in c.d["states"]:                  # князь, чий полководець уже при чиємусь війську, виводить своє з іншим
+			if not q.has("host"): continue
+			var d := Campaign.new()
+			d.start(key, 0, dice)
+			d.s["armies"] = d.s["armies"].slice(0, 2)
+			d.s["armies"][0]["lead"] = q["host"]["lead"]
+			d.s["turn"] = 30
+			d.s["states"][q["id"]]["with"] = 1
+			d.s["states"][q["id"]]["mood"] = [0, 100]
+			c.States.arrive(d, 1)
+			ok(d.s["armies"].filter(func(a): return a["lead"] == q["host"]["lead"]).size() == 1 and d.armies(1).any(func(a): return a["squads"].any(func(x): return x.get("host", "") == q["id"])), "%s: %s виводить військо, полководця не подвоєно" % [key, q["name"]])
 		# спадок
 		ok(Chronicle.legacy(pair[1], 0).is_empty() and not next.s.get("heir", false), "%s: без запису спадку нема" % key)
 		var q: Dictionary = c.armies(0)[0]["squads"][0]
@@ -6299,3 +6321,57 @@ func _campaign_chronicle() -> void:
 		ok(c.Court.state(heir, 0)["trust"] == c.Court.state(next, 0)["trust"] - 6 and heir.s["gold"][0] < next.s["gold"][0], "%s: поразка коштує ласки" % key)
 	DirAccess.remove_absolute(Chronicle.BOOK)
 	Chronicle.BOOK = book
+
+
+## Річка: поза бродом глибоко, брід мілкий; кіннота сама їде бродом, а не навпростець, і з води в чардж не зривається.
+func _river() -> void:
+	Battle.BATTLES["_r"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "rivers": [{"pts": [[-290, 0], [290, 0]], "w": 13, "fords": [[90, 0, 26]]}],
+		"army0": [{"type": "gendarmes", "x": 0, "y": 90}, {"type": "general", "x": -200, "y": 200, "stance": "hold"}], "army1": [{"type": "colunela", "x": 200, "y": 230, "stance": "hold"}]}
+	var s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("_r", 3)
+	s.route.warm_routes()
+	ok(s.soil.river(Vector2(0, 0)) > 0.95 and s.soil.river(Vector2(90, 0)) < 0.35 and s.soil.river(Vector2(0, 30)) == 0.0, "глибоко — поза бродом, мілко — на броді, сухо — на березі")
+	ok(s.height_exact(Vector2(0, 0)) < -1.2 and s.height_exact(Vector2(90, 0)) > -1.0, "русло нижче за берег, на броді мілкіше")
+	var f = s.forms[0]
+	s.cmd("order_move", [f, Vector2(0, -90), Vector2.ZERO, false])
+	var x := INF
+	while s.t < 150.0 and f.c.y > -80.0 and not s.done:
+		s.tick()
+		s.events.clear()
+		if absf(f.c.y) < 6.0 and is_inf(x): x = f.c.x
+	ok(absf(x - 90.0) < 30.0 and f.c.y < -70.0, "кіннота переїхала бродом (x %.0f, за %.0f с)" % [x, s.t])
+	var quick: float = s.t
+	s.close()
+	Battle.BATTLES["_r"]["rivers"][0]["fords"] = []
+	s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("_r", 3)
+	f = s.forms[0]
+	s.cmd("order_move", [f, Vector2(0, -90), Vector2.ZERO, false])
+	while s.t < 150.0 and not s.done and f.c.y > -80.0:
+		s.tick()
+		s.events.clear()
+	ok(s.t > quick * 2.0, "без броду переправа хоч удвічі довша (%.0f с проти %.0f)" % [s.t, quick])
+	s.close()
+
+
+## Форново: три нові роди на місці, арбалет із сідла стріляє болтами, італійці переходять річку й б'ються на французькому березі.
+func _fornovo() -> void:
+	seed(4)
+	var s = Battle.new()
+	s.ai_sides = [true, true]
+	s.setup("fornovo")
+	var of := func(u: String) -> Array: return s.forms.filter(func(f): return f.unit == u)
+	ok(of.call("condottieri").size() == 4 and of.call("provisionati").size() == 3 and of.call("mounted_crossbows").size() == 1, "кондотьєри, провізіонати й кінні арбалетники на полі")
+	var bow = of.call("mounted_crossbows")[0].blocks[0]
+	ok(bow.xbow and bow.carbine and s.fire.arm(bow) == "BOW" and bow.ammo == int(s.B["CARBINE_SHOTS"]), "кінний арбалетник стріляє болтами")
+	ok(s.forms.all(func(f): return s.soil.marsh(f.c) < 0.1), "війська стоять на сухому")
+	var over := {}
+	while s.t < 150.0 and not s.done:
+		s.tick()
+		s.events.clear()
+		for f in s.forms:
+			if f.side == 1 and f.c.y > 20.0: over[f.id] = true
+	ok(over.size() >= 2, "Ліга перейшла річку: загонів на тому березі %d" % over.size())
+	s.close()

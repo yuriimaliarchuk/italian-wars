@@ -359,8 +359,8 @@ func _serve(b, live: bool, alpha := 1.0) -> void:
 			o["mats"][1].set_shader_parameter("crew_done", done)
 
 
-const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter", "stradiot@reiter", "carbine@reiter", "ginete@reiter", "lancer@reiter", "croat@reiter", "bow@shot"]
-const RIDDEN := {5: 5, 6: 6, 9: 5, 10: 6, 11: 5, 12: 5, 13: 6}      # котрі з них верхи → рід для шейдера
+const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter", "stradiot@reiter", "carbine@reiter", "ginete@reiter", "lancer@reiter", "croat@reiter", "bow@shot", "crossbow@reiter"]
+const RIDDEN := {5: 5, 6: 6, 9: 5, 10: 6, 11: 5, 12: 5, 13: 6, 15: 6}      # котрі з них верхи → рід для шейдера
 var _fallen: Array = []         # матеріали за родом
 
 ## Полеглі лежать клітинками поля: далекі клітинки прості й без тіней, а ті, що поза кадром, відеокарта пропускає.

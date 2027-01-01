@@ -219,7 +219,7 @@ func armies(side: int) -> Array:
 
 ## Скільки армій годує сама сторона: союзне військо годує союзник.
 func crowd(side: int) -> int:
-	return armies(side).filter(func(a): return not a.has("guest") and not a["squads"].any(func(q): return q.has("host"))).size()
+	return armies(side).filter(func(a): return not a.has("guest") and not a["squads"].all(func(q): return q.has("host"))).size()
 
 
 ## Хто стоїть у цьому місті: спершу ті, що в полі, тоді зачинені за мурами.

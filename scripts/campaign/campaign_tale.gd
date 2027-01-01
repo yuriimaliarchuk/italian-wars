@@ -70,7 +70,7 @@ static func begin(c, side: int) -> void:
 			return
 		t["till"] = int(c.s["turn"]) + int(q["turns"])
 		t["had"] = _wins(c, side)
-		if not met(c, side, q):              # уже зроблене не загадують
+		if not met(c, side, q) and q["want"].get("keep", []).all(func(k): return c.owner(k) == side):      # уже зроблене не загадують, і берегти чужого теж
 			break
 	if side == c.s["human"]:
 		c.s["ask"].append({"kind": "story", "side": side, "army": -1, "at": "", "i": t["i"]})

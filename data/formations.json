@@ -47,5 +47,5 @@
 		"lightgun": {"name": "Легка гармата", "short": "ЛГР", "morale": 0.7, "desc": "Полкова гармата: її можна перекотити й бити ворога збоку.", "modes": {
 			"battle": {"name": "Позиція", "desc": "Стріляє по тих, кого видно.", "speed": 0.7, "push": 0.3, "fire": "roll", "at": {}}}}
 	},
-	"_order": ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "italians", "general", "arquebus", "crossbows", "brigade", "dutch", "gendarmes", "reiters", "mounted_arquebus", "croats", "stradiots", "ginetes", "light_horse", "battery"]
+	"_order": ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "italians", "provisionati", "general", "arquebus", "crossbows", "brigade", "dutch", "gendarmes", "condottieri", "reiters", "mounted_arquebus", "mounted_crossbows", "croats", "stradiots", "ginetes", "light_horse", "battery"]
 }

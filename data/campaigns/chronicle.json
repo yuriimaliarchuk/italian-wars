@@ -3,6 +3,7 @@
 	"wars": [
 		{"id": "school", "name": "Навчання", "school": true, "parts": [{"key": "milan", "years": "1521–1526", "name": "За Мілан"}]},
 		{"id": "italian", "name": "Італійські війни", "land": "italy", "parts": [
+			{"key": "charles", "years": "1494–1496", "name": "Похід Карла VIII"},
 			{"key": "naples", "years": "1502–1504", "name": "За Неаполь"},
 			{"key": "league", "years": "1511–1515", "name": "Священна ліга"},
 			{"key": "italy", "years": "1521–1526", "name": "За всю Італію"}]},

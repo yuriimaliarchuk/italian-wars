@@ -74,9 +74,26 @@ func mud(p: Vector2) -> float:
 	return war.mud * low(p) if war.mud > 0.0 else 0.0
 
 
-## Болото: 0 — сухо, 1 — посередині. Мокре завжди, хоч який день.
-func marsh(p: Vector2) -> float:
+## Річка (rivers: точки, w — половина ширини, fords: [[x, y, радіус], …]): 0 — берег, 1 — глибока вода, на броді — FORD.
+## Для строю це та сама трясовина: повільно, стрій розсипається, з води не розженешся. Тому обхід і дорогу до броду комп'ютер знаходить сам (battle_route).
+const FORD := 0.22
+
+func river(p: Vector2) -> float:
 	var k := 0.0
+	for r in war.spec.get("rivers", []):
+		var w := float(r["w"])
+		var q := 1.0 - smoothstep(w * 0.75, w * 1.15, war.line_dist(p, r["pts"]))
+		if q <= 0.0:
+			continue
+		for f in r.get("fords", []):
+			q *= lerpf(FORD, 1.0, smoothstep(float(f[2]) * 0.75, float(f[2]) * 1.1, p.distance_to(Vector2(f[0], f[1]))))
+		k = maxf(k, q)
+	return k
+
+
+## Болото й річка: 0 — сухо, 1 — посередині. Мокре завжди, хоч який день.
+func marsh(p: Vector2) -> float:
+	var k := river(p) if war.spec.has("rivers") else 0.0
 	for m in war.spec.get("marshes", []):
 		k = maxf(k, 1.0 - smoothstep(float(m["r"]) * 0.80, float(m["r"]) * 1.05, p.distance_to(Vector2(m["x"], m["y"]))))
 	return k
@@ -95,7 +112,7 @@ func dry(f, p: Vector2) -> Vector2:
 
 ## Стрій у трясовині розпадається, люди втомлюються.
 func wade(f, dt: float) -> void:
-	if not war.spec.has("marshes"):
+	if not war.spec.has("marshes") and not war.spec.has("rivers"):
 		return
 	for b in f.blocks:
 		if b.n > 0:
