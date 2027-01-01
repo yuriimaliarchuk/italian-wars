@@ -96,7 +96,7 @@
 		"asti": {"owner": 1, "gold": 2},
 		"aleksandriia": {"owner": 1, "gold": 3},
 		"novara": {"owner": 1, "gold": 2},
-		"milan": {"owner": 1, "gold": 7, "walls": 8, "hire": [{"troop": "lands", "n": 1, "every": 7}, {"troop": "colunela", "n": 1, "every": 8}, {"troop": "arkebuzy", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 12}]},
+		"milan": {"owner": 1, "gold": 7, "walls": 8, "hire": [{"troop": "lands", "n": 1, "every": 7}, {"troop": "colunela", "n": 1, "every": 8}, {"troop": "arkebuzy", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 12}, {"troop": "zabuti", "n": 1, "every": 12}]},
 		"paviia": {"owner": 1, "gold": 3},
 		"komo": {"owner": 1, "gold": 2},
 		"lodi": {"owner": 1, "gold": 3},

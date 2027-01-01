@@ -2,7 +2,7 @@
 	"year": 1631,
 	"tab": "thirty",
 	"mood": "clear",
-	"spirit": [1, 2],
+	"spirit": [-25, 24],
 	"name": "Терції проти бригад, 1631",
 	"map": "breitenfeld",
 	"desc": "У дусі Брайтенфельда: важкі терції й кіннота проти гнучких шведських бригад. Глибина проти вогню.",
@@ -13,7 +13,9 @@
 		{"type": "brigade", "x": 62, "y": 110, "stance": "advance", "xp": 1},
 		{"type": "brigade", "x": 0, "y": 170, "name": "Друга лінія Горна", "stance": "advance", "xp": 1},
 		{"type": "battery", "x": 0, "y": 140, "stance": "hold", "xp": 1},
-		{"type": "reiters", "x": -165, "y": 125, "mode": "caracole", "stance": "advance", "xp": 1},
+		{"type": "swedes", "x": 165, "y": 125, "name": "Фіни Стольгандске", "stance": "advance", "xp": 2},
+		{"type": "musketeers", "x": 122, "y": 112, "stance": "hold", "xp": 1},
+		{"type": "dragoons", "x": -165, "y": 125, "name": "Драгуни Таупаделя", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "advance", "xp": 1},
 		{"type": "general", "name": "Густав II Адольф", "x": 0, "y": 175, "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "hold", "xp": 2}
 	],
 	"army1": [
@@ -21,7 +23,7 @@
 		{"type": "tercio", "x": 20, "y": 120, "morale": 93, "stance": "advance", "xp": 3},
 		{"type": "battery", "x": -25, "y": 150, "stance": "hold", "xp": 1},
 		{"type": "tercio", "x": 105, "y": 125, "morale": 93, "stance": "advance", "xp": 3},
-		{"type": "reiters", "x": 185, "y": 130, "mode": "caracole", "name": "Кірасири", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2},
+		{"type": "cuirassiers", "x": 185, "y": 130, "mode": "caracole", "name": "Кірасири Паппенгайма", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2},
 		{"type": "general", "name": "Йоганн Тіллі", "x": 10, "y": 185, "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 	],
 	"goal": {"x": 0, "y": 0, "r": 28, "name": "Село Брайтенфельд", "owner": -1, "limit": 440},

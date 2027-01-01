@@ -17,6 +17,8 @@ func _stand_range(b) -> float:
 
 ## З чого стріляє частина: за цим словом шукаємо числа в balance.json.
 func arm(b) -> String:
+	if b.dart:
+		return "DART"
 	if b.xbow:
 		return "BOW"
 	if b.carbine:
@@ -188,6 +190,10 @@ func _on_top(p: Vector2, e) -> bool:
 
 ## Хто з бійців from…to-1 може стріляти: {частина ворога: [номери]}. Спершу по цілі загону, інакше — по кому дістає.
 func _ready_men(b, tg, from: int, to: int) -> Dictionary:
+	return _ready_of(b, tg, range(from, mini(to, b.n)))
+
+
+func _ready_of(b, tg, list: Array) -> Dictionary:
 	var out := {}
 	var rng := _range(b)
 	var close: Array = []
@@ -196,7 +202,7 @@ func _ready_men(b, tg, from: int, to: int) -> Dictionary:
 			for x in o.blocks:
 				if x.n > 0 and x.c.distance_to(b.c) < x.hw + x.hd + b.hw + b.hd + 10.0:
 					close.append(x)
-	for i in range(from, mini(to, b.n)):
+	for i: int in list:
 		if close.any(func(x): return _on_top(b.pos[i], x)):
 			continue
 		for e in [tg] + b.seen:
@@ -304,13 +310,13 @@ func _shoot(b, dt: float) -> void:
 		return
 	if b.n == 0 or b.ammo <= 0:
 		return
+	if b.pistol:
+		war.riders.shoot(b, dt)
+		return
 	b.fire_t -= dt
 	if b.fire_t > 0.0:
 		return
 	var f = b.f
-	if b.pistol and b.contact:
-		b.fire_t = maxf(b.fire_t, 2.0)
-		return
 	if (b.contact or b.blade) and b.role in ["shot", "musket"]:
 		b.fire_t = maxf(b.fire_t, 2.0)     # ворог уже тут: не до ґнота
 		return
@@ -321,6 +327,8 @@ func _shoot(b, dt: float) -> void:
 	# у шикуванні «без вогню» стрільці однаково б'ють, якщо видно ворога: чи не заступають свої, вирішує can_hit
 	if how == "hold" and b.role in ["shot", "musket"]:
 		how = "roll"
+	if b.xbow:
+		how = "loose"          # арбалет не любить черги: перший залп разом, далі хто коли зарядив
 	if not f.fire and b.mark == null or how == "hold":
 		b.fire_t = 0.3
 		return
@@ -365,45 +373,69 @@ func _shoot(b, dt: float) -> void:
 		if f.salvos % 4 == 1:
 			war.tell(f, "%s: сальва!" % f.name)
 		return
+	if how == "loose":
+		_loose(b, tg, reload)
+		return
 	var rk: int = b.rank_count()
-	if not b.pistol and f.counter:
+	if f.counter:
 		_drilled(b, tg, rk)
 		return
-	if not b.pistol:
-		# вогонь рядами з місця: хто вистрілив, стає на коліно й заряджає, а наступний б'є понад ним. Далі п'ятого ряду зі строю не стріляють
-		# (задні передають заряджені аркебузи вперед, тож темп вогню лишається за всіма рядами)
-		var all := rk
-		rk = mini(rk, KNEEL_RANKS + tiers(b, tg))
-		b.drill_m = 1
-		if war.t - b.last_fire > 14.0:
-			b.drill_n = 0
-		var r: int = b.turn % rk
-		if r == 0:
-			if not _in_step(b):
-				return
-			b.drill_n = 0
-			b.wave_t = war.t
-		var men := _ready_men(b, tg, r * b.cols, (r + 1) * b.cols)
-		for e in men:
-			_volley(b, e, men[e], _edge(b, e), 1.0)
-			b.spent += 1.0 / (all * men.size())
-			b.drill_n = clampi(r + 1, b.drill_n, rk)
-		b.turn = (r + 1) % rk
-		# ряд за рядом котиться хвиля, а тоді всі разом заряджають: темп одного бійця той самий, міняється лише ритм
-		var gap := minf(float(war.B["WAVE_GAP"]), reload / all)
-		b.fire_t = gap if b.turn > 0 else maxf(gap, reload * rk / all - gap * (rk - 1))
-		if b.turn == 0:
-			b.target_t = war.t + b.fire_t      # заряджають, та цілі не забули
-		if b.spent >= 0.999:
-			b.spent -= 1.0
-			war.skirmish._spend(b)
+	# вогонь рядами з місця: хто вистрілив, стає на коліно й заряджає, а наступний б'є понад ним. Далі п'ятого ряду зі строю не стріляють
+	# (задні передають заряджені аркебузи вперед, тож темп вогню лишається за всіма рядами)
+	var all := rk
+	rk = mini(rk, KNEEL_RANKS + tiers(b, tg))
+	b.drill_m = 1
+	if war.t - b.last_fire > 14.0:
+		b.drill_n = 0
+	var r: int = b.turn % rk
+	if r == 0:
+		if not _in_step(b):
+			return
+		b.drill_n = 0
+		b.wave_t = war.t
+	var men := _ready_men(b, tg, r * b.cols, (r + 1) * b.cols)
+	for e in men:
+		_volley(b, e, men[e], _edge(b, e), 1.0)
+		b.spent += 1.0 / (all * men.size())
+		b.drill_n = clampi(r + 1, b.drill_n, rk)
+	b.turn = (r + 1) % rk
+	# ряд за рядом котиться хвиля, а тоді всі разом заряджають: темп одного бійця той самий, міняється лише ритм
+	var gap := minf(float(war.B["WAVE_GAP"]), reload / all)
+	b.fire_t = gap if b.turn > 0 else maxf(gap, reload * rk / all - gap * (rk - 1))
+	if b.turn == 0:
+		b.target_t = war.t + b.fire_t      # заряджають, та цілі не забули
+	if b.spent >= 0.999:
+		b.spent -= 1.0
+		war.skirmish._spend(b)
+
+
+## Арбалетники: стоять розсипом. Коли всі набиті — перший залп разом, далі кожен стріляє, щойно наклав болт: рівна мжичка замість хвиль.
+const LOOSE_GAP := 0.6
+
+func _loose(b, tg, reload: float) -> void:
+	b.drill_m = 2
+	b.fire_t = LOOSE_GAP
+	if b.cock.size() < b.n:
+		b.cock.resize(b.n0)
+	var list: Array = range(b.n).filter(func(i): return b.cock[i] <= war.t)
+	if list.is_empty():
 		return
-	_volley(b, tg, range(mini(b.cols, b.n)), d, 1.0)
-	b.countermarch()
-	b.fire_t = reload / rk
-	b.set_meta("ranks_fired", int(b.get_meta("ranks_fired", 0)) + 1)
-	if int(b.get_meta("ranks_fired")) >= rk:
-		b.set_meta("ranks_fired", 0)
+	var men := _ready_of(b, tg, list)
+	if list.size() >= b.n * 0.9:
+		# усі напоготові: чекають, доки дістане бодай половина, але не довше за кілька секунд
+		var can := 0
+		for e in men: can += men[e].size()
+		if can * 2 < b.n and b.wait_t < 4.0:
+			b.wait_t += LOOSE_GAP
+			return
+	b.wait_t = 0.0
+	for e in men:
+		_volley(b, e, men[e], _edge(b, e), 1.0)
+		for i: int in men[e]:
+			b.cock[i] = war.t + reload * Dice.r.randf_range(0.8, 1.25)
+		b.spent += float(men[e].size()) / b.n
+	if b.spent >= 0.999:
+		b.spent -= 1.0
 		war.skirmish._spend(b)
 
 
@@ -415,7 +447,7 @@ const VOLLEY_RANKS := 3        # без контрмаршу стріляють 
 func _reload(b) -> float:
 	var f = b.f
 	var base: float = war.B["RELOAD_" + arm(b)]
-	return base * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 if b.xbow else 1.0 + float(war.B["RELOAD_RAIN"]) * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
+	return base * f.staff_load * (1.0 + f.fatigue * 0.004) * (1.0 if b.xbow or b.dart else 1.0 + float(war.B["RELOAD_RAIN"]) * war.rain) * (1.0 - 0.06 * (f.xp - 1)) / f.drill(0.6)
 
 
 ## Рукави однієї формації стріляють разом: хто зарядив раніше, чекає на решту, але не довше за WAVE_WAIT.
@@ -506,13 +538,13 @@ func _volley(b, tg, who: Array, d: float, fear: float) -> void:
 		acc *= 1.4
 	var dir: Vector2 = (tg.c - b.c).normalized()
 	war.events.append({"k": "volley", "b": b, "count": shooters, "who": who, "dir": dir, "salvo": fear > 1.5})
-	war.mood._duck(tg, clampf(shooters / 60.0, 0.1, 0.45) * (1.6 if fear > 1.5 else 1.0) * (0.5 if b.xbow else 1.0))      # стріли не гримлять
+	war.mood._duck(tg, clampf(shooters / 60.0, 0.1, 0.45) * (1.6 if fear > 1.5 else 1.0) * (0.5 if b.xbow or b.dart else 1.0))      # стріли не гримлять
 	war.land._ambush(tg.f, b.f)
 	b.last_fire = war.t
 	if war.t - b.over_t < 0.2 and not b.over_said:
 		b.over_said = true
 		war.tell(b.f, "%s: б'ють згори, понад головами своїх" % b.f.name)
-	for i in 0 if b.xbow else 3:
+	for i in 0 if b.xbow or b.dart else 3:
 		var side: Vector2 = Vector2(-dir.y, dir.x) * b.hw * (i - 1) * 0.7
 		war.add_smoke(b.c + side + dir * (b.hd + 3.0), shooters * 0.0022)
 	# залп тріщить кілька десятих секунди, а не лунає однією миттю
@@ -551,15 +583,15 @@ func misfire() -> float:
 func _bullets(b, tg, who: Array, fear: float) -> void:
 	var s := PackedFloat32Array()
 	var v0: float = float(war.B["SPEED_BALL_" + arm(b)])
-	var wob: float = float(war.B.get("SPREAD_" + arm(b), war.B["SPREAD"])) * (1.0 + float(war.B["SMOKE_SPREAD"]) * war.smoke_between(b.c, tg.c)) * (1.0 + b.f.fatigue * 0.006) * (1.0 + float(war.B["NIGHT_SPREAD"]) * war.night) * (1.0 - 0.08 * (b.f.xp - 1))
+	var wob: float = float(war.B.get("SPREAD_" + arm(b), war.B["SPREAD"])) * (1.0 + float(war.B["SMOKE_SPREAD"]) * (b.haze if b.carbine else war.smoke_between(b.c, tg.c))) * (1.0 + b.f.fatigue * 0.006) * war.riders.wobble(b) * (1.0 + float(war.B["NIGHT_SPREAD"]) * war.night) * (1.0 - 0.08 * (b.f.xp - 1))
 	var pw := float(war.B.get("LETHAL_" + arm(b), war.B["LETHAL"]))
-	if b.xbow and tg.role == "cav" and tg.heft >= 0.9:
+	if (b.xbow or b.dart) and tg.role == "cav" and tg.heft >= 0.9:
 		pw *= float(war.B["BOW_PLATE"])          # болт об лати
 	var up0 := 2.0 if b.pistol else 1.45
 	for i in who:
 		if i >= b.n or tg.n == 0:
 			break
-		if Dice.r.randf() < (float(war.B["MISFIRE_BOW"]) if b.xbow else misfire()):
+		if Dice.r.randf() < (float(war.B["MISFIRE_BOW"]) if b.xbow or b.dart else misfire()):
 			continue
 		var m: int = war.combat._pick(tg, b.pos[i])
 		if not b.pistol:
@@ -586,7 +618,7 @@ func _aim(s: PackedFloat32Array, b, from: Vector2, up0: float, at: Vector2, up1:
 	var dir := (at - from).normalized().rotated(Dice.r.randfn(0.0, wob))
 	var pitch := rise + Dice.r.randfn(0.0, wob * 0.8)
 	var vh := v0 / sqrt(1.0 + pitch * pitch)
-	s.append_array([from.x + dir.x * 0.8, y0, from.y + dir.y * 0.8, dir.x * vh, pitch * vh, dir.y * vh, r, pw, b.f.id, b.f.side, kind, -1])
+	s.append_array([from.x + dir.x * 0.8, y0, from.y + dir.y * 0.8, dir.x * vh, pitch * vh, dir.y * vh, r, pw, b.f.id, b.f.side, kind, b.job if b.pistol else -1])      # вершники стріляють крізь свої ряди: між кіньми місця досить
 
 
 ## Гармата: ядро оре все на своїй лінії. У глибокому строю воно проходить крізь десятки людей.

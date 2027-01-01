@@ -82,6 +82,7 @@ func _real(c, sums: Dictionary, i: int) -> void:
 	var p: float = Bridge.odds(c)
 	var pw := [c.power(a), c.power(b)]
 	var aid := [c.sum(preload("res://scripts/campaign/campaign_deeds.gd").aid_squads(c, 0)), c.sum(preload("res://scripts/campaign/campaign_deeds.gd").aid_squads(c, 1))]
+	var cav := [a, b].map(func(x): return x["squads"].reduce(func(n, q): return n + (float(q["part"]) * c.troop(q)["power"] if Bridge.arm(c.troop(q)["type"]) == "cav" else 0.0), 0.0))      # скільки з сили — кіннота
 	var dug := "табір" if b["mode"] == "camp" else ("окоп" if b["still"] > 0 and not f["sortie"] else "-")
 	Battle.BATTLES[Bridge.KEY] = Bridge.spec(c)
 	var sim := Battle.new()
@@ -97,7 +98,7 @@ func _real(c, sums: Dictionary, i: int) -> void:
 	Bridge.take(c, sim)
 	var m1 := was.map(func(l): return l.reduce(func(x, q): return x + float(q["part"]) * c.troop(q)["power"], 0.0))
 	var keep := [m1[0] / m0[0], m1[1] / m0[1]]
-	print("%2d %-12s сили %4.1f:%4.1f підмога %4.1f:%4.1f %s шанс %.2f → %s, %d с, лишилось %.2f / %.2f" % [i, c.title(f["at"]), pw[0], pw[1], aid[0], aid[1], dug, p, {1: "взяв", 0: "відбили", -1: "нічия"}[sim.winner], sim.t, keep[0], keep[1]])
+	print("%2d %-12s сили %4.1f:%4.1f підмога %4.1f:%4.1f кінних %4.1f:%4.1f %s шанс %.2f → %s, %d с, лишилось %.2f / %.2f" % [i, c.title(f["at"]), pw[0], pw[1], aid[0], aid[1], cav[0], cav[1], dug + (" засідка" if f["ambush"] else "") + (" брід" if f.get("ford", false) else ""), p, {1: "взяв", 0: "відбили", -1: "нічия"}[sim.winner], sim.t, keep[0], keep[1]])
 	sums["p"] += p
 	sums["t"] += sim.t
 	if sim.winner == 1: sums["won"] += 1

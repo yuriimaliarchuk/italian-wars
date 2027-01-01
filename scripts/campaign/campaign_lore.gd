@@ -75,8 +75,8 @@ static func dress(c, side: int, type: String, u: Dictionary, out: Dictionary) ->
 		return
 	var arm: String = c.Bridge.arm(type)
 	var tags: Array = ["all", arm]
-	if heavy(c, type): tags.append("heavy")
 	if u["blocks"].any(func(b): return b.get("pistol", false) or b.get("carbine", false)): tags.append("pistol")
+	elif heavy(c, type): tags.append("heavy")       # списники; кірасир — то вже пістоль
 	var fix: Dictionary = out.get("set", {})
 	var men := {}
 	for b in fix.get("blocks", u["blocks"]): men[b["id"]] = float(b["n"])
@@ -93,6 +93,9 @@ static func dress(c, side: int, type: String, u: Dictionary, out: Dictionary) ->
 			disc += float(q.get("disc", {}).get(t, 0.0))
 			mood += float(q.get("morale", {}).get(t, 0.0))
 		if q.get("mode", {}).has(type): out["mode"] = q["mode"][type]
+	if u.get("mount", false):                # драгуни: верхи й пішки ті самі люди
+		var all: float = men[u["blocks"][0]["id"]]
+		for id in men: men[id] = all
 	fix["blocks"] = u["blocks"].map(func(b):
 		var x := {"id": b["id"], "n": maxi(4, roundi(men[b["id"]]))}
 		if rows.has(b["id"]): x["role"] = rows[b["id"]]

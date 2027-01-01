@@ -312,7 +312,7 @@ static func can(f, what: String) -> bool:
 	match what:
 		"Fire": return f.orig.any(func(b): return b.is_shooter() or b.pistol)
 		"Shell": return f.orig.any(func(b): return b.role in ["gun", "lightgun"])
-		"Skirm": return f.orig.any(func(b): return b.role in ["shot", "musket"] or b.pistol)
+		"Skirm": return f.orig.any(func(b): return b.role in ["shot", "musket"]) or f.orig.any(func(b): return b.pistol) and f.def["modes"].values().any(func(m): return m["fire"] == "caracole")
 		"Free": return f.orig.size() > 1
 		"Give", "Auto": return not f.is_guns() and not f.is_cav()          # самостійність нічого не міняє ні кінноті, ні гарматам
 	return not f.is_guns()

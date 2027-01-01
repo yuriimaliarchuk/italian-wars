@@ -10,6 +10,8 @@ const KEY := "_campaign"
 const FRONT := 88.0              # лінія пік від середини поля
 const LIMIT := 480.0            # хто йшов, мусить узяти гору до цього часу: табір устояв — поле за обороною
 const HEAL := [0.2, 0.45]        # скільки поранених вертається: хто програв; чиє поле
+const RIVER_Y := -14.0
+const STREAM := [[-300, -16], [-180, -10], [-60, -18], [60, -12], [180, -18], [300, -12]]
 const BACK := 0.7                # скільки втікачів збереться потім до своїх
 
 
@@ -49,7 +51,7 @@ static func spec(c) -> Dictionary:
 	var out := {"name": "%s, %d" % [c.title(f["at"]), c.year()], "year": c.year(), "tab": "campaign", "map": c.place(f["at"])["map"],
 		"desc": "Засідка! Хто йшов — розгублений, його дух нижчий." if f["ambush"] else "", "hints": ["", ""], "spirit": [0, 0], "mood": "morning" if f["ambush"] else "overcast" if m >= 11 or m <= 2 else ["clear", "morning", "overcast"][(c.s["turn"] + m) % 3],
 		"sides": [c.d["sides"][b["side"]]["name"], c.d["sides"][a["side"]]["name"]],
-		"army0": _line(c, b, "hold") + _late(c, b["side"], 1), "army1": _line(c, a, "advance") + _late(c, a["side"], 0),
+		"army0": _line(c, b, "advance" if f["ambush"] else "hold") + _late(c, b["side"], 1), "army1": _line(c, a, "advance") + _late(c, a["side"], 0),
 		"goal": {"x": 0, "y": FRONT + 25.0, "r": 26, "name": "Табір", "owner": 0, "limit": LIMIT},
 		"works0": (3 if c.Home.dug(b) else 2) if b["still"] > 0 and not f["ambush"] and not f["sortie"] else 0, "works1": 0}
 	out["works0"] = mini(3, int(out["works0"]) + c.Lore.works(c, b["side"], not f["ambush"] and not f["sortie"]))
@@ -61,13 +63,32 @@ static func spec(c) -> Dictionary:
 	var field: Dictionary = Lib.field(out["map"])
 	if Air.marshy(c, f["at"]):
 		out["marshes"] = field.get("marshes", []) + Air.marshes(field)
-	if f["ambush"]:
+	if f["ambush"]:                          # на марші: стоять боком, шикуватись нема коли
 		out["spirit"] = [0, -Deeds.num(c, "ambush_spirit")]
+		out["surprise"] = 1
+		for q in out["army1"]: if not q.get("late", false): q["turn"] = -75
 		if sky != "rain": out["weather"] = [[0, 0, 0.6], [90, 0, 0.35], [200, 0, 0.0]]
 	if f.get("ford", false):                # щойно з броду: мокрі, стрій розтягнутий
-		out["spirit"][1] -= Deeds.num(c, "ford_spirit")
-		if out["desc"] == "": out["desc"] = "Наступ через річку: хто йшов, щойно з переправи, і дух у нього нижчий."
+		var fords := _fords(field, out["army1"])
+		if not fords.is_empty(): out["rivers"] = [{"pts": STREAM, "w": 11, "fords": fords}]
+		out["spirit"][1] -= Deeds.num(c, "ford_spirit") * (0.5 if not fords.is_empty() else 1.0)      # річка на полі вже коштує своє
+		if out["desc"] == "": out["desc"] = "Наступ через річку: броди навпроти загонів, поза ними по груди." if out.has("rivers") else "Наступ через річку: хто йшов, щойно з переправи, і дух у нього нижчий."
 	return field.merged(out, true)
+
+
+## Річка посеред поля, де для неї є рівне місце. Комп'ютер бродів не шукає, тож вони — навпроти тих, хто йде.
+static func _fords(field: Dictionary, army: Array) -> Array:
+	for k in ["rivers", "ravines", "sea", "ditch"]: if field.has(k) and not field[k].is_empty(): return []
+	for k in ["hills", "villages", "works"]:
+		for h in field.get(k, []):
+			var y := float(h.get("y", h.get("ay", 0.0)))
+			if absf(y - RIVER_Y) < float(h.get("r", 20.0)) + 24.0: return []
+	var out: Array = []
+	for q in army:
+		if q["type"] == "general" or q.get("late", false): continue
+		var x := clampf(-float(q["x"]), -250.0, 250.0)          # друга сторона стоїть дзеркально
+		if out.all(func(f): return absf(f[0] - x) > 46.0): out.append([x, RIVER_Y, 27])
+	return out
 
 
 ## Бойовий порядок: піхота в лінію, стрільці попереду, кіннота на крилах, гармати й полководець позаду.
@@ -128,8 +149,10 @@ static func _squad(c, a: Dictionary, q: Dictionary, p: Vector2, stance: String) 
 ## Скільки людей у загоні зараз.
 static func men(c, q: Dictionary, part := -1.0) -> int:
 	var n := 0
-	for b in Battle.era(c.troop(q)["type"], c.year())["blocks"]:
+	var u: Dictionary = Battle.era(c.troop(q)["type"], c.year())
+	for b in u["blocks"]:
 		n += int(b["n"])
+		if u.get("mount", false): break      # драгуни: частин дві, верхи й пішки, а люди ті самі
 	return roundi(n * (float(q["part"]) if part < 0.0 else part))
 
 

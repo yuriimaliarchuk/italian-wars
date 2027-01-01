@@ -1,0 +1,6 @@
+{
+	"kin": "landsknecht", "staff": "landsknecht", "pikes": "landsknecht", "tongue": "de", "name": "Забуті", "card": "Забуті", "short": "ЗАБ", "nation": "Німеччина, 1490–1550", "color": "#7a4f9a", "flag": ["#a8262c", "#a8262c", "cross"], "disc": 0.5, "morale": 128, "cost": 75,
+	"desc": "Verlorener Haufen, ватага смертників під червоним прапором: охочі за подвійну платню й ті, кому вибирати не давали. Алебарди й дворучні мечі. Кидаються першими, щоб розхитати чужі піки; довго не живуть.",
+	"blocks": [{"id": "dopp", "role": "halberd", "n": 96, "dress": "dopp"}, {"id": "l", "role": "shot", "n": 30}],
+	"modes": {"battle": {"name": "Ватага", "desc": "Рідким гуртом, стрільці попереду врозсип.", "speed": 1.15, "push": 1.0, "fire": "roll", "at": {"dopp": {"x": 0, "y": 0, "cols": 16, "gap": 1.25}, "l": {"x": 0, "y": 11, "cols": 15, "gap": 1.7, "out": true}}}, "ram": {"name": "Навала", "desc": "Бігом на вістря: алебарди й мечі вперед, стрільці позаду.", "speed": 1.35, "push": 1.15, "fire": "hold", "at": {"dopp": {"x": 0, "y": 0, "cols": 14}, "l": {"x": 0, "y": -9, "cols": 14}}}}
+}

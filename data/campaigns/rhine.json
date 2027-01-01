@@ -42,15 +42,15 @@
 		"bryhada": {"type": "brigade", "name": "Шведська бригада", "short": "Бригада", "pay": 8, "cost": 18, "power": 9.5, "temper": "swede"},
 		"tertsiia": {"type": "tercio", "name": "Терція", "pay": 8, "cost": 17, "power": 9, "temper": "league"},
 		"polk": {"type": "dutch", "name": "Німецький полк", "short": "Полк", "pay": 6, "cost": 12, "power": 7, "temper": "german", "flagged": true},
-		"mushketery": {"type": "arquebus", "name": "Стрільці", "pay": 3, "cost": 7, "power": 3.2, "temper": "german", "flagged": true},
+		"mushketery": {"type": "musketeers", "name": "Стрільці", "pay": 3, "cost": 9, "power": 3.7, "temper": "german", "flagged": true, "tongue": "de"},
 		"reitary": {"type": "reiters", "name": "Рейтари", "pay": 5, "cost": 14, "power": 5, "temper": "german", "flagged": true},
-		"kirasyry": {"type": "reiters", "name": "Кірасири", "pay": 6, "cost": 17, "power": 5.5, "temper": "league", "flagged": true},
-		"finy": {"type": "croats", "name": "Гакапеліти", "pay": 4, "cost": 12, "power": 4.5, "temper": "swede", "flagged": true},
-		"horvaty": {"type": "croats", "name": "Хорвати", "pay": 4, "cost": 11, "power": 4, "temper": "croat", "flagged": true},
+		"kirasyry": {"type": "cuirassiers", "name": "Кірасири", "pay": 7, "cost": 19, "power": 6.3, "temper": "league", "flagged": true},
+		"finy": {"type": "swedes", "name": "Гакапеліти", "pay": 5, "cost": 16, "power": 6, "temper": "swede", "flagged": true},
+		"horvaty": {"type": "croats", "name": "Хорвати", "pay": 4, "cost": 12, "power": 5, "temper": "croat", "flagged": true},
 		"puhy": {"type": "battery", "name": "Гармати", "pay": 4, "cost": 18, "power": 4, "temper": "swede", "flagged": true},
 		"frantsuzka": {"type": "dutch", "name": "Французький полк", "short": "Французи", "pay": 6, "cost": 13, "power": 7, "temper": "native", "flagged": true},
 		"veimartsi": {"type": "reiters", "name": "Веймарці", "pay": 6, "cost": 16, "power": 6, "temper": "weimar", "flagged": true},
-		"drahuny": {"type": "mounted_arquebus", "name": "Драгуни", "pay": 4, "cost": 11, "power": 4, "temper": "german", "flagged": true}
+		"drahuny": {"type": "dragoons", "name": "Драгуни", "pay": 4, "cost": 10, "power": 3.6, "temper": "german", "flagged": true}
 	},
 	"lands": [
 		{"id": "scots", "name": "Шотландія", "troop": "polk", "n": 1, "every": 8, "text": "Удома в них уже своя війна. Сюди йдуть ті, кому та здалась нудною.", "sides": [{"mood": 62, "cost": 14, "at": "shtettin", "names": ["Полк Леслі", "Полк Дугласа", "Полк Рутвена"]}, {}]},
@@ -78,7 +78,7 @@
 	"more_events": [],
 	"armies": [
 		{"side": 0, "at": "shtrasburh", "lead": "Бернгард Веймарський", "squads": [{"troop": "veimartsi", "xp": 3, "name": "Лейбрегімент Бернгарда"}, {"troop": "veimartsi", "xp": 2, "name": "Рейтари Розена"}, {"troop": "polk", "xp": 2, "name": "Жовтий полк Веймара"}, {"troop": "frantsuzka", "xp": 1, "name": "Полк Ерлаха"}, {"troop": "puhy", "xp": 1, "name": "Веймарські гармати"}]},
-		{"side": 0, "at": "shtettin", "lead": "Юган Банер", "squads": [{"troop": "bryhada", "xp": 2, "name": "Синя бригада"}, {"troop": "bryhada", "xp": 1, "name": "Померанська бригада"}, {"troop": "reitary", "xp": 2, "name": "Фінські й шведські вершники"}, {"troop": "puhy", "xp": 1, "name": "Полкові гармати"}]},
+		{"side": 0, "at": "shtettin", "lead": "Юган Банер", "squads": [{"troop": "bryhada", "xp": 2, "name": "Синя бригада"}, {"troop": "bryhada", "xp": 1, "name": "Померанська бригада"}, {"troop": "finy", "xp": 2, "name": "Фінські й шведські вершники"}, {"troop": "puhy", "xp": 1, "name": "Полкові гармати"}]},
 		{"side": 0, "at": "erfurt", "lead": "Ганс Крістоф Кенігсмарк", "squads": [{"troop": "polk", "xp": 1, "name": "Ерфуртська залога"}, {"troop": "reitary", "xp": 1, "name": "Вершники Кенігсмарка"}]},
 		{"side": 1, "at": "braizakh", "lead": "Ян фон Верт", "squads": [{"troop": "kirasyry", "xp": 3, "name": "Баварці Верта"}, {"troop": "horvaty", "xp": 2, "name": "Хорвати Верта"}, {"troop": "polk", "xp": 1, "name": "Полк Райнаха"}, {"troop": "mushketery", "xp": 1}]},
 		{"side": 1, "at": "frankoder", "lead": "Маттіас Галлас", "squads": [{"troop": "tertsiia", "xp": 1, "name": "Стара імперська терція"}, {"troop": "polk", "xp": 1, "name": "Полк Альт-Саксен"}, {"troop": "kirasyry", "xp": 1, "name": "Кірасири Галласа"}, {"troop": "puhy", "xp": 1}]},

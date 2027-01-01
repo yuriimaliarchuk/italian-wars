@@ -82,6 +82,8 @@ func _mail(f) -> bool:
 func _kind(b) -> Array:
 	if b.staff == "afoot":
 		return [2, "afoot@" + ("gendarme" if _mail(b.f) else "reiter")]
+	if b.staff == "led":
+		return [6, "led@reiter"]
 	if b.staff != "":
 		# у рейтарів і кірасирів старшини одягнені, як вони, а не як жандарми
 		var pistols: bool = b.role == "cav" and not _mail(b.f)
@@ -92,10 +94,10 @@ func _kind(b) -> Array:
 		"pike": return [0, "pike"]
 		"shot", "musket": return [1, "bow@shot" if b.xbow else "shot"]
 		"sword": return [2, "sword"]
-		"halberd": return [3, "halberd"]
+		"halberd": return [3, "halberd" if b.dress == "" else b.dress + "@halberd"]
 		"cav":
 			if b.pistol:
-				return [6, (b.dress if b.dress != "" else "carbine") + "@reiter" if b.carbine else "reiter"]
+				return [6, (b.dress if b.dress != "" else "carbine") + "@reiter" if b.carbine or b.dress != "" else "reiter"]
 			return [5, "gendarme" if _mail(b.f) else (b.dress if b.dress != "" else "stradiot") + "@reiter"]
 	return [4, "gun"]
 
@@ -137,14 +139,14 @@ func build_units() -> void:
 	if Gfx.full:
 		RenderingServer.global_shader_parameter_set("war_cloth", Gfx.soft(preload("res://assets/battle/cloth.png")))
 		for f in sim.forms:
-			for b in f.blocks + sim.crew.staff.filter(func(q): return q.f == f):
+			for b in f.blocks + ([f.spare] if f.spare != null else []) + sim.crew.staff.filter(func(q): return q.f == f):
 				for l in 4:
 					Sculpt.make(_kind(b)[1], l, f.type)
 					if b.role in ["shot", "musket"]:
 						Sculpt.make("sword", l, f.type)
 	for f in sim.forms:
 		var col := form_color(f)
-		for b in f.blocks + sim.crew.staff.filter(func(q): return q.f == f):
+		for b in f.blocks + ([f.spare] if f.spare != null else []) + sim.crew.staff.filter(func(q): return q.f == f):
 			if Gfx.full:
 				_build_block3d(b, col)
 				_add_guns(b)
@@ -359,8 +361,8 @@ func _serve(b, live: bool, alpha := 1.0) -> void:
 			o["mats"][1].set_shader_parameter("crew_done", done)
 
 
-const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter", "stradiot@reiter", "carbine@reiter", "ginete@reiter", "lancer@reiter", "croat@reiter", "bow@shot", "crossbow@reiter"]
-const RIDDEN := {5: 5, 6: 6, 9: 5, 10: 6, 11: 5, 12: 5, 13: 6, 15: 6}      # котрі з них верхи → рід для шейдера
+const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter", "stradiot@reiter", "carbine@reiter", "ginete@reiter", "lancer@reiter", "croat@reiter", "bow@shot", "crossbow@reiter", "cuirass@reiter", "swede@reiter", "dopp@halberd"]
+const RIDDEN := {5: 5, 6: 6, 9: 5, 10: 6, 11: 5, 12: 5, 13: 6, 15: 6, 16: 6, 17: 6}      # котрі з них верхи → рід для шейдера
 var _fallen: Array = []         # матеріали за родом
 
 ## Полеглі лежать клітинками поля: далекі клітинки прості й без тіней, а ті, що поза кадром, відеокарта пропускає.
@@ -426,6 +428,8 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 		k = FALLEN.find(f.orig[0].dress + "@reiter")
 	if role == "shot" and f.orig.any(func(q): return q.xbow):
 		k = FALLEN.find("bow@shot")
+	if role == "halberd" and f.orig.any(func(q): return q.dress == "dopp"):
+		k = FALLEN.find("dopp@halberd")
 	if role == "afoot" and not _mail(f):
 		k = 8
 	var g := _grave(k, p)
@@ -576,7 +580,7 @@ func _stain(v: Dictionary, m: ShaderMaterial, b) -> void:
 	elif b.contact:
 		v["gore"] = minf(0.80, float(v.get("gore", 0.0)) + dt * 0.013)
 	_put(m, "gore", float(v.get("gore", 0.0)))
-	_put(m, "soot", 0.0 if b.ammo0 <= 0 or b.role == "gun" or b.xbow else clampf(1.0 - float(b.ammo) / b.ammo0, 0.0, 1.0))
+	_put(m, "soot", 0.0 if b.ammo0 <= 0 or b.role == "gun" or b.xbow or b.dart else clampf(1.0 - float(b.ammo) / b.ammo0, 0.0, 1.0))
 	_put(m, "mire", clampf(sim.soil.mud(b.c), 0.0, 1.0))
 
 

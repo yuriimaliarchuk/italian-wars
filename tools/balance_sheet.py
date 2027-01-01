@@ -28,7 +28,8 @@ NOTES = {
 
 def read(p): return open(ROOT + p, encoding="utf-8").read()
 def num(x): return int(x) if float(x) == int(float(x)) else round(float(x), 6)
-def blocks(u): return {c: sum(b["n"] for b in u["blocks"] if b["role"] in r) for c, r in COLS.items()}
+## Драгуни ("mount") записані двічі, верхи й пішки, а люди ті самі: рахуємо їх раз, пішими.
+def blocks(u): return {c: sum(b["n"] for b in (u["blocks"][-1:] if u.get("mount") else u["blocks"]) if b["role"] in r) for c, r in COLS.items()}
 
 ## Рід цілком: дописано все, чого він сам не каже, а бере з "base" (як patch() у scripts/sim/library.gd).
 def unit(k):
@@ -281,7 +282,8 @@ def write(key, v):
 		for i, b in enumerate(bl):
 			n = left if i == len(bl) - 1 else round(v * b["n"] / old)
 			left -= n
-			put(p, rf'("blocks": \[.*?"id": "{b["id"]}"[^}}]*?"n": )\d+', n)
+			for x in ([q["id"] for q in u["blocks"]] if u.get("mount") else [b["id"]]):
+				put(p, rf'("blocks": \[.*?"id": "{x}"[^}}]*?"n": )\d+', n)
 		if "eras" in u:
 			return "у файлі є пізніші доби (eras) зі своїм складом: їх не чіпав"
 	else:
