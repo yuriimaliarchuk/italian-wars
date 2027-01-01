@@ -150,7 +150,7 @@ func setup(k: String, dice := -1) -> void:
 			f.morale0 += float(spec.get("spirit", [0, 0])[s])      # вирівнює сторони саме цієї битви
 			f.morale = f.morale0
 			for b in f.blocks:
-				b.ammo = int(B["PISTOL_SHOTS"]) if b.pistol and not b.carbine else int(B["BALLS"] if b.role in ["gun", "lightgun"] else B["SHOTS"])
+				b.ammo = int(B["CARBINE_SHOTS"]) if b.carbine else int(B["PISTOL_SHOTS"]) if b.pistol else int(B["BALLS"] if b.role in ["gun", "lightgun"] else B["SHOTS"])
 				b.ammo0 = b.ammo
 				if f.perks != null:
 					Doctrine.train(b, f.doctrine, f.perks)

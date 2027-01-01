@@ -6,7 +6,7 @@ extends Node
 ## Рахунок −1…1: чия частка сили (люди × дух) лишилась більша за 80 секунд бою.
 const Battle := preload("res://scripts/sim/battle.gd")
 const Forecast := preload("res://scripts/view/forecast.gd")
-const WHO := ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "arquebus", "dutch", "brigade", "gendarmes", "reiters", "mounted_arquebus", "stradiots", "battery"]
+const WHO := ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "arquebus", "dutch", "brigade", "gendarmes", "reiters", "mounted_arquebus", "stradiots", "crossbows", "ginetes", "light_horse", "croats", "italians", "battery"]
 const FIGHT := 80.0
 var arg := {"seeds": "4", "out": "", "check": "0", "seed": "1", "part": "0/1"}
 
@@ -29,7 +29,7 @@ func _table() -> void:
 		for a in WHO:
 			if a == "battery": continue
 			for b in WHO:
-				if arg.has("only") and a != arg["only"] and b != arg["only"]: continue      # змінився один рід — досить його рядка й стовпчика
+				if arg.has("only") and not a in arg["only"].split(",") and not b in arg["only"].split(","): continue      # змінились один чи кілька родів — досить його рядка й стовпчика
 				i += 1
 				if i % int(arg["part"].get_slice("/", 1)) != int(arg["part"].get_slice("/", 0)): continue
 				var sum := 0.0

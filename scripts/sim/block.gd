@@ -190,6 +190,8 @@ var ammo := 0
 var ammo0 := 0
 var pistol := false        # вершники, що стріляють із сідла: вміють караколь
 var carbine := false       # …і стріляють з аркебуз, а не з пістолів: далі, рідше, самі легкі
+var xbow := false          # арбалет замість аркебузи: тихо, без диму, дощ не страшний, проти лат слабший
+var dress := ""            # своє вбрання (soldier_mesh.gd): "" — звичайне для роду зброї
 # вершник проти важкого, з якого писано правила: удар, витривалість, вага в розгоні, погоня, удар збоку
 var hit := 1.0
 var guard := 1.0
@@ -217,6 +219,8 @@ func setup(owner, d: Dictionary) -> void:
 	n = n0
 	pistol = bool(d.get("pistol", false))
 	carbine = pistol and bool(d.get("carbine", false))
+	xbow = role == "shot" and bool(d.get("bow", false))
+	dress = str(d.get("dress", ""))
 	hit = float(d.get("hit", 1.0))
 	guard = float(d.get("guard", 1.0))
 	heft = float(d.get("heft", 1.0))

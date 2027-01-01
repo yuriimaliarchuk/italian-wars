@@ -332,6 +332,8 @@ func _cav_score(f, o) -> float:
 		return s + (-30.0 if easy and not o.engaged and not light(o) else 28.0)
 	if o.is_guns():
 		return s + 22.0
+	if f.blocks[0].carbine and o.core_role() == "" and o.cohesion() > 0.4:
+		return s - 30.0          # піша шеренга стріляє далі й рівніше: хай нею займаються інші
 	s += (1.0 - o.cohesion()) * 60.0 + (1.0 - o.morale / o.morale0) * 40.0
 	if o.type == "part" and o.has_shot():
 		s += 55.0            # стрільці самі в полі — подарунок
@@ -535,7 +537,7 @@ func _ai_cav(f) -> void:
 		if f.order == "attack":
 			_halt(f, (best.c - f.c).normalized())
 		return
-	if f.blocks[0].carbine and not best.is_guns() and best.core_role() != "" and best.cohesion() > 0.4:
+	if f.blocks[0].carbine and not best.is_guns() and best.cohesion() > 0.4:
 		if f.blocks[0].ammo > 0:
 			_ride_and_fire(f, best)
 		elif f.c.distance_to(best.c) < best.body + 90.0:

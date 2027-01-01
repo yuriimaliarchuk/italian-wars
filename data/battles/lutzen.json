@@ -1,7 +1,7 @@
 {
 	"year": 1632,
 	"mood": "overcast",
-	"spirit": [23, -1],
+	"spirit": [27, -2],
 	"tab": "thirty",
 	"name": "Лютцен, 1632",
 	"map": "lutzen",
@@ -16,6 +16,7 @@
 		{"type": "battery", "x": -115, "y": 92, "name": "Батарея біля млинів", "stance": "hold", "xp": 2},
 		{"type": "battery", "x": 70, "y": 85, "stance": "hold", "xp": 1},
 		{"type": "reiters", "x": 135, "y": 110, "name": "Кірасири Пікколоміні", "mode": "battle", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2},
+		{"type": "croats", "x": 200, "y": 95, "name": "Хорвати Ізолані", "stance": "advance", "xp": 1},
 		{"type": "general", "x": 0, "y": 150, "name": "Альбрехт Валленштейн", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 	],
 	"army1": [
@@ -23,8 +24,8 @@
 		{"type": "brigade", "x": 45, "y": 105, "name": "Синя бригада", "stance": "advance", "xp": 2},
 		{"type": "dutch", "x": -10, "y": 160, "name": "Резерв Кніппгаузена", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "advance", "xp": 1},
 		{"type": "battery", "x": -10, "y": 95, "stance": "hold", "xp": 2},
-		{"type": "reiters", "x": -150, "y": 115, "name": "Смоландці", "mode": "battle", "stance": "advance", "xp": 2},
-		{"type": "reiters", "x": 145, "y": 120, "name": "Кіннота Бернгарда", "mode": "battle", "stance": "advance", "xp": 1},
+		{"type": "reiters", "x": 145, "y": 120, "name": "Смоландці", "mode": "battle", "stance": "advance", "xp": 2},
+		{"type": "reiters", "x": -150, "y": 115, "name": "Кіннота Бернгарда", "mode": "battle", "stance": "advance", "xp": 1},
 		{"type": "general", "x": -60, "y": 170, "name": "Густав II Адольф", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "stance": "hold", "xp": 2}
 	],
 	"goal": {"x": -100, "y": 88, "r": 26, "name": "Млинова батарея", "owner": 0, "limit": 600},

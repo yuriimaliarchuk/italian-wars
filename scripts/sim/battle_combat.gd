@@ -158,10 +158,10 @@ func _clash(att, vict) -> void:
 			_shock(x, y, (1.7 if att.run else 1.1) * war.soil.rush(att))
 			y.shake = minf(0.8, y.shake + 0.10 * float(att.md()["push"]) * (1.5 if att.run else 1.0) * x.order)
 		if sh == "rear":
-			vict.unnerve(14.0, "rear")
+			vict.unnerve(14.0 * x.heft, "rear")
 			war.tell(vict, "%s: удар у тил!" % vict.name)
 		elif sh == "flank" and y.role == "pike":
-			vict.unnerve(8.0, "flank")
+			vict.unnerve(8.0 * x.heft, "flank")
 			war.tell(vict, "%s: удар у фланг!" % vict.name)
 		return
 
@@ -305,7 +305,7 @@ func strike_power(att, vict, sv: int) -> float:
 	if att.role != "pike" or vict.role != "cav":       # проти піки кінь однаково великий з усіх боків
 		m *= [1.0, float(war.B["FLANK"]), float(war.B["REAR"])][sv]
 	m *= att.hit / vict.guard
-	if att.side_k != 1.0 and vict.role != "cav" and (sv != 0 or vict.is_shooter() or vict.order < 0.45):
+	if att.side_k != 1.0 and vict.role != "cav" and (sv != 0 and vict.role != "pike" or vict.is_shooter() or vict.order < 0.45):
 		m *= att.side_k          # легкі страшні там, де стрій не дивиться або де його нема
 	if fa.charge_t > 0.0 and not fa.is_cav():
 		m *= 1.4 * float(fa.md()["push"])

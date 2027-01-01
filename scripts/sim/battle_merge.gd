@@ -10,7 +10,7 @@ const MERGE_FRAC := 0.8        # зливати є сенс, коли бодай
 func can_merge(f, g) -> bool:
 	if f == g or f.side != g.side or not f.active() or not g.active() or f.engaged or g.engaged or f.is_gen or g.is_gen or f.is_guns() or g.is_guns():
 		return false
-	if f.is_cav() != g.is_cav() or f.is_cav() and (f.orig[0].pistol != g.orig[0].pistol or f.orig[0].carbine != g.orig[0].carbine or f.orig[0].heft != g.orig[0].heft):
+	if f.is_cav() != g.is_cav() or f.is_cav() and (f.orig[0].pistol != g.orig[0].pistol or f.orig[0].carbine != g.orig[0].carbine or f.orig[0].heft != g.orig[0].heft) or f.orig[0].xbow != g.orig[0].xbow:
 		return false
 	if f.type == "part" and f.orig[0].role != g.orig[0].role and g.blocks.size() == 1:
 		return false

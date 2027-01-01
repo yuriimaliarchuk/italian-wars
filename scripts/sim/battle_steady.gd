@@ -131,7 +131,7 @@ func _scatter_men(f, b) -> void:
 			b.pt[i] = 1.0
 	f.unnerve(5.0, "scatter")
 	war.events.append({"k": "scatter", "p": b.c, "side": f.side})
-	war.tell(f, "%s: %s розсипались перед кіннотою!" % [f.name, {"shot": "аркебузири", "musket": "мушкетери", "sword": "мечники"}.get(b.role, "бійці")])
+	war.tell(f, "%s: %s розсипались перед кіннотою!" % [f.name, {"shot": "арбалетники" if b.xbow else "аркебузири", "musket": "мушкетери", "sword": "мечники"}.get(b.role, "бійці")])
 
 
 func _scattered(f, b, dt: float) -> void:
