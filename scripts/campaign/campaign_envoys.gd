@@ -60,7 +60,7 @@ static func tiers(c) -> Array:
 
 ## Скільки візьме посол: ціна полку й дарунки.
 static func price(c, side: int, id: String, tier: int) -> int:
-	return num(c, "gift") if tier == GIFT else int(deal(c, id, side)["cost"]) + int(tiers(c)[tier]["gift"])
+	return roundi(num(c, "gift") * c.Lore.num(c, side, "gift", true)) if tier == GIFT else int(deal(c, id, side)["cost"]) + int(tiers(c)[tier]["gift"])
 
 
 ## Скільки важить слово посла: стільки й порівнюють із чужим.

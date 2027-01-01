@@ -3,7 +3,7 @@ extends Control
 
 signal play(key: String, side: int)
 signal edit(key: String)        # редактор карт
-signal campaign(side: int)      # стратегічна карта: за кого, +10 — велика; -1 — продовжити
+signal campaign(side: int)      # стратегічна карта: розділ хроніки × 10 + сторона, ще +1000 — у своєму світі; -1 — продовжити
 
 const Gfx := preload("res://scripts/view/gfx.gd")
 const Cursors := preload("res://scripts/ui/cursors.gd")
@@ -62,29 +62,18 @@ func _ready() -> void:
 	ed.set_meta("tab", "")
 	ed.pressed.connect(func(): Snd.play("click"); edit.emit(""))
 	%Tabs.add_child(ed)
-	var war := MenuButton.new()
+	var war := Button.new()                  # хроніка: вибір розділу на карті Європи
 	war.text = "Кампанія"
-	war.flat = false
 	war.focus_mode = Control.FOCUS_NONE
 	war.custom_minimum_size = Vector2(200, 44)
 	war.set_meta("tab", "")
-	war.about_to_popup.connect(func():
-		var p := war.get_popup()
-		p.clear()
-		if Campaign.saved(): p.add_item("Продовжити", 999)
-		var war_id := ""
-		var l: Array = Campaign.Chronicle.parts()
-		for i in l.size():                       # розділи хроніки по порядку; номер = розділ × 10 + сторона
-			if l[i]["war"] != war_id:
-				war_id = l[i]["war"]
-				p.add_separator(l[i]["war_name"])
-			var sides: Array = Campaign.file(l[i]["key"])["sides"]
-			for side in 2:
-				var called := "%s, %s: %s" % [l[i]["name"], l[i]["years"], sides[side]["name"]]
-				var heir: bool = not Campaign.Chronicle.legacy(l[i]["key"], side).is_empty()
-				if heir: p.add_item(called + " — твій світ", 1000 + i * 10 + side)      # попередній розділ за цю сторону вже зіграно
-				p.add_item(called + (" — за історією" if heir else ""), i * 10 + side))
-	war.get_popup().id_pressed.connect(func(id): Snd.play("click"); campaign.emit(-1 if id == 999 else id))
+	war.pressed.connect(func():
+		Snd.play("click")
+		war.button_pressed = false
+		var w := CampaignChoice.new()
+		add_child(w)
+		w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		w.go.connect(func(id): campaign.emit(id)))
 	%Tabs.add_child(war)
 	open_tab(_tab)
 	Gfx.load_settings()

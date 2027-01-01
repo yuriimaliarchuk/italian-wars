@@ -112,7 +112,7 @@ static func linked(c, k: String, side: int, cork := "") -> bool:
 	for x in c.towns:
 		if c.States.friend(c, x) == side or c.owner(x) == side and not c.small(x) and (x == k or c.s["towns"][x]["siege"] == 0):
 			if x == k: return true
-			if far(c, k, x) < LEASH * step(c) * c.Home.road(c, x): mine[x] = true          # далі обоз не дійде й прямою дорогою
+			if far(c, k, x) < LEASH * step(c) * c.Home.road(c, x) * c.Lore.num(c, side, "road", true): mine[x] = true          # далі обоз не дійде й прямою дорогою
 	return not mine.is_empty() and flood(c, side, k, LEASH + 1 if not c.Home.on(c) else roundi(LEASH * 1.5) + 1, {}, shut, mine).has("!")
 
 
@@ -146,7 +146,7 @@ static func around(c, k: String) -> Array:
 ## Хто й звідки дивиться: [[місце, як далеко], …]. Те саме коло карта малює в тумані.
 static func watch(c, side: int) -> Array:
 	var out: Array = []
-	for a in c.armies(side): out.append([pos(c, a["at"]), SEE, "a%d" % a["id"]])
+	for a in c.armies(side): out.append([pos(c, a["at"]), SEE * c.Lore.num(c, side, "sight", true), "a%d" % a["id"]])
 	for k in c.towns:
 		if c.owner(k) == side: out.append([pos(c, k), SEE_TOWN if not c.small(k) else 80.0, k])
 		elif c.States.friend(c, k) == side: out.append([pos(c, k), 60.0, k])

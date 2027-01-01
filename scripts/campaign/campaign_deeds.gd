@@ -267,7 +267,7 @@ static func raid(c, a: Dictionary, k: String) -> bool:
 		c.tell("Роз'їзди наскочили біля міста %s на вороже військо й ледь утекли." % c.title(k), a["side"])
 		c.scout(a["side"], k)
 		return true
-	var got := roundi(int(c.towns[k]["gold"]) * num(c, "raid") * (1.5 if has(c, a, "burner") else 1.0))
+	var got := roundi(int(c.towns[k]["gold"]) * num(c, "raid") * c.Lore.num(c, a["side"], "rob", true) * (1.5 if has(c, a, "burner") else 1.0))
 	c.s["gold"][a["side"]] += got
 	c.s["towns"][k]["looted"] = int(num(c, "raid_turns"))
 	c.Feed.ruin(c, k, 0.45)

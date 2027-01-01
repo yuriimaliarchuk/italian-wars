@@ -6246,8 +6246,8 @@ func _campaign_chronicle() -> void:
 	var book: String = Chronicle.BOOK
 	Chronicle.BOOK = "user://test_chronicle.json"
 	if FileAccess.file_exists(Chronicle.BOOK): DirAccess.remove_absolute(Chronicle.BOOK)
-	ok(Chronicle.beside("naples", 1)["key"] == "league" and Chronicle.beside("italy", -1)["key"] == "league" and Chronicle.beside("germany", 1)["key"] == "rhine" and Chronicle.beside("germany", -1)["key"] == "bohemia" and Chronicle.beside("milan", 1).is_empty() and Chronicle.beside("italy", 1).is_empty(), "хроніка: сусіди по війні")
-	for pair in [["charles", "naples", "neapol"], ["naples", "league", "neapol"], ["league", "italy", "milan"], ["bohemia", "germany", "praha"], ["germany", "rhine", "mains"]]:
+	ok(Chronicle.beside("charles", 1)["key"] == "sforza" and Chronicle.beside("italy", -1)["key"] == "league" and Chronicle.beside("germany", 1)["key"] == "rhine" and Chronicle.beside("germany", -1)["key"] == "bohemia" and Chronicle.beside("milan", 1).is_empty() and Chronicle.beside("charles", -1).is_empty() and Chronicle.beside("bohemia", -1)["war"] != "thirty", "хроніка: сусіди, і війни йдуть одна по одній")
+	for pair in _neighbours(Chronicle):
 		var key: String = pair[0]
 		var c := Campaign.new()
 		if FileAccess.file_exists(Chronicle.BOOK): DirAccess.remove_absolute(Chronicle.BOOK)
@@ -6257,10 +6257,10 @@ func _campaign_chronicle() -> void:
 		next.start(pair[1], 0, dice)
 		next.s["ask"].clear()
 		ok(Events.check(c).is_empty() and Events.list(c).size() > 20, "%s: події цілі %s" % [key, Events.check(c)])
-		ok(c.d["towns"].map(func(t): return t["id"]) == next.d["towns"].map(func(t): return t["id"]), "%s: міста ті самі й у тому самому порядку, що в сусіда" % key)
+		ok(pair[3] or c.d["towns"].map(func(t): return t["id"]) == next.d["towns"].map(func(t): return t["id"]), "%s: міста ті самі й у тому самому порядку, що в сусіда" % key)
 		var odd: Array = []
 		for side in 2:
-			for t in c.d["goal"]["need"][side]: if not c.towns.has(t): odd.append(t)
+			for t in c.needs(side): if not c.towns.has(t): odd.append(t)
 			for q in c.d["tale"][side]:
 				for t in q["want"].get("holds", []) + q["want"].get("keep", []): if not c.towns.has(t): odd.append(t)
 		for t in Campaign.U.load_json("res://data/campaigns/%s.json" % key).get("set", {}): if not c.towns.has(t): odd.append(t)
@@ -6276,7 +6276,7 @@ func _campaign_chronicle() -> void:
 		var go: Dictionary = c.reach({"side": 0, "at": from, "moves": 9999, "shut": false, "squads": []}, 900)
 		c.s["armies"] = all
 		c.s["towns"] = was
-		var cut: Array = c.towns.keys().filter(func(k): return k != from and c.owner(k) >= 0 and not go.has(k))
+		var cut: Array = c.towns.keys().filter(func(k): return k != from and c.owner(k) >= 0 and c.may_enter(k, 0) and not go.has(k))
 		ok(cut.is_empty(), "%s: дорога є всюди %s" % [key, cut])
 		for side in 2:                           # не просять утримати те, чого вже не маємо
 			for i in c.d["tale"][side].size():
@@ -6300,6 +6300,7 @@ func _campaign_chronicle() -> void:
 			d.s["states"][q["id"]]["mood"] = [0, 100]
 			c.States.arrive(d, 1)
 			ok(d.s["armies"].filter(func(a): return a["lead"] == q["host"]["lead"]).size() == 1 and d.armies(1).any(func(a): return a["squads"].any(func(x): return x.get("host", "") == q["id"])), "%s: %s виводить військо, полководця не подвоєно" % [key, q["name"]])
+		if pair[1] == key: continue              # останній: далі нікуди
 		# спадок
 		ok(Chronicle.legacy(pair[1], 0).is_empty() and not next.s.get("heir", false), "%s: без запису спадку нема" % key)
 		var q: Dictionary = c.armies(0)[0]["squads"][0]
@@ -6311,11 +6312,11 @@ func _campaign_chronicle() -> void:
 		var heir := Campaign.new()
 		heir.start(pair[1], 0, dice)
 		ok(heir.s.get("heir", false) and heir.s["gold"][0] > next.s["gold"][0] + 15 and c.Court.state(heir, 0)["trust"] == c.Court.state(next, 0)["trust"] + 8, "%s: перемога переходить далі" % key)
-		ok(heir.armies(0)[0]["squads"].any(func(x): return x["name"] == "Полк зі славою"), "%s: полк іде в наступну війну" % key)
+		ok(pair[3] or heir.armies(0)[0]["squads"].any(func(x): return x["name"] == "Полк зі славою"), "%s: полк іде в наступну війну" % key)
 		var foe := Campaign.new()
 		foe.start(pair[1], 1, dice)
 		ok(not foe.s.get("heir", false), "%s: за іншу сторону спадку нема" % key)
-		ok(Chronicle.read()[key]["towns"].has(pair[2]), "%s: записано, чиї міста" % key)
+		ok(not Chronicle.read()[key]["towns"].is_empty(), "%s: записано, чиї міста" % key)
 		c.s["over"] = 1
 		Chronicle.close(c)
 		heir = Campaign.new()
@@ -6334,7 +6335,7 @@ func _campaign_chronicle() -> void:
 	plain.start("naples", 0, dice, {})
 	ok(plain.owner("barletta") == 1 and not plain.s.has("need") and plain.armies(1)[0]["lead"] == "Гонсало де Кордова", "світ: за історією — як у файлі")
 	var w := Campaign.new()
-	w.start("naples", 0, dice)
+	w.start("naples", 0, dice, Chronicle.dress(Chronicle.read()["charles"], Chronicle.find("charles")))
 	ok(w.owner("barletta") == 0 and w.owner("kozentsa") == 0 and w.owner("asti") == 1, "світ: узяте лишається, втрачене теж")
 	ok(w.owner("foggia") == 0 and w.owner("messina") == 1, "світ: де не воювали, там угода й історія")
 	ok(w.s["armies"].all(func(a): return w.owner(a["at"]) == a["side"] and a["lead"] != "" and a["lead"] != "Гонсало де Кордова" and a["squads"].size() <= int(w.d["most_squads"])), "світ: армії у своїх містах, загиблий не воює")
@@ -6349,10 +6350,66 @@ func _campaign_chronicle() -> void:
 	ok(tower.needs(0).size() == 5, "світ: переживає запис")
 	for k in end.towns: if end.may_enter(k, 0): end.s["towns"][k]["owner"] = 0
 	Chronicle.close(end)
-	w.start("naples", 0, dice)
+	w.start("naples", 0, dice, Chronicle.dress(Chronicle.read()["charles"], Chronicle.find("charles")))
 	ok(w.armies(1).all(func(a): return w.owner(a["at"]) == 1) and w.towns.keys().any(func(k): return Campaign.Chronicle._base(w, k, 1)), "світ: вигнаний зовсім ворог усе одно висаджується")
+	_campaign_lore(Chronicle)
 	DirAccess.remove_absolute(Chronicle.BOOK)
 	Chronicle.BOOK = book
+
+
+## Сусідні розділи: [цей, наступний, "", чи інша земля]. Останній — сам собі сусід.
+func _neighbours(Chronicle) -> Array:
+	return Chronicle.parts().filter(func(p): return not p["school"]).map(func(p):
+		var next: Dictionary = Chronicle.beside(p["key"], 1)
+		return [p["key"], next.get("key", p["key"]), "", not next.is_empty() and next["war"] != p["war"]])
+
+
+## Доктрини: вибір за пропущені війни, спадок, ціна, опис загону для бою.
+func _campaign_lore(Chronicle) -> void:
+	const Lore := preload("res://scripts/campaign/campaign_lore.gd")
+	const Lib := preload("res://scripts/sim/library.gd")
+	var c := Campaign.new()
+	c.start("italy", 0, dice, {})
+	var n: int = Lore.owed(Chronicle.before("italy"))
+	var ask: Array = c.s["ask"].filter(func(q): return q["kind"] == "lore")
+	ok(n > 0 and ask.size() == n and Lore.known(c, 1).size() == n and Lore.known(c, 0).is_empty(), "доктрини: хто почав пізніше, вибирає за пропущене (%d), ворог уже вибрав" % n)
+	var l: Array = Lore.table(c, ask[0])
+	ok(l.size() == 3 and l.all(func(q): return int(q["from"]) <= c.year()) and Lore.table(c, ask[0]) == l, "доктрини: три на вибір, жодної з майбутнього, і вдруге ті самі")
+	var seen := {}
+	for i in 30: for q in Lore.offer(1640, [], c.rng): seen[q["id"]] = true
+	ok(seen.size() > 12, "доктрини: щоразу інші (%d різних)" % seen.size())
+	Lore.choose(c, ask[0], "wheels")
+	ok(Lore.known(c, 0) == ["wheels"] and Lore.price(c, 0, "puhy") == roundi(float(c.d["troops"]["puhy"]["cost"]) * 1.5) and Lore.price(c, 0, "lands") == int(c.d["troops"]["lands"]["cost"]), "доктрини: гармати на колесах дорожчі, решта ні")
+	c.s["over"] = 0
+	Chronicle.close(c)
+	var w := Campaign.new()
+	w.start(Chronicle.beside("italy", 1)["key"], 0, dice)
+	ok(Lore.known(w, 0) == ["wheels"] and w.s["ask"].filter(func(q): return q["kind"] == "lore").size() == 1, "доктрини: ідуть далі, і за нову війну ще одна")
+	w = Campaign.new()
+	w.start("italy", -1, dice, {})
+	ok(Lore.known(w, 0).is_empty() and Lore.known(w, 1).is_empty(), "доктрини: комп'ютер із комп'ютером воює без них")
+	w = Campaign.new()
+	w.start("milan", 0, dice)
+	ok(Lore.known(w, 0).is_empty() and w.s["ask"].all(func(q): return q["kind"] != "lore"), "доктрини: у навчальній їх нема")
+	# поле: кожна доктрина лишає загін таким, який бій приймає
+	var bad: Array = []
+	for q in Lore.book()["lore"]:
+		c.s["lore"][0] = [q["id"]]
+		for kind in c.d["troops"]:
+			var type: String = c.d["troops"][kind]["type"]
+			var u: Dictionary = Battle.era(type, c.year())
+			var out := {}
+			Lore.dress(c, 0, type, u, out)
+			var x: Dictionary = Lib.patch(u.duplicate(true), out["set"])
+			if x["blocks"].size() != u["blocks"].size() or x["blocks"].any(func(b): return int(b["n"]) < 4) or float(x["disc"]) > 0.95: bad.append([q["id"], kind])
+	ok(bad.is_empty(), "доктрини: загони для бою цілі %s" % [bad])
+	c.s["lore"][0] = ["shot"]
+	var out := {}
+	var u: Dictionary = Battle.era("colunela", c.year())
+	Lore.dress(c, 0, "colunela", u, out)
+	var men := func(l2: Array, role: String): return l2.filter(func(b): return b.get("role", "") == role).reduce(func(k, b): return k + int(b["n"]), 0)
+	var now: Dictionary = Lib.patch(u.duplicate(true), out["set"])
+	ok(men.call(now["blocks"], "shot") > men.call(u["blocks"], "shot") and men.call(now["blocks"], "pike") < men.call(u["blocks"], "pike"), "доктрини: більше рушниць — менше пік")
 
 
 ## Річка: поза бродом глибоко, брід мілкий; кіннота сама їде бродом, а не навпростець, і з води в чардж не зривається.

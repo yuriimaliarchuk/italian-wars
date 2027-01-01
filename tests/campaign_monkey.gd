@@ -52,7 +52,7 @@ func _world(w: Campaign) -> void:
 			if x[0]["side"] != b["side"] or b["wait"]: _bad("ватага %s не в свого наймача" % id)
 		if b["men"].size() != 2 or b["side"] >= 0 and int(b["till"]) <= int(w.s["turn"]): _bad("контракт %s прострочено" % id)
 	for q in w.s["ask"]:
-		if not q["kind"] in ["court", "story", "fell"] and w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
+		if not q["kind"] in ["court", "story", "fell", "lore", "world"] and w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
 
 func _buttons(c: Node, out: Array) -> void:
 	for x in c.get_children():

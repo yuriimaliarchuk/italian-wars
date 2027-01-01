@@ -27,7 +27,7 @@ static func trust(c, side: int, by: int) -> void:
 
 ## Скільки двір дав би сьогодні.
 static func grant(c, side: int) -> int:
-	return roundi(float(c.d["sides"][side]["court"]) * (num(c, "least") + num(c, "swing") * int(state(c, side)["trust"]) / 100.0))
+	return roundi(float(c.d["sides"][side]["court"]) * c.Lore.num(c, side, "court", true) * (num(c, "least") + num(c, "swing") * int(state(c, side)["trust"]) / 100.0))
 
 
 ## Скільки ходів платні до наступних грошей, не рахуючи нинішнього.

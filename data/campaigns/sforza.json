@@ -1,0 +1,103 @@
+{
+	"name": "Кінець Мавра, 1499–1501",
+	"desc": "Новий король Франції згадав, що його бабуся була з Мілана. Герцог Лодовіко Моро має гроші, мури й Леонардо, та не має друзів. Коротка війна з двома зрадами й одним переодяганням.",
+	"base": "italy",
+	"events_from": "sforza",
+	"events_also": {"league": ["mudpo", "fever12", "indulgence", "pay12", "spy12", "mercy12", "turncoats", "fugger", "fuggerdebt"], "charles": ["snow94", "heat", "unpaid94"], "naples": ["horses", "deserters", "loan", "debt"]},
+	"start": {"year": 1499, "month": 7},
+	"last": 44,
+	"late": 0.25,
+	"most_armies": 3,
+	"prologue": [["Літо 1499-го. Король Карл помер, його кузен Людовік успадкував корону й рахунок до Мілана.", -1], ["Військо стоїть в Асті. Мілан багатий і сам. Бери, доки імператор рахує, скільки це коштує.", 0], ["Союзники далеко, комендант замку дивно посміхається. Протримайся до зими й клич горян.", 1]],
+	"end": "Війна тривала від літа 1499-го",
+	"goal": {"towns": ["milan", "novara", "aleksandriia", "henuia", "kremona"], "need": [["milan", "novara", "henuia"], ["milan", "novara", "aleksandriia"]], "land": [], "hold": 6, "from": 12, "said": "Мілан, Новару й {last}", "last": ["Геную", "Алессандрію"], "text": "Тримай Мілан, Новару й {last} %d ходів поспіль, починаючи із січня 1500-го. Ніхто не зміг до травня 1501-го — перемагає той, у кого більше з п'яти міст: Мілан, Новара, Алессандрія, Генуя, Кремона."},
+	"court": {"every": 12, "start": 50, "least": 0.7, "swing": 0.6, "town": 6, "win": 4, "milan": 6, "seat": "milan", "forget": 0.25, "kept": 12, "broken": -18, "more_win": 0.1, "more_town": 0.2, "more_beg": 0.15, "begged": -8},
+	"pacts": {"need": 66, "leave": 34, "steal": 18, "calm": 12, "slur": 6, "slur_mood": -8, "caught": 0.3, "tread": -2, "bite": 0.03, "host": 80, "take": true, "flip": 14, "wind": 2},
+	"more_events": [],
+	"all": {"bare": true, "owner": -1, "gold": 0},
+	"tips": [
+		{"id": "pick", "title": "Почнімо", "text": "Клацни на {army}. Унизу побачиш загони: скільки в них людей і скільки кожен коштує."},
+		{"id": "go", "title": "Куди дійде армія", "text": "Права кнопка в межах світлої плями — і армія рушить, хоч би й просто в поле. Червоне коло — там ворог."},
+		{"id": "end", "title": "Хід — це пів місяця", "text": "Наказав усе, що хотів, — натискай годинник."}
+	],
+	"condotta": {"turns": 6, "loyal": 12, "win": 3, "ready": 0.5, "rest": 0.1, "at": [["asti", "milan", "aleksandriia", "novara", "henuia"], ["milan", "aleksandriia", "komo", "novara", "paviia", "parma"]]},
+	"sides": [
+		{"name": "Франція", "who": "французи", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "gold": 75, "court": 185, "lead": ["Джан Джакомо Тривульціо", "Берар д'Обіньї", "Граф де Ліньї", "Ів д'Алегр", "П'єр Баярд", "Луї д'Арс"]},
+		{"name": "Мілан", "who": "міланці", "color": "#c08a2e", "flag": ["#7a1f2b", "#e8d08a", "cross"], "gold": 130, "court": 260, "lead": ["Галеаццо да Сансеверіно", "Гаспаре Фракасса", "Асканіо Сфорца", "Ерместо Сфорца", "Джакомо Андреа", "П'єтро Ґалларате"]}
+	],
+	"heroes": {
+		"Джан Джакомо Тривульціо": {"spirit": 4, "siege": 1, "text": "Маршал Франції й міланський вигнанець. Знає, в якого коменданта які борги.", "fall": {"text": "Тривульціо втрачено. У Мілані про це дізнались раніше, ніж у таборі.", "do": {"trust": -4, "spirit": [-4, 3]}}},
+		"Луї де Ла Тремуй": {"spirit": 6, "siege": 1, "text": "Сорок років, жодної програної битви. Каже, що просто не йде на ті, які програє.", "fall": {"text": "Ла Тремуя втрачено.", "do": {"trust": -5}}},
+		"Граф де Ліньї": {"spirit": 3, "moves": 1, "text": "Кузен короля, якого міланки люблять більше, ніж слід союзникові.", "fall": {"text": "Ліньї втрачено.", "do": {"trust": -2}}},
+		"Берар д'Обіньї": {"spirit": 5, "text": "Шотландець Стюарт. Вийшов із хвороби просто в сідло.", "fall": {"text": "Д'Обіньї втрачено.", "do": {"trust": -3}}},
+		"Лодовіко Моро": {"spirit": 3, "moves": -1, "text": "Найхитріший князь Італії. Сам покликав французів п'ять років тому й досі пояснює навіщо.", "fall": {"text": "Мавра впізнали серед швейцарців за м'якими руками. Чотири золоті крони дістав той, хто показав.", "do": {"trust": -14, "spirit": [-10, 5], "army": -0.08}}},
+		"Галеаццо да Сансеверіно": {"spirit": 3, "moves": 2, "rash": 0.04, "text": "Найкращий лицар на турнірах. Війна, на жаль, не має глядачів.", "fall": {"text": "Галеаццо втрачено. Турніри осиротіли.", "do": {"trust": -3}}},
+		"Гаспаре Фракасса": {"spirit": 4, "rash": 0.06, "text": "Прізвисько означає «тріск». Хто чув, як він заходить, той не питає.", "fall": {"text": "Фракассу втрачено. Стало тихо.", "do": {"spirit": [-3, 2]}}},
+		"Чезаре Борджа": {"spirit": 6, "moves": 2, "text": "Двадцять чотири роки, оксамитова маска й девіз «або Цезар, або ніхто».", "fall": {"text": "Борджу втрачено. У Римі сміються, дуже тихо.", "do": {"trust": -2}}}
+	},
+	"lands": [
+		{"id": "cantons_men", "name": "Вільні горяни", "troop": "swiss", "n": 2, "every": 6, "text": "Після війни з імператором у горах повно людей, які вміють одне.", "sides": [{"mood": 64, "cost": 14, "at": "asti", "names": ["Швейцарці з Берна", "Швейцарці з Фрібура", "Швейцарці з Цюриха"]}, {"mood": 56, "cost": 15, "at": "komo", "names": ["Рота з Вале", "Рота з Граубюндена", "Рота з Люцерна"]}]},
+		{"id": "empire", "name": "Землі імператора", "troop": "lands", "n": 1, "every": 6, "text": "Ландскнехти щойно програли швейцарцям і дуже хочуть поговорити з ними ще раз.", "sides": [{}, {"mood": 68, "cost": 13, "at": "milan", "names": ["Ландскнехти з Бургундії", "Ландскнехти з Тіролю"]}]}
+	],
+	"bands": [
+		{"id": "vitelli99", "name": "Вітеллоццо Вітеллі", "fee": 11, "mood": [56, 40], "text": "Флорентійці стратили його брата. Шукає, з ким проти них воювати, й по дорозі погоджується на інше.", "men": [{"troop": "provis", "xp": 2, "name": "Піки Вітеллі"}, {"troop": "puhy", "xp": 1, "name": "Гармати Вітеллі"}]},
+		{"id": "gonzaga99", "name": "Джованні Гонзага", "fee": 11, "mood": [36, 58], "text": "Брат маркіза Мантуї, посланий воювати, доки маркіз думає.", "men": [{"troop": "condot", "xp": 2, "name": "Мантуанські латники"}, {"troop": "kinarb", "xp": 1, "name": "Мантуанські стрільці"}]},
+		{"id": "visconti99", "name": "Франческо Вісконті", "fee": 9, "mood": [50, 50], "text": "Носить прізвище старих герцогів і любить, коли це помічають.", "men": [{"troop": "lehki", "xp": 1, "name": "Вершники Вісконті"}, {"troop": "provis", "xp": 1, "name": "Піхота з озер"}]}
+	],
+	"states": [
+		{"id": "venice", "name": "Венеція", "with": 0, "mood": [72, 16], "fee": 18, "gold": 4, "soul": "balance", "towns": ["bresha", "verona", "krema", "padua", "venetsiia", "vichentsa", "trevizo"], "text": "Сенат домовився з королем наперед: французам Мілан, республіці Кремона. Хто кого переживе, про це в угоді нема.", "gives": "Гроші республіки й страдіоти.", "aid": {"troop": "stradioty", "name": "Страдіоти республіки", "every": 10, "near": 2}},
+		{"id": "pope", "name": "Папа", "with": 0, "mood": [66, 24], "fee": 16, "gold": 3, "soul": "strong", "towns": ["rym", "viterbo", "chyvita", "spoleto", "peruja", "ankona", "urbino", "ravenna", "rimini", "faentsa", "bolonia", "rieti", "askoli", "terracina", "benevento"], "text": "Син папи скинув кардинальську шапку й одружився з французькою принцесою. Тепер він герцог і хоче Романью.", "gives": "Гроші Святого престолу й військо Чезаре.", "shame": -6, "host": {"lead": "Чезаре Борджа", "squads": [{"troop": "hasconci", "name": "Гасконці Борджа"}, {"troop": "lehki", "name": "Вершники Борджа"}, {"troop": "puhy", "name": "Гармати Валентіно"}]}},
+		{"id": "emperor", "name": "Імператор", "with": 1, "mood": [20, 70], "fee": 14, "gold": 2, "soul": "wind", "towns": ["trento", "boltsano", "insbruk"], "text": "Максиміліан одружений із небогою Мавра і вже витратив посаг. Військо обіцяє щотижня.", "gives": "Дорога через Тіроль і ландскнехти.", "shame": -4, "host": {"lead": "Клод де Водре", "squads": [{"troop": "lands", "name": "Ландскнехти з Тіролю"}, {"troop": "lehki", "name": "Бургундські вершники"}]}},
+		{"id": "cantons", "name": "Швейцарія", "with": -1, "mood": [56, 46], "fee": 18, "gold": 0, "soul": "strong", "towns": ["bellintsona"], "text": "Кантони щойно побили імператора й мають вільні руки. Служать обом сторонам за одним статутом, який це забороняє.", "gives": "Горяни з пікою й рахунком.", "since": 4, "host": {"lead": "Ганс Турманн", "squads": [{"troop": "swiss", "name": "Баталія Урі"}, {"troop": "swiss", "name": "Баталія Швіца"}]}},
+		{"id": "florence", "name": "Флоренція", "with": -1, "mood": [58, 34], "fee": 12, "gold": 3, "soul": "strong", "towns": ["florentsiia", "piza", "aretstso", "pistoia"], "text": "Республіка п'ятий рік бере в облогу Пізу й служитиме тому, хто її поверне.", "gives": "Гроші щоходу.", "since": 4},
+		{"id": "ferrara", "name": "Феррара", "with": -1, "mood": [44, 54], "fee": 12, "gold": 2, "soul": "balance", "towns": ["ferara", "modena"], "text": "Герцог Ерколе доводиться Маврові тестем і тому шле поради, а не людей.", "gives": "Феррарські гармати без платні.", "since": 4, "aid": {"troop": "puhy", "name": "Гармати Феррари", "every": 12, "near": 2}},
+		{"id": "mantua", "name": "Мантуя", "with": -1, "mood": [46, 52], "fee": 10, "gold": 2, "soul": "balance", "towns": ["mantuia"], "text": "Франческо Гонзага веде переговори з усіма й радить кожному не довіряти іншому.", "gives": "Мантуанські вершники й спокій на По.", "since": 4},
+		{"id": "savoy", "name": "Савойя", "with": 0, "mood": [70, 26], "fee": 10, "gold": 1, "soul": "strong", "towns": ["turyn", "nitstsa", "verchelli", "kuneo"], "text": "Герцог здав королю перевали внайми, з правом поновлення.", "gives": "Перевал на Турин і трохи грошей.", "gate": true},
+		{"id": "naples", "name": "Неаполь", "with": 1, "mood": [18, 62], "fee": 14, "gold": 2, "soul": "strong", "towns": ["akvila", "pescara", "kassino", "haeta", "kapua", "neapol", "termoli", "foggia", "manfredonia", "melfi", "cheriniola", "barletta", "bari", "salerno", "potentsa", "taranto", "brindyzi", "lechche", "otranto", "kozentsa", "katandzaro", "krotone", "redzho", "messina", "kataniia", "syrakuza", "palermo", "trapani", "dzhyrdzhenti", "enna", "chefalu", "patti", "matera", "rokka", "rossano"], "text": "Король Федеріго знає: після Мілана черга його. Помагає листами, бо флот іще не збудовано.", "gives": "Трохи грошей із півдня.", "shame": -4},
+		{"id": "siena", "name": "Сієна", "with": -1, "mood": [50, 48], "fee": 8, "gold": 1, "soul": "balance", "towns": ["siena", "hroseto"], "text": "Петруччі задушив суперників і тепер дуже любить порядок.", "gives": "Трохи грошей.", "since": 6}
+	],
+	"tale": [
+		[{"id": "f1", "title": "Онук Валентини", "tale": "Бабуся нового короля була з роду Вісконті, і він вважає, що цього досить, щоб володіти Міланом. Міланці такої думки не мали, та й мури в Алессандрії не мають. Почни з неї.", "want": {"holds": ["aleksandriia"]}, "turns": 8, "gold": 40, "trust": 10, "scene": "fire"}, {"id": "f2", "title": "Замок за гроші", "tale": "Міланський замок не взяти й за рік, каже кожен, хто його будував. Комендант вважає інакше, і має ціну.", "want": {"holds": ["milan"]}, "turns": 12, "gold": 60, "trust": 14, "scene": "town"}, {"id": "f3", "title": "Мавр вертається", "tale": "Населення зустріло визволителів, порахувало податки й закликало герцога назад. Він іде зі швейцарцями. Утримай столицю.", "want": {"keep": ["milan"]}, "turns": 12, "gold": 50, "trust": 12, "scene": "town"}, {"id": "f4", "title": "Під Новарою", "tale": "Тут швейцарці стоять проти швейцарців. Сейм велів їм не битись одне з одним. Дай бій раніше, ніж лист дійде до всіх.", "want": {"win": 1}, "turns": 12, "gold": 70, "trust": 14, "scene": "fight"}],
+		[{"id": "e1", "title": "Ключ на Танаро", "tale": "Сансеверіно тримає Алессандрію й радить герцогові не хвилюватись. Герцог хвилюється. Не втрать міста.", "want": {"keep": ["aleksandriia"]}, "turns": 6, "gold": 35, "trust": 8, "scene": "fall"}, {"id": "e2", "title": "Приятелі за горами", "tale": "В Інсбруку сидить імператор, у горах сидять кантони. Хтось один мусить прийти по-справжньому. Заплати тому, хто дешевший.", "want": {"ally": "cantons"}, "turns": 12, "gold": 45, "trust": 10, "scene": "pay"}, {"id": "e3", "title": "Герцог удома", "tale": "Колокола б'ють, міланці кричать «Моро!». Саме вони кричали інше восени. Тримай Мілан, поки кричать це.", "want": {"holds": ["milan"]}, "turns": 16, "gold": 70, "trust": 14, "scene": "town"}, {"id": "e4", "title": "Ворота Асті", "tale": "Поки Асті французьке, кожен король матиме де розкласти карту Італії. Забери стіл.", "want": {"holds": ["asti"]}, "turns": 14, "gold": 80, "trust": 16, "scene": "fall"}]
+	],
+	"armies": [
+		{"side": 0, "at": "asti", "lead": "Джан Джакомо Тривульціо", "squads": [{"troop": "gendarmes", "xp": 2, "name": "Рота Тривульціо"}, {"troop": "swiss", "xp": 1, "name": "Швейцарці з Берна"}, {"troop": "hasconci", "xp": 1, "name": "Гасконські стрільці"}, {"troop": "puhy", "xp": 2, "name": "Королівські гармати"}]},
+		{"side": 0, "at": "salutstso", "lead": "Граф де Ліньї", "squads": [{"troop": "gendarmes", "xp": 2, "name": "Рота Ліньї"}, {"troop": "pihota", "xp": 1, "name": "Гасконці Ліньї"}]},
+		{"side": 1, "at": "aleksandriia", "lead": "Галеаццо да Сансеверіно", "squads": [{"troop": "condot", "xp": 2, "name": "Латники Сансеверіно"}, {"troop": "provis", "xp": 1, "name": "Залога Алессандрії"}, {"troop": "lehki", "xp": 1, "name": "Албанці герцога"}]},
+		{"side": 1, "at": "milan", "lead": "Гаспаре Фракасса", "squads": [{"troop": "provis", "xp": 1, "name": "Міланська піхота"}, {"troop": "lands", "xp": 1, "name": "Бургундські ландскнехти"}, {"troop": "condot", "xp": 1, "name": "Герцогська гвардія"}, {"troop": "puhy", "xp": 1, "name": "Гармати замку"}]}
+	],
+	"treaty": {"text": "Неаполь за ці роки знову взяли Арагонці: король Федеріго править ним і чекає своєї черги.", "towns": ["akvila", "pescara", "kassino", "haeta", "kapua", "neapol", "termoli", "foggia", "manfredonia", "melfi", "cheriniola", "barletta", "bari", "salerno", "potentsa", "taranto", "brindyzi", "lechche", "otranto", "kozentsa", "katandzaro", "krotone", "redzho", "messina", "kataniia", "syrakuza", "palermo", "trapani", "dzhyrdzhenti", "enna", "chefalu", "patti", "matera", "rokka", "rossano"]},
+	"set": {
+		"hrenobl": {"owner": 0, "gold": 3, "hire": [{"troop": "pihota", "n": 1, "every": 8}, {"troop": "gendarmes", "n": 1, "every": 10}]},
+		"ambren": {"owner": 0, "gold": 1},
+		"salutstso": {"owner": 0, "gold": 2},
+		"asti": {"owner": 0, "gold": 6, "hire": [{"troop": "swiss", "n": 1, "every": 7}, {"troop": "gendarmes", "n": 1, "every": 8}, {"troop": "hasconci", "n": 1, "every": 7}, {"troop": "puhy", "n": 1, "every": 12}]},
+		"aleksandriia": {"owner": 1, "gold": 3, "walls": 6, "hire": [{"troop": "provis", "n": 1, "every": 8}]},
+		"novara": {"owner": 1, "gold": 3},
+		"milan": {"owner": 1, "gold": 12, "walls": 8, "hire": [{"troop": "provis", "n": 1, "every": 6}, {"troop": "condot", "n": 1, "every": 8}, {"troop": "lehki", "n": 1, "every": 8}, {"troop": "puhy", "n": 1, "every": 11}]},
+		"paviia": {"owner": 1, "gold": 4},
+		"komo": {"owner": 1, "gold": 3, "hire": [{"troop": "swiss", "n": 1, "every": 8}]},
+		"lodi": {"owner": 1, "gold": 3},
+		"kremona": {"owner": 1, "gold": 4},
+		"piachentsa": {"owner": 1, "gold": 3},
+		"parma": {"owner": 1, "gold": 4},
+		"henuia": {"owner": 1, "gold": 7, "hire": [{"troop": "italiitsi", "n": 1, "every": 8}]},
+		"savona": {"owner": 1, "gold": 2},
+		"spetsiia": {"owner": 1, "gold": 2},
+		"pontremoli": {"owner": 1},
+		"marinjano": {"owner": 1},
+		"binasko": {"owner": 1},
+		"abbiate": {"owner": 1},
+		"vidzhevano": {"owner": 1},
+		"kassano": {"owner": 1},
+		"pitstsi": {"owner": 1},
+		"kodono": {"owner": 1},
+		"stradella": {"owner": 1},
+		"vohera": {"owner": 1},
+		"kazal": {"owner": 1},
+		"fiorentsuola": {"owner": 1},
+		"trento": {"open": [0, 1]},
+		"bellintsona": {"open": [0, 1]},
+		"neapol": {"open": [0, 1]}
+	}
+}

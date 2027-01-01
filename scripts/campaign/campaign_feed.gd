@@ -37,7 +37,7 @@ static func gain(c, a: Dictionary, k := "") -> int:
 	if at == "" or a["shut"]:
 		return 0
 	var n: float = minf(1.0, a["squads"].size() / 5.0)
-	return roundi(_rich(c, at) * store(c, at) * num(c, "worth") * n * (1.0 + c.Heroes.gift(c, a, "feed")))
+	return roundi(_rich(c, at) * store(c, at) * num(c, "worth") * n * c.Lore.num(c, a["side"], "feed", true) * (1.0 + c.Heroes.gift(c, a, "feed")))
 
 
 ## Скільки всього візьмуть армії цієї сторони наступного ходу.

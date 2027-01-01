@@ -21,6 +21,7 @@ const Tale := preload("res://scripts/campaign/campaign_tale.gd")
 const Home := preload("res://scripts/campaign/campaign_home.gd")
 const Staff := preload("res://scripts/campaign/campaign_staff.gd")
 const Hunt := preload("res://scripts/campaign/campaign_hunt.gd")
+const Lore := preload("res://scripts/campaign/campaign_lore.gd")
 const VERSION := 4               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"
 const MONTHS := ["", "січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"]
@@ -63,6 +64,8 @@ static func file(key: String) -> Dictionary:
 func _index(key: String) -> void:
 	d = file(key)
 	d["events"] = file(d.get("events_from", d.get("base", key)) + "_events")["events"] + d.get("more_events", [])
+	for k in d.get("events_also", {}):       # спільні пригоди з інших розділів: {розділ: [id, …]}
+		d["events"] = d["events"] + file(k + "_events")["events"].filter(func(e): return e["id"] in d["events_also"][k])
 	free = d.get("free", false)
 	home = U.load_json("res://data/campaigns/home.json") if d.get("home", false) else {}
 	if not home.is_empty() and not d.get("tips", []).any(func(q): return q["id"] == "home"): d["tips"] = d.get("tips", []) + [home["tip"]]
@@ -107,7 +110,10 @@ func start(key: String, human: int, dice := -1, heir: Variant = null) -> void:
 		tell("Швейцарці Лотрека служать, поки їм платять. Гроші з Парижа обіцяно, але обіцянками не платять.", 0)
 		tell("Скарбниця повна, та ненадовго. Мілан треба взяти, доки є чим платити ландскнехтам.", 1)
 	_homely()
-	Chronicle.inherit(self, heir if heir is Dictionary else (Chronicle.legacy(key, human) if human >= 0 else {}))
+	var from: Dictionary = heir if heir is Dictionary else (Chronicle.legacy(key, human) if human >= 0 else {})
+	Chronicle.inherit(self, from)
+	if not Chronicle.find(key).get("school", true):      # доктрини: спадкові й ще одна, а хто почав з цього розділу — за пропущені війни
+		Lore.begin(self, from.get("lore", []), from.get("lore", []).size() + 1 if not from.is_empty() else Lore.owed(Chronicle.before(key)))
 	look()
 	begin(0)
 	if human != 0:                   # першою ходить Франція
@@ -332,7 +338,7 @@ func pay_of(side: int) -> int:
 	var n := 0
 	for a in armies(side):
 		for q in a["squads"]:
-			n += wage(q)
+			n += Lore.wage(self, side, wage(q))
 	return n
 
 
@@ -484,7 +490,7 @@ func why_not_hire(side: int, k: String, i: int) -> String:
 		return "Місто в облозі"
 	if s["towns"][k]["stock"][i] <= 0:
 		return "Поки нема кого наймати"
-	if s["gold"][side] < int(d["troops"][h["troop"]]["cost"]):
+	if s["gold"][side] < Lore.price(self, side, h["troop"]):
 		return "Бракує грошей"
 	var mine := at(k, side)
 	if mine.is_empty() and crowd(side) >= int(d["most_armies"]):
@@ -498,10 +504,10 @@ func hire(side: int, k: String, i: int) -> bool:
 	if why_not_hire(side, k, i) != "":
 		return false
 	var kind: String = towns[k]["hire"][i]["troop"]
-	s["gold"][side] -= int(d["troops"][kind]["cost"])
+	s["gold"][side] -= Lore.price(self, side, kind)
 	s["towns"][k]["stock"][i] -= 1
 	var mine := at(k, side)
-	(mine[0] if not mine.is_empty() else raise(side, k, _free_lead(side)))["squads"].append(squad(kind, "", 1 if Home.has(self, k, "drill") else 0))
+	(mine[0] if not mine.is_empty() else raise(side, k, _free_lead(side)))["squads"].append(squad(kind, "", 1 if Home.has(self, k, "drill") or Lore.num(self, side, "xp") > 0.0 else 0))
 	return true
 
 
@@ -865,7 +871,7 @@ func begin(side: int) -> void:
 	Staff.begin(self, side)
 	var all: Array = []
 	for a in armies(side):
-		a["moves"] = int(d["points"]) + int(Heroes.gift(self, a, "moves"))
+		a["moves"] = int(d["points"]) + int(Heroes.gift(self, a, "moves")) + int(Lore.num(self, side, "points"))
 		a["full"] = a["moves"]
 		a["fled"] = false
 		a["mode"] = ""
@@ -884,7 +890,7 @@ func begin(side: int) -> void:
 		return ox > oy if ox != oy else int(x[1]["id"]) < int(y[1]["id"]))
 	for x in all:
 		var q: Dictionary = x[1]
-		var pay := wage(q)
+		var pay := Lore.wage(self, side, wage(q))
 		if s["gold"][side] >= pay and not cut(x[0]):
 			s["gold"][side] -= pay
 			if q["owed"] > 0 and s["gold"][side] >= debt(q) + pay_of(side):
@@ -951,6 +957,8 @@ func finish(side: int) -> void:
 			for q in a["squads"]:
 				if q["owed"] == 0: q["part"] = minf(1.0, float(q["part"]) + 0.05)
 	Home.finish(self, side)
+	if Lore.num(self, side, "heal") > 0.0:
+		for a in armies(side): Home._heal(a, Lore.num(self, side, "heal"))
 	_sweep()
 	for a in armies(side):
 		var k: String = a["at"]
@@ -959,6 +967,7 @@ func finish(side: int) -> void:
 		var t: Dictionary = s["towns"][k]
 		t["siege"] += 2 if a["squads"].any(func(q): return troop(q)["type"] == "battery") else 1
 		t["siege"] += 1 if Deeds.has(self, a, "besieger") or Heroes.gift(self, a, "siege") > 0.0 else 0
+		t["siege"] += int(Lore.num(self, side, "siege")) + (int(Lore.num(self, side, "siege_gun")) if a["squads"].any(func(q): return troop(q)["type"] == "battery") else 0)
 		t["siege"] += 1 if Staff.at_work(self, side, "engineer", "siege", str(a["id"])) else 0
 		_lose(a, 0.02 if a["mode"] != "camp" else 0.0)
 		var inside := at(k, 1 - side)

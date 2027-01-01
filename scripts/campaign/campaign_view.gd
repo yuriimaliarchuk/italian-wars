@@ -830,6 +830,11 @@ func _show_court() -> void:
 	_para(_side, "Наступна каса прийде за ходів: %d. За нинішньої довіри — %d." % [Court.left(war, me()) + 1, Court.grant(war, me())], 13, DIM)
 	if not t["pledge"].is_empty():
 		_para(_side, "Ми обіцяли %s. Лишилось ходів: %d." % [Court.pledged(war, me()), int(t["pledge"]["till"]) - int(war.s["turn"])], 14, S.RED)
+	for side in [me(), 1 - me()]:            # доктрини: свої й ворожі
+		var l: Array = war.Lore.known(war, side)
+		if not l.is_empty():
+			_text(_side, "Наші доктрини" if side == me() else "Доктрини ворога", 16)
+			for id in l: _para(_side, "%s. %s" % [war.Lore.find(id)["name"], war.Lore.gist(war.Lore.find(id))], 13, DIM)
 	_text(_side, "Як двір судив би сьогодні", 16)
 	for q in Court.verdict(war, me()):
 		_judged(_side, q)
@@ -1274,9 +1279,9 @@ func _show_town(k: String) -> void:
 		var c := Ui.Card.new(tr["type"], Color(war.d["sides"][me()]["color"]).lightened(0.12))
 		c.word = tr.get("short", tr["name"])
 		c.stock = t["stock"][i]
-		c.coin = int(tr["cost"])
+		c.coin = war.Lore.price(war, me(), hl[i]["troop"])
 		c.disabled = why != "" or not my_turn()
-		c.tooltip_text = "Найняти: %s\nЦіна %d, далі платня %d за хід\n\n%s" % [tr["name"], int(tr["cost"]), int(tr["pay"]), _wrap(Bridge.about(tr["type"])) + "\n\n" + (why if why != "" else _wrap(war.d["temper"][tr["temper"]]["text"]))]
+		c.tooltip_text = "Найняти: %s\nЦіна %d, далі платня %d за хід\n\n%s" % [tr["name"], war.Lore.price(war, me(), hl[i]["troop"]), int(tr["pay"]), _wrap(Bridge.about(tr["type"])) + "\n\n" + (why if why != "" else _wrap(war.d["temper"][tr["temper"]]["text"]))]
 		c.pressed.connect(func(): war.hire(me(), k, i); _done())
 		h.add_child(c)
 	var mine := war.at(k, me())
@@ -1494,7 +1499,7 @@ func _offer() -> void:
 			war.Chronicle.close(war)
 			war.save()
 		var rows: Array = [["Глянути на карту", func(): _ask.hide(), "", false, "all"], ["До меню", func(): leave.emit(), "", false, "menu"]]
-		var next: Dictionary = war.Chronicle.beside(war.s["key"], 1)
+		var next: Dictionary = war.Chronicle.beside(war.s["key"], 1, me())
 		if not next.is_empty():
 			var id: int = war.Chronicle.parts().find_custom(func(p): return p["key"] == next["key"]) * 10 + me()
 			rows.push_front(["Далі: %s, %s" % [next["name"], next["years"]], func(): onward.emit(id), "Твої міста, слава і втрати підуть з тобою", false, "goal"])
@@ -1540,7 +1545,8 @@ func _world_text(q: Dictionary) -> String:
 	var out: Array = ["Війна «%s, %s» скінчилась, як ти її скінчив, і світ це пам'ятає." % [q["name"], q["years"]]]
 	if not q["mine"].is_empty(): out.append("Твоє, хоч історія каже інакше: %s." % names.call(q["mine"]))
 	if not q["gone"].is_empty(): out.append("Уже не твоє: %s." % names.call(q["gone"]))
-	if q["mine"].is_empty() and q["gone"].is_empty(): out.append("Міста там само, де були б і без тебе.")
+	if q.get("far", false): out.append("Земля тепер інша, та військо, слава й доктрини ті самі.")
+	elif q["mine"].is_empty() and q["gone"].is_empty(): out.append("Міста там само, де були б і без тебе.")
 	if not q["dead"].is_empty(): out.append("Не дожили: %s." % ", ".join(q["dead"].slice(0, 6)))
 	if not war.s["need"][me()].is_empty(): out.append("Мету цієї війни ти взяв наперед, тож перемога тепер дорожча: %s." % war.said(me()))
 	if war.d.has("treaty"): out.append(war.d["treaty"]["text"])
@@ -1549,6 +1555,16 @@ func _world_text(q: Dictionary) -> String:
 
 ## Після перемоги чи взяття міста: що робити з тими, хто тепер у наших руках.
 func _choice(q: Dictionary) -> void:
+	if q["kind"] == "lore":
+		var l: Array = war.Lore.table(war, q)
+		if l.is_empty():
+			war.Lore.choose(war, q, "")
+			_done()
+			return
+		var had: Array = war.Lore.known(war, me()).map(func(id): return war.Lore.find(id)["name"].to_lower())
+		_dialog("Чого навчила війна", "Вибери одну доктрину: вона лишиться з тобою до кінця хроніки." + ("" if had.is_empty() else " Уже маєш: %s." % ", ".join(had)),
+			l.map(func(x): return [x["name"], func(): war.Lore.choose(war, q, x["id"]); _done(), war.Lore.gist(x), false, x["icon"]]), [], "spoils")
+		return
 	if q["kind"] == "dare":
 		var foe := war.army(q["foe"])
 		var mine := war.army(q["army"])

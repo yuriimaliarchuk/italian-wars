@@ -52,6 +52,7 @@ static func spec(c) -> Dictionary:
 		"army0": _line(c, b, "hold") + _late(c, b["side"], 1), "army1": _line(c, a, "advance") + _late(c, a["side"], 0),
 		"goal": {"x": 0, "y": FRONT + 25.0, "r": 26, "name": "Табір", "owner": 0, "limit": LIMIT},
 		"works0": (3 if c.Home.dug(b) else 2) if b["still"] > 0 and not f["ambush"] and not f["sortie"] else 0, "works1": 0}
+	out["works0"] = mini(3, int(out["works0"]) + c.Lore.works(c, b["side"], not f["ambush"] and not f["sortie"]))
 	var sky := Air.at(c, f["at"])
 	if sky != "clear":
 		out["weather"] = Air.FIELD[sky].duplicate(true)
@@ -120,6 +121,7 @@ static func _squad(c, a: Dictionary, q: Dictionary, p: Vector2, stance: String) 
 		out["morale"] = float(u["morale"]) + mood
 	if float(q["part"]) < 0.99:
 		out["set"] = {"blocks": u["blocks"].map(func(b): return {"id": b["id"], "n": maxi(4, roundi(int(b["n"]) * float(q["part"])))})}
+	c.Lore.dress(c, a["side"], t["type"], u, out)
 	return out
 
 

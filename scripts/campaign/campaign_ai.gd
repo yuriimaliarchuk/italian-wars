@@ -39,7 +39,7 @@ static func money(c, side: int) -> void:
 		for i in h.size():
 			var t: Dictionary = c.d["troops"][h[i]["troop"]]
 			# беремо, якщо стане прогодувати бодай сім ходів
-			while c.why_not_hire(side, k, i) == "" and Court.spare(c, side) - int(t["cost"]) + (spare - int(t["pay"])) * 7 >= 0:
+			while c.why_not_hire(side, k, i) == "" and Court.spare(c, side) - c.Lore.price(c, side, h[i]["troop"]) + (spare - int(t["pay"])) * 7 >= 0:
 				c.hire(side, k, i)
 				spare -= int(t["pay"])
 	States.think(c, side)

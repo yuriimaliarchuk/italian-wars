@@ -26,12 +26,19 @@ static func find(key: String) -> Dictionary:
 	return {}
 
 
-## Сусід по ланцюгу тієї самої війни: step 1 — наступний, -1 — попередній; порожньо — нема.
-static func beside(key: String, step: int) -> Dictionary:
+## Скільки розділів минуло до цього.
+static func before(key: String) -> int:
+	return parts().filter(func(p): return not p["school"]).find_custom(func(p): return p["key"] == key)
+
+
+## Сусід у хроніці: step 1 — наступний, -1 — попередній; порожньо — нема. Війни йдуть одна по одній: після Італійських — Нідерланди, тоді Тридцятилітня.
+## "only" у розділі — він для однієї сторони (проти Франції там не Габсбурги), друга його минає.
+static func beside(key: String, step: int, side := 0) -> Dictionary:
 	var me := find(key)
 	if me.is_empty() or me["school"]:
 		return {}
-	var l: Array = parts().filter(func(p): return p["war"] == me["war"])
+	if int(me.get("only", side)) != side: return {}
+	var l: Array = parts().filter(func(p): return not p["school"] and int(p.get("only", side)) == side)
 	var i := l.find_custom(func(p): return p["key"] == key) + step
 	return l[i] if i >= 0 and i < l.size() else {}
 
@@ -49,14 +56,14 @@ static func sum_up(c, side: int) -> Dictionary:
 			if not q.has("ally") and not q.has("band") and (best.is_empty() or _fame(q) > _fame(best)): best = q
 	var own := {}
 	for k in c.towns:
-		if c.owner(k) >= 0: own[k] = c.owner(k)
+		if c.owner(k) >= 0 and not (c.owner(k) == 1 and find(c.s["key"]).has("only")): own[k] = c.owner(k)      # чужа сторона в розділі "only" — не та, що далі
 	var mood := {}
 	for q in c.States.list(c):
 		mood[q["id"]] = [0, 1].map(func(i): return int(c.States.state(c, q["id"])["mood"][i]) - int(q["mood"][i]))
 	var built := {}                          # хто б не володів, будова стоїть
 	for k in c.towns:
 		if not c.s["towns"][k].get("built", []).is_empty(): built[k] = c.s["towns"][k]["built"]
-	return {"built": built, "side": side, "won": c.s["over"], "year": c.year(), "towns": own, "tally": c.s.get("tally", {}), "mood": mood, "lost": c.s.get("lost", []),
+	return {"lore": c.Lore.known(c, side), "built": built, "side": side, "won": c.s["over"], "year": c.year(), "towns": own, "tally": c.s.get("tally", {}), "mood": mood, "lost": c.s.get("lost", []),
 		"squad": {} if best.is_empty() else {"troop": best["troop"], "type": c.troop(best)["type"], "name": best["name"], "xp": best["xp"]}}
 
 
@@ -77,7 +84,7 @@ static func _fame(q: Dictionary) -> float:
 
 ## Що лишилось із попереднього розділу цій стороні; порожньо — нічого.
 static func legacy(key: String, side: int) -> Dictionary:
-	var was := beside(key, -1)
+	var was := beside(key, -1, side)
 	var b: Dictionary = read().get(was["key"], {}) if not was.is_empty() else {}
 	return dress(b, was) if not b.is_empty() and int(b["side"]) == side else {}
 
@@ -117,7 +124,7 @@ static func inherit(c, b: Dictionary) -> void:
 static func _heir_of(c, b: Dictionary, before: Dictionary, k: String) -> int:
 	var now: int = c.owner(k)
 	var end: int = b["towns"].get(k, -1)
-	if end < 0 or not before.has(k) or k in c.d.get("treaty", {}).get("towns", []) and end == before[k] or not c.may_enter(k, end):
+	if end < 0 or end == 1 and find(c.s["key"]).has("only") or not before.has(k) or k in c.d.get("treaty", {}).get("towns", []) and end == before[k] or not c.may_enter(k, end):
 		return now
 	return end
 
@@ -153,7 +160,8 @@ static func _world(c, b: Dictionary, r: Dictionary) -> void:
 	var mine: Array = c.towns.keys().filter(func(k): return c.owner(k) == side and was[k] != side)
 	var gone: Array = c.towns.keys().filter(func(k): return c.owner(k) != side and was[k] == side)
 	if c.s["human"] == side:
-		c.s["ask"].append({"kind": "world", "side": side, "army": -1, "at": "", "name": b["name"], "years": b["years"], "mine": _first(c, mine), "gone": _first(c, gone), "dead": b.get("lost", [])})
+		c.s["ask"].append({"kind": "world", "side": side, "army": -1, "at": "", "name": b["name"], "years": b["years"], "mine": _first(c, mine), "gone": _first(c, gone), "dead": b.get("lost", []),
+			"far": c.file(b["from"])["land"].get("net", "") != c.d["land"].get("net", "")})
 
 
 ## Спершу великі: вони перші й у списку для гравця.
