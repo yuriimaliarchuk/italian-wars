@@ -25,7 +25,7 @@ func _world(w: Campaign) -> void:
 		if a["shut"] and foe.is_empty(): _bad("зачинені, а облоги нема")
 		if a["shut"] and w.owner(a["at"]) != a["side"]: _bad("зачинені в чужому місті")
 		if not a["shut"] and not foe.is_empty() and w.s["fight"].is_empty(): _bad("дві ворожі армії стоять поруч у полі")
-		if not w.may_enter(a["at"], a["side"]): _bad("армія там, куди не можна")
+		if not w.may_enter(a["at"], a["side"]): _bad("армія там, куди не можна: %s, бік %d" % [a["at"], a["side"]])
 		for q in a["squads"]:
 			if ids.has(q["id"]): _bad("один загін у двох арміях")
 			ids[q["id"]] = 1

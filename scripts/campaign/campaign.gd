@@ -618,6 +618,11 @@ func _lurks(k: String, side: int) -> Dictionary:
 
 
 func _enter(a: Dictionary, k: String) -> void:
+	if not may_enter(k, a["side"]):          # гнав засідку аж до воріт, за які йому не можна: стоїть, де стояв
+		a["moves"] = 0
+		_sweep()
+		look()
+		return
 	a["at"] = k
 	a["shut"] = false
 	for b in at(k, a["side"]):
