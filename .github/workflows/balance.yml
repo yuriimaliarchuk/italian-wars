@@ -8,19 +8,15 @@ jobs:
       matrix:
         run:
           - "--battle=cerignola"
-          - "--battle=cerignola --spirit=5,4"
+          - "--battle=cerignola --spirit=-2,10"
           - "--battle=ravenna"
           - "--battle=ravenna --spirit=-10,10"
-          - "--battle=nieuwpoort"
-          - "--battle=nieuwpoort --spirit=-25,25"
-          - "--battle=breitenfeld"
-          - "--battle=breitenfeld --spirit=-8,8"
+          - "--battle=nieuwpoort --spirit=-34,34"
+          - "--battle=breitenfeld --spirit=-16,16"
           - "--battle=lutzen"
           - "--battle=lutzen --spirit=18,6"
-          - "--battle=rocroi"
-          - "--battle=rocroi --spirit=-26,22"
-          - "--battle=whitemountain"
           - "--battle=agnadello"
+          - "--battle=marignano"
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5

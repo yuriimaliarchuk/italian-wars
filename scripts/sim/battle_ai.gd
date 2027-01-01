@@ -329,7 +329,7 @@ func _cav_score(f, o) -> float:
 			s -= 45.0
 	var easy: bool = light(f)
 	if o.is_cav():
-		if not easy and o.blocks[0].carbine and not o.engaged:
+		if not easy and o.blocks[0].carbine and not o.blocks[0].dart and not o.engaged:
 			return s - 10.0          # кінного аркебузира латникові не наздогнати
 		return s + (-30.0 if easy and not o.engaged and not light(o) else 28.0)
 	if o.is_guns():
