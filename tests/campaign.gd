@@ -1,6 +1,7 @@
 extends Node
 ## Кампанія комп'ютера проти комп'ютера: godot --headless --path . res://tests/campaign.tscn -- --n=40
 ## --chain=italian (чи thirty) — усі розділи війни поспіль: світ переходить далі, спадок несе то одна сторона, то друга.
+## --pair=ambush (ford, plain) — ті самі дві армії, по черзі боронять: скільки коштує засідка чи брід на полі.
 ## --log — розповісти одну війну хід за ходом; --real=20 --from=300 — справжні бої з кампанії проти шансів автобою.
 const Battle := preload("res://scripts/sim/battle.gd")
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
@@ -12,6 +13,10 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=")
 		arg[kv[0]] = kv[1] if kv.size() > 1 else ""
 	Battle.load_data()
+	if arg.has("pair"):
+		_pair(arg["pair"], int(arg.get("n", "10")), int(arg.get("from", "0")))
+		get_tree().quit()
+		return
 	if arg.has("chain"):
 		_chain(arg["chain"], int(arg.get("n", "6")), int(arg.get("from", "0")))
 		get_tree().quit()
@@ -135,3 +140,30 @@ func _chain(id: String, n: int, from: int) -> void:
 			print("%d %-8s несе %d: інакших міст %2d, міст %d:%d, сила %d:%d, мета %s → %d на %d ході, загинули %s" % [r, p["key"], side, odd.size(), has[0], has[1], pow[0], pow[1], c.s.get("need", []).map(func(l): return l.size()), c.s["over"], c.s["turn"], c.s.get("lost", [])])
 			heir = Chronicle.dress(Chronicle.sum_up(c, side), p)
 	print("разом (сторона 0, сторона 1, нічиї): ", win)
+
+
+func _pair(kind: String, n: int, from: int) -> void:
+	var won := 0.0
+	var chance := 0.0
+	for i in n:
+		var c := Campaign.new()
+		c.start("milan", -1, 77)
+		var l: Array = [c.at("milan", 0)[0], c.at("bolonia", 1)[0]]
+		if i % 2 == 1: l.reverse()
+		c.s["turn"] = 8                      # літо: без туману й снігу
+		c.s["fight"] = {"att": l[0]["id"], "def": l[1]["id"], "at": "pitstsi", "from": "milan", "sortie": false, "ambush": kind == "ambush", "ford": kind == "ford", "aid": [{}, {}]}
+		for k in c.towns:
+			c.s["fight"]["at"] = k
+			if kind != "plain" and kind != "ambush" and Bridge.spec(c).get("desc", "").contains("броди"): break
+			if kind in ["plain", "ambush"] and c.place(k)["map"] == "push": break
+		chance += Bridge.odds(c)
+		Battle.BATTLES[Bridge.KEY] = Bridge.spec(c)
+		var sim := Battle.new()
+		sim.ai_sides = [true, true]
+		sim.setup(Bridge.KEY, i + 1 + from)
+		while not sim.done:
+			sim.tick()
+			sim.events.clear()
+		won += {1: 1.0, 0: 0.0, -1: 0.5}[sim.winner]
+		sim.close()
+	print("%s: хто йшов, узяв %.1f із %d, автобій чекав %.1f" % [kind, won, n, chance])

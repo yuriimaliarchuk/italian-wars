@@ -23,7 +23,7 @@
 	"condotta": {"turns": 6, "loyal": 12, "win": 3, "ready": 0.5, "rest": 0.1, "at": [["milan", "kremona", "bresha", "lodi", "verona"], ["venetsiia", "padua", "verona", "bresha", "vichentsa", "trevizo"]]},
 	"troops": {
 		"stradioty": {"type": "gendarmes", "want": "stradiots", "name": "Страдіоти", "pay": 4, "cost": 10, "power": 3.5, "temper": "noble", "flagged": true},
-		"kinni": {"type": "gendarmes", "want": "mounted_arquebus", "name": "Кінні аркебузири", "short": "Кін. аркеб.", "pay": 5, "cost": 14, "power": 4.4, "temper": "native", "flagged": true},
+		"kinni": {"type": "gendarmes", "want": "mounted_arquebus", "name": "Кінні аркебузири", "short": "Кін. аркеб.", "pay": 5, "cost": 14, "power": 4, "temper": "native", "flagged": true},
 		"swiss": {"type": "battaglia", "name": "Швейцарці", "pay": 10, "cost": 14, "power": 10, "temper": "swiss"},
 		"lands": {"type": "landsknecht", "name": "Ландскнехти", "pay": 9, "cost": 14, "power": 9, "temper": "lands"},
 		"colunela": {"type": "colunela", "name": "Іспанська колунела", "short": "Колунела", "pay": 7, "cost": 16, "power": 8, "temper": "native"},
@@ -32,18 +32,18 @@
 		"italiitsi": {"type": "italians", "name": "Італійська піхота", "short": "Італійці", "pay": 5, "cost": 12, "power": 6, "temper": "native", "flagged": true},
 		"arbalety": {"type": "crossbows", "name": "Гасконські арбалетники", "short": "Арбалетники", "pay": 3, "cost": 7, "power": 3.2, "temper": "native", "flagged": true},
 		"zabuti": {"type": "forlorn", "name": "Забуті", "pay": 7, "cost": 13, "power": 5, "temper": "lands", "flagged": true},
-		"hinety": {"type": "ginetes", "name": "Хінети", "pay": 4, "cost": 11, "power": 4.3, "temper": "native", "flagged": true},
+		"hinety": {"type": "ginetes", "name": "Хінети", "pay": 4, "cost": 11, "power": 3.5, "temper": "native", "flagged": true},
 		"hasconci": {"type": "arquebus", "name": "Гасконські стрільці", "short": "Гаск. стрільці", "pay": 3, "cost": 8, "power": 3.5, "temper": "native", "tongue": "fr", "flagged": true},
 		"gendarmes": {"type": "gendarmes", "name": "Жандарми", "pay": 8, "cost": 24, "power": 6, "temper": "noble", "flagged": true},
 		"lehki": {"type": "light_horse", "name": "Італійська легка кіннота", "short": "Легка кіннота", "pay": 5, "cost": 13, "power": 4, "temper": "native", "flagged": true},
 		"condot": {"type": "condottieri", "name": "Італійські латники", "short": "Латники", "pay": 6, "cost": 18, "power": 5, "temper": "native", "flagged": true},
-		"kinarb": {"type": "mounted_crossbows", "name": "Кінні арбалетники", "short": "Кін. арбал.", "pay": 4, "cost": 11, "power": 3.9, "temper": "native", "flagged": true},
+		"kinarb": {"type": "mounted_crossbows", "name": "Кінні арбалетники", "short": "Кін. арбал.", "pay": 4, "cost": 11, "power": 3.5, "temper": "native", "flagged": true},
 		"provis": {"type": "provisionati", "name": "Міська піхота", "pay": 4, "cost": 10, "power": 5, "temper": "native", "flagged": true},
 		"puhy": {"type": "battery", "name": "Гармати", "pay": 4, "cost": 20, "power": 4, "temper": "noble", "flagged": true}
 	},
 	"sides": [
 		{"name": "Франція", "who": "французи", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "gold": 45, "court": 128, "lead": ["Людовік XII", "Шарль де Шомон", "Джан Джакомо Тривульціо", "Ла Палісс", "П'єр Баярд", "Гастон де Фуа"]},
-		{"name": "Венеція", "who": "венеційці", "color": "#8c2f39", "flag": ["#8c2f39", "#e3b93c", "cross"], "gold": 150, "court": 330, "lead": ["Бартоломео д'Альвіано", "Нікколо Орсіні", "Андреа Ґрітті", "Лучо Мальвеццо", "Антоніо Піо", "Ренцо да Чері"]}
+		{"name": "Венеція", "who": "венеційці", "color": "#8c2f39", "flag": ["#8c2f39", "#e3b93c", "cross"], "gold": 160, "court": 390, "lead": ["Бартоломео д'Альвіано", "Нікколо Орсіні", "Андреа Ґрітті", "Лучо Мальвеццо", "Антоніо Піо", "Ренцо да Чері"]}
 	],
 	"heroes": {
 		"Людовік XII": {"spirit": 7, "text": "Сам веде військо, сам лічить гроші. Каже, що хоче зекономити на генералах.", "fall": {"text": "Короля вивезли з поля. Військо стоїть і не знає, чия це тепер війна.", "do": {"trust": -14, "spirit": [-9, 5], "army": -0.06}}},

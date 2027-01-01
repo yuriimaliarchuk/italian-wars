@@ -39,7 +39,7 @@
 		"tertsiia": {"type": "tercio", "name": "Іспанська терція", "short": "Терція", "pay": 8, "cost": 17, "power": 9.2, "temper": "tercio", "flagged": true},
 		"vallony": {"type": "gascons", "name": "Валлонці", "pay": 6, "cost": 13, "power": 7, "temper": "tercio", "flagged": true},
 		"albantsi": {"type": "light_horse", "name": "Албанські вершники", "short": "Албанці", "pay": 4, "cost": 12, "power": 4, "temper": "tercio", "flagged": true},
-		"kinni": {"type": "mounted_arquebus", "name": "Кінні аркебузири", "short": "Кін. аркеб.", "pay": 5, "cost": 14, "power": 4.4, "temper": "tercio", "flagged": true},
+		"kinni": {"type": "mounted_arquebus", "name": "Кінні аркебузири", "short": "Кін. аркеб.", "pay": 5, "cost": 14, "power": 4, "temper": "tercio", "flagged": true},
 		"spysnyky": {"type": "gendarmes", "name": "Ордонансові роти", "short": "Списники", "pay": 7, "cost": 20, "power": 5.6, "temper": "city", "flagged": true},
 		"arkebuzy": {"type": "arquebus", "name": "Аркебузири", "pay": 3, "cost": 8, "power": 3.5, "temper": "tercio", "flagged": true},
 		"puhy": {"type": "battery", "name": "Гармати", "pay": 4, "cost": 19, "power": 4, "temper": "city", "flagged": true}

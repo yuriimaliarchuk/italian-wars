@@ -11,8 +11,8 @@
 	"end": "Війна тривала від літа 1581-го",
 	"goal": {"towns": ["antverpen", "hent", "mons", "briuhhe", "turne"], "need": [["antverpen", "hent", "mons"], ["antverpen", "hent", "briuhhe"]], "land": [], "hold": 10, "from": 44, "said": "Антверпен, Гент і {last}", "last": ["Монс", "Брюгге"], "text": "Тримай Антверпен, Гент і {last} %d ходів поспіль, починаючи з травня 1583-го. Ніхто не зміг до серпня 1585-го — перемагає той, у кого більше з п'яти міст: Антверпен, Гент, Монс, Брюгге, Турне."},
 	"sides": [
-		{"name": "Штати", "who": "штати", "color": "#c96f2a", "flag": ["#d9812e", "#f2ead6", "triband"], "gold": 40, "court": 70, "lead": ["Франсуа де Лану", "Герцог Анжуйський", "Вільгельм Оранський", "Філіпп Марнікс", "Граф Гогенлое", "Джон Норріс", "Моріц Нассау"]},
-		{"name": "Іспанія", "who": "іспанці", "color": "#a8862e", "flag": ["#efe2c0", "#a8262c", "saltire"], "gold": 150, "court": 480, "lead": ["Алессандро Фарнезе", "Граф Мансфельд", "Маркіз Рубе", "Граф Ренненберг", "Франсіско Вердуго", "Монтіньї", "Клод де Берлемон"]}
+		{"name": "Штати", "who": "штати", "color": "#c96f2a", "flag": ["#d9812e", "#f2ead6", "triband"], "gold": 30, "court": 45, "lead": ["Франсуа де Лану", "Герцог Анжуйський", "Вільгельм Оранський", "Філіпп Марнікс", "Граф Гогенлое", "Джон Норріс", "Моріц Нассау"]},
+		{"name": "Іспанія", "who": "іспанці", "color": "#a8862e", "flag": ["#efe2c0", "#a8262c", "saltire"], "gold": 170, "court": 560, "lead": ["Алессандро Фарнезе", "Граф Мансфельд", "Маркіз Рубе", "Граф Ренненберг", "Франсіско Вердуго", "Монтіньї", "Клод де Берлемон"]}
 	],
 	"court": {"every": 12, "start": 50, "least": 0.7, "swing": 0.6, "town": 6, "win": 4, "milan": 6, "seat": "antverpen", "forget": 0.25, "kept": 12, "broken": -18, "more_win": 0.1, "more_town": 0.2, "more_beg": 0.15, "begged": -8},
 	"pacts": {"need": 66, "leave": 34, "steal": 18, "calm": 12, "slur": 6, "slur_mood": -8, "caught": 0.3, "tread": -1, "bite": 0.03, "host": 82, "take": true, "flip": 14, "wind": 2},
@@ -96,7 +96,7 @@
 		"diunkerk": {"owner": 0, "gold": 1, "walls": 6},
 		"ipr": {"owner": 0, "gold": 1, "walls": 6},
 		"audenarde": {"owner": 0, "gold": 1, "walls": 6},
-		"antverpen": {"owner": 0, "gold": 6, "walls": 8, "hire": [{"troop": "varta", "n": 1, "every": 7}, {"troop": "huhenoty", "n": 1, "every": 9}, {"troop": "puhy", "n": 1, "every": 11}]},
+		"antverpen": {"owner": 0, "gold": 5, "walls": 7, "hire": [{"troop": "varta", "n": 1, "every": 7}, {"troop": "huhenoty", "n": 1, "every": 9}, {"troop": "puhy", "n": 1, "every": 11}]},
 		"hent": {"owner": 0, "gold": 4, "walls": 7, "hire": [{"troop": "varta", "n": 1, "every": 7}, {"troop": "lands", "n": 1, "every": 8}]},
 		"briuhhe": {"owner": 0, "gold": 2, "walls": 5},
 		"briussel": {"owner": 0, "gold": 4, "walls": 8, "hire": [{"troop": "varta", "n": 1, "every": 8}]},

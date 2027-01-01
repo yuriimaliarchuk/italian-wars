@@ -15,7 +15,7 @@
 		"from": 14
 	},
 	"sides": [
-		{"name": "Франція", "who": "французи", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "gold": 45, "court": 96, "lead": ["Лотрек", "Лескен", "Бонніве", "Ла Палісс", "Сен-Поль"]},
+		{"name": "Франція", "who": "французи", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "gold": 45, "court": 70, "lead": ["Лотрек", "Лескен", "Бонніве", "Ла Палісс", "Сен-Поль"]},
 		{"name": "Імперія", "who": "імперці", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "gold": 80, "court": 600, "lead": ["Просперо Колонна", "Маркіз Пескара", "Георг Фрундсберг", "Шарль де Ланнуа", "Антоніо де Лейва"]}
 	],
 	"road": {
@@ -70,12 +70,12 @@
 		"march": 2,
 		"march_spirit": 9,
 		"dread_spirit": 8,
-		"ambush_spirit": 8,
+		"ambush_spirit": 14,
 		"ford_spirit": 6,
 		"ford": 0.93,
 		"aid": 4,
 		"aid_worth": 1.0,
-		"home_worth": 1.05,
+		"home_worth": 0.92,
 		"footless": 0.5
 	},
 	"traits": {
@@ -130,7 +130,7 @@
 	"bad_war": {"spirit": 4, "feud_spirit": 2, "lost": 0.4, "won": 0.92, "mood": -8, "truce": 8, "feud_truce": 3, "cool": 10},
 	"troops": {
 		"stradioty": {"type": "gendarmes", "want": "stradiots", "name": "Страдіоти", "pay": 0, "cost": 0, "power": 3.5, "temper": "noble", "flagged": true},
-		"kinni": {"type": "gendarmes", "want": "mounted_arquebus", "name": "Кінні аркебузири", "short": "Кін. аркеб.", "pay": 5, "cost": 14, "power": 4.4, "temper": "native", "flagged": true},
+		"kinni": {"type": "gendarmes", "want": "mounted_arquebus", "name": "Кінні аркебузири", "short": "Кін. аркеб.", "pay": 5, "cost": 14, "power": 4, "temper": "native", "flagged": true},
 		"swiss": {"type": "battaglia", "name": "Швейцарці", "pay": 10, "cost": 14, "power": 10, "temper": "swiss"},
 		"lands": {"type": "landsknecht", "name": "Ландскнехти", "pay": 9, "cost": 14, "power": 9, "temper": "lands"},
 		"colunela": {"type": "colunela", "name": "Іспанська колунела", "short": "Колунела", "pay": 7, "cost": 16, "power": 8, "temper": "native"},
@@ -139,12 +139,12 @@
 		"italiitsi": {"type": "italians", "name": "Італійська піхота", "short": "Італійці", "pay": 5, "cost": 12, "power": 6, "temper": "native", "flagged": true},
 		"arbalety": {"type": "crossbows", "name": "Гасконські арбалетники", "short": "Арбалетники", "pay": 3, "cost": 7, "power": 3.2, "temper": "native", "flagged": true},
 		"zabuti": {"type": "forlorn", "name": "Забуті", "pay": 7, "cost": 13, "power": 5, "temper": "lands", "flagged": true},
-		"hinety": {"type": "ginetes", "name": "Хінети", "pay": 4, "cost": 11, "power": 4.3, "temper": "native", "flagged": true},
+		"hinety": {"type": "ginetes", "name": "Хінети", "pay": 4, "cost": 11, "power": 3.5, "temper": "native", "flagged": true},
 		"hasconci": {"type": "arquebus", "name": "Гасконські стрільці", "short": "Гаск. стрільці", "pay": 3, "cost": 8, "power": 3.5, "temper": "native", "tongue": "fr", "flagged": true},
 		"gendarmes": {"type": "gendarmes", "name": "Жандарми", "pay": 8, "cost": 24, "power": 6, "temper": "noble", "flagged": true},
 		"lehki": {"type": "light_horse", "name": "Італійська легка кіннота", "short": "Легка кіннота", "pay": 5, "cost": 13, "power": 4, "temper": "native", "flagged": true},
 		"condot": {"type": "condottieri", "name": "Італійські латники", "short": "Латники", "pay": 6, "cost": 18, "power": 5, "temper": "native", "flagged": true},
-		"kinarb": {"type": "mounted_crossbows", "name": "Кінні арбалетники", "short": "Кін. арбал.", "pay": 4, "cost": 11, "power": 3.9, "temper": "native", "flagged": true},
+		"kinarb": {"type": "mounted_crossbows", "name": "Кінні арбалетники", "short": "Кін. арбал.", "pay": 4, "cost": 11, "power": 3.5, "temper": "native", "flagged": true},
 		"provis": {"type": "provisionati", "name": "Міська піхота", "pay": 4, "cost": 10, "power": 5, "temper": "native", "flagged": true},
 		"puhy": {"type": "battery", "name": "Гармати", "pay": 4, "cost": 20, "power": 4, "temper": "noble", "flagged": true}
 	},

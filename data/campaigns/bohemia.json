@@ -10,7 +10,7 @@
 	"end": "Війна тривала від літа 1618-го",
 	"goal": {"towns": ["praha", "budvais", "viden", "brno", "heidelberh"], "need": [["praha", "budvais", "viden"], ["praha", "brno", "heidelberh"]], "land": [], "hold": 10, "from": 36, "said": "{last}", "last": ["Прагу, Будвайс і Відень", "Прагу, Брно й Гейдельберг"], "text": "Тримай {last} %d ходів поспіль, починаючи з лютого 1620-го. Ніхто не зміг до серпня 1623-го — перемагає той, у кого більше з п'яти міст: Прага, Будвайс, Відень, Брно, Гейдельберг."},
 	"sides": [
-		{"name": "Чехія", "who": "чехи", "color": "#8a2f3a", "flag": ["#a8262c", "#f2ead6", "triband"], "gold": 60, "court": 175, "lead": ["Генріх Матіас Турн", "Ернст фон Мансфельд", "Хрістіан Ангальтський", "Георг Гогенлое", "Вільгельм Веймарський", "Граф Шлік", "Граф Стирум"]},
+		{"name": "Чехія", "who": "чехи", "color": "#8a2f3a", "flag": ["#a8262c", "#f2ead6", "triband"], "gold": 50, "court": 140, "lead": ["Генріх Матіас Турн", "Ернст фон Мансфельд", "Хрістіан Ангальтський", "Георг Гогенлое", "Вільгельм Веймарський", "Граф Шлік", "Граф Стирум"]},
 		{"name": "Імперія", "who": "імперці", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "gold": 85, "court": 210, "lead": ["Карл Бюкуа", "Генрі Дампір", "Рудольф Тіфенбах", "Гійом Вердуго", "Максиміліан Ліхтенштейн", "Томмазо Караччоло"]}
 	],
 	"court": {"every": 12, "start": 50, "least": 0.7, "swing": 0.6, "town": 5, "win": 4, "milan": 6, "seat": "praha", "forget": 0.25, "kept": 12, "broken": -18, "more_win": 0.1, "more_town": 0.2, "more_beg": 0.15, "begged": -8},
@@ -42,13 +42,13 @@
 		"polk": {"type": "dutch", "name": "Німецький полк", "short": "Полк", "pay": 6, "cost": 12, "power": 7, "temper": "german", "flagged": true},
 		"mushketery": {"type": "musketeers", "name": "Стрільці", "pay": 3, "cost": 9, "power": 3.7, "temper": "german", "flagged": true, "tongue": "de"},
 		"reitary": {"type": "reiters", "name": "Рейтари", "pay": 5, "cost": 14, "power": 5, "temper": "german", "flagged": true},
-		"kirasyry": {"type": "cuirassiers", "name": "Кірасири", "pay": 7, "cost": 19, "power": 6.3, "temper": "league", "flagged": true},
-		"finy": {"type": "swedes", "name": "Гакапеліти", "pay": 5, "cost": 16, "power": 6, "temper": "swede", "flagged": true},
-		"horvaty": {"type": "croats", "name": "Хорвати", "pay": 4, "cost": 12, "power": 5, "temper": "croat", "flagged": true},
+		"kirasyry": {"type": "cuirassiers", "name": "Кірасири", "pay": 7, "cost": 18, "power": 5.7, "temper": "league", "flagged": true},
+		"finy": {"type": "swedes", "name": "Гакапеліти", "pay": 5, "cost": 14, "power": 5.3, "temper": "swede", "flagged": true},
+		"horvaty": {"type": "croats", "name": "Хорвати", "pay": 4, "cost": 11, "power": 4, "temper": "croat", "flagged": true},
 		"puhy": {"type": "battery", "name": "Гармати", "pay": 4, "cost": 18, "power": 4, "temper": "swede", "flagged": true},
 		"cheska": {"type": "dutch", "name": "Чеський полк", "pay": 5, "cost": 10, "power": 6.3, "temper": "estate", "flagged": true},
-		"uhortsi": {"type": "croats", "name": "Угорські вершники", "short": "Угорці", "pay": 3, "cost": 10, "power": 4.4, "temper": "croat", "flagged": true},
-		"lisovchyky": {"type": "croats", "name": "Лісовчики", "pay": 3, "cost": 10, "power": 4.6, "temper": "croat", "flagged": true}
+		"uhortsi": {"type": "croats", "name": "Угорські вершники", "short": "Угорці", "pay": 3, "cost": 9, "power": 3.7, "temper": "croat", "flagged": true},
+		"lisovchyky": {"type": "croats", "name": "Лісовчики", "pay": 3, "cost": 9, "power": 4, "temper": "croat", "flagged": true}
 	},
 	"lands": [
 		{"id": "moravia", "name": "Угорщина", "troop": "uhortsi", "n": 2, "every": 7, "text": "За Білими Карпатами кожен другий має коня, а кожен перший — причину не любити Відень.", "sides": [{"mood": 64, "cost": 9, "at": "brno", "names": ["Угорські вершники", "Гайдуки", "Вершники Турзо"]}, {}]},

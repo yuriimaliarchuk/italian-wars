@@ -10,6 +10,7 @@ const KEY := "_campaign"
 const FRONT := 88.0              # лінія пік від середини поля
 const LIMIT := 480.0            # хто йшов, мусить узяти гору до цього часу: табір устояв — поле за обороною
 const HEAL := [0.2, 0.45]        # скільки поранених вертається: хто програв; чиє поле
+const TRAP_NEAR := 55.0
 const RIVER_Y := -14.0
 const STREAM := [[-300, -16], [-180, -10], [-60, -18], [60, -12], [180, -18], [300, -12]]
 const BACK := 0.7                # скільки втікачів збереться потім до своїх
@@ -67,6 +68,7 @@ static func spec(c) -> Dictionary:
 		out["spirit"] = [0, -Deeds.num(c, "ambush_spirit")]
 		out["surprise"] = 1
 		for q in out["army1"]: if not q.get("late", false): q["turn"] = -75
+		for q in out["army0"]: if not q.get("late", false): q["y"] = float(q["y"]) - TRAP_NEAR      # засідка вискакує зблизька: здалеку колона встигає розвернутись
 		if sky != "rain": out["weather"] = [[0, 0, 0.6], [90, 0, 0.35], [200, 0, 0.0]]
 	if f.get("ford", false):                # щойно з броду: мокрі, стрій розтягнутий
 		var fords := _fords(field, out["army1"])
