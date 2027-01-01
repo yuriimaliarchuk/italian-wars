@@ -233,7 +233,7 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 		def["short"] = name.left(3).to_upper()
 	stance = spec.get("stance", "advance")
 	c = Vector2(float(spec["x"]), float(spec["y"]) * (1.0 if s == 0 else -1.0))
-	face = Vector2(0, -1.0 if s == 0 else 1.0)
+	face = Vector2(0, -1.0 if s == 0 else 1.0).rotated(deg_to_rad(float(spec.get("turn", 0.0))))      # хто на марші, той стоїть боком до ворога
 	dest = c
 	morale0 = float(spec.get("morale", d["morale"]))
 	xp = int(spec.get("xp", 1))

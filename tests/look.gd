@@ -26,6 +26,7 @@ func _ready() -> void:
 	v.sim.ai_sides = [true, true]
 	v.set_process(false)
 	v.begin()
+	v.paused = false          # заскочені починають на паузі (Ландріано)
 	RenderingServer.render_loop_enabled = false
 	while v.sim.t < float(a["t"]) and not v.sim.done:
 		v._process(0.05)

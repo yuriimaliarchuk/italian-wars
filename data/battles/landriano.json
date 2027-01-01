@@ -1,0 +1,32 @@
+{
+	"year": 1529,
+	"mood": "morning",
+	"spirit": [0, 0],
+	"tab": "italy",
+	"name": "Ландріано, 1529",
+	"map": "landriano",
+	"surprise": 0,
+	"desc": "Світанок. Граф Сен-Поль переправляється через Ламбро, військо розтягнулось дорогою, а передовий загін уже за річкою. І тут від Мілана надходить де Лейва.",
+	"sides": ["Франція", "Іспанія й Імперія"],
+	"hints": ["Розставлятись нема коли: поверни колону лицем до ворога й збери докупи. Рангоні за річкою — поклич його. За вершниками в гай не ганяйся.", "Вони на марші, стоять боком і розтяглись. Бий хвіст колони, доки голова не вернулась. У гаю сховано аркебузирів: замани туди їхню кінноту."],
+	"weather": [[0, 0, 0.35], [70, 0, 0.15], [140, 0, 0.05]],
+	"army0": [
+		{"type": "gendarmes", "x": 185, "y": 92, "turn": -75, "name": "Жандарми ар'єргарду", "stance": "advance", "xp": 1},
+		{"type": "landsknecht", "x": 105, "y": 88, "turn": -75, "name": "Ландскнехти Сен-Поля", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 1},
+		{"type": "gascons", "x": 30, "y": 90, "turn": -75, "name": "Гасконці", "stance": "advance", "xp": 1},
+		{"type": "battery", "x": -28, "y": 104, "turn": -75, "stance": "hold", "xp": 1},
+		{"type": "gascons", "x": -84, "y": 82, "turn": -75, "name": "Французькі авантюр'єри", "morale": 88, "stance": "advance", "xp": 0},
+		{"type": "italians", "x": -208, "y": 92, "turn": -75, "name": "Передові Гвідо Рангоні", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "advance", "xp": 2},
+		{"type": "general", "x": 60, "y": 130, "turn": -75, "name": "Граф Сен-Поль", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
+	],
+	"army1": [
+		{"type": "light_horse", "x": 150, "y": 90, "name": "Вершники з Мілана", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "tongue": "es", "stance": "advance", "xp": 2},
+		{"type": "light_horse", "x": 205, "y": 130, "name": "Вершники Гамбари", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1},
+		{"type": "arquebus", "x": 40, "y": 82, "mode": "deep", "name": "Аркебузири в гаю", "stance": "hold", "xp": 2},
+		{"type": "arquebus", "x": 200, "y": 52, "mode": "deep", "name": "Аркебузири на узліссі", "stance": "hold", "xp": 1},
+		{"type": "landsknecht", "x": 110, "y": 135, "name": "Ландскнехти Бельджойозо", "stance": "advance", "xp": 2},
+		{"type": "colunela", "x": -20, "y": 125, "name": "Іспанці міланської залоги", "stance": "advance", "xp": 2},
+		{"type": "general", "x": 60, "y": 175, "name": "Антоніо де Лейва", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 3}
+	],
+	"goal": {"x": -28, "y": 104, "r": 24, "name": "Гармати", "owner": 0, "limit": 420}
+}

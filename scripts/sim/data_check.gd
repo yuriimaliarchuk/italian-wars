@@ -8,9 +8,9 @@ const FILES := ["balance", "formations", "battles", "doctrines"]
 const Lib := preload("res://scripts/sim/library.gd")
 const U := preload("res://scripts/data_util.gd")
 # ключі, які гра розуміє: решта — майже завжди одрук. Ключі з «_» попереду — нотатки для людей
-static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather", "spirit", "name", "desc", "sides", "hints", "army0", "army1", "goal", "goals", "works0", "works1", "deploy0", "deploy1", "powder_blast", "bad_war", "still", "balance"] + Lib.FIELD
+static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather", "spirit", "name", "desc", "sides", "hints", "army0", "army1", "goal", "goals", "works0", "works1", "deploy0", "deploy1", "powder_blast", "bad_war", "surprise", "still", "balance"] + Lib.FIELD
 static var KNOW_MAP: Array = ["base", "name", "desc", "goal", "goals"] + Lib.FIELD
-const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "tongue", "set", "doctrine", "perks"]
+const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "tongue", "set", "doctrine", "perks", "turn"]
 const Doctrine := preload("res://scripts/sim/doctrine.gd")
 const KNOW_UNIT := ["base", "kin", "staff", "tongue", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "mode", "eras", "card", "counter", "file", "cost"]
 

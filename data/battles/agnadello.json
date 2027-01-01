@@ -1,0 +1,36 @@
+{
+	"year": 1509,
+	"mood": "overcast",
+	"spirit": [14, -10],
+	"tab": "italy",
+	"name": "Аньяделло, 1509",
+	"map": "agnadello",
+	"desc": "Венеційське військо розтяглось на марші, і король Людовік XII застав самий ар'єргард. Бартоломео д'Альвіано стає за сухим каналом і кличе Пітільяно на поміч. Той відповість, що битись не радить.",
+	"sides": ["Венеція", "Франція"],
+	"hints": ["Помочі не буде. Тримай канал: хто лізе через нього, той ламає ряди. Дощ піде — багно теж на твоєму боці.", "Твоє військо міцніше, та перші вдаряться об канал. Зв'яжи їх із чола, а жандармами обходь праворуч і ліворуч."],
+	"weather": [[0, 0, 0.1], [80, 0.2, 0.12], [130, 0.6, 0.18], [260, 0.25, 0.1]],
+	"army0": [
+		{"type": "provisionati", "x": -72, "y": 78, "name": "Піхота П'єро дель Монте", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 2},
+		{"type": "italians", "x": 4, "y": 80, "name": "Піки Брізігелли", "morale": 104, "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 2},
+		{"type": "provisionati", "x": 78, "y": 78, "name": "Піхота Сакоччо да Сполето", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 1},
+		{"type": "provisionati", "x": -40, "y": 135, "name": "Селянське ополчення", "morale": 62, "disc": 0.35, "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 0},
+		{"type": "italians", "x": 40, "y": 138, "name": "Романьйольці Нальді", "morale": 100, "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 1},
+		{"type": "battery", "x": 42, "y": 96, "stance": "hold", "xp": 2},
+		{"type": "condottieri", "x": 118, "y": 135, "name": "Латники д'Альвіано", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "advance", "xp": 2},
+		{"type": "stradiots", "x": 165, "y": 100, "name": "Страдіоти", "stance": "advance", "xp": 2},
+		{"type": "mounted_crossbows", "x": -160, "y": 105, "name": "Кінні арбалетники", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "advance", "xp": 1},
+		{"type": "general", "x": 0, "y": 165, "name": "Бартоломео д'Альвіано", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 3}
+	],
+	"army1": [
+		{"type": "battaglia", "x": -35, "y": 105, "name": "Швейцарці", "stance": "advance", "xp": 2},
+		{"type": "battaglia", "x": 45, "y": 185, "name": "Швейцарці другої лінії", "stance": "advance", "xp": 1},
+		{"type": "gascons", "x": 55, "y": 108, "name": "Гасконці", "stance": "advance", "xp": 1},
+		{"type": "crossbows", "x": 108, "y": 92, "name": "Гасконські арбалетники", "stance": "advance", "xp": 1},
+		{"type": "battery", "x": 0, "y": 74, "stance": "hold", "xp": 1},
+		{"type": "gendarmes", "x": -130, "y": 110, "name": "Жандарми Шарля д'Амбуаза", "stance": "advance", "xp": 2},
+		{"type": "gendarmes", "x": 160, "y": 125, "name": "Жандарми Тривульціо", "stance": "advance", "xp": 1},
+		{"type": "gendarmes", "x": -60, "y": 215, "name": "Рота короля", "stance": "advance", "xp": 3},
+		{"type": "general", "x": 0, "y": 200, "name": "Король Людовік XII", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
+	],
+	"goal": {"x": 42, "y": 96, "r": 26, "name": "Венеційські гармати", "owner": 0, "limit": 480}
+}
