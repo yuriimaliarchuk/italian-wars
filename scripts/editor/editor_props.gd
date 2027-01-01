@@ -166,6 +166,19 @@ func _ravine(o: Dictionary) -> void:
 	_small("Стрій у яру ламається й сповільнюється. Води нема: це сухе річище з осокою.")
 
 
+func _river(o: Dictionary) -> void:
+	_num("Ширина", float(o["w"]) * 2.0, 12, 50, 1, MapField.LAND, func(x): o["w"] = x / 2.0, " м")
+	if not o.has("fords"): o["fords"] = []
+	_num("Бродів", o["fords"].size(), 0, 5, 1, MapField.LAND, func(x):
+		while o["fords"].size() > int(x): o["fords"].pop_back()
+		while o["fords"].size() < int(x):
+			var a: Array = o["pts"][0]
+			var b: Array = o["pts"][-1]
+			var k: float = (o["fords"].size() + 0.5) / 5.0
+			o["fords"].append([roundf(lerpf(a[0], b[0], k)), roundf(lerpf(a[1], b[1], k)), 26]))
+	_small("Поза бродом вода глибока: кіннота й гармати майже не пройдуть, піхота розсиплеться. Броди комп'ютер шукає сам.")
+
+
 func _ditch(o: Dictionary) -> void:
 	_num("Ширина", o["w"], 2, 12, 0.5, MapField.LAND, func(x): o["w"] = x, " м")
 	_small("Вал насипано з нижнього боку: рів для тих, хто знизу. На полі він один.")
@@ -290,7 +303,7 @@ func _far(s: Dictionary) -> void:
 	_pick("Обрій", FAR.values(), FAR.keys(), near, MapField.LAND, func(x): s["peaks"] = x)
 
 
-const WORDS := {"lanes": "дороги", "peaks": "обрій", "hills": "пагорби", "ravines": "яри", "ditch": "рів", "sea": "море", "villages": "села", "forests": "гаї", "marshes": "болота", "works": "укриття", "props": "речі"}
+const WORDS := {"lanes": "дороги", "peaks": "обрій", "hills": "пагорби", "ravines": "яри", "rivers": "річки", "ditch": "рів", "sea": "море", "villages": "села", "forests": "гаї", "marshes": "болота", "works": "укриття", "props": "речі"}
 
 ## Лише поле: без військ і сторін.
 func _field_only() -> void:

@@ -26,15 +26,38 @@ func _ready() -> void:
 		b.text = q[1]
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(240, 44)
+		b.custom_minimum_size = Vector2(200, 44)
 		b.set_meta("tab", q[0])
 		b.pressed.connect(func(): Snd.play("click"); open_tab(q[0]))
 		%Tabs.add_child(b)
+	var school := Button.new()
+	school.text = "Навчання"
+	school.tooltip_text = "П'ять хвилин: камера, накази, піки проти кінноти, вогонь, удар у бік."
+	school.focus_mode = Control.FOCUS_NONE
+	school.custom_minimum_size = Vector2(150, 44)
+	school.set_meta("tab", "")
+	school.pressed.connect(func(): Snd.play("click"); play.emit(Lesson.KEY, 0))
+	%Tabs.add_child(school)
+	%Tabs.move_child(school, 0)
+	var own := Button.new()
+	own.text = "Своя битва"
+	own.tooltip_text = "Вибрати поле, погоду й набрати два війська за гроші."
+	own.focus_mode = Control.FOCUS_NONE
+	own.custom_minimum_size = Vector2(170, 44)
+	own.set_meta("tab", "")
+	own.pressed.connect(func():
+		Snd.play("click")
+		own.button_pressed = false
+		var w := OwnBattle.new()
+		add_child(w)
+		w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		w.go.connect(func(): play.emit(Levy.KEY, 0)))
+	%Tabs.add_child(own)
 	var ed := Button.new()
 	ed.text = "+  Редактор карт"
 	ed.tooltip_text = "Зробити свою битву: пагорби, села, річища, загони — усе мишею."
 	ed.focus_mode = Control.FOCUS_NONE
-	ed.custom_minimum_size = Vector2(200, 44)
+	ed.custom_minimum_size = Vector2(180, 44)
 	ed.set_meta("tab", "")
 	ed.pressed.connect(func(): Snd.play("click"); edit.emit(""))
 	%Tabs.add_child(ed)
@@ -59,6 +82,7 @@ func _ready() -> void:
 	%Window.pressed.connect(func():
 		Snd.play("click")
 		Gfx.toggle_window())
+	%Sound.pressed.connect(func(): Snd.play("click"); SoundBox.open(self))
 	%Cursor.pressed.connect(func():
 		var ks: Array = Cursors.SIZES.keys()
 		Gfx.cursor = ks[(ks.find(Gfx.cursor) + 1) % ks.size()]

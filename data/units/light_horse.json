@@ -1,6 +1,6 @@
 {
 	"base": "stradiots",
-	"staff": "french", "tongue": "it", "name": "Легка кіннота", "card": "Легка кіннота", "short": "ЛЕГ", "nation": "Італія, 1510–1550-ті", "color": "#6b7a4a", "flag": ["#6b7a4a", "#efe2c0", "cross"], "disc": 0.5, "morale": 80,
+	"staff": "french", "tongue": "it", "name": "Легка кіннота", "card": "Легка кіннота", "short": "ЛЕГ", "nation": "Італія, 1510–1550-ті", "color": "#6b7a4a", "flag": ["#6b7a4a", "#efe2c0", "cross"], "disc": 0.5, "morale": 80, "cost": 70,
 	"desc": "Вершники в кірасі, без поножів, на коні без попони. Важчі за страдіотів, легші за жандармів: б'ються з такими самими, женуть і заходять у бік.",
 	"blocks": [{"id": "cav", "dress": "lancer", "hit": 0.75, "guard": 0.75, "heft": 0.75, "chase": 1.4, "side": 1.2}],
 	"modes": {"battle": {"name": "Лава", "desc": "Широка лінія: зустріти таких самих, обійти, зрубати.", "speed": 1.15, "push": 0.8}, "wedge": {"speed": 1.15, "push": 1.0}}

@@ -347,6 +347,31 @@ func _fx_canister(e: Dictionary) -> void:
 		units.puff(to3(p + dir.rotated(randf_range(-0.35, 0.35)) * randf_range(1.0, 13.0), 1.2 + randf()), randf_range(4.0, 7.0) * k, randf_range(9, 17), 0, i * 0.015)
 
 
+var _mood := ""          # яка музика пасує зараз і відколи
+var _mood_t := 0.0
+
+## Музика за ходом бою: розстановка, марш, сутичка. Міняється не частіше ніж раз на 20 секунд, а до сутички — одразу.
+func _tune(delta: float) -> void:
+	_mood_t += delta
+	if sim.done:
+		Snd.music("")          # далі — звук перемоги чи поразки
+		_mood = ""
+		return
+	var want := "field"
+	if not sim.phase.deploying:
+		var hot := 0
+		var all := 0
+		for f in sim.forms:
+			if f.active() and not f.is_gen:
+				all += 1
+				hot += 1 if f.engaged else 0
+		want = "fight" if hot * 4 >= all and hot > 1 else "march"
+	if want != _mood and (_mood in ["", "field"] or want == "fight" or _mood_t > 20.0):
+		_mood = want
+		_mood_t = 0.0
+	Snd.music(_mood)
+
+
 ## Фон: барабани на марші, гул натовпу поблизу рукопашної.
 func ambience(delta: float) -> void:
 	var quiet: bool = view.paused or sim.done
@@ -376,7 +401,8 @@ func ambience(delta: float) -> void:
 				roar = maxf(roar, -11.0 + g)
 		if sim.phase.deploying:
 			drums = maxf(drums, -21.0)
-	Snd.loop("drums", drums, delta)
+	_tune(delta)
+	Snd.loop("drums", drums - (7.0 if Snd.has_music() else 0.0), delta)
 	Snd.loop("melee", roar, delta)
 	Snd.loop("crowd", hum, delta)
 	Snd.loop("hooves", ride, delta)

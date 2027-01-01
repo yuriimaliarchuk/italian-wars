@@ -1,6 +1,6 @@
 {
 	"base": "stradiots",
-	"staff": "stradiot", "tongue": "es", "name": "Хінети", "card": "Хінети", "short": "ХІН", "nation": "Іспанія, до 1520-х", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "disc": 0.5, "morale": 80,
+	"staff": "stradiot", "tongue": "es", "name": "Хінети", "card": "Хінети", "short": "ХІН", "nation": "Іспанія, до 1520-х", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "disc": 0.5, "morale": 80, "cost": 55,
 	"desc": "Іспанська легка кіннота, що навчилась воювати в маврів: тонкий спис, шкіряна адарга, короткі стремена. Дражнить, обходить і жене; лави жандармів не тримає.",
 	"blocks": [{"id": "cav", "dress": "ginete", "hit": 0.5, "guard": 0.52, "chase": 1.6, "side": 1.5}],
 	"modes": {"battle": {"speed": 1.25}, "wedge": {"speed": 1.25}}

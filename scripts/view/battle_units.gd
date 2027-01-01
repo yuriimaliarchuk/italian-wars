@@ -359,8 +359,8 @@ func _serve(b, live: bool, alpha := 1.0) -> void:
 			o["mats"][1].set_shader_parameter("crew_done", done)
 
 
-const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter", "stradiot@reiter", "carbine@reiter", "ginete@reiter", "lancer@reiter", "croat@reiter", "bow@shot"]
-const RIDDEN := {5: 5, 6: 6, 9: 5, 10: 6, 11: 5, 12: 5, 13: 6}      # котрі з них верхи → рід для шейдера
+const FALLEN := ["pike", "shot", "sword", "halberd", "gun", "gendarme", "reiter", "afoot@gendarme", "afoot@reiter", "stradiot@reiter", "carbine@reiter", "ginete@reiter", "lancer@reiter", "croat@reiter", "bow@shot", "crossbow@reiter"]
+const RIDDEN := {5: 5, 6: 6, 9: 5, 10: 6, 11: 5, 12: 5, 13: 6, 15: 6}      # котрі з них верхи → рід для шейдера
 var _fallen: Array = []         # матеріали за родом
 
 ## Полеглі лежать клітинками поля: далекі клітинки прості й без тіней, а ті, що поза кадром, відеокарта пропускає.
@@ -884,6 +884,12 @@ func frame_units(alpha: float) -> void:
 		var tp := to3(pb.c - f.face * pb.hd * 0.3)
 		fl.position = fl.position.lerp(tp, 0.15) if fl.position != Vector3.ZERO else tp
 		fl.visible = f.men() > 0 and shown(f)
+	for s in standards:
+		if standards[s].visible:
+			signs.furl(standards[s], cam_at())
+	for f in sim.forms:
+		if flags.has(f.id) and f.colors.is_empty() and flags[f.id].visible:
+			signs.furl(flags[f.id], cam_at())
 
 
 ## Прапор у руках прапороносця, на землі чи вже у ворога.

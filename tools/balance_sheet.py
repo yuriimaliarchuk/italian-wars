@@ -95,6 +95,7 @@ def fill(godot):
 	army = json.load(open(tmp))
 	order = [k for k in json.loads(read("data/battles.json")).get("_order", []) if k in army]
 	order += [k for k in army if k not in order]
+	order = [k for k in order if k != "lesson"]          # навчальна: там рахунок ні до чого
 	head = subprocess.run(["git", "log", "-1", "--format=%h, %ad", "--date=format:%d.%m.%Y", "--", "data"], cwd=ROOT, capture_output=True, text=True).stdout.strip()
 	w = openpyxl.load_workbook(BASE)
 	w["Інструкція"]["A2"] = f"Стан гри: гілка main, останні зміни даних {head}"
@@ -133,7 +134,7 @@ def fill(godot):
 		s.cell(r, 12).value = s.cell(r, 13).value = u["morale"]
 	s, t = w["Битви"], w["Війська"]
 	s["P4"], s["Q4"] = "Рахунок 25.12, застарів", "Рахунок, останній замір"
-	s["A23"] = "Рахунок: комп'ютер проти комп'ютера, вісім битв, змінених 01.01.2027 (Чериньйола, Равенна, Мариньяно, Бікокка, Павія, Черезоле, Лютцен, Рокруа), — по 40 боїв, решта — по 16 від 31.12.2026. Дух перших зрівняно вже під новий склад."
+	s["A23"] = "Рахунок: комп'ютер проти комп'ютера. Одинадцять історичних битв і Форново — по 80 боїв, 01.01.2027; «Тиск пік» і «Зімкнути ряди» — по 16, старі. Ті самі бої на різних машинах трохи розходяться, тож різниця в 5–6 боїв із 80 нічого не значить."
 	s["A25"] = "Людей і дух загонів порахувала сама гра: доби й поправки окремих загонів уже враховано."
 	score = {s.cell(r, 2).value: [s.cell(r, c).value for c in (16, 17, 18)] for r in range(5, 22)}
 	for r in range(5, 22):

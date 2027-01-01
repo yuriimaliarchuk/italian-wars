@@ -22,6 +22,7 @@ func _process(d: float) -> void:
 	queue_redraw()
 	if view != null and not is_visible_in_tree():
 		view.signs.sweep()      # інтерфейс сховано — прапори теж
+		view.signs.live = false
 
 
 ## Чий прапорець під курсором.
@@ -272,8 +273,10 @@ func _banners(font: Font) -> void:
 		var d: float = view.lens.cam.position.distance_to(view.relief.to3(c))
 		# здалеку менший, та не дрібний; зблизька не затуляє поля
 		var h := clampf(4600.0 / maxf(1.0, d), 22.0, 50.0) * (0.8 if f.parent != null or runs else 1.0) * (1.12 if f in view.hand.selected else 1.0)
+		# зблизька над загоном видно його справжній прапор: великий згортається, лишається сама табличка
+		var open := 1.0 if runs else smoothstep(view.signs.NEAR, view.signs.FAR, d)
 		var lift := maxf(18.0, foot.y - top.y)      # згори прапор стояв би просто на людях
-		var r := Rect2(Vector2(foot.x, foot.y - lift - h), Vector2(h * 1.5, h))
+		var r := Rect2(Vector2(foot.x, foot.y - lift - h * open), Vector2(h * 1.5, h) * open)
 		r.position.y = maxf(r.position.y, 48.0)
 		list.append([foot, f, d, r, h / 34.0, runs])
 	list.sort_custom(func(a, b): return a[2] < b[2])
@@ -281,15 +284,16 @@ func _banners(font: Font) -> void:
 	for q in list:
 		var r: Rect2 = q[3]
 		var k: float = q[4]
+		var w := maxf(r.size.x, 52.0 * k)          # згорнутий прапор — сама табличка, а місце їй теж треба
 		for i in 5:
 			var hit := false
 			for u in used:
-				if u.intersects(r.grow_individual(-3, 0, -3, 17 * k)):
+				if u.intersects(Rect2(r.position + Vector2(3, 0), Vector2(w - 6.0, r.size.y + 17.0 * k))):
 					r.position.y = u.position.y - r.size.y - 14.0 * k
 					hit = true
 			if not hit:
 				break
-		used.append(r.grow_individual(0, 0, 0, 17 * k))
+		used.append(Rect2(r.position, Vector2(w, r.size.y + 17.0 * k)))
 		# розступаються плавно, а не перескакують одне через одного
 		var up: float = r.position.y - (q[3] as Rect2).position.y
 		var was: float = _lift.get(q[1].id, up)
@@ -306,11 +310,13 @@ func _banners(font: Font) -> void:
 		var team := MINE if f.side == view.player_side else FOE
 		var blink: bool = f.shaky and int(Time.get_ticks_msec() / 260) % 2 == 0
 		var edge := Style.GOLD if on or f.is_gen else team
-		view.signs.put(f, r, q[0], Color.WHITE if blink else edge, 0.085 if on or blink else 0.05, q[5], 0.75 if q[5] else 1.0)
+		if r.size.y > 3.0:
+			view.signs.put(f, r, q[0], Color.WHITE if blink else edge, 0.085 if on or blink else 0.05, q[5], 0.75 if q[5] else 1.0)
 		if not q[5]:
 			_plate(font, r, f, q[4], team, on)
-			_spots.append([r.grow_individual(4, 3, 4, 15 * q[4]), f])
+			_spots.append([Rect2(r.position, Vector2(maxf(r.size.x, 62.0 * q[4]), r.size.y)).grow_individual(4, 3, 4, 15 * q[4]), f])
 	_spots.reverse()          # під курсором — ближчий
+	view.signs.live = true
 	view.signs.sweep()
 
 

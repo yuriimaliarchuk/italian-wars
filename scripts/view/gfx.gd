@@ -9,6 +9,7 @@ static var simple := true          # бойовий дух однією смуж
 static var quality := "auto"        # auto, high, fast (quality.gd)
 static var cursor := "normal"       # small, normal, big (ui/cursors/cursors.json)
 static var screen := false           # на весь екран
+static var sound := {"music": 0.6, "sfx": 1.0, "voice": 1.0}      # гучність 0…1: віконце «Звук» (ui/sound_box.gd)
 static var _read := false
 
 
@@ -25,6 +26,8 @@ static func load_settings() -> void:
 		cursor = str(c.get_value("gfx", "cursor", "normal"))
 		quality = str(c.get_value("gfx", "quality", "auto"))
 		screen = bool(c.get_value("gfx", "screen", false))
+		for k: String in sound:
+			sound[k] = clampf(float(c.get_value("sound", k, sound[k])), 0.0, 1.0)
 	for a in OS.get_cmdline_user_args():
 		if a == "--simple": full = false
 		if a == "--full": full = true
@@ -46,6 +49,8 @@ static func save() -> void:
 	c.set_value("gfx", "quality", quality)
 	c.set_value("gfx", "cursor", cursor)
 	c.set_value("gfx", "screen", screen)
+	for k: String in sound:
+		c.set_value("sound", k, sound[k])
 	c.save(PATH)
 
 

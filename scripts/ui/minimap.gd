@@ -146,6 +146,12 @@ class _Land extends Control:
 			for rd in v.get("roads", []):
 				var d := Vector2.from_angle(deg_to_rad(float(rd))) * float(v["r"]) * 4.6
 				draw_dashed_line(map._at(o - d), map._at(o + d), Color(LINE.darkened(0.1), 0.9), 1.4, 4.0, true, true)
+		for h in s.spec.get("rivers", []):
+			var l := PackedVector2Array(h["pts"].map(func(q): return map._at(Vector2(q[0], q[1]))))
+			draw_polyline(l, Color(WATER.darkened(0.3), 0.95), float(h["w"]) * 2.0 * k + 1.5, true)
+			draw_polyline(l, Color(WATER, 0.95), maxf(1.0, float(h["w"]) * 2.0 * k), true)
+			for f in h.get("fords", []):          # брід: крапками впоперек
+				draw_circle(map._at(Vector2(f[0], f[1])), maxf(2.0, float(f[2]) * k * 0.7), Color(Style.PAPER, 0.85))
 		for h in s.spec.get("marshes", []):
 			var o: Vector2 = map._at(Vector2(h["x"], h["y"]))
 			var r: float = float(h["r"]) * k

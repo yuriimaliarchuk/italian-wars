@@ -147,6 +147,7 @@ func _exit_tree() -> void:
 	get_viewport().scaling_3d_mode = Viewport.SCALING_3D_MODE_BILINEAR
 	if nature.quality != null and get_viewport().size_changed.is_connected(nature.quality.apply):
 		get_viewport().size_changed.disconnect(nature.quality.apply)
+	Snd.music("")
 	Snd.loop("drums", -80.0, 100.0)
 	for s in ["melee", "crowd", "hooves", "trot", "march", "field", "rain"]:
 		Snd.loop(s, -80.0, 100.0)

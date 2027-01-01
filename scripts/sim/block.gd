@@ -219,7 +219,7 @@ func setup(owner, d: Dictionary) -> void:
 	n = n0
 	pistol = bool(d.get("pistol", false))
 	carbine = pistol and bool(d.get("carbine", false))
-	xbow = role == "shot" and bool(d.get("bow", false))
+	xbow = (role == "shot" or carbine) and bool(d.get("bow", false))
 	dress = str(d.get("dress", ""))
 	hit = float(d.get("hit", 1.0))
 	guard = float(d.get("guard", 1.0))

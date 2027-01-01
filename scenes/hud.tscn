@@ -89,6 +89,13 @@ focus_mode = 0
 tooltip_text = "На весь екран чи у вікні  [F11, або Alt+Enter]"
 text = "Екран"
 
+[node name="Sound" type="Button" parent="Top"]
+unique_name_in_owner = true
+layout_mode = 2
+focus_mode = 0
+tooltip_text = "Гучність музики, бою й голосів"
+text = "Звук"
+
 [node name="HelpBtn" type="Button" parent="Top"]
 unique_name_in_owner = true
 layout_mode = 2

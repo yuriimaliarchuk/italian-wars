@@ -27,6 +27,7 @@ func _ready() -> void:
 	%Hud.menu.connect(func(): edit() if _trial else to_menu())
 	%Hud.again.connect(func(): start(_key, _side))
 	%Hud.hide()
+	Snd.music("menu")
 	var args := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
@@ -102,6 +103,8 @@ func start(key: String, side: int) -> void:
 	%Hud.show()
 	view.deploy()
 	%Hud.bind(view)
+	if key == Lesson.KEY:
+		Lesson.open(%Hud, view)
 
 
 ## Редактор карт. key: битва, яку відкрити; порожньо — що було відкрито.
@@ -136,6 +139,7 @@ func to_menu() -> void:
 	%Hud.hide()
 	%Muster.hide()
 	%Menu.show()
+	Snd.music("menu")
 
 
 func _clear() -> void:
