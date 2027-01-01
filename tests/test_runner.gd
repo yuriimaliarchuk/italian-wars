@@ -4470,6 +4470,8 @@ func _orders() -> void:
 
 func _campaign() -> void:
 	const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
+	Campaign.Chronicle.BOOK = "user://test_chronicle.json"      # справжній запис гравця не чіпаємо й на нього не зважаємо
+	if FileAccess.file_exists(Campaign.Chronicle.BOOK): DirAccess.remove_absolute(Campaign.Chronicle.BOOK)
 	var c := Campaign.new()
 	c.start("milan", 0, dice)
 	ok(c.d["towns"].all(func(q): return c.hops("milan", q["id"]) < 99), "кампанія: дорогою дістанешся кожного міста")
@@ -6243,8 +6245,8 @@ func _campaign_chronicle() -> void:
 	var book: String = Chronicle.BOOK
 	Chronicle.BOOK = "user://test_chronicle.json"
 	if FileAccess.file_exists(Chronicle.BOOK): DirAccess.remove_absolute(Chronicle.BOOK)
-	ok(Chronicle.beside("naples", 1)["key"] == "italy" and Chronicle.beside("germany", -1)["key"] == "bohemia" and Chronicle.beside("milan", 1).is_empty() and Chronicle.beside("italy", 1).is_empty(), "хроніка: сусіди по війні")
-	for pair in [["naples", "italy", "neapol"], ["bohemia", "germany", "praha"]]:
+	ok(Chronicle.beside("naples", 1)["key"] == "league" and Chronicle.beside("italy", -1)["key"] == "league" and Chronicle.beside("germany", 1)["key"] == "rhine" and Chronicle.beside("germany", -1)["key"] == "bohemia" and Chronicle.beside("milan", 1).is_empty() and Chronicle.beside("italy", 1).is_empty(), "хроніка: сусіди по війні")
+	for pair in [["naples", "league", "neapol"], ["league", "italy", "milan"], ["bohemia", "germany", "praha"], ["germany", "rhine", "mains"]]:
 		var key: String = pair[0]
 		var c := Campaign.new()
 		c.start(key, 0, dice)
@@ -6259,7 +6261,7 @@ func _campaign_chronicle() -> void:
 			for t in c.d["goal"]["need"][side]: if not c.towns.has(t): odd.append(t)
 			for q in c.d["tale"][side]:
 				for t in q["want"].get("holds", []) + q["want"].get("keep", []): if not c.towns.has(t): odd.append(t)
-		for t in Campaign.U.load_json("res://data/campaigns/%s.json" % key)["set"]: if not c.towns.has(t): odd.append(t)
+		for t in Campaign.U.load_json("res://data/campaigns/%s.json" % key).get("set", {}): if not c.towns.has(t): odd.append(t)
 		for q in c.d["states"]: for t in q["towns"]: if not c.towns.has(t) or c.owner(t) >= 0: odd.append(t)
 		for a in c.s["armies"]: if c.owner(a["at"]) != a["side"]: odd.append(a["lead"])
 		for e in Events.list(c): for t in e.get("do", {}).get("come", {}).get("at", []): if not c.towns.has(t): odd.append(t)
@@ -6269,7 +6271,7 @@ func _campaign_chronicle() -> void:
 		var was: Dictionary = c.s["towns"].duplicate(true)
 		c.s["armies"] = []                       # чужа армія й чужий мур на протоці спиняють, як і має; тут питаємо про саму землю
 		for t in c.towns: if c.owner(t) >= 0: c.s["towns"][t]["owner"] = 0
-		var go: Dictionary = c.reach({"side": 0, "at": from, "moves": 9999, "shut": false, "squads": []}, 300)
+		var go: Dictionary = c.reach({"side": 0, "at": from, "moves": 9999, "shut": false, "squads": []}, 900)
 		c.s["armies"] = all
 		c.s["towns"] = was
 		var cut: Array = c.towns.keys().filter(func(k): return k != from and c.owner(k) >= 0 and not go.has(k))

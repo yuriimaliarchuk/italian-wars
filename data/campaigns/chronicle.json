@@ -4,10 +4,12 @@
 		{"id": "school", "name": "Навчання", "school": true, "parts": [{"key": "milan", "years": "1521–1526", "name": "За Мілан"}]},
 		{"id": "italian", "name": "Італійські війни", "land": "italy", "parts": [
 			{"key": "naples", "years": "1502–1504", "name": "За Неаполь"},
+			{"key": "league", "years": "1511–1515", "name": "Священна ліга"},
 			{"key": "italy", "years": "1521–1526", "name": "За всю Італію"}]},
 		{"id": "thirty", "name": "Тридцятилітня війна", "land": "germany", "parts": [
 			{"key": "bohemia", "years": "1618–1623", "name": "Чеський бунт"},
-			{"key": "germany", "years": "1630–1635", "name": "Лев із півночі"}]}
+			{"key": "germany", "years": "1630–1635", "name": "Лев із півночі"},
+			{"key": "rhine", "years": "1638–1643", "name": "Рейн"}]}
 	],
 	"legacy": {"trust": 8, "gold": 25, "sour": -6, "xp": 2}
 }

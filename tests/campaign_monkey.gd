@@ -79,6 +79,7 @@ func _screen(v: CampaignView) -> void:
 
 func _ready() -> void:
 	CampaignMap.keep = false
+	Campaign.Chronicle.BOOK = "user://test_chronicle.json"
 	var arg := {}
 	for a in OS.get_cmdline_user_args():
 		arg[a.trim_prefix("--").get_slice("=", 0)] = a.get_slice("=", 1)
