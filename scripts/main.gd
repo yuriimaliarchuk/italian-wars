@@ -24,6 +24,7 @@ func _ready() -> void:
 	%Hud.menu.connect(func(): edit() if _trial else to_menu())
 	%Hud.again.connect(func(): start(_key, _side))
 	%Hud.hide()
+	Snd.music("menu")
 	var args := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
@@ -121,6 +122,7 @@ func to_menu() -> void:
 	%Menu.refill()
 	%Hud.hide()
 	%Menu.show()
+	Snd.music("menu")
 
 
 func _clear() -> void:

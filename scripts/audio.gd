@@ -33,13 +33,30 @@ var _loops := {}            # фонові звуки: назва → плеєр
 
 ## Шина, що пропускає лише низ: з того самого запису виходить глухий удар.
 const LOW := "Low"
+const SFX_BUS := "Sfx"
+const MUSIC_BUS := "Music"
+const VOICE_BUS := "Voice"
+const Gfx := preload("res://scripts/view/gfx.gd")
+
+## Музика: assets/music/<назва>.ogg, зроблена tools/make_music.py. Своя мелодія з тією самою назвою заступить її.
+const MUSIC := "res://assets/music/"
+const MUSIC_DB := -7.0
+const FADE := 2.5             # за скільки секунд одна мелодія переходить в іншу
+var tune := ""                # що грає зараз
+var _decks: Array = []        # два плеєри: один стихає, другий наростає
+var _deck := 0
 
 func _ready() -> void:
+	for n in [SFX_BUS, MUSIC_BUS, VOICE_BUS]:
+		if AudioServer.get_bus_index(n) < 0:
+			AudioServer.add_bus()
+			AudioServer.set_bus_name(AudioServer.bus_count - 1, n)
+			AudioServer.set_bus_send(AudioServer.bus_count - 1, "Master")
 	if AudioServer.get_bus_index(LOW) < 0:
 		var bus := AudioServer.bus_count
 		AudioServer.add_bus(bus)
 		AudioServer.set_bus_name(bus, LOW)
-		AudioServer.set_bus_send(bus, "Master")
+		AudioServer.set_bus_send(bus, SFX_BUS)
 		var cut := AudioEffectLowPassFilter.new()
 		cut.cutoff_hz = 260.0
 		AudioServer.add_bus_effect(bus, cut)
@@ -59,7 +76,16 @@ func _ready() -> void:
 		add_child(p)
 		_pool.append(p)
 	_mouth = AudioStreamPlayer.new()
+	_mouth.bus = VOICE_BUS
 	add_child(_mouth)
+	for i in 2:
+		var d := AudioStreamPlayer.new()
+		d.bus = MUSIC_BUS
+		d.volume_db = -60.0
+		add_child(d)
+		_decks.append(d)
+	Gfx.load_settings()
+	set_levels()
 	for n in LOOPS:
 		var v := _find(n)
 		if v.is_empty() and n == "trot":
@@ -78,6 +104,7 @@ func _ready() -> void:
 		var l := AudioStreamPlayer.new()
 		l.stream = st
 		l.volume_db = -60.0
+		l.bus = SFX_BUS
 		add_child(l)
 		_loops[n] = l
 
@@ -90,6 +117,51 @@ func _find(n: String, dir := DIR) -> Array:
 			if ResourceLoader.exists(p):
 				out.append(load(p))
 	return out
+
+
+## Повзунки гравця → шини. Квадрат, бо вухо чує гучність не лінійно: половина повзунка й на слух половина.
+func set_levels() -> void:
+	for q in [["music", MUSIC_BUS], ["sfx", SFX_BUS], ["voice", VOICE_BUS]]:
+		var v := float(Gfx.sound[q[0]])
+		var b := AudioServer.get_bus_index(q[1])
+		AudioServer.set_bus_mute(b, v < 0.01)
+		AudioServer.set_bus_volume_db(b, linear_to_db(maxf(0.0001, v * v)))
+
+
+## Чи чути музику: тоді барабани бою стихають, щоб два ритми не сперечались.
+func has_music() -> bool:
+	return tune != "" and float(Gfx.sound["music"]) > 0.01
+
+
+## Грати мелодію; "" — тиша. Та сама назва нічого не міняє, тож кликати можна щокадру.
+func music(n: String) -> void:
+	if n == tune or not on or _decks.is_empty():
+		return
+	tune = n
+	_deck = 1 - _deck
+	var d: AudioStreamPlayer = _decks[_deck]
+	d.stop()
+	if n == "":
+		return
+	var v := _find(n, MUSIC)
+	if v.is_empty():
+		return
+	d.stream = v[0]
+	if "loop" in d.stream:
+		d.stream.loop = true
+	d.volume_db = -40.0
+	d.play()
+
+
+func _process(dt: float) -> void:
+	for i in _decks.size():
+		var d: AudioStreamPlayer = _decks[i]
+		if not d.playing:
+			continue
+		var want: float = MUSIC_DB if i == _deck and tune != "" else -60.0
+		d.volume_db = move_toward(d.volume_db, want, dt * 40.0 / FADE)
+		if want < -50.0 and d.volume_db <= -50.0:
+			d.stop()
 
 
 ## Фоновий звук плавно йде до потрібної гучності; нижче −55 дБ — мовчить.
@@ -160,5 +232,5 @@ func play(n: String, gain := 0.0, pitch := 1.0) -> void:
 	_was[n] = k
 	for p in _pool:
 		if not p.playing:
-			_start(p, v[k], float(SFX[n][0]) + gain, pitch, "Master")
+			_start(p, v[k], float(SFX[n][0]) + gain, pitch, SFX_BUS)
 			return

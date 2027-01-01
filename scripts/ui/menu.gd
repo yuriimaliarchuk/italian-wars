@@ -26,7 +26,7 @@ func _ready() -> void:
 		b.text = q[1]
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(240, 44)
+		b.custom_minimum_size = Vector2(200, 44)
 		b.set_meta("tab", q[0])
 		b.pressed.connect(func(): Snd.play("click"); open_tab(q[0]))
 		%Tabs.add_child(b)
@@ -34,7 +34,7 @@ func _ready() -> void:
 	ed.text = "+  Редактор карт"
 	ed.tooltip_text = "Зробити свою битву: пагорби, села, річища, загони — усе мишею."
 	ed.focus_mode = Control.FOCUS_NONE
-	ed.custom_minimum_size = Vector2(200, 44)
+	ed.custom_minimum_size = Vector2(180, 44)
 	ed.set_meta("tab", "")
 	ed.pressed.connect(func(): Snd.play("click"); edit.emit(""))
 	%Tabs.add_child(ed)
@@ -59,6 +59,7 @@ func _ready() -> void:
 	%Window.pressed.connect(func():
 		Snd.play("click")
 		Gfx.toggle_window())
+	%Sound.pressed.connect(func(): Snd.play("click"); SoundBox.open(self))
 	%Cursor.pressed.connect(func():
 		var ks: Array = Cursors.SIZES.keys()
 		Gfx.cursor = ks[(ks.find(Gfx.cursor) + 1) % ks.size()]

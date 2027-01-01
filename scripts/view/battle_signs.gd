@@ -5,6 +5,10 @@ extends ViewPart
 ## Кожен прапор — дві сітки 1×1 у площині екрана: одиниця вузла дорівнює одній точці на відстані загону.
 
 const Look := {"cross": 0.0, "saltire": 1.0, "swiss": 2.0, "triband": 3.0}
+## Одного загону — один прапор. Ближче NEAR метрів — той, що в руках прапороносця, далі FAR — великий над загоном; між ними один згортається, другий розгортається.
+const NEAR := 62.0
+const FAR := 84.0
+var live := false        # чи стоять великі прапори зараз: інтерфейс сховано або вид простий — справжні видно здалеку, як завжди
 var _of := {}            # id загону → {root, cloth, pole, mat, pmat}
 var _mesh: PlaneMesh
 
@@ -69,6 +73,18 @@ func put(f, rect: Rect2, foot: Vector2, edge: Color, edge_w: float, white: bool,
 	root.set_meta("seen", true)
 	for n: Node3D in [root, q["cloth"], q["pole"]]:
 		n.force_update_transform()
+
+
+## Справжній прапор у полі: здалеку його заступає великий. Той, що лежить на землі чи в руках ворога, видно завжди.
+func furl(fl: Node3D, eye: Vector3) -> void:
+	var k := 1.0
+	if live and fl.rotation.x < 0.5:
+		k = 1.0 - smoothstep(NEAR, FAR, fl.position.distance_to(eye))
+	if k < 0.03:
+		fl.visible = false
+	var cloth: Node3D = fl.get_child(1)
+	if absf(cloth.scale.x - k) > 0.01 and k >= 0.03:
+		cloth.scale.x = k
 
 
 ## Кого цього кадру не поклали — того ховаємо.
