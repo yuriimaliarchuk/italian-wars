@@ -17,6 +17,9 @@ func _ready() -> void:
 			only = a.trim_prefix("--battle=")
 		if a.begins_with("--s0="): from = int(a.trim_prefix("--s0="))
 		if a.begins_with("--spirit="): spirit = Array(a.trim_prefix("--spirit=").split(",")).map(func(x): return float(x))
+	var xp := 0                   # --xp1=2: досвід піхоти й кінноти другої сторони
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--xp1="): xp = int(a.trim_prefix("--xp1="))
 	for k in Battle.BATTLES:
 		if only != "" and k != only:
 			continue
@@ -30,6 +33,8 @@ func _ready() -> void:
 		for r in n:
 			seed(r + from)
 			if not spirit.is_empty(): Battle.BATTLES[k]["spirit"] = spirit
+			if xp > 0:
+				for f in Battle.BATTLES[k]["army1"]: if not f["type"] in ["general", "battery"]: f["xp"] = mini(xp, int(f["xp"]))
 			var b := Battle.new()
 			b.ai_sides = [true, true]
 			Battle.BATTLES[k]["bad_war"] = OS.get_cmdline_user_args().has("--bad") or Battle.BATTLES[k].get("bad_war", false)      # чи міняє рахунок «погана війна»
