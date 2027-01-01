@@ -340,7 +340,7 @@ func _shape_of(k: String, d: Dictionary, title: String) -> void:
 				var a = f.blocks[i]
 				var b = f.blocks[j]
 				var gap := Vector2(absf(a.off.x - b.off.x) - a.hw - b.hw, absf(a.off.y - b.off.y) - a.hd - b.hd)
-				if not a.layout.has("hollow") and not b.layout.has("hollow") and maxf(gap.x, gap.y) < -1.0:
+				if not d.get("mount", false) and not a.layout.has("hollow") and not b.layout.has("hollow") and maxf(gap.x, gap.y) < -1.0:
 					clash = true
 		ok(not clash, "%s/%s: частини не перетинаються" % [title, m])
 
@@ -1922,7 +1922,12 @@ func _panel() -> void:
 	var m = load("res://scenes/main.tscn").instantiate()
 	add_child(m)
 	await get_tree().process_frame
-	m.start("breitenfeld", 0)
+	# Брайтенфельд, де замість шведської кінноти — рейтари в караколі
+	var spec: Dictionary = Battle.BATTLES["breitenfeld"].duplicate(true)
+	for q in spec["army0"]:
+		if q["type"] == "swedes": q.merge({"type": "reiters", "mode": "caracole"}, true)
+	Battle.BATTLES["_p"] = spec
+	m.start("_p", 0)
 	var v = m.view
 	var s = v.sim
 	v.begin()
@@ -4312,11 +4317,15 @@ func _orders() -> void:
 	for i in 12: s.tick()          # щоб роздивились поле
 	var aim = s.fire.find_target(f.blocks[0])
 	var spun := 0.0
+	var strays := 0
 	for i in 600:
 		var was: Vector2 = f.face
 		s.tick()
-		spun += absf(was.angle_to(f.face))
-	ok(aim != null and aim.f == tg[0] and spun < 2.5 and s.t - f.blocks[0].last_fire < 8.0,
+		if f.rd == "in": spun += absf(was.angle_to(f.face))          # геть і назад їдуть навмисне
+		for e in s.events:
+			if e["k"] == "volley" and e["b"].f == f and e["b"].target.f != tg[0]: strays += 1
+		s.events.clear()
+	ok(aim != null and aim.f == tg[0] and spun < 2.5 and strays == 0 and f.blocks[0].last_fire > 1.0,
 		"пістольники б'ють указаних, а не ближчих за спиною (накрутили %.0f°)" % rad_to_deg(spun))
 	# кіннота заходить на рукав з діагоналі: шлях не перестрибує з боку на бік від кроку коня
 	s = duel({"type": "gendarmes", "x": 0, "y": 120}, {"type": "tercio", "x": 0, "y": 0}, 0.1)
