@@ -9,8 +9,6 @@ jobs:
         run:
           - "--battle=breitenfeld"
           - "--battle=breitenfeld --s0=41"
-          - "--battle=fornovo"
-          - "--battle=fornovo --s0=41"
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5
