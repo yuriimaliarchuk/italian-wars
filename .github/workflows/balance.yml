@@ -7,13 +7,10 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - "--battle=bra"
-          - "--battle=brb"
-          - "--battle=brc"
+          - "--battle=breitenfeld"
+          - "--battle=breitenfeld --s0=41"
           - "--battle=fornovo"
-          - "--battle=fornovo --spirit=6,-4"
-          - "--battle=fornovo --spirit=12,-8"
-          - "--battle=bra --spirit=4,0"
+          - "--battle=fornovo --s0=41"
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5

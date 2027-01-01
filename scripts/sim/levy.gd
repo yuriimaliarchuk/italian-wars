@@ -8,6 +8,7 @@ const MAX := 16                   # більше загонів на бік по
 const PURSES := {600: "Мала", 1000: "Середня", 1500: "Велика"}
 ## Доба: рік, яким міряють склад загонів, і хто тоді воював.
 const AGES := {
+	"first": {"name": "Перші походи, 1495", "year": 1495, "units": ["battaglia", "provisionati", "gascons", "crossbows", "gendarmes", "condottieri", "light_horse", "stradiots", "mounted_crossbows", "battery"], "sides": ["france", "venice", "swiss", "milan", "spain"]},
 	"italy": {"name": "Італійські війни", "year": 1522, "units": ["battaglia", "landsknecht", "colunela", "gascons", "italians", "arquebus", "crossbows", "gendarmes", "light_horse", "stradiots", "ginetes", "mounted_arquebus", "battery"], "sides": ["spain", "france", "empire", "swiss", "venice"]},
 	"thirty": {"name": "Тридцятилітня війна", "year": 1632, "units": ["tercio", "dutch", "brigade", "arquebus", "reiters", "gendarmes", "croats", "battery"], "sides": ["spain", "france", "empire", "sweden", "dutch"]},
 }
@@ -16,11 +17,12 @@ const SIDES := {
 	"france": {"name": "Франція", "general": "Французький полководець", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "love": ["gascons", "gendarmes", "crossbows", "dutch"]},
 	"empire": {"name": "Імперія", "general": "Імперський полководець", "color": "#c08a2e", "flag": ["#e3b93c", "#1c1a18", "saltire"], "love": ["landsknecht", "tercio", "croats", "reiters"]},
 	"swiss": {"name": "Швейцарці", "general": "Капітан кантонів", "color": "#a8262c", "flag": ["#a8262c", "#f4ecd8", "swiss"], "love": ["battaglia"]},
-	"venice": {"name": "Венеція", "general": "Венеційський кондотьєр", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "love": ["italians", "stradiots", "light_horse"]},
+	"venice": {"name": "Венеція", "general": "Венеційський кондотьєр", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "love": ["italians", "provisionati", "condottieri", "stradiots", "light_horse"]},
+	"milan": {"name": "Мілан", "general": "Міланський кондотьєр", "color": "#8a3a2c", "flag": ["#f2ead6", "#3b6ea5", "cross"], "love": ["provisionati", "condottieri", "mounted_crossbows"]},
 	"sweden": {"name": "Швеція", "general": "Шведський полководець", "color": "#3b6ea5", "flag": ["#2f5f9a", "#e3b93c", "cross"], "love": ["brigade", "reiters"]},
 	"dutch": {"name": "Нідерланди", "general": "Нідерландський полководець", "color": "#d9781e", "flag": ["#d9781e", "#f2ead6", "triband"], "love": ["dutch", "reiters"]},
 }
-const MAPS := ["push", "ceresole", "ravenna", "marignano", "bicocca", "cerignola", "pavia", "nieuwpoort", "whitemountain", "breitenfeld", "lutzen", "rocroi"]
+const MAPS := ["push", "fornovo", "ceresole", "ravenna", "marignano", "bicocca", "cerignola", "pavia", "nieuwpoort", "whitemountain", "breitenfeld", "lutzen", "rocroi"]
 const SKIES := {"": "ясно", "overcast": "хмарно", "rain": "злива", "fog": "туман", "dusk": "смеркає", "night": "ніч"}
 
 
