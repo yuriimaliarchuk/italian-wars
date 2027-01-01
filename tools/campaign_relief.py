@@ -70,7 +70,8 @@ for i in range(220):
     z, area = cut(z, up, fix, hard, 9.0, .50, .05)
     for _ in range(SOFT): z += .2 * nd.laplace(z, mode="nearest") * ~fix
 z = np.maximum(z, 0)
-top = np.percentile(z[env > .6], 99.5); z = z / top
+peak = float(env.max()); high = (env > .6) if peak > .7 else (env > .7 * peak)          # Нідерланди: самі горби, і вони мають лишитись низькими
+top = np.percentile(z[high], 99.5) / (1 if peak > .7 else peak); z = z / top
 big = nd.zoom(z.astype(F), (H / gh, W / gw), order=3)[:H, :W]
 wx, wy = (noise(30, 2) - .5) * 22, (noise(30, 2) - .5) * 22          # зламати сітку грубих клітинок
 big = np.clip(nd.map_coordinates(big, [yy + wy, xx + wx], order=1, mode="nearest", output=F), 0, 1.15)
