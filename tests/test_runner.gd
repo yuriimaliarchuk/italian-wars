@@ -4555,6 +4555,7 @@ func _campaign() -> void:
 	_campaign_units()
 	_campaign_germany()
 	_campaign_chronicle()
+	_campaign_home()
 	await _campaign_deeds()
 
 
@@ -6454,3 +6455,117 @@ func _more_wars() -> void:
 		var hurt: Array = [0, 1].map(func(i): return s.forms.filter(func(f): return f.side == i and f.men() < f.n0).size())
 		ok(hurt[0] >= 3 and hurt[1] >= 3, "%s: за дві хвилини б'ються обидва війська (%d і %d загонів)" % [k, hurt[0], hurt[1]])
 		s.close()
+
+
+## Справи вдома: рада міста, люди на дорученнях, табір, чутки й виклик.
+func _campaign_home() -> void:
+	var c := Campaign.new()
+	c.start("milan", 0, dice, {})
+	ok(not c.Home.on(c) and not c.s.has("staff") and c.Home.idle(c, 0).is_empty(), "дім: навчальна кампанія лишилась простою")
+	c = Campaign.new()
+	c.start("italy", 0, dice, {})
+	c.s["ask"].clear()
+	var hm: GDScript = c.Home
+	ok(hm.on(c) and "milan" in hm.idle(c, 0) and not "henuia" in hm.idle(c, 1), "дім: ради чекають на свого господаря")
+	c.s["gold"][0] = 500
+	var got: int = c.yields("milan")
+	var mur: int = c.walls("milan")
+	ok(hm.build(c, 0, "milan", "market") and c.s["gold"][0] == 465 and not hm.build(c, 0, "milan", "walls"), "дім: одна справа за раз, гроші наперед")
+	for i in 4: hm.begin(c, 0)
+	ok(hm.has(c, "milan", "market") and c.yields("milan") == got + 2, "дім: ринок дає дохід")
+	ok(hm.why_not(c, 0, "milan", "market") != "", "дім: двічі того самого не будують")
+	hm.build(c, 0, "milan", "walls")
+	c.Staff.send(c, 0, "engineer", "build", "milan")
+	for i in 2: hm.begin(c, 0)
+	ok(c.walls("milan") == mur + 2, "дім: інженер удвічі швидший, мури вищі")
+	hm.build(c, 0, "milan", "foundry")
+	for i in 7: hm.begin(c, 0)
+	var n: int = c.at("milan", 0)[0]["squads"].size()
+	ok(hm.guns(c, 0, "milan") and c.at("milan", 0)[0]["squads"].size() == n + 1 and not hm.guns(c, 0, "milan"), "дім: ливарня дала гармати, одні")
+	hm.build(c, 0, "milan", "drill")
+	for i in 4: hm.begin(c, 0)
+	var at_milan: Dictionary = c.at("milan", 0)[0]
+	at_milan["squads"] = at_milan["squads"].slice(0, 3)
+	c.s["towns"]["milan"]["stock"][0] = 1
+	ok(c.hire(0, "milan", 0) and c.at("milan", 0)[0]["squads"][-1]["xp"] == 1, "дім: збройня вчить новобранців")
+	hm.burn(c, "milan")
+	ok(not hm.has(c, "milan", "drill") and hm.has(c, "milan", "foundry"), "дім: грабунок палить останню будову")
+	# люди
+	var st: GDScript = c.Staff
+	st.recall(c, 0, "engineer")
+	ok(st.idle(c, 0).size() == 4 and st.why_not(c, 0, "engineer", "build") != "", "люди: нема будови — нема що квапити")
+	var gold: int = c.s["gold"][0]
+	ok(st.send(c, 0, "purse", "loan") and c.s["gold"][0] == gold + 40 and st.why_not(c, 0, "purse", "loan") != "", "люди: позика одна")
+	c.s["turn"] = 8
+	c.s["gold"][0] = 10
+	var trust: int = c.Court.state(c, 0)["trust"]
+	st.begin(c, 0)
+	ok(c.s["gold"][0] == 0 and c.Court.state(c, 0)["trust"] == trust - 10 and not "purse" in st.idle(c, 0) and st.why_not(c, 0, "purse", "count") != "", "люди: борг не вернули — скарбника нема")
+	c.s["gold"][0] = 200
+	var foe_town: String = st.places(c, 0, "foe_town")[0][0]
+	var high: int = c.walls(foe_town)
+	var took := 0
+	var jail := 0
+	for i in 40:
+		c.s["staff"][0]["spy"] = st.blank()
+		c.s["towns"][foe_town].erase("bribed")
+		c.s["gold"][0] = 200
+		st.send(c, 0, "spy", "bribe", foe_town)
+		for j in 3: st.begin(c, 0)
+		if c.walls(foe_town) == high - 3: took += 1
+		elif int(st.who(c, 0, "spy")["away"]) > 0: jail += 1
+	ok(took + jail == 40 and took > 12 and jail > 5, "люди: підкуп вдається не щоразу (%d із 40)" % took)
+	c.s["staff"][0]["spy"] = st.blank()
+	var far: Dictionary = c.armies(1)[-1]
+	far["at"] = "palermo"
+	c.look()
+	ok(not c.sees(0, far), "люди: далекого війська не видно")
+	c.s["rumor"][0][str(far["id"])] = {"at": "palermo", "turn": 8, "big": 3}
+	ok(c.Hunt.heard(c, 0).any(func(q): return q[0]["id"] == far["id"]), "чутки: про нього говорять")
+	ok(st.send(c, 0, "spy", "watch", str(far["id"])) and c.sees(0, far), "люди: шпигун його бачить")
+	far["at"] = "messina"
+	c.look()
+	ok(c.sees(0, far), "люди: і не губить")
+	var id: String = st.places(c, 0, "state")[0][0]
+	var mood: int = c.States.state(c, id)["mood"][0]
+	st.send(c, 0, "envoy", "guest", id)
+	st.begin(c, 0)
+	ok(c.States.state(c, id)["mood"][0] == mini(100, mood + 2), "люди: гість подобається князеві")
+	# табір
+	var a: Dictionary = c.armies(0)[0]
+	a["moves"] = int(c.d["points"])
+	a["full"] = a["moves"]
+	a["mode"] = ""
+	for q in a["squads"]: q["xp"] = 0
+	for i in 3:
+		a["mode"] = ""
+		a["moves"] = a["full"]
+		ok(hm.set_task(c, a, "drill"), "табір: муштра, хід %d" % i)
+		hm.finish(c, 0)
+	ok(a["squads"].filter(func(q): return q["xp"] == 1).size() == 1 and not hm.dug(a), "табір: три ходи муштри — один загін навчено, ровів нема")
+	# виклик
+	var b: Dictionary = c.armies(1)[0]
+	a["at"] = "milan"
+	a["mode"] = ""
+	a["moves"] = a["full"]
+	for k in c.ways["milan"]: if not c.towns.has(k[0]): b["at"] = k[0]
+	b["shut"] = false
+	b["squads"] = b["squads"].slice(0, 1)
+	c.look()
+	ok(c.Hunt.dare(c, a) and c.s["fight"].is_empty() and int(b["zeal"][0]) < 0 and c.Hunt.why_not(c, a) != "", "виклик: слабкий ховається, і це чути; двічі поспіль не кличуть")
+	c.s["dared"] = [-99, -99]
+	a["moves"] = a["full"]
+	for i in 6: b["squads"].append(c.squad("lands"))
+	c.Hunt.dare(c, a)
+	ok(not c.s["fight"].is_empty() and not c.can_decline(), "виклик: дужчий виходить, і вже не втече")
+	c.s["fight"] = {}
+	c.Hunt.answer(c, {"kind": "dare", "side": 0, "army": a["id"], "foe": b["id"], "at": a["at"]}, true)
+	ok(not c.s["fight"].is_empty() and c.s["fight"]["at"] == "milan", "виклик: прийняв гравець — бій у нього")
+	c.s["fight"] = {}
+	# запис і спадок
+	c.s["over"] = 0
+	var heir: Dictionary = c.Chronicle.sum_up(c, 0)
+	ok(heir["built"]["milan"] == ["market", "walls", "foundry"], "дім: збудоване йде в хроніку")
+	var txt := JSON.stringify(c.s)
+	c.s = Campaign.U.whole(JSON.parse_string(txt))
+	ok(c.Home.has(c, "milan", "walls") and st.told(c, 0, "spy") != "", "дім: переживає запис")

@@ -43,6 +43,8 @@ static func money(c, side: int) -> void:
 				c.hire(side, k, i)
 				spare -= int(t["pay"])
 	States.think(c, side)
+	c.Home.think(c, side)
+	c.Staff.think(c, side)
 
 
 static func act(c, a: Dictionary) -> void:
@@ -71,6 +73,9 @@ static func act(c, a: Dictionary) -> void:
 	if best == "" and c.free and threat.is_empty() and int(a["still"]) >= 2 and not a["shut"]:
 		best = _call(c, a, far)
 		if best != "": far = c.reach(a, int(c.d["points"]) * 14)
+	if best == "" and c.Home.on(c):
+		c.Hunt.think(c, a)
+		if not c.idle() or not a in c.s["armies"] or int(a["moves"]) <= 0: return
 	if best == "":
 		_raid(c, a)
 		if threat.any(func(b): return c.power(b) > mine * 0.8):
@@ -78,6 +83,9 @@ static func act(c, a: Dictionary) -> void:
 				Deeds.set_mode(c, a, "ambush")
 			elif Deeds.may_mode(c, a, "camp"):
 				Deeds.set_mode(c, a, "camp")
+				a["task"] = ""
+		elif threat.is_empty() and c.Home.on(c) and Deeds.may_mode(c, a, "camp"):
+			c.Home.set_task(c, a, "rest" if a["squads"].any(func(q): return float(q["part"]) < 0.8) else "drill")
 		return
 	if not now.has(best) and threat.is_empty() and Deeds.set_mode(c, a, "march"):
 		now = c.reach(a)          # далеко й спокійно — марш-кидок

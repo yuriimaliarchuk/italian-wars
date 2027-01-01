@@ -112,8 +112,8 @@ static func linked(c, k: String, side: int, cork := "") -> bool:
 	for x in c.towns:
 		if c.States.friend(c, x) == side or c.owner(x) == side and not c.small(x) and (x == k or c.s["towns"][x]["siege"] == 0):
 			if x == k: return true
-			if far(c, k, x) < LEASH * step(c): mine[x] = true          # далі обоз не дійде й прямою дорогою
-	return not mine.is_empty() and flood(c, side, k, LEASH + 1, {}, shut, mine).has("!")
+			if far(c, k, x) < LEASH * step(c) * c.Home.road(c, x): mine[x] = true          # далі обоз не дійде й прямою дорогою
+	return not mine.is_empty() and flood(c, side, k, LEASH + 1 if not c.Home.on(c) else roundi(LEASH * 1.5) + 1, {}, shut, mine).has("!")
 
 
 ## Куди відступити: до свого міста, а нема — подалі від ворога. Порожньо — оточені.
@@ -164,8 +164,9 @@ static func eyes(c, side: int) -> Dictionary:
 	var what := {}
 	for k in c.towns: what[k] = pos(c, k)
 	var spy: bool = int(c.s["spy"][side]) >= int(c.s["turn"])
+	var tail: Array = c.Staff.watched(c, side) if c.Home.on(c) else []
 	for b in c.armies(1 - side):
-		if spy: out[b["at"]] = true
+		if spy or int(b["id"]) in tail: out[b["at"]] = true
 		else: what[b["at"]] = pos(c, b["at"])
 	for k in what:
 		var p: Vector2 = what[k]

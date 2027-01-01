@@ -53,7 +53,10 @@ static func sum_up(c, side: int) -> Dictionary:
 	var mood := {}
 	for q in c.States.list(c):
 		mood[q["id"]] = [0, 1].map(func(i): return int(c.States.state(c, q["id"])["mood"][i]) - int(q["mood"][i]))
-	return {"side": side, "won": c.s["over"], "year": c.year(), "towns": own, "tally": c.s.get("tally", {}), "mood": mood, "lost": c.s.get("lost", []),
+	var built := {}                          # хто б не володів, будова стоїть
+	for k in c.towns:
+		if not c.s["towns"][k].get("built", []).is_empty(): built[k] = c.s["towns"][k]["built"]
+	return {"built": built, "side": side, "won": c.s["over"], "year": c.year(), "towns": own, "tally": c.s.get("tally", {}), "mood": mood, "lost": c.s.get("lost", []),
 		"squad": {} if best.is_empty() else {"troop": best["troop"], "type": c.troop(best)["type"], "name": best["name"], "xp": best["xp"]}}
 
 
@@ -127,6 +130,9 @@ static func _world(c, b: Dictionary, r: Dictionary) -> void:
 	for k in c.towns: was[k] = c.owner(k)
 	var need := [0, 1].map(func(i): return c.needs(i).all(func(k): return was[k] == i))
 	for k in c.towns: c.s["towns"][k]["owner"] = _heir_of(c, b, before, k)
+	if c.Home.on(c):
+		for k in b.get("built", {}):
+			if c.towns.has(k): c.s["towns"][k]["built"] = b["built"][k].duplicate()
 	for i in 2: _foothold(c, i, was)
 	_dead(c, b)
 	for i in 2: _settle(c, i)

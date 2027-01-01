@@ -18,6 +18,9 @@ const Feed := preload("res://scripts/campaign/campaign_feed.gd")
 const Heroes := preload("res://scripts/campaign/campaign_heroes.gd")
 const Chronicle := preload("res://scripts/campaign/campaign_chronicle.gd")
 const Tale := preload("res://scripts/campaign/campaign_tale.gd")
+const Home := preload("res://scripts/campaign/campaign_home.gd")
+const Staff := preload("res://scripts/campaign/campaign_staff.gd")
+const Hunt := preload("res://scripts/campaign/campaign_hunt.gd")
 const VERSION := 4               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"
 const MONTHS := ["", "січень", "лютий", "березень", "квітень", "травень", "червень", "липень", "серпень", "вересень", "жовтень", "листопад", "грудень"]
@@ -27,6 +30,7 @@ const DEBT_SPIRIT := 6.0         # скільки духу в бою кошту�
 var d := {}
 var s := {}
 var towns := {}                  # ключ → опис із файлу
+var home := {}                   # справи вдома: data/campaigns/home.json, де в сценарії "home"
 var free := false                # вільний рух по сітці, а не від міста до міста
 var nodes := {}                  # вузол → Vector3(x, y, рід землі): лише у вільному русі
 var tris: Array = []
@@ -60,6 +64,8 @@ func _index(key: String) -> void:
 	d = file(key)
 	d["events"] = file(d.get("events_from", d.get("base", key)) + "_events")["events"] + d.get("more_events", [])
 	free = d.get("free", false)
+	home = U.load_json("res://data/campaigns/home.json") if d.get("home", false) else {}
+	if not home.is_empty() and not d.get("tips", []).any(func(q): return q["id"] == "home"): d["tips"] = d.get("tips", []) + [home["tip"]]
 	for t in d["troops"].values():        # рід, якого ще нема в бою: з'явиться файл — візьмемо його
 		if t.has("want") and FileAccess.file_exists("res://data/units/%s.json" % t["want"]):
 			t["type"] = t["want"]
@@ -100,6 +106,7 @@ func start(key: String, human: int, dice := -1, heir: Variant = null) -> void:
 		tell("Осінь 1521-го. Французи тримають Мілан уже шостий рік. З півдня йде Просперо Колонна з імперцями й папським військом.")
 		tell("Швейцарці Лотрека служать, поки їм платять. Гроші з Парижа обіцяно, але обіцянками не платять.", 0)
 		tell("Скарбниця повна, та ненадовго. Мілан треба взяти, доки є чим платити ландскнехтам.", 1)
+	_homely()
 	Chronicle.inherit(self, heir if heir is Dictionary else (Chronicle.legacy(key, human) if human >= 0 else {}))
 	look()
 	begin(0)
@@ -129,10 +136,18 @@ func restore() -> bool:
 	if not s.has("lands"):           # запис до посольств: війна триває, лише найм тепер інший
 		s["lands"] = Envoys.fresh(self)
 	s.merge(Events.fresh())
+	_homely()
 	s.merge({"bands": Bands.fresh(self), "feud": [0, 0], "states": States.fresh(self), "court": Court.fresh(self), "tale": Tale.fresh()})
 	rng.state = int(s["dice"])
 	look()
 	return true
+
+
+## Стан справ удома; давній запис дістає їх на ходу.
+func _homely() -> void:
+	if Home.on(self):
+		s.merge(Hunt.fresh())
+		s.merge({"staff": Staff.fresh(), "loan": [0, 0]})
 
 
 # ---------- Питання до стану ----------
@@ -333,7 +348,7 @@ func income(side: int) -> int:
 
 ## Дохід міста за хід; де армії живуть з землі, з'їдений край платить і господареві менше.
 func yields(k: String) -> int:
-	return roundi(int(towns[k]["gold"]) * (0.3 + 0.7 * Feed.store(self, k))) if Feed.on(self) else int(towns[k]["gold"])
+	return Home.gold(self, k, roundi(int(towns[k]["gold"]) * (0.3 + 0.7 * Feed.store(self, k))) if Feed.on(self) else int(towns[k]["gold"]))
 
 
 ## З чого складається дохід: [[що, скільки], …].
@@ -486,7 +501,7 @@ func hire(side: int, k: String, i: int) -> bool:
 	s["gold"][side] -= int(d["troops"][kind]["cost"])
 	s["towns"][k]["stock"][i] -= 1
 	var mine := at(k, side)
-	(mine[0] if not mine.is_empty() else raise(side, k, _free_lead(side)))["squads"].append(squad(kind))
+	(mine[0] if not mine.is_empty() else raise(side, k, _free_lead(side)))["squads"].append(squad(kind, "", 1 if Home.has(self, k, "drill") else 0))
 	return true
 
 
@@ -661,7 +676,7 @@ func call_off() -> void:
 func can_decline() -> bool:
 	var f: Dictionary = s["fight"]
 	var a := army(f["def"])
-	return not f["sortie"] and not f["ambush"] and not f.has("left") and (fits(a, f["at"]) or not a["fled"] and _way_out(a) != "")
+	return not f["sortie"] and not f.has("dare") and not f["ambush"] and not f.has("left") and (fits(a, f["at"]) or not a["fled"] and _way_out(a) != "")
 
 
 ## Чи сховається армія за мурами цього міста: велику воно не прогодує.
@@ -846,6 +861,8 @@ func begin(side: int) -> void:
 	Court.begin(self, side)
 	Tale.begin(self, side)
 	Feed.begin(self, side)
+	Home.begin(self, side)
+	Staff.begin(self, side)
 	var all: Array = []
 	for a in armies(side):
 		a["moves"] = int(d["points"]) + int(Heroes.gift(self, a, "moves"))
@@ -897,6 +914,7 @@ func begin(side: int) -> void:
 	Envoys.arrive(self, side)
 	Bands.arrive(self, side)
 	States.arrive(self, side)
+	Hunt.begin(self, side)
 	Events.roll(self, side)
 
 
@@ -932,6 +950,7 @@ func finish(side: int) -> void:
 		if a["mode"] == "camp":
 			for q in a["squads"]:
 				if q["owed"] == 0: q["part"] = minf(1.0, float(q["part"]) + 0.05)
+	Home.finish(self, side)
 	_sweep()
 	for a in armies(side):
 		var k: String = a["at"]
@@ -940,6 +959,7 @@ func finish(side: int) -> void:
 		var t: Dictionary = s["towns"][k]
 		t["siege"] += 2 if a["squads"].any(func(q): return troop(q)["type"] == "battery") else 1
 		t["siege"] += 1 if Deeds.has(self, a, "besieger") or Heroes.gift(self, a, "siege") > 0.0 else 0
+		t["siege"] += 1 if Staff.at_work(self, side, "engineer", "siege", str(a["id"])) else 0
 		_lose(a, 0.02 if a["mode"] != "camp" else 0.0)
 		var inside := at(k, 1 - side)
 		for b in inside:
@@ -948,6 +968,7 @@ func finish(side: int) -> void:
 			t["owner"] = States.heir(self, k, side)
 			t["siege"] = 0
 			t["loyal"] = 0
+			Home.taken(self, k)
 			news.append({"at": k, "kind": "fall"})
 			if not small(k):
 				Deeds.mark(self, a, "besieger")
@@ -966,7 +987,7 @@ func finish(side: int) -> void:
 
 
 func walls(k: String) -> int:
-	return int(towns[k]["walls"]) + 2 * int(s["towns"][k]["loyal"]) + States.guard(self, k) + (2 if owner(k) >= 0 and not at(k, owner(k)).is_empty() else 0)
+	return int(towns[k]["walls"]) + Home.walls(self, k) + 2 * int(s["towns"][k]["loyal"]) + States.guard(self, k) + (2 if owner(k) >= 0 and not at(k, owner(k)).is_empty() else 0)
 
 
 ## Обидві сторони походили: рахуємо, чи не скінчилась війна.

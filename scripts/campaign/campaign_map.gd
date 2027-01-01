@@ -398,7 +398,20 @@ func _follow(dt: float) -> void:
 ## Значки погоди над краями: зараз — більший, далі, як кажуть, — менший.
 const SIGNS := [Vector2(425, 300), Vector2(800, 178), Vector2(945, 185), Vector2(1010, 590), Vector2(575, 655), Vector2(62, 440)]
 
+## Чутки: прапорець зі знаком питання там, де бачили військо; що давніше, то блідіший.
+func _rumors() -> void:
+	for q in war.Hunt.heard(war, war.s["human"]):
+		var p: Vector2 = to_screen(town_at(q[1]["at"]) if war.towns.has(q[1]["at"]) else Vector2(war.place(q[1]["at"])["x"], war.place(q[1]["at"])["y"]))
+		var k := clampf(scale_now(), 0.8, 1.4)
+		var dim := clampf(1.0 - 0.13 * (int(war.s["turn"]) - int(q[1]["turn"])), 0.35, 1.0)
+		var c := p + Vector2(24, -26) * k
+		_ink.draw_circle(c, 13.0 * k, Color(S.INK, dim), true, -1.0, true)
+		_ink.draw_circle(c, 11.2 * k, Color(Color(war.d["sides"][q[0]["side"]]["color"]).lightened(0.1), dim), true, -1.0, true)
+		_ink.draw_string(_bold, c + Vector2(-12, 6.5) * k, "?", HORIZONTAL_ALIGNMENT_CENTER, 24 * k, int(19 * k), Color(S.PAPER, dim))
+
+
 func _draw_signs() -> void:
+	_rumors()
 	if war.free and scale_now() < 0.75:
 		return                               # здалеку хмари й туман видно і так
 	for i in war.d["sky"]["lands"].size():

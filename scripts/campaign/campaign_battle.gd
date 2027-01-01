@@ -51,7 +51,7 @@ static func spec(c) -> Dictionary:
 		"sides": [c.d["sides"][b["side"]]["name"], c.d["sides"][a["side"]]["name"]],
 		"army0": _line(c, b, "hold") + _late(c, b["side"], 1), "army1": _line(c, a, "advance") + _late(c, a["side"], 0),
 		"goal": {"x": 0, "y": FRONT + 25.0, "r": 26, "name": "Табір", "owner": 0, "limit": LIMIT},
-		"works0": (3 if b["mode"] == "camp" else 2) if b["still"] > 0 and not f["ambush"] and not f["sortie"] else 0, "works1": 0}
+		"works0": (3 if c.Home.dug(b) else 2) if b["still"] > 0 and not f["ambush"] and not f["sortie"] else 0, "works1": 0}
 	var sky := Air.at(c, f["at"])
 	if sky != "clear":
 		out["weather"] = Air.FIELD[sky].duplicate(true)
@@ -180,7 +180,7 @@ static func odds(c) -> float:
 	var walk: float = 1.0 if Deeds.has_foot(c, c.army(f["att"])["squads"] + Deeds.aid_squads(c, 0)) else Deeds.num(c, "footless")
 	# home_worth міряли справжніми боями (README, «Автобій проти поля»); бій змінився — переміряти
 	var dim := func(who: String, i: int) -> float: return Air.dim(c, f["at"], c.army(f[who])["squads"] + Deeds.aid_squads(c, i))
-	var r: float = dim.call("att", 0) / dim.call("def", 1) * walk * (c.power(c.army(f["att"])) * (0.85 if f["ambush"] else 1.0) + help.call(0)) * (Deeds.num(c, "ford") if f.get("ford", false) else 1.0) / maxf(0.1, Deeds.num(c, "home_worth") * c.power(b) * ((1.25 if b["mode"] == "camp" else 1.15) if b["still"] > 0 and not f["sortie"] else 1.0) + help.call(1))
+	var r: float = dim.call("att", 0) / dim.call("def", 1) * walk * (c.power(c.army(f["att"])) * (0.85 if f["ambush"] else 1.0) + help.call(0)) * (Deeds.num(c, "ford") if f.get("ford", false) else 1.0) / maxf(0.1, Deeds.num(c, "home_worth") * c.power(b) * ((1.25 if c.Home.dug(b) else 1.15) if b["still"] > 0 and not f["sortie"] else 1.0) + help.call(1))
 	return 1.0 / (1.0 + pow(r, -3.0))
 
 

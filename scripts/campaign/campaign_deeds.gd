@@ -338,6 +338,7 @@ static func choose(c, q: Dictionary, how: String) -> void:
 				c.tell("%s віддано на грабунок: здобич %d, борги війську прощено." % [c.title(q["at"]), town_gold(c, q["at"], how)], -1, q["at"], "fire")
 				c.news.append({"at": q["at"], "kind": "fire"})
 				c.States.shame(c, side)
+				c.Home.burn(c, q["at"])
 				mark(c, a, "burner")
 			"tribute":
 				c.Feed.ruin(c, q["at"], 0.7)
