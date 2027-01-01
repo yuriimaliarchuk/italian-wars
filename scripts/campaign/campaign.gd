@@ -16,6 +16,7 @@ const Field := preload("res://scripts/campaign/campaign_field.gd")
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
 const Feed := preload("res://scripts/campaign/campaign_feed.gd")
 const Heroes := preload("res://scripts/campaign/campaign_heroes.gd")
+const Chronicle := preload("res://scripts/campaign/campaign_chronicle.gd")
 const Tale := preload("res://scripts/campaign/campaign_tale.gd")
 const VERSION := 4               # стан інакший — давній запис не читаємо
 const SAVE := "user://campaign.json"
@@ -38,9 +39,21 @@ var _eyes := [{}, {}]            # хто які міста бачить; осв
 
 
 ## Файл сценарію. "base" — від кого взяти решту: новий файл пише лише те, що міняє.
+## На готовій землі інший рік: "all" — що однакове для всіх міст, "set" — {місто: що в нього інакше}. Список міст і їхній порядок не чіпати: за ним намальовано землю.
 static func file(key: String) -> Dictionary:
 	var q: Dictionary = U.load_json("res://data/campaigns/%s.json" % key)
-	return q.merged(file(q["base"])) if q.has("base") else q
+	if q.has("base"): q = q.merged(file(q["base"]))
+	if q.has("all") or q.has("set"):
+		var every: Dictionary = q.get("all", {})
+		var some: Dictionary = q.get("set", {})
+		for t in q["towns"]:
+			if every.get("bare", false): t.erase("hire")       # хто де наймає, новий рік пише наново
+			t.merge(every, true)
+			t.merge(some.get(t["id"], {}), true)
+			t.erase("bare")
+		q.erase("all")
+		q.erase("set")
+	return q
 
 
 func _index(key: String) -> void:
@@ -54,7 +67,7 @@ func _index(key: String) -> void:
 		towns[q["id"]] = q
 		ways[q["id"]] = []
 	if free:
-		Field.load_net(self, key)
+		Field.load_net(self, d["land"].get("net", key))
 		return
 	for r in d["roads"]:
 		ways[r["a"]].append([r["b"], r.get("kind", "")])
@@ -86,6 +99,7 @@ func start(key: String, human: int, dice := -1) -> void:
 		tell("Осінь 1521-го. Французи тримають Мілан уже шостий рік. З півдня йде Просперо Колонна з імперцями й папським військом.")
 		tell("Швейцарці Лотрека служать, поки їм платять. Гроші з Парижа обіцяно, але обіцянками не платять.", 0)
 		tell("Скарбниця повна, та ненадовго. Мілан треба взяти, доки є чим платити ландскнехтам.", 1)
+	Chronicle.inherit(self)
 	look()
 	begin(0)
 	if human != 0:                   # першою ходить Франція

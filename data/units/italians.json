@@ -1,6 +1,6 @@
 {
 	"base": "gascons",
-	"staff": "spanish", "pikes": "spanish", "tongue": "it", "name": "Італійська піхота", "card": "Італійці", "short": "ІТА", "nation": "Італія, 1510–1550-ті", "color": "#6b7a4a", "flag": ["#6b7a4a", "#efe2c0", "cross"], "disc": 0.5, "morale": 88,
+	"staff": "spanish", "pikes": "spanish", "tongue": "it", "name": "Італійська піхота", "card": "Італійці", "short": "ІТА", "nation": "Італія, 1510–1550-ті", "color": "#6b7a4a", "flag": ["#6b7a4a", "#efe2c0", "cross"], "disc": 0.5, "morale": 88, "cost": 95,
 	"desc": "Роти, набрані по містах: піки й добрі аркебузири. Стріляють не гірше за іспанців, та глибокого тиску пік довго не терплять.",
 	"blocks": [{"id": "pike", "n": 240}, {"id": "l", "n": 90}, {"id": "r", "n": 90}]
 }

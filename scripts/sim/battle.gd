@@ -910,6 +910,8 @@ func _hunt(dt: float) -> void:
 ## Почати бій за одну зі сторін: так само в грі й у відтворенні запису.
 func launch(k: String, side: int, dice := -1) -> void:
 	ai_sides = [side != 0, side != 1]
+	if BATTLES[k].get("still", false):          # навчальна битва: ворогом ведуть підказки (ui/lesson.gd)
+		ai_sides = [false, false]
 	setup(k, dice)
 	route.warm_routes()
 	for f in forms:

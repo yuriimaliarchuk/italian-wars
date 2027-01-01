@@ -27,15 +27,38 @@ func _ready() -> void:
 		b.text = q[1]
 		b.toggle_mode = true
 		b.focus_mode = Control.FOCUS_NONE
-		b.custom_minimum_size = Vector2(240, 44)
+		b.custom_minimum_size = Vector2(140, 44)
 		b.set_meta("tab", q[0])
 		b.pressed.connect(func(): Snd.play("click"); open_tab(q[0]))
 		%Tabs.add_child(b)
+	var school := Button.new()
+	school.text = "Навчання"
+	school.tooltip_text = "П'ять хвилин: камера, накази, піки проти кінноти, вогонь, удар у бік."
+	school.focus_mode = Control.FOCUS_NONE
+	school.custom_minimum_size = Vector2(140, 44)
+	school.set_meta("tab", "")
+	school.pressed.connect(func(): Snd.play("click"); play.emit(Lesson.KEY, 0))
+	%Tabs.add_child(school)
+	%Tabs.move_child(school, 0)
+	var own := Button.new()
+	own.text = "Своя битва"
+	own.tooltip_text = "Вибрати поле, погоду й набрати два війська за гроші."
+	own.focus_mode = Control.FOCUS_NONE
+	own.custom_minimum_size = Vector2(140, 44)
+	own.set_meta("tab", "")
+	own.pressed.connect(func():
+		Snd.play("click")
+		own.button_pressed = false
+		var w := OwnBattle.new()
+		add_child(w)
+		w.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		w.go.connect(func(): play.emit(Levy.KEY, 0)))
+	%Tabs.add_child(own)
 	var ed := Button.new()
 	ed.text = "+  Редактор карт"
 	ed.tooltip_text = "Зробити свою битву: пагорби, села, річища, загони — усе мишею."
 	ed.focus_mode = Control.FOCUS_NONE
-	ed.custom_minimum_size = Vector2(200, 44)
+	ed.custom_minimum_size = Vector2(160, 44)
 	ed.set_meta("tab", "")
 	ed.pressed.connect(func(): Snd.play("click"); edit.emit(""))
 	%Tabs.add_child(ed)
@@ -48,17 +71,19 @@ func _ready() -> void:
 	war.about_to_popup.connect(func():
 		var p := war.get_popup()
 		p.clear()
-		if Campaign.saved(): p.add_item("Продовжити", 9)
-		p.add_separator("За Мілан: навчальна")
-		p.add_item("За Францію", 0)
-		p.add_item("За Імперію", 1)
-		p.add_separator("Італія: велика карта")
-		p.add_item("За Францію", 10)
-		p.add_item("За Імперію", 11)
-		p.add_separator("Тридцятилітня війна: 1630–1635")
-		p.add_item("За Швецію", 20)
-		p.add_item("За Імперію", 21))
-	war.get_popup().id_pressed.connect(func(id): Snd.play("click"); campaign.emit(-1 if id == 9 else id))
+		if Campaign.saved(): p.add_item("Продовжити", 999)
+		var war_id := ""
+		var l: Array = Campaign.Chronicle.parts()
+		for i in l.size():                       # розділи хроніки по порядку; номер = розділ × 10 + сторона
+			if l[i]["war"] != war_id:
+				war_id = l[i]["war"]
+				p.add_separator(l[i]["war_name"])
+			var sides: Array = Campaign.file(l[i]["key"])["sides"]
+			for side in 2:
+				p.add_item("%s, %s: %s" % [l[i]["name"], l[i]["years"], sides[side]["name"]], i * 10 + side)
+				if not Campaign.Chronicle.legacy(l[i]["key"], side).is_empty():
+					p.set_item_tooltip(p.item_count - 1, "Зі спадком: попередній розділ за цю сторону вже зіграно"))
+	war.get_popup().id_pressed.connect(func(id): Snd.play("click"); campaign.emit(-1 if id == 999 else id))
 	%Tabs.add_child(war)
 	open_tab(_tab)
 	Gfx.load_settings()
@@ -81,6 +106,7 @@ func _ready() -> void:
 	%Window.pressed.connect(func():
 		Snd.play("click")
 		Gfx.toggle_window())
+	%Sound.pressed.connect(func(): Snd.play("click"); SoundBox.open(self))
 	%Cursor.pressed.connect(func():
 		var ks: Array = Cursors.SIZES.keys()
 		Gfx.cursor = ks[(ks.find(Gfx.cursor) + 1) % ks.size()]

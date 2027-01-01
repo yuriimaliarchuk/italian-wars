@@ -24,6 +24,7 @@ D={
 '4_data':(rd('data/ЧИТАЙ.md'),'data/ЧИТАЙ.md'),
 '5_tech':(rd('README.md'),'README.md'),
 '6_rules':(rd('CLAUDE.md'),'CLAUDE.md'),
+'0_hands':(rd('docs/РУКАМИ_БОЇ.md').replace('- [ ] ','- ☐ ').replace('- [x] ','- ☑ '),'docs/РУКАМИ_БОЇ.md'),
 '7_ideas':(rd('ІДЕЇ.md'),'ІДЕЇ.md'),
 '11_hands':(rd('docs/РУКАМИ.md').replace('- [ ] ','- ☐ ').replace('- [x] ','- ☑ '),'docs/РУКАМИ.md'),
 '8_play':('\n'.join(out),'docs/PLAY.txt')}

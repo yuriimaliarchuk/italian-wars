@@ -1302,6 +1302,9 @@ static func flag(on: CanvasItem, r: Rect2, look: Array) -> void:
 	if look[2] == "saltire":
 		on.draw_colored_polygon(strip.call(Vector2(0.06, 0.06), Vector2(0.94, 0.94), 0.09), Color(look[1]))
 		on.draw_colored_polygon(strip.call(Vector2(0.06, 0.94), Vector2(0.94, 0.06), 0.09), Color(look[1]))
+	elif look[2] == "triband":               # низ синій, як і на прапорі в бою
+		on.draw_colored_polygon(strip.call(Vector2(0, 0.5), Vector2(1, 0.5), 0.167), Color(look[1]))
+		on.draw_colored_polygon(strip.call(Vector2(0, 0.833), Vector2(1, 0.833), 0.167), Color("#2d4a86"))
 	else:
 		on.draw_colored_polygon(strip.call(Vector2(0, 0.5), Vector2(1, 0.5), 0.12), Color(look[1]))
 		on.draw_colored_polygon(strip.call(Vector2(0.5, 0), Vector2(0.5, 1), 0.09), Color(look[1]))

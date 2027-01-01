@@ -1,5 +1,5 @@
 {
-	"staff": "spanish", "pikes": "spanish", "name": "Терція", "short": "ТЕР", "nation": "Іспанія, 1534+", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "disc": 0.7, "morale": 133,
+	"staff": "spanish", "pikes": "spanish", "name": "Терція", "short": "ТЕР", "nation": "Іспанія, 1534+", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "disc": 0.7, "morale": 133, "cost": 165,
 	"desc": "Пікінерське ядро й чотири рукави аркебузирів по кутах. Повільна, але б'ється на всі боки.",
 	"blocks": [
 		{"id": "pike", "role": "pike", "n": 320},

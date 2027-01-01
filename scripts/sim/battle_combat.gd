@@ -9,7 +9,7 @@ const M := {
 	"halberd": {"pike": 0.8, "sword": 1.2, "halberd": 1.0, "shot": 2.0, "musket": 1.9, "cav": 1.5, "gun": 2.0, "lightgun": 2.0},
 	"shot": {"pike": 0.25, "sword": 0.4, "halberd": 0.35, "shot": 0.6, "musket": 0.5, "cav": 0.4, "gun": 1.0, "lightgun": 1.0},
 	"musket": {"pike": 0.3, "sword": 0.5, "halberd": 0.4, "shot": 0.8, "musket": 0.7, "cav": 0.5, "gun": 1.0, "lightgun": 1.0},
-	"cav": {"pike": 0.5, "sword": 2.0, "halberd": 1.5, "shot": 5.5, "musket": 5.2, "cav": 1.5, "gun": 3.0, "lightgun": 3.0},
+	"cav": {"pike": 0.5, "sword": 2.0, "halberd": 1.5, "shot": 5.5, "musket": 5.2, "cav": 1.1, "gun": 3.0, "lightgun": 3.0},
 	"gun": {"pike": 0.1, "sword": 0.2, "halberd": 0.2, "shot": 0.3, "musket": 0.3, "cav": 0.2, "gun": 0.3, "lightgun": 0.3},
 	"lightgun": {"pike": 0.1, "sword": 0.2, "halberd": 0.2, "shot": 0.3, "musket": 0.3, "cav": 0.2, "gun": 0.3, "lightgun": 0.3},
 }
@@ -448,6 +448,9 @@ func _kill(b, i: int, cause: String, fear: float, by, push := Vector3.ZERO, way 
 	# товариш упав від удару ззаду чи збоку — це страшніше, ніж у чесному бою лицем до лиця
 	if by != null and war.land.bad_war(b.f, by):
 		fear *= GRUDGE
+	# кінна сутичка: рубаються довше, ніж тримався б стрій піхоти за таких утрат
+	if b.role == "cav" and by != null and by.is_cav() and not cause in ["shot", "hunt"]:
+		fear *= float(war.B["RIDERS"])
 	b.f.unnerve(float(war.B["LOSS"]) / b.f.n0 * fear * (1.0 + float(war.B["BEHIND"]) * b.f.behind), {"shot": "shot", "cannon": "cannon", "own": "own", "stakes": "pikes"}.get(cause, "melee"))
 	if by != null:
 		by.kills += 1

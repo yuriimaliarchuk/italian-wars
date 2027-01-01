@@ -884,6 +884,12 @@ func frame_units(alpha: float) -> void:
 		var tp := to3(pb.c - f.face * pb.hd * 0.3)
 		fl.position = fl.position.lerp(tp, 0.15) if fl.position != Vector3.ZERO else tp
 		fl.visible = f.men() > 0 and shown(f)
+	for s in standards:
+		if standards[s].visible:
+			signs.furl(standards[s], cam_at())
+	for f in sim.forms:
+		if flags.has(f.id) and f.colors.is_empty() and flags[f.id].visible:
+			signs.furl(flags[f.id], cam_at())
 
 
 ## Прапор у руках прапороносця, на землі чи вже у ворога.

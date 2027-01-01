@@ -53,6 +53,7 @@ func _ready() -> void:
 	%Skirm.pressed.connect(func(): view.hand.toggle_skirmish())
 	%Group.pressed.connect(func(): view.hand.toggle_group())
 	%Window.pressed.connect(func(): Gfx.toggle_window())
+	%Sound.pressed.connect(func(): SoundBox.open(self))
 	%Split.pressed.connect(func(): view.hand.do_split())
 	%Shell.pressed.connect(func(): view.hand.toggle_shell())
 	%Fire.pressed.connect(func(): view.hand.toggle_fire())

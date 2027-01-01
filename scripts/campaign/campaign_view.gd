@@ -6,6 +6,7 @@ extends Control
 
 signal fight                     # іти на поле бою
 signal leave
+signal onward(id: int)           # наступний розділ хроніки
 
 const S := preload("res://scripts/ui/style.gd")
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
@@ -1011,7 +1012,7 @@ func _hint() -> void:
 		var text: String = q["text"]
 		if q["id"] == "pick" and not war.armies(me()).is_empty():
 			var first: Dictionary = war.armies(me())[0]
-			text = text.replace("Густава Адольфа біля Штеттіна", "армію: %s, %s" % [war.called(first), war.title(first["at"])]).replace("Лотрека біля Мілана", "армію: %s, %s" % [war.called(first), war.title(first["at"])])
+			text = text.replace("{army}", "%s, %s" % [war.called(first), war.title(first["at"])]).replace("Густава Адольфа біля Штеттіна", "армію: %s, %s" % [war.called(first), war.title(first["at"])]).replace("Лотрека біля Мілана", "армію: %s, %s" % [war.called(first), war.title(first["at"])])
 			map.flash[first["at"]] = ["fall", 4.0]
 		_text(v, q["title"] if q["id"] != "pick" else "Почнімо", 18)
 		_para(v, text, 15).custom_minimum_size.x = 350
@@ -1388,7 +1389,16 @@ func _offer() -> void:
 		return
 	if war.s["over"] != -2:
 		var o: int = war.s["over"]
-		_dialog("Перемога!" if o == me() else ("Нічия" if o < 0 else "Поразка"), _end_text(), [["Глянути на карту", func(): _ask.hide(), "", false, "all"], ["До меню", func(): leave.emit(), "", false, "menu"]], [], "town" if o == me() else "fire")
+		if not war.s.has("closed"):
+			war.s["closed"] = true
+			war.Chronicle.close(war)
+			war.save()
+		var rows: Array = [["Глянути на карту", func(): _ask.hide(), "", false, "all"], ["До меню", func(): leave.emit(), "", false, "menu"]]
+		var next: Dictionary = war.Chronicle.beside(war.s["key"], 1)
+		if not next.is_empty():
+			var id: int = war.Chronicle.parts().find_custom(func(p): return p["key"] == next["key"]) * 10 + me()
+			rows.push_front(["Далі: %s, %s" % [next["name"], next["years"]], func(): onward.emit(id), "Наступний розділ. Підсумок цієї війни піде з тобою", false, "goal"])
+		_dialog("Перемога!" if o == me() else ("Нічия" if o < 0 else "Поразка"), _end_text(), rows, [], "town" if o == me() else "fire")
 		return
 	if not war.s["ask"].is_empty():
 		_choice(war.s["ask"][0])

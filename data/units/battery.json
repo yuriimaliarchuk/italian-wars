@@ -1,5 +1,5 @@
 {
-	"name": "Батарея", "short": "ГАР", "nation": "", "color": "#6b5a45", "flag": ["#6b5a45", "#efe2c0", "saltire"], "disc": 0.6, "morale": 60,
+	"name": "Батарея", "short": "ГАР", "nation": "", "color": "#6b5a45", "flag": ["#6b5a45", "#efe2c0", "saltire"], "disc": 0.6, "morale": 60, "cost": 90,
 	"desc": "Чотири гармати. Що глибший стрій ворога, то страшніше ядро.",
 	"blocks": [{"id": "gun", "role": "gun", "n": 32}],
 	"modes": {

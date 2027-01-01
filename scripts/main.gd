@@ -30,6 +30,7 @@ func _ready() -> void:
 		else: to_menu())
 	%Hud.again.connect(func(): start(_key, _side))
 	%Hud.hide()
+	Snd.music("menu")
 	var args := {}
 	for a in OS.get_cmdline_user_args():
 		var kv := a.trim_prefix("--").split("=")
@@ -100,6 +101,8 @@ func start(key: String, side: int) -> void:
 	%Hud.get_node("%Menu").text = "Меню" if map == null else "На карту"
 	view.deploy()
 	%Hud.bind(view)
+	if key == Lesson.KEY:
+		Lesson.open(%Hud, view)
 
 
 ## Редактор карт. key: битва, яку відкрити; порожньо — що було відкрито.
@@ -130,13 +133,14 @@ func _drop_editor() -> void:
 func campaign(side: int) -> void:
 	var w := Campaign.new()
 	if side >= 0 or not w.restore():
-		w.start(["milan", "italy", "germany"][maxi(0, side) / 10], maxi(0, side) % 10)
+		w.start(Campaign.Chronicle.parts()[maxi(0, side) / 10]["key"], maxi(0, side) % 10)
 		w.save()
 	_clear()
 	%Menu.hide()
 	%Hud.hide()
 	map = CampaignView.new(w)
 	map.leave.connect(to_menu)
+	map.onward.connect(func(id: int): to_menu(); campaign(id))
 	map.fight.connect(func():
 		View.Battle.BATTLES[Bridge.KEY] = Bridge.spec(w)
 		View.Battle.weather_pick = ""           # погоду дає карта, а не меню
@@ -174,6 +178,7 @@ func to_menu() -> void:
 	%Menu.refill()
 	%Hud.hide()
 	%Menu.show()
+	Snd.music("menu")
 
 
 func _clear() -> void:

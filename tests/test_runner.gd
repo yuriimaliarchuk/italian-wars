@@ -151,7 +151,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -165,7 +165,7 @@ func _ready() -> void:
 		return
 	var all: Array[Callable] = [
 		_campaign, _data, _data_forms, _field_look, _bodies, _hooves, _panel, _smart_line, _recalls, _steps, _omens,
-		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _pump_parts, _blast_feel,
+		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _pump_parts, _blast_feel,
 		_leave_field, _arrays, _many_goals, _told, _side_colors, _watched, _orders, _budget, _shape, _rules, _battles,
 		_horses, _routes, _cavalry, _weight, _near_attack, _obey, _evolve, _overhead, _behind, _ranks, _facing, _calm,
 		_ride_off, _serry, _halts, _swords, _gunners, _wave, _picture, _mark_part, _mouse, _own_fire, _jitter,
@@ -3026,7 +3026,8 @@ func _staff_men() -> void:
 		if k.begins_with("_"):
 			continue
 		var b: Dictionary = Battle.BATTLES[k]
-		ok(Battle.BATTLES["_tabs"].any(func(q): return q[0] == b.get("tab", "")), "%s: є у вкладці" % k)
+		if b.get("tab") != "lesson":          # навчання відкриває своя кнопка
+			ok(Battle.BATTLES["_tabs"].any(func(q): return q[0] == b.get("tab", "")), "%s: є у вкладці" % k)
 
 
 ## Ніхто не ходить задом; рукави перебігають за піки врозсип, а не їдуть квадратом; капітани не відстають на розстановці.
@@ -4551,6 +4552,7 @@ func _campaign() -> void:
 	_campaign_italy()
 	_campaign_units()
 	_campaign_germany()
+	_campaign_chronicle()
 	await _campaign_deeds()
 
 
@@ -6067,3 +6069,231 @@ func _more_units() -> void:
 	s.setup("lutzen", dice)
 	ok(at.call(s, "Ізолані") > 100.0 and at.call(s, "Смоландці") > 100.0 and at.call(s, "Бернгарда") < -100.0, "Лютцен: Бернгард проти млинів, смоландці проти кірасирів і хорватів")
 	s.close()
+
+
+## Кінна сутичка триває довше за одну мить: раніше переможений тікав за 16 секунд на екрані, утративши чверть.
+func _riders_last() -> void:
+	var sum := 0.0
+	var lost := 0
+	for sd in 10:
+		seed(sd)
+		Battle.BATTLES["_t"] = {"name": "", "sides": ["", ""], "hints": ["", ""], "army0": [{"type": "reiters", "x": 0, "y": 90, "stance": "advance"}, {"type": "general", "x": -200, "y": 200, "stance": "hold"}], "army1": [{"type": "reiters", "x": 0, "y": 90, "stance": "advance"}, {"type": "general", "x": 200, "y": 200, "stance": "hold"}]}
+		var s = Battle.new()
+		s.ai_sides = [true, true]
+		s.setup("_t")
+		var q: Array = s.forms.filter(func(f): return not f.is_gen)
+		var from := -1.0
+		while s.t < 200.0 and not s.done and not q[0].routed and not q[1].routed:
+			s.tick()
+			s.events.clear()
+			if from < 0.0 and q[0].engaged: from = s.t
+		sum += (s.t - from) / float(s.B["PACE"])
+		lost += 80 - (q[0] if q[0].routed else q[1]).men()
+		s.close()
+	ok(sum / 10.0 > 28.0 and sum / 10.0 < 110.0 and lost / 10 in range(27, 50), "кінна сутичка: у середньому %.0f с на екрані, переможений утратив %d із 80" % [sum / 10.0, lost / 10])
+
+
+## «Своя битва»: яке поле, добу й гаманець не візьми, битва справна, війська на своїх місцях і не дорожчі за гроші.
+func _own_field() -> void:
+	var r := RandomNumberGenerator.new()
+	r.seed = 5
+	var wrong: Array = []
+	var n := 0
+	for age: String in Levy.AGES:
+		for map: String in Levy.MAPS:
+			for purse: int in Levy.PURSES:
+				var of: Array = Levy.AGES[age]["sides"]
+				var i := r.randi() % of.size()
+				var sides: Array = [of[i], of[(i + 1 + r.randi() % (of.size() - 1)) % of.size()]]
+				var plan := {"age": age, "map": map, "sky": Levy.SKIES.keys()[r.randi() % Levy.SKIES.size()], "purse": purse, "sides": sides,
+					"armies": sides.map(func(k): return Levy.pick(Battle.FORMS, age, k, purse, r))}
+				var d := Levy.battle(Battle.FORMS, plan)
+				n += 1
+				var say: Array = DataCheck.map(d, Battle.FORMS)
+				for a in plan["armies"]:
+					var c := Levy.price(Battle.FORMS, a)
+					if c > purse or c < purse * 0.8 or Levy.count(a) < 4: say.append("військо за %d із %d, загонів %d" % [c, purse, Levy.count(a)])
+				if d.has("goal"): say.append("лишилась чужа мета")
+				if purse == 1500:
+					Battle.BATTLES["_t"] = d
+					var s = Battle.new()
+					s.launch("_t", 0)
+					s.cmd("deploy", [0])
+					s.cmd("begin")
+					for k in 40: s.tick()
+					if s.forms.any(func(f): return not is_finite(f.c.x) or f.routed): say.append("зламалось на перших секундах")
+					s.close()
+				if not say.is_empty(): wrong.append("%s/%s/%d: %s" % [age, map, purse, say[0]])
+	ok(wrong.is_empty() and n == 72, "своя битва справна на всіх полях (%d) %s" % [n, str(wrong.slice(0, 3))])
+	var w := OwnBattle.new()
+	add_child(w)
+	w._change(0, "battery", 1)
+	w._new_age("thirty")
+	w.fill()
+	ok(OwnBattle.plan["armies"].all(func(a): return a.keys().all(func(k): return k in Levy.AGES["thirty"]["units"])), "змінив добу — війська набрано наново з тих, хто тоді був")
+	w._new_age("italy")
+	w.queue_free()
+
+
+## Навчання: учень робить, що просять, і доходить до кінця; ворог без підказки не рушає.
+func _school() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start(Lesson.KEY, 0)
+	var v = m.view
+	var l = m.get_node("%Hud").get_node("Lesson")
+	v.set_process(false)
+	l.set_process(false)
+	var go := func(sec: float, till: int):
+		var t := 0.0
+		while l.at < till and t < sec:
+			v._process(0.05)
+			l._process(0.05)
+			t += 0.05
+	var foot = l._f(0, "colunela")
+	var guns = l._f(0, "arquebus")
+	var horse = l._f(0, "gendarmes")
+	var foe = l._f(1, "gascons")
+	go.call(3.0, 1)
+	ok(l.at == 0, "не зробив — далі не йдемо")
+	v.lens.dist *= 0.6
+	v.lens.target += Vector2(10, 0)
+	go.call(3.0, 1)
+	v.hand.select([guns])
+	go.call(3.0, 2)
+	v.hand.order_at(guns.c + Vector2(-20, 14), false)
+	go.call(3.0, 3)
+	v.begin()
+	go.call(3.0, 4)
+	var stood: Vector2 = foe.c
+	v.hand.select([foot])
+	v.hand.order_at(l.SPOT, false)
+	go.call(120.0, 5)
+	ok(l.at == 5 and foe.c.distance_to(stood) < 1.0, "п'ять кроків пройдено, ворог стоїть (крок %d)" % l.at)
+	v.hand.order_line(foot.c - Vector2(44, 0), foot.c + Vector2(44, 0))
+	go.call(60.0, 6)
+	go.call(200.0, 7)
+	ok(l.at == 7 and foot.men() > 400, "кіннота розбилась об піки (крок %d, піхоти %d)" % [l.at, foot.men()])
+	v.sim.cmd("order_attack", [guns, l._f(1, "crossbows"), false])
+	go.call(240.0, 8)
+	v.sim.cmd("order_move", [horse, Vector2(95, -60), Vector2.ZERO, false])
+	go.call(40.0, 9)
+	v.sim.cmd("order_attack", [horse, foe, true])
+	go.call(200.0, 9)
+	v.sim.cmd("order_attack", [foot, foe, true])
+	go.call(300.0, 10)
+	ok(l.at == 10, "навчання пройдено до кінця (крок %d)" % l.at)
+	m.queue_free()
+	await get_tree().process_frame
+
+
+## Одного загону — один прапор: зблизька справжній, здалеку великий; інтерфейс сховано — справжній видно завжди.
+func _one_flag() -> void:
+	var m = load("res://scenes/main.tscn").instantiate()
+	add_child(m)
+	await get_tree().process_frame
+	m.start("ravenna", 0)
+	var v = m.view
+	v.set_process(false)
+	v.begin()
+	for i in 20: v._process(0.05)
+	var s = v.units.standards.keys()[0]
+	var fl: Node3D = v.units.standards[s]
+	var at: Vector3 = fl.position
+	var look := func(d: float) -> Array:
+		fl.visible = true
+		v.signs.furl(fl, at + Vector3(0, 0, d))
+		return [fl.visible, snappedf((fl.get_child(1) as Node3D).scale.x, 0.1)]
+	v.signs.live = true
+	var got := [look.call(30.0), look.call(73.0), look.call(120.0)]
+	v.signs.live = false
+	got.append(look.call(120.0))
+	ok(got[0] == [true, 1.0] and got[1][0] and got[1][1] < 0.8 and not got[2][0] and got[3] == [true, 1.0], "зблизька справжній прапор, здалеку великий, без панелей справжній завжди (%s)" % str(got))
+	m.queue_free()
+	await get_tree().process_frame
+
+
+## Гучність: повзунок справді міняє шину, музика йде за боєм, кожна мелодія на місці.
+func _sound_box() -> void:
+	var was: Dictionary = Gfx.sound.duplicate()
+	var hold := Gfx.frozen
+	Gfx.frozen = true
+	Gfx.sound = {"music": 0.5, "sfx": 0.0, "voice": 1.0}
+	Snd.set_levels()
+	var db := func(n: String) -> float: return AudioServer.get_bus_volume_db(AudioServer.get_bus_index(n))
+	ok(absf(db.call("Music") + 12.0) < 0.2 and AudioServer.is_bus_mute(AudioServer.get_bus_index("Sfx")) and absf(db.call("Voice")) < 0.1, "повзунки міняють гучність музики, бою й голосів окремо")
+	var all := ["menu", "field", "march", "fight"].filter(func(n): return Snd._find(n, Snd.MUSIC).is_empty())
+	ok(all.is_empty(), "усі мелодії на місці %s" % str(all))
+	var top := Control.new()
+	add_child(top)
+	var w := SoundBox.open(top)
+	ok(w.find_children("*", "HSlider", true, false).size() == 3, "у віконці три повзунки")
+	w._done()
+	top.queue_free()
+	Gfx.sound = was
+	Gfx.frozen = hold
+	Snd.set_levels()
+
+
+## Хроніка: розділи однієї війни, спадок між ними, два нові сценарії.
+func _campaign_chronicle() -> void:
+	const Chronicle := preload("res://scripts/campaign/campaign_chronicle.gd")
+	const Events := preload("res://scripts/campaign/campaign_events.gd")
+	var book: String = Chronicle.BOOK
+	Chronicle.BOOK = "user://test_chronicle.json"
+	if FileAccess.file_exists(Chronicle.BOOK): DirAccess.remove_absolute(Chronicle.BOOK)
+	ok(Chronicle.beside("naples", 1)["key"] == "italy" and Chronicle.beside("germany", -1)["key"] == "bohemia" and Chronicle.beside("milan", 1).is_empty() and Chronicle.beside("italy", 1).is_empty(), "хроніка: сусіди по війні")
+	for pair in [["naples", "italy", "neapol"], ["bohemia", "germany", "praha"]]:
+		var key: String = pair[0]
+		var c := Campaign.new()
+		c.start(key, 0, dice)
+		c.s["ask"].clear()
+		var next := Campaign.new()
+		next.start(pair[1], 0, dice)
+		next.s["ask"].clear()
+		ok(Events.check(c).is_empty() and Events.list(c).size() > 20, "%s: події цілі %s" % [key, Events.check(c)])
+		ok(c.d["towns"].map(func(t): return t["id"]) == next.d["towns"].map(func(t): return t["id"]), "%s: міста ті самі й у тому самому порядку, що в сусіда" % key)
+		var odd: Array = []
+		for side in 2:
+			for t in c.d["goal"]["need"][side]: if not c.towns.has(t): odd.append(t)
+			for q in c.d["tale"][side]:
+				for t in q["want"].get("holds", []) + q["want"].get("keep", []): if not c.towns.has(t): odd.append(t)
+		for t in Campaign.U.load_json("res://data/campaigns/%s.json" % key)["set"]: if not c.towns.has(t): odd.append(t)
+		for q in c.d["states"]: for t in q["towns"]: if not c.towns.has(t) or c.owner(t) >= 0: odd.append(t)
+		for a in c.s["armies"]: if c.owner(a["at"]) != a["side"]: odd.append(a["lead"])
+		for e in Events.list(c): for t in e.get("do", {}).get("come", {}).get("at", []): if not c.towns.has(t): odd.append(t)
+		ok(odd.is_empty(), "%s: міста, князі й армії на своїх місцях %s" % [key, odd])
+		var from: String = c.armies(0)[0]["at"]
+		var all: Array = c.s["armies"]
+		var was: Dictionary = c.s["towns"].duplicate(true)
+		c.s["armies"] = []                       # чужа армія й чужий мур на протоці спиняють, як і має; тут питаємо про саму землю
+		for t in c.towns: if c.owner(t) >= 0: c.s["towns"][t]["owner"] = 0
+		var go: Dictionary = c.reach({"side": 0, "at": from, "moves": 9999, "shut": false, "squads": []}, 300)
+		c.s["armies"] = all
+		c.s["towns"] = was
+		var cut: Array = c.towns.keys().filter(func(k): return k != from and c.owner(k) >= 0 and not go.has(k))
+		ok(cut.is_empty(), "%s: дорога є всюди %s" % [key, cut])
+		# спадок
+		ok(Chronicle.legacy(pair[1], 0).is_empty() and not next.s.get("heir", false), "%s: без запису спадку нема" % key)
+		var q: Dictionary = c.armies(0)[0]["squads"][0]
+		q["xp"] = 3
+		q["part"] = 1.0
+		q["name"] = "Полк зі славою"
+		c.s["over"] = 0
+		Chronicle.close(c)
+		var heir := Campaign.new()
+		heir.start(pair[1], 0, dice)
+		ok(heir.s.get("heir", false) and heir.s["gold"][0] > next.s["gold"][0] + 15 and c.Court.state(heir, 0)["trust"] == c.Court.state(next, 0)["trust"] + 8, "%s: перемога переходить далі" % key)
+		ok(heir.armies(0)[0]["squads"].any(func(x): return x["name"] == "Полк зі славою"), "%s: полк іде в наступну війну" % key)
+		var foe := Campaign.new()
+		foe.start(pair[1], 1, dice)
+		ok(not foe.s.get("heir", false), "%s: за іншу сторону спадку нема" % key)
+		ok(Chronicle.read()[key]["towns"].has(pair[2]), "%s: записано, чиї міста" % key)
+		c.s["over"] = 1
+		Chronicle.close(c)
+		heir = Campaign.new()
+		heir.start(pair[1], 0, dice)
+		ok(c.Court.state(heir, 0)["trust"] == c.Court.state(next, 0)["trust"] - 6 and heir.s["gold"][0] < next.s["gold"][0], "%s: поразка коштує ласки" % key)
+	DirAccess.remove_absolute(Chronicle.BOOK)
+	Chronicle.BOOK = book
