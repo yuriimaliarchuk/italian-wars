@@ -225,7 +225,8 @@ func _show_goal() -> void:
 	var e := Tale.now(war, me())
 	if not e.is_empty():
 		l.append("\nЗавдання «%s», ходів лишилось: %d\n%s" % [e["title"], int(war.s["tale"][me()]["till"]) - int(war.s["turn"]), Tale.told(war, me())])
-	_dialog("Мета війни", "\n".join(l) + "\n\n" + g.get("text", "Тримай ці три міста %d ходів поспіль, починаючи з весни 1522-го, і щоб у герцогстві не було ворожого війська. Ніхто не зміг до січня 1526-го — перемагає той, у кого з них більше.").replace("{last}", g.get("last", ["", ""])[me()]) % int(g["hold"]), [["Далі", func(): _shut()]], [], "town")
+	if war.s.has("need") and not war.s["need"][me()].is_empty(): l.append("\nСвоє ти взяв іще минулої війни, тож тепер треба всі п'ять міст.")
+	_dialog("Мета війни", "\n".join(l) + "\n\n" + g.get("text", "Тримай ці три міста %d ходів поспіль, починаючи з весни 1522-го, і щоб у герцогстві не було ворожого війська. Ніхто не зміг до січня 1526-го — перемагає той, у кого з них більше.").replace(g.get("said", "\n"), war.said(me())).replace("{last}", g.get("last", ["", ""])[me()]) % int(g["hold"]), [["Далі", func(): _shut()]], [], "town")
 
 
 func _shut() -> void:
@@ -387,7 +388,7 @@ func _show_hold() -> void:
 			c.custom_minimum_size = Vector2(36, 24)
 			c.draw.connect(func(): CampaignMap.flag(c, Rect2(1, 2, 32, 20), war.d["sides"][side]["flag"]))
 			h.add_child(c)
-			_text(h, "%s тримає %s" % [war.d["sides"][side]["name"], war.d["goal"].get("said", "Мілан, Павію й Геную").replace("{last}", war.d["goal"].get("last", ["", ""])[side])], 15)
+			_text(h, "%s тримає %s" % [war.d["sides"][side]["name"], war.said(side)], 15)
 			var n: int = war.s["hold"][side]
 			var all := int(war.d["goal"]["hold"])
 			var dots := Control.new()
@@ -1397,7 +1398,7 @@ func _offer() -> void:
 		var next: Dictionary = war.Chronicle.beside(war.s["key"], 1)
 		if not next.is_empty():
 			var id: int = war.Chronicle.parts().find_custom(func(p): return p["key"] == next["key"]) * 10 + me()
-			rows.push_front(["Далі: %s, %s" % [next["name"], next["years"]], func(): onward.emit(id), "Наступний розділ. Підсумок цієї війни піде з тобою", false, "goal"])
+			rows.push_front(["Далі: %s, %s" % [next["name"], next["years"]], func(): onward.emit(id), "Твої міста, слава і втрати підуть з тобою", false, "goal"])
 		_dialog("Перемога!" if o == me() else ("Нічия" if o < 0 else "Поразка"), _end_text(), rows, [], "town" if o == me() else "fire")
 		return
 	if not war.s["ask"].is_empty():
@@ -1433,8 +1434,25 @@ func _offer() -> void:
 	_dialog("Бій: %s" % war.title(f["at"]), "На око: %s.%s" % [said, more], l, [a, b], "fight")
 
 
+## Що лишилось із минулого розділу: на початку нового.
+func _world_text(q: Dictionary) -> String:
+	var names := func(l: Array) -> String:
+		return ", ".join(l.slice(0, 6).map(func(k): return war.title(k))) + (" і ще %d" % (l.size() - 6) if l.size() > 6 else "")
+	var out: Array = ["Війна «%s, %s» скінчилась, як ти її скінчив, і світ це пам'ятає." % [q["name"], q["years"]]]
+	if not q["mine"].is_empty(): out.append("Твоє, хоч історія каже інакше: %s." % names.call(q["mine"]))
+	if not q["gone"].is_empty(): out.append("Уже не твоє: %s." % names.call(q["gone"]))
+	if q["mine"].is_empty() and q["gone"].is_empty(): out.append("Міста там само, де були б і без тебе.")
+	if not q["dead"].is_empty(): out.append("Не дожили: %s." % ", ".join(q["dead"].slice(0, 6)))
+	if not war.s["need"][me()].is_empty(): out.append("Мету цієї війни ти взяв наперед, тож перемога тепер дорожча: %s." % war.said(me()))
+	if war.d.has("treaty"): out.append(war.d["treaty"]["text"])
+	return "\n".join(out)
+
+
 ## Після перемоги чи взяття міста: що робити з тими, хто тепер у наших руках.
 func _choice(q: Dictionary) -> void:
+	if q["kind"] == "world":
+		_dialog("Світ після твоєї війни", _world_text(q), [["Далі", func(): war.s["ask"].erase(q); _done(), "", false, "all"]], [], "town")
+		return
 	if q["kind"] == "story":
 		var e := Tale.now(war, me())
 		if e.is_empty() or int(war.s["tale"][me()]["i"]) != int(q["i"]):       # поки не читали, завдання вже минуло

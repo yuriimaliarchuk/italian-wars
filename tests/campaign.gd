@@ -1,5 +1,6 @@
 extends Node
 ## Кампанія комп'ютера проти комп'ютера: godot --headless --path . res://tests/campaign.tscn -- --n=40
+## --chain=italian (чи thirty) — усі розділи війни поспіль: світ переходить далі, спадок несе то одна сторона, то друга.
 ## --log — розповісти одну війну хід за ходом; --real=20 --from=300 — справжні бої з кампанії проти шансів автобою.
 const Battle := preload("res://scripts/sim/battle.gd")
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
@@ -11,6 +12,10 @@ func _ready() -> void:
 		var kv := a.trim_prefix("--").split("=")
 		arg[kv[0]] = kv[1] if kv.size() > 1 else ""
 	Battle.load_data()
+	if arg.has("chain"):
+		_chain(arg["chain"], int(arg.get("n", "6")), int(arg.get("from", "0")))
+		get_tree().quit()
+		return
 	var real := int(arg.get("real", "0"))
 	var n := int(arg.get("n", "40" if real == 0 else "99"))
 	var win := {0: 0, 1: 0, -1: 0}
@@ -101,3 +106,31 @@ func _real(c, sums: Dictionary, i: int) -> void:
 		sums["keep_w"] += keep[0 if sim.winner == 1 else 1]
 		sums["keep_l"] += keep[1 if sim.winner == 1 else 0]
 	sim.close()
+
+
+func _chain(id: String, n: int, from: int) -> void:
+	const Chronicle := preload("res://scripts/campaign/campaign_chronicle.gd")
+	var parts: Array = Chronicle.parts().filter(func(p): return p["war"] == id)
+	var win := {}
+	for r in n:
+		var side := r % 2
+		var heir := {}
+		for p in parts:
+			var c := Campaign.new()
+			c.start(p["key"], -1, r + 1 + from, heir)
+			var file: Dictionary = {}
+			for t in c.d["towns"]: file[t["id"]] = int(t["owner"])
+			var odd: Array = c.towns.keys().filter(func(k): return c.owner(k) != file[k])
+			var has := [0, 1].map(func(i): return c.towns.keys().filter(func(k): return c.owner(k) == i).size())
+			var pow := [_all(c, 0), _all(c, 1)]
+			var steps := 0
+			while c.s["over"] == -2:
+				steps += 1
+				if steps > 30000: print("FAIL застрягли"); return
+				if c.s["fight"].is_empty(): c.step()
+				else: Bridge.auto(c)
+			if not win.has(p["key"]): win[p["key"]] = [0, 0, 0]
+			win[p["key"]][c.s["over"] if c.s["over"] >= 0 else 2] += 1
+			print("%d %-8s несе %d: інакших міст %2d, міст %d:%d, сила %d:%d, мета %s → %d на %d ході, загинули %s" % [r, p["key"], side, odd.size(), has[0], has[1], pow[0], pow[1], c.s.get("need", []).map(func(l): return l.size()), c.s["over"], c.s["turn"], c.s.get("lost", [])])
+			heir = Chronicle.dress(Chronicle.sum_up(c, side), p)
+	print("разом (сторона 0, сторона 1, нічиї): ", win)

@@ -54,6 +54,7 @@
 		{"side": 1, "at": "barletta", "lead": "Гонсало де Кордова", "squads": [{"troop": "colunela", "xp": 3, "name": "Ветерани Гранади"}, {"troop": "colunela", "xp": 1, "name": "Піхота Паредеса"}, {"troop": "hinety", "xp": 2, "name": "Хінети Мендоси"}, {"troop": "arkebuzy", "xp": 2, "name": "Аркебузири Наварро"}]},
 		{"side": 1, "at": "redzho", "lead": "Уґо де Кардона", "squads": [{"troop": "colunela", "xp": 1, "name": "Сицилійські іспанці"}, {"troop": "hinety", "xp": 1}]}
 	],
+	"treaty": {"text": "1500-го в Гранаді два королі поділили Неаполітанське королівство: північ французам, південь іспанцям.", "towns": ["neapol", "kapua", "haeta", "akvila", "pescara", "kassino", "termoli", "foggia", "melfi", "salerno", "potentsa", "cheriniola"]},
 	"all": {"bare": true, "owner": -1, "gold": 0},
 	"set": {
 		"hrenobl": {"owner": 0},

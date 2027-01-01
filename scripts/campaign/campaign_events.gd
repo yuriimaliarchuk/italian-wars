@@ -116,7 +116,7 @@ static func roll(c, side: int) -> void:
 		if not script and e.has("options") and int(c.s["turn"]) - int(past.get("_asked", -9)) < 2:
 			continue                             # два ходи поспіль питаннями не мучимо
 		var who := fit(c, side, e)
-		if who.is_empty():
+		if who.is_empty() or c.s.has("dead") and not e.get("do", {}).has("come") and c.Chronicle.haunted(c, e["title"] + " " + e["text"]):
 			continue
 		if script:
 			_happen(c, side, e, who)
@@ -137,6 +137,7 @@ static func _happen(c, side: int, e: Dictionary, who: Dictionary) -> void:
 		c.tell(words(c, e["rumor"], who), 1 - side, "", "event")
 	if not e.has("options"):
 		var text := words(c, "%s. %s" % [e["title"], e["text"]], who)
+		if c.s.has("dead") and e["do"].has("come") and c.Chronicle.haunted(c, text): text = "Підмога. Двір прислав військо, але веде його не той, кого чекали."
 		var gist := told(c, side, e["do"])
 		act(c, side, e["do"], who)
 		c.tell(text + ("" if gist == "" else " (%s)" % gist), side, at, "event")
@@ -189,15 +190,18 @@ static func _shift(l: Array, by: float) -> void:
 
 ## З'являється нова армія: at — де (перше вільне зі своїх), lead, squads.
 static func _come(c, side: int, v: Dictionary) -> void:
-	for k in v["at"]:
+	var at: Array = v["at"]
+	if c.s.has("dead"):                      # світ після минулої війни: звичні місця збору можуть бути чужі
+		at = at + c.Chronicle._first(c, c.towns.keys().filter(func(k): return c.owner(k) == side and not k in at))
+	for k in at:
 		if c.owner(k) != side and c.States.friend(c, k) != side or not c.field_foe(k, side).is_empty() or not c.at(k, side).is_empty():
 			continue
-		var taken: bool = c.s["armies"].any(func(x): return x["lead"] == v["lead"])          # він уже при війську — полки веде хтось інший
+		var taken: bool = v["lead"] in c.s.get("dead", []) or c.s["armies"].any(func(x): return x["lead"] == v["lead"])          # він уже при війську — полки веде хтось інший
 		var b: Dictionary = c.raise(side, k, c._free_lead(side) if taken else v["lead"])
 		b["moves"] = int(c.d["points"])
 		b["guest"] = true                    # двір прислав понад лік
 		for q in v["squads"]: b["squads"].append(c.squad(q["troop"], q.get("name", ""), int(q.get("xp", 1))))
-		c.s["lost"] = c.s.get("lost", []).filter(func(n): return n != v["lead"])
+		c.s["lost"] = c.s.get("lost", []).filter(func(n): return n != v["lead"] or n in c.s.get("dead", []))
 		return
 
 

@@ -75,7 +75,8 @@ func _index(key: String) -> void:
 
 
 ## Нова кампанія. human: за кого грає людина; -1 — обидві сторони веде комп'ютер.
-func start(key: String, human: int, dice := -1) -> void:
+## heir: null — спадок із хроніки гравця, {} — усе за історією, інакше — сам спадок.
+func start(key: String, human: int, dice := -1, heir: Variant = null) -> void:
 	_index(key)
 	rng.seed = dice if dice >= 0 else randi()
 	s = {"v": VERSION, "n": 0, "mark": 0, "moves": [], "raided": [-9, -9], "tips": [], "quiet": false, "ask": [], "grim": [false, false], "lead": {}, "sites": [], "key": key, "sky": rng.randi() % 100000, "human": human, "turn": 0, "side": 0, "next": 1, "over": -2, "hold": [0, 0], "late": [0, 0], "log": [], "fight": {}, "todo": [],
@@ -99,7 +100,7 @@ func start(key: String, human: int, dice := -1) -> void:
 		tell("Осінь 1521-го. Французи тримають Мілан уже шостий рік. З півдня йде Просперо Колонна з імперцями й папським військом.")
 		tell("Швейцарці Лотрека служать, поки їм платять. Гроші з Парижа обіцяно, але обіцянками не платять.", 0)
 		tell("Скарбниця повна, та ненадовго. Мілан треба взяти, доки є чим платити ландскнехтам.", 1)
-	Chronicle.inherit(self)
+	Chronicle.inherit(self, heir if heir is Dictionary else (Chronicle.legacy(key, human) if human >= 0 else {}))
 	look()
 	begin(0)
 	if human != 0:                   # першою ходить Франція
@@ -172,7 +173,16 @@ func owner(k: String) -> int:
 
 ## Що мусить тримати ця сторона, щоб виграти до строку.
 func needs(side: int) -> Array:
+	if s.has("need") and not s["need"][side].is_empty(): return s["need"][side]      # мету взято ще минулої війни: тепер усі
 	return d["goal"].get("need", [d["goal"]["towns"], d["goal"]["towns"]])[side]
+
+
+## Те саме словами.
+func said(side: int) -> String:
+	if s.has("need") and not s["need"][side].is_empty():
+		var l: Array = s["need"][side].map(func(k): return title(k))
+		return ", ".join(l.slice(0, -1)) + " і " + l[-1]
+	return d["goal"].get("said", "Мілан, Павію й Геную").replace("{last}", d["goal"].get("last", ["", ""])[side])
 
 
 ## Чи може ця сторона взяти місто облогою: вороже; а де князі воюють по-справжньому ("take") — ще й вільне місто та землю ворожого союзника.

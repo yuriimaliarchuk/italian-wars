@@ -31,6 +31,15 @@ func show_map(key: String, side: int, at: String) -> void:
 	for i in 3: await get_tree().process_frame
 func _ready() -> void:
 	preload("res://scripts/sim/battle.gd").load_data()
+	Campaign.Chronicle.BOOK = "user://test_chronicle.json"
+	var end := Campaign.new()
+	end.start("charles", 0, 5, {})
+	for k in ["barletta", "neapol", "kozentsa", "bari", "milan", "paviia"]: end.s["towns"][k]["owner"] = 0
+	end.s["towns"]["asti"]["owner"] = 1
+	end.s["lost"] = ["Гонсало де Кордова", "Франческо Гонзага"]
+	end.s["over"] = 0
+	Campaign.Chronicle.close(end)
+	await show_map("naples", 0, "barletta")          # світ після минулої війни
 	await show_map("charles", 0, "asti")
 	await show_map("league", 0, "milan")
 	await show_map("rhine", 0, "shtrasburh")

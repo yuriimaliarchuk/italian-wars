@@ -80,9 +80,10 @@ func _ready() -> void:
 				p.add_separator(l[i]["war_name"])
 			var sides: Array = Campaign.file(l[i]["key"])["sides"]
 			for side in 2:
-				p.add_item("%s, %s: %s" % [l[i]["name"], l[i]["years"], sides[side]["name"]], i * 10 + side)
-				if not Campaign.Chronicle.legacy(l[i]["key"], side).is_empty():
-					p.set_item_tooltip(p.item_count - 1, "Зі спадком: попередній розділ за цю сторону вже зіграно"))
+				var called := "%s, %s: %s" % [l[i]["name"], l[i]["years"], sides[side]["name"]]
+				var heir: bool = not Campaign.Chronicle.legacy(l[i]["key"], side).is_empty()
+				if heir: p.add_item(called + " — твій світ", 1000 + i * 10 + side)      # попередній розділ за цю сторону вже зіграно
+				p.add_item(called + (" — за історією" if heir else ""), i * 10 + side))
 	war.get_popup().id_pressed.connect(func(id): Snd.play("click"); campaign.emit(-1 if id == 999 else id))
 	%Tabs.add_child(war)
 	open_tab(_tab)

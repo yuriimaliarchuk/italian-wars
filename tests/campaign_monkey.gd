@@ -94,7 +94,16 @@ func _ready() -> void:
 		var r := RandomNumberGenerator.new()
 		r.seed = dice
 		var w := Campaign.new()
-		w.start(arg.get("map", "milan"), g % 2, dice)
+		var heir := {}
+		if arg.has("heir"):                  # --heir: попередній розділ спершу грає сам комп'ютер, а мавпа дістає світ після нього
+			var was: Dictionary = Campaign.Chronicle.beside(arg["map"], -1)
+			var old := Campaign.new()
+			old.start(was["key"], -1, dice, {})
+			while old.s["over"] == -2:
+				if old.s["fight"].is_empty(): old.step()
+				else: preload("res://scripts/campaign/campaign_battle.gd").auto(old)
+			heir = Campaign.Chronicle.dress(Campaign.Chronicle.sum_up(old, g % 2), was)
+		w.start(arg.get("map", "milan"), g % 2, dice, heir)
 		var v := CampaignView.new(w)
 		root.add_child(v)
 		v.leave.connect(func(): pass)

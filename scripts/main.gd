@@ -129,18 +129,20 @@ func _drop_editor() -> void:
 		editor = null
 
 
-## Стратегічна карта. side: за кого почати нову; -1 — продовжити збережену.
+## Стратегічна карта. side: розділ хроніки × 10 + сторона, ще +1000 — зі спадком минулої війни; -1 — продовжити збережену.
 func campaign(side: int) -> void:
 	var w := Campaign.new()
+	var heir: Variant = null if side >= 1000 else {}
+	if side >= 1000: side -= 1000
 	if side >= 0 or not w.restore():
-		w.start(Campaign.Chronicle.parts()[maxi(0, side) / 10]["key"], maxi(0, side) % 10)
+		w.start(Campaign.Chronicle.parts()[maxi(0, side) / 10]["key"], maxi(0, side) % 10, -1, heir)
 		w.save()
 	_clear()
 	%Menu.hide()
 	%Hud.hide()
 	map = CampaignView.new(w)
 	map.leave.connect(to_menu)
-	map.onward.connect(func(id: int): to_menu(); campaign(id))
+	map.onward.connect(func(id: int): to_menu(); campaign(1000 + id))
 	map.fight.connect(func():
 		View.Battle.BATTLES[Bridge.KEY] = Bridge.spec(w)
 		View.Battle.weather_pick = ""           # погоду дає карта, а не меню

@@ -6249,6 +6249,7 @@ func _campaign_chronicle() -> void:
 	for pair in [["charles", "naples", "neapol"], ["naples", "league", "neapol"], ["league", "italy", "milan"], ["bohemia", "germany", "praha"], ["germany", "rhine", "mains"]]:
 		var key: String = pair[0]
 		var c := Campaign.new()
+		if FileAccess.file_exists(Chronicle.BOOK): DirAccess.remove_absolute(Chronicle.BOOK)
 		c.start(key, 0, dice)
 		c.s["ask"].clear()
 		var next := Campaign.new()
@@ -6318,7 +6319,37 @@ func _campaign_chronicle() -> void:
 		Chronicle.close(c)
 		heir = Campaign.new()
 		heir.start(pair[1], 0, dice)
-		ok(c.Court.state(heir, 0)["trust"] == c.Court.state(next, 0)["trust"] - 6 and heir.s["gold"][0] < next.s["gold"][0], "%s: поразка коштує ласки" % key)
+		ok(c.Court.state(heir, 0)["trust"] == c.Court.state(next, 0)["trust"] - 6, "%s: поразка коштує ласки" % key)
+	# зшивання: світ після минулої війни
+	var end := Campaign.new()
+	end.start("charles", 0, dice, {})
+	for k in ["barletta", "neapol", "kozentsa", "milan"]: end.s["towns"][k]["owner"] = 0
+	end.s["towns"]["asti"]["owner"] = 1
+	end.s["lost"] = ["Гонсало де Кордова"]
+	end.s["states"]["venice"]["mood"] = [end.s["states"]["venice"]["mood"][0] + 20, 0]
+	end.s["over"] = 0
+	Chronicle.close(end)
+	var plain := Campaign.new()
+	plain.start("naples", 0, dice, {})
+	ok(plain.owner("barletta") == 1 and not plain.s.has("need") and plain.armies(1)[0]["lead"] == "Гонсало де Кордова", "світ: за історією — як у файлі")
+	var w := Campaign.new()
+	w.start("naples", 0, dice)
+	ok(w.owner("barletta") == 0 and w.owner("kozentsa") == 0 and w.owner("asti") == 1, "світ: узяте лишається, втрачене теж")
+	ok(w.owner("foggia") == 0 and w.owner("messina") == 1, "світ: де не воювали, там угода й історія")
+	ok(w.s["armies"].all(func(a): return w.owner(a["at"]) == a["side"] and a["lead"] != "" and a["lead"] != "Гонсало де Кордова" and a["squads"].size() <= int(w.d["most_squads"])), "світ: армії у своїх містах, загиблий не воює")
+	ok(w.needs(0).size() == 5 and w.needs(1).size() == 3 and "Фоджа" in w.said(0), "світ: мету взято наперед — тепер треба більше (%s)" % w.said(0))
+	ok(w.s["ask"][0]["kind"] == "world" and "barletta" in w.s["ask"][0]["mine"] and "asti" in w.s["ask"][0]["gone"], "світ: гравцеві про це кажуть першим")
+	ok(w.s["states"]["venice"]["mood"][0] == plain.s["states"]["venice"]["mood"][0] + 5, "світ: князі пам'ятають чверть")
+	ok(w.armies(1).reduce(func(n, a): return n + a["squads"].size(), 0) >= plain.armies(1).reduce(func(n, a): return n + a["squads"].size(), 0) and w.s["gold"][1] > plain.s["gold"][1], "світ: біднішому — золото й загони")
+	ok(Chronicle.haunted(w, "Двір питає Гонсало про рахунки") and not Chronicle.haunted(w, "Вівці на броді"), "світ: про загиблих подій нема")
+	var tower := Campaign.new()
+	tower.s = str_to_var(var_to_str(w.s))
+	tower._index("naples")
+	ok(tower.needs(0).size() == 5, "світ: переживає запис")
+	for k in end.towns: if end.may_enter(k, 0): end.s["towns"][k]["owner"] = 0
+	Chronicle.close(end)
+	w.start("naples", 0, dice)
+	ok(w.armies(1).all(func(a): return w.owner(a["at"]) == 1) and w.towns.keys().any(func(k): return Campaign.Chronicle._base(w, k, 1)), "світ: вигнаний зовсім ворог усе одно висаджується")
 	DirAccess.remove_absolute(Chronicle.BOOK)
 	Chronicle.BOOK = book
 
