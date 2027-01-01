@@ -1,7 +1,8 @@
 {
 	"year": 1554,
+	"bad_war": true,
 	"mood": "clear",
-	"spirit": [0, 0],
+	"spirit": [-3, 3],
 	"tab": "italy",
 	"name": "Марчано, 1554",
 	"map": "marciano",

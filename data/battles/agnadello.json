@@ -14,8 +14,9 @@
 		{"type": "italians", "x": 4, "y": 80, "name": "Піки Брізігелли", "morale": 104, "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 2},
 		{"type": "provisionati", "x": 78, "y": 78, "name": "Піхота Сакоччо да Сполето", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 1},
 		{"type": "provisionati", "x": -40, "y": 135, "name": "Селянське ополчення", "morale": 62, "disc": 0.35, "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 0},
+		{"type": "italians", "x": 40, "y": 138, "name": "Романьйольці Нальді", "morale": 100, "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 1},
 		{"type": "battery", "x": 42, "y": 96, "stance": "hold", "xp": 2},
-		{"type": "condottieri", "x": 50, "y": 150, "name": "Латники д'Альвіано", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "advance", "xp": 2},
+		{"type": "condottieri", "x": 118, "y": 135, "name": "Латники д'Альвіано", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "advance", "xp": 2},
 		{"type": "stradiots", "x": 165, "y": 100, "name": "Страдіоти", "stance": "advance", "xp": 2},
 		{"type": "mounted_crossbows", "x": -160, "y": 105, "name": "Кінні арбалетники", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "advance", "xp": 1},
 		{"type": "general", "x": 0, "y": 165, "name": "Бартоломео д'Альвіано", "color": "#a8262c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 3}
