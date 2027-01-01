@@ -190,6 +190,15 @@ var ammo := 0
 var ammo0 := 0
 var pistol := false        # вершники, що стріляють із сідла: вміють караколь
 var carbine := false       # …і стріляють з аркебуз, а не з пістолів: далі, рідше, самі легкі
+var cock := PackedFloat32Array()      # арбалетники: коли котрий знову матиме болт на тятиві
+var arms := 1             # скільки пострілів вершник має напохваті, не набиваючи: пістолі в кобурах і за халявою
+var loaded := -1           # скільки рядів ще заряджено (−1 — усі); решту рахує battle_riders.gd
+var load_p := 0.0
+var fired := 0
+var dart := false          # дротики хінетів: арбалет без арбалета — тихо, близько, лати майже не бере
+var job := -1              # яка вона за рахунком у модулі: його кулі не чіпають власної частини
+var haze := 0.0            # дим перед наскоком: власний, щойно пущений, їм не заважає — стріляють майже разом
+var back_shot := false     # стріляє назад, через круп
 var xbow := false          # арбалет замість аркебузи: тихо, без диму, дощ не страшний, проти лат слабший
 var dress := ""            # своє вбрання (soldier_mesh.gd): "" — звичайне для роду зброї
 # вершник проти важкого, з якого писано правила: удар, витривалість, вага в розгоні, погоня, удар збоку
@@ -219,6 +228,8 @@ func setup(owner, d: Dictionary) -> void:
 	n = n0
 	pistol = bool(d.get("pistol", false))
 	carbine = pistol and bool(d.get("carbine", false))
+	dart = pistol and bool(d.get("dart", false))
+	arms = maxi(1, int(d.get("arms", 1)))
 	xbow = (role == "shot" or carbine) and bool(d.get("bow", false))
 	dress = str(d.get("dress", ""))
 	hit = float(d.get("hit", 1.0))

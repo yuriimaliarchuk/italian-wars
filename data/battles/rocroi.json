@@ -26,6 +26,7 @@
 		{"type": "battery", "x": 60, "y": 110, "stance": "hold", "xp": 2},
 		{"type": "reiters", "x": -145, "y": 120, "name": "Ельзасці Ізенбурга", "mode": "battle", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2},
 		{"type": "reiters", "x": 150, "y": 120, "name": "Фландрська кіннота", "mode": "battle", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 1},
+		{"type": "musketeers", "x": 212, "y": 68, "name": "Мушкетери в засідці", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "tongue": "es", "stance": "hold", "xp": 1},
 		{"type": "general", "x": 0, "y": 200, "name": "Франсіско де Мело", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 	],
 	"goal": {"x": 0, "y": 0, "r": 28, "name": "Дорога на Рокруа", "owner": -1, "limit": 460}

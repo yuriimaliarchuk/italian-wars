@@ -3,7 +3,7 @@ extends RefCounted
 ## Гра показує перші помилки віконцем на старті, тести — усі.
 
 const ROLES := ["pike", "shot", "musket", "sword", "halberd", "cav", "gun", "lightgun"]
-const FIRES := ["", "salvo", "ranks", "none", "caracole", "volley"]
+const FIRES := ["", "salvo", "ranks", "none", "caracole", "volley", "dash", "loose"]
 const FILES := ["balance", "formations", "battles", "doctrines"]
 const Lib := preload("res://scripts/sim/library.gd")
 const U := preload("res://scripts/data_util.gd")
@@ -12,7 +12,7 @@ static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather"
 static var KNOW_MAP: Array = ["base", "name", "desc", "goal", "goals"] + Lib.FIELD
 const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "tongue", "set", "doctrine", "perks", "turn"]
 const Doctrine := preload("res://scripts/sim/doctrine.gd")
-const KNOW_UNIT := ["base", "kin", "staff", "tongue", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "mode", "eras", "card", "counter", "file", "cost"]
+const KNOW_UNIT := ["base", "kin", "staff", "tongue", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "mode", "eras", "card", "counter", "file", "cost", "mount"]
 
 static var bad: Array[String] = []
 
@@ -116,6 +116,7 @@ static func _forms(d: Dictionary) -> void:
 			if not b.get("role", "") in ROLES:
 				say(w, "частина «%s»: невідомий рід «%s».%s" % [id, b.get("role", ""), near(str(b.get("role", "")), ROLES)])
 			num(w + ", частина " + id, b, "n", 1, 1000)
+			num(w + ", частина " + id, b, "arms", 1, 8, false)
 			for k in ["hit", "guard", "heft", "chase", "side"]:
 				num(w + ", частина " + id, b, k, 0.1, 5, false)
 		if f.has("mode") and not f["modes"].has(f["mode"]):

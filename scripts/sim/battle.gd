@@ -12,6 +12,7 @@ func _init() -> void:
 	ai = WarAi.new(self)
 	react = WarReact.new(self)
 	skirmish = WarSkirmish.new(self)
+	riders = WarRiders.new(self)
 	crowd = WarCrowd.new(self)
 	parts = WarParts.new(self)
 	command = WarCommand.new(self)
@@ -104,6 +105,7 @@ func head() -> void:
 	combat._shock_step(TICK)
 	merge._merging()
 	crew._staff_step(TICK)
+	riders.step(TICK)
 	crowd.men_head()
 
 
@@ -283,6 +285,10 @@ func _move(f, dt: float) -> void:
 					var q = f.tpart if f.tpart != null else f.target.blocks[0]
 					var u: Vector2 = (f.c - q.c).normalized()
 					stop = float(B["STOP_" + fire.arm(f.blocks[0])]) + f.blocks[0].hd + q.hw * absf(u.cross(q.face)) + q.hd * absf(u.dot(q.face))
+					var way: Array = riders.lead(f, goal, stop)
+					goal = way[0]
+					stop = way[1]
+					if way[2] != Vector2.ZERO: look = way[2]
 				# і хто йде лише на постріл, теж обходить своїх, що б'ються попереду: інакше впирається їм у спини назавжди
 				var to_shoot: bool = not f.close_in and f.has_shot() and not f.is_cav() and not f.in_place
 				if (f.close_in or to_shoot) and f.tpart == null and not f.engaged and not f.evading:
@@ -347,6 +353,8 @@ func _move(f, dt: float) -> void:
 		if f.gather_t > 0.0 and not f.engaged and not f.evading and not _riding_off(f):
 			spd *= 0.12 if f.order == "attack" else 0.4        # спершу зібратись
 		spd *= serry.pace(f)
+		if f.rd_slow and f.order == "attack" and not f.close_in:
+			spd *= 0.3
 		if (f.run or _riding_off(f) and _foe_close(f)) and f.fatigue < 85.0 and not f.breaking and serry.share(f) < 0.6:
 			spd *= (FLY if f.flies() else float(B["GALLOP_RUN"] if f.gallop else B["RUN"]))
 			f.fatigue = minf(100.0, f.fatigue + dt * (1.0 if f.flies() else 1.6) * f.tire_k)      # без лат кінь довше не втомлюється
@@ -1232,6 +1240,9 @@ func order_mode(f, m: String) -> void:
 		return
 	if f.engaged and f.def["modes"][m].get("closed", false):
 		refuse(f, "у сутичці так не перешикуватись")
+		return
+	if f.spare != null and (m == "foot") == riders.on_horse(f):
+		riders.order_swap(f, m)
 		return
 	f.set_mode(m, f.engaged)
 	if f.is_cav() and f.blocks[0].pistol:

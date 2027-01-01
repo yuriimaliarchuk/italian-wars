@@ -6,7 +6,7 @@ extends Node
 ## Рахунок −1…1: чия частка сили (люди × дух) лишилась більша за 80 секунд бою.
 const Battle := preload("res://scripts/sim/battle.gd")
 const Forecast := preload("res://scripts/view/forecast.gd")
-const WHO := ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "arquebus", "dutch", "brigade", "gendarmes", "reiters", "mounted_arquebus", "stradiots", "crossbows", "ginetes", "light_horse", "croats", "italians", "condottieri", "mounted_crossbows", "provisionati", "battery"]
+const WHO := ["tercio", "colunela", "battaglia", "landsknecht", "gascons", "arquebus", "dutch", "brigade", "gendarmes", "reiters", "mounted_arquebus", "stradiots", "crossbows", "ginetes", "light_horse", "croats", "italians", "condottieri", "mounted_crossbows", "provisionati", "cuirassiers", "swedes", "dragoons", "forlorn", "musketeers", "battery"]
 const FIGHT := 80.0
 var arg := {"seeds": "4", "out": "", "check": "0", "seed": "1", "part": "0/1"}
 
