@@ -324,7 +324,7 @@ func _ground_cache() -> void:
 		_hg.resize(HGRID * HGRID)
 		soil.build()
 		return
-	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch"), spec.get("sea")])
+	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch"), spec.get("sea"), spec.get("rivers")])
 	if not _hcache.has(id):
 		var h := PackedFloat32Array()
 		h.resize(HGRID * HGRID)
@@ -483,6 +483,13 @@ func height_exact(p: Vector2) -> float:
 			var b: Array = r["pts"][-1]
 			var e := minf(p.distance_to(Vector2(a[0], a[1])), p.distance_to(Vector2(b[0], b[1])))
 			z -= float(r["d"]) * (1.0 - smoothstep(0.35, 1.7, rd)) * smoothstep(0.0, 30.0, e)
+	for r in spec.get("rivers", []):          # русло: пологі береги, на броді мілко
+		var rd := line_dist(p, r["pts"]) / float(r["w"])
+		if rd < 1.8:
+			var deep := 1.5
+			for f in r.get("fords", []):
+				deep = minf(deep, lerpf(0.75, 1.5, smoothstep(float(f[2]) * 0.6, float(f[2]) * 1.2, p.distance_to(Vector2(f[0], f[1])))))
+			z -= deep * (1.0 - smoothstep(0.55, 1.7, rd))
 	if not ditch.is_empty():
 		var d := seg_dist(p, ditch[0], ditch[1]) / float(ditch[2])
 		if d < 3.0:

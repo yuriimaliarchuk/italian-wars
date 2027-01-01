@@ -7,16 +7,13 @@ jobs:
       fail-fast: false
       matrix:
         run:
-          - "--battle=breitenfeld --xp1=2"
-          - "--battle=breitenfeld --xp1=1"
-          - "--battle=breitenfeld --xp1=2 --spirit=4,-4"
-          - "--battle=breitenfeld --xp1=1 --spirit=4,-4"
-          - "--battle=breitenfeld --xp1=1 --spirit=0,0"
-          - "--battle=whitemountain --s0=1"
-          - "--battle=whitemountain --s0=81"
-          - "--battle=marignano --s0=41"
-          - "--battle=bicocca --s0=41"
-          - "--battle=ceresole --s0=41"
+          - "--battle=bra"
+          - "--battle=brb"
+          - "--battle=brc"
+          - "--battle=fornovo"
+          - "--battle=fornovo --spirit=6,-4"
+          - "--battle=fornovo --spirit=12,-8"
+          - "--battle=bra --spirit=4,0"
     timeout-minutes: 60
     steps:
       - uses: actions/checkout@v5

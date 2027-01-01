@@ -54,10 +54,52 @@ func remake_sea() -> void:
 		_sea = null
 	if not sim.sea.is_empty():
 		_build_sea()
+	for n in _rivers: n.queue_free()
+	_rivers = []
+	for r in sim.spec.get("rivers", []): _build_river(r)
 
 
 var _sea: MeshInstance3D
 var _sea_mat: ShaderMaterial
+
+
+var _rivers: Array = []
+
+## Річка: стрічка вздовж русла, трохи нижча за берег. UV.x — уздовж течії в метрах, UV.y — упоперек 0…1, фарба — чи тут брід.
+func _build_river(r: Dictionary) -> void:
+	var c := Curve2D.new()
+	var pts: Array = r["pts"].map(func(q): return Vector2(q[0], q[1]))
+	for i in pts.size():
+		var t: Vector2 = (pts[mini(i + 1, pts.size() - 1)] - pts[maxi(i - 1, 0)]) * 0.16
+		c.add_point(pts[i], -t, t)
+	var w := float(r["w"])
+	var long := c.get_baked_length()
+	var st := SurfaceTool.new()
+	st.begin(Mesh.PRIMITIVE_TRIANGLES)
+	var n := int(long / 5.0)
+	const ACROSS := 8
+	for i in n + 1:
+		var at := long * i / n
+		var p := c.sample_baked(at)
+		var side := (c.sample_baked(minf(long, at + 1.0)) - c.sample_baked(maxf(0.0, at - 1.0))).normalized().orthogonal()
+		var bank: float = minf(sim.height_exact(p + side * w * 1.8), sim.height_exact(p - side * w * 1.8))
+		for k in ACROSS + 1:
+			var q := p + side * w * 1.25 * (k / float(ACROSS) * 2.0 - 1.0)
+			var ford := 0.0
+			for f in r.get("fords", []): ford = maxf(ford, 1.0 - smoothstep(float(f[2]) * 0.6, float(f[2]) * 1.1, q.distance_to(Vector2(f[0], f[1]))))
+			st.set_color(Color(ford, 0, 0))
+			st.set_uv(Vector2(at, k / float(ACROSS)))
+			st.add_vertex(Vector3(q.x, bank - 0.5, q.y))
+	for i in n:
+		for k in ACROSS:
+			var a := i * (ACROSS + 1) + k
+			for z in [a, a + 1, a + ACROSS + 1, a + 1, a + ACROSS + 2, a + ACROSS + 1]: st.add_index(z)
+	var m := MeshInstance3D.new()
+	m.mesh = st.commit()
+	m.material_override = _shader_mat("river")
+	m.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(m)
+	_rivers.append(m)
 
 
 ## Вода лежить на висоті берега там, де зараз край припливу.

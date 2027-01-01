@@ -154,7 +154,7 @@ static func map(spec: Dictionary, forms: Dictionary) -> Array[String]:
 
 ## Земля, забудова, укриття: числа на місці й у розумних межах.
 static func _field(w: String, d: Dictionary) -> void:
-	for q in [["hills", ["x", "y", "r", "h"]], ["forests", ["x", "y", "r"]], ["marshes", ["x", "y", "r"]], ["villages", ["x", "y", "r"]], ["works", ["ax", "ay", "bx", "by"]], ["ravines", ["w", "d"]]]:
+	for q in [["hills", ["x", "y", "r", "h"]], ["forests", ["x", "y", "r"]], ["marshes", ["x", "y", "r"]], ["villages", ["x", "y", "r"]], ["works", ["ax", "ay", "bx", "by"]], ["ravines", ["w", "d"]], ["rivers", ["w"]]]:
 		var l = d.get(q[0], [])
 		if not l is Array:
 			say(w, "«%s» має бути списком [ … ]" % q[0])
@@ -166,7 +166,7 @@ static func _field(w: String, d: Dictionary) -> void:
 				continue
 			for k in q[1]:
 				num(wi, l[i], k, -450, 450)
-			if q[0] == "ravines" and (not l[i].get("pts") is Array or l[i]["pts"].size() < 2):
+			if q[0] in ["ravines", "rivers"] and (not l[i].get("pts") is Array or l[i]["pts"].size() < 2):
 				say(wi, "«pts» — це бодай дві точки: [[x, y], [x, y]]")
 			if q[0] == "villages":
 				for h in l[i].get("houses", [null]):

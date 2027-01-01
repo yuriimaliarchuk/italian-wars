@@ -16,10 +16,10 @@ const Battle := preload("res://scripts/sim/battle.gd")
 const Style := preload("res://scripts/ui/style.gd")
 const DRAFT := "user://maps_draft.json"      # незбережене: лишається й після падіння гри
 const TOOLS := [
-	["Земля", [["hill", "Пагорб"], ["ridge", "Гряда"], ["ravine", "Яр"], ["ditch", "Рів"], ["sea", "Море"], ["forest", "Гай"], ["marsh", "Болото"]]],
+	["Земля", [["hill", "Пагорб"], ["ridge", "Гряда"], ["ravine", "Яр"], ["ditch", "Рів"], ["sea", "Море"], ["forest", "Гай"], ["marsh", "Болото"], ["river", "Річка"]]],
 	["Забудова", [["village", "Село"], ["house", "Хата"], ["church", "Церква"], ["wall", "Мур"], ["hedge", "Живопліт"], ["gabions", "Тури"], ["stakes", "Кілки"], ["goal", "Мета"]]],
 ]
-const WHAT := {"hill": MapField.LAND, "ravine": MapField.LAND, "ditch": MapField.LAND, "sea": MapField.LAND, "forest": MapField.LAND, "marsh": MapField.LAND, "village": MapField.LAND,
+const WHAT := {"hill": MapField.LAND, "ravine": MapField.LAND, "ditch": MapField.LAND, "sea": MapField.LAND, "forest": MapField.LAND, "marsh": MapField.LAND, "river": MapField.LAND, "village": MapField.LAND,
 	"house": MapField.THINGS, "work": MapField.THINGS, "prop": MapField.THINGS, "goal": 0, "aim": 0, "unit": MapField.ARMY}
 
 static var doc                  # переживає пробний бій: вертаєшся до того самого місця
@@ -639,7 +639,7 @@ func things_at(p: Vector2, near := 4.0) -> Array:
 				ok = absf(c.distance_to(p) - float(o["r"])) < near or c.distance_to(p) < near * 2.0
 			"work", "ditch":
 				ok = Battle.seg_dist(p, Vector2(o["ax"], o["ay"]), Vector2(o["bx"], o["by"])) < near + (float(o["w"]) if o.has("w") else 0.0)
-			"ravine":
+			"ravine", "river":
 				ok = Battle.line_dist(p, o["pts"]) < float(o["w"]) + near * 0.5
 			"hill":
 				ok = (Battle.seg_dist(p, Vector2(o["x"], o["y"]), Vector2(o["x2"], o["y2"])) if o.has("x2") else c.distance_to(p)) < float(o["r"])
@@ -828,6 +828,7 @@ func _advice() -> String:
 		return "Вибери річ на полі або ліворуч. Порожнє місце тягне поле, права кнопка чи Q/E обертає, колесо наближає"
 	match sel[0]:
 		"hill": return "Тягни за середину — посунеш, за білу точку — ширше чи вужче, за жовту — вище чи нижче"
+		"river": return "Тягни точки русла й броди (окремі ручки); потягнеш серединку — додасться нова точка"
 		"ravine": return "Тягни точки; потягнеш серединку — додасться нова, права кнопка точку прибере"
 		"unit": return "Тягни загін на місце. ⌘D — ще один такий самий, Delete — прибрати"
 	return "Тягни річ або її білі точки. ⌘D — ще одна, Delete — прибрати"

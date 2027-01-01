@@ -150,7 +150,7 @@ func _spend(b) -> void:
 				y.set_layout(f.md()["at"][y.id], f.shape())
 				y.off -= f.pivot
 			break
-	war.tell(f, "%s: %s" % [f.name, {"shot": "арбалетники без болтів" if b.xbow else "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "аркебузи порожні" if b.carbine else "пістолі порожні"}.get(b.role, "ядра скінчились")])
+	war.tell(f, "%s: %s" % [f.name, {"shot": "арбалетники без болтів" if b.xbow else "аркебузири без набоїв", "musket": "мушкетери без набоїв", "cav": "сагайдаки порожні" if b.xbow else "аркебузи порожні" if b.carbine else "пістолі порожні"}.get(b.role, "ядра скінчились")])
 	if f.order == "attack" and not f.close_in and lone_shooters(f):
 		f.order = "idle"
 		f.target = null
