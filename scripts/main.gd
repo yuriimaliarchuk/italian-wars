@@ -130,7 +130,7 @@ func _drop_editor() -> void:
 func campaign(side: int) -> void:
 	var w := Campaign.new()
 	if side >= 0 or not w.restore():
-		w.start("milan", maxi(0, side))
+		w.start("italy" if side >= 10 else "milan", maxi(0, side) % 10)
 		w.save()
 	_clear()
 	%Menu.hide()

@@ -5,11 +5,14 @@ extends TextureRect
 ## Одиниця тут — десять точок світу карти. Дані — tools/campaign_relief.py, шейдери — campaign_relief, campaign_tree, campaign_mist.
 
 const Gfx := preload("res://scripts/view/gfx.gd")
-const WORLD := CampaignMap.WORLD
+static var WORLD: Rect2:
+	get: return CampaignMap.WORLD
 const TALL := 9.5                 # найвища гора; те саме, вдесятеро більше, — у tools/campaign_relief.py
 const FOV := 24.0
-const STEP := 0.25                # крок сітки: дві клітинки relief.png
-const TILE := Vector2i(17, 10)    # на скільки шматків порізано землю
+static var STEP: float:              # крок сітки: дві клітинки relief.png
+	get: return 0.4 / CampaignMap.SCALE
+static var TILE: Vector2i:
+	get: return CampaignMap.TILE
 const HAZE := [Color("#b9c7cf"), Color("#d9c39c"), Color("#c3ccd6")]        # літо, осінь, зима
 
 var world := SubViewport.new()
@@ -51,6 +54,7 @@ func _ready() -> void:
 	land.set_shader_parameter("tall", TALL)
 	land.set_shader_parameter("relief", ImageTexture.create_from_image(_high))
 	land.set_shader_parameter("zones", CampaignMap.ZONES)
+	land.set_shader_parameter("pitch", CampaignMap.PITCH)
 	for n in ["slope", "ground", "cover"]:
 		var i := _raw(n)
 		i.generate_mipmaps()
@@ -58,6 +62,9 @@ func _ready() -> void:
 	_ground()
 	_woods()
 	_air()
+	for m in [land, tree, mist]:
+		m.set_shader_parameter("WIDE", WORLD.size)
+		m.set_shader_parameter("FROM", WORLD.position)
 	resized.connect(_fit)
 	Gfx.load_settings()
 	_grade = 2 if Gfx.quality == "fast" else 0
@@ -86,7 +93,7 @@ func _ease() -> void:
 
 
 static func _raw(n: String) -> Image:
-	var i: Image = load("res://assets/campaign/%s.%s" % [n, "webp" if n == "ground" else "png"]).get_image()
+	var i: Image = load(CampaignMap.ART + "%s.%s" % [n, "webp" if n == "ground" else "png"]).get_image()
 	if i.is_compressed():
 		i.decompress()
 	i.clear_mipmaps()
@@ -128,6 +135,8 @@ func _ground() -> void:
 	# навколо — чистий аркуш: край світу губиться в ньому
 	var paper := PlaneMesh.new()
 	paper.size = Vector2(900, 700)
+	land.set_shader_parameter("WIDE", WORLD.size)
+	land.set_shader_parameter("FROM", WORLD.position)
 	var flat: ShaderMaterial = land.duplicate()
 	flat.set_shader_parameter("tall", 0.0)
 	var under := _put(paper, flat, Vector3(WORLD.get_center().x / 10.0, -0.1, WORLD.get_center().y / 10.0))
@@ -153,7 +162,7 @@ func _woods() -> void:
 	r.seed = 5
 	var k := cov.get_width() / WORLD.size.x
 	var cells := {}
-	for i in 90000:
+	for i in roundi(90000 * WORLD.get_area() / 2040000.0):
 		var p := Vector2(r.randf() * WORLD.size.x, r.randf() * WORLD.size.y)
 		if cov.get_pixel(mini(int(p.x * k), cov.get_width() - 1), mini(int(p.y * k), cov.get_height() - 1)).r < 0.25 + r.randf() * 0.6:
 			continue
@@ -222,7 +231,7 @@ func _air() -> void:
 	mist = ShaderMaterial.new()
 	mist.shader = preload("res://shaders/campaign_mist.gdshader")
 	var p := PlaneMesh.new()
-	p.size = Vector2(560, 400)
+	p.size = WORLD.size / 10.0 + Vector2(356, 300)
 	_put(p, mist, Vector3(WORLD.get_center().x / 10.0, TALL + 4.0, WORLD.get_center().y / 10.0)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
@@ -271,8 +280,11 @@ func wounds(l: PackedVector4Array, fields: PackedVector3Array, big := PackedFloa
 ## Погода країв: Vector4 — місце, дощ, туман.
 func skies(l: PackedVector4Array) -> void:
 	_stir = 0.4
+	var n := l.size()
+	l.resize(16)
 	for m in [land, mist]:
 		m.set_shader_parameter("lands", l)
+		m.set_shader_parameter("many", n)
 
 
 # ---------- Око ----------

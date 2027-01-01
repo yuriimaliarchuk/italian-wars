@@ -118,7 +118,7 @@
 			{"troop": "lehki", "name": "Вершники Рангоні", "xp": 1}, {"troop": "arkebuzy", "name": "Моденські стрільці", "xp": 0}]}
 	],
 	"court": {"every": 12, "start": 50, "least": 0.7, "swing": 0.6, "town": 6, "win": 4, "milan": 6, "forget": 0.25, "kept": 12, "broken": -18, "more_win": 0.1, "more_town": 0.2, "more_beg": 0.15, "begged": -8},
-	"pacts": {"need": 60, "leave": 35, "steal": 10, "slur": 6, "slur_mood": -8, "caught": 0.3, "tread": -2, "bite": 0.03},
+	"pacts": {"need": 60, "leave": 35, "steal": 10, "slur": 6, "slur_mood": -8, "caught": 0.3, "tread": -2, "bite": 0.03, "host": 78},
 	"states": [
 		{"id": "venice", "name": "Венеція", "with": 0, "mood": [62, 35], "fee": 18, "gold": 3, "soul": "balance", "towns": ["bresha", "verona", "krema"], "aid": {"troop": "stradioty", "name": "Венеційські страдіоти", "every": 12, "near": 2},
 			"text": "Сенат рахує не прапори, а рівновагу: хто забрав Мілан, Павію й Геную разом, той йому вже не друг.", "gives": "Гроші щоходу, загін страдіотів без платні, а військо ворога на її землі тане."},

@@ -16,7 +16,7 @@ func _world(w: Campaign) -> void:
 	for a in w.s["armies"]:
 		if a["squads"].is_empty(): _bad("порожня армія")
 		if a["squads"].size() > int(w.d["most_squads"]): _bad("загонів більше, ніж можна")
-		if not w.towns.has(a["at"]): _bad("армія ніде")
+		if not w.towns.has(a["at"]) and not w.nodes.has(a["at"]): _bad("армія ніде")
 		if a["moves"] < 0: _bad("від'ємні кроки")
 		if a["lead"] != "":
 			if leads.has(a["lead"]): _bad("один полководець у двох арміях")
@@ -33,7 +33,7 @@ func _world(w: Campaign) -> void:
 			if q["owed"] < 0 or q["xp"] > 3: _bad("борг чи досвід поза межами")
 	for side in 2:
 		if w.s["gold"][side] < 0: _bad("скарбниця в мінусі")
-		if w.armies(side).size() > int(w.d["most_armies"]): _bad("армій більше, ніж можна")
+		if w.crowd(side) > int(w.d["most_armies"]): _bad("армій більше, ніж можна")
 	for k in w.towns:
 		var t: Dictionary = w.s["towns"][k]
 		if t["siege"] > 0 and w.field_foe(k, t["owner"]).is_empty(): _bad("облога без облоги")
@@ -52,7 +52,7 @@ func _world(w: Campaign) -> void:
 			if x[0]["side"] != b["side"] or b["wait"]: _bad("ватага %s не в свого наймача" % id)
 		if b["men"].size() != 2 or b["side"] >= 0 and int(b["till"]) <= int(w.s["turn"]): _bad("контракт %s прострочено" % id)
 	for q in w.s["ask"]:
-		if q["kind"] != "court" and w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
+		if not q["kind"] in ["court", "story"] and w.army(q["army"]).is_empty(): _bad("питання про армію, якої нема: " + q["kind"])
 
 func _buttons(c: Node, out: Array) -> void:
 	for x in c.get_children():
@@ -93,7 +93,7 @@ func _ready() -> void:
 		var r := RandomNumberGenerator.new()
 		r.seed = dice
 		var w := Campaign.new()
-		w.start("milan", g % 2, dice)
+		w.start(arg.get("map", "milan"), g % 2, dice)
 		var v := CampaignView.new(w)
 		root.add_child(v)
 		v.leave.connect(func(): pass)

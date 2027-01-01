@@ -170,7 +170,7 @@ static func place(c, side: int, n: int) -> String:
 		if c.owner(k) != side or not c.field_foe(k, side).is_empty():
 			continue
 		var mine: Array = c.at(k, side)
-		if mine.is_empty() and c.armies(side).size() < int(c.d["most_armies"]) or not mine.is_empty() and mine[0]["squads"].size() + n <= int(c.d["most_squads"]):
+		if mine.is_empty() and c.crowd(side) < int(c.d["most_armies"]) or not mine.is_empty() and mine[0]["squads"].size() + n <= int(c.d["most_squads"]):
 			return k
 	return ""
 

@@ -3,7 +3,7 @@ extends Control
 
 signal play(key: String, side: int)
 signal edit(key: String)        # редактор карт
-signal campaign(side: int)      # стратегічна карта: за кого; -1 — продовжити
+signal campaign(side: int)      # стратегічна карта: за кого, +10 — велика; -1 — продовжити
 
 const Gfx := preload("res://scripts/view/gfx.gd")
 const Cursors := preload("res://scripts/ui/cursors.gd")
@@ -40,7 +40,7 @@ func _ready() -> void:
 	ed.pressed.connect(func(): Snd.play("click"); edit.emit(""))
 	%Tabs.add_child(ed)
 	var war := MenuButton.new()
-	war.text = "Кампанія: Мілан"
+	war.text = "Кампанія"
 	war.flat = false
 	war.focus_mode = Control.FOCUS_NONE
 	war.custom_minimum_size = Vector2(200, 44)
@@ -49,8 +49,12 @@ func _ready() -> void:
 		var p := war.get_popup()
 		p.clear()
 		if Campaign.saved(): p.add_item("Продовжити", 9)
-		p.add_item("Нова: за Францію", 0)
-		p.add_item("Нова: за Імперію", 1))
+		p.add_separator("За Мілан: навчальна")
+		p.add_item("За Францію", 0)
+		p.add_item("За Імперію", 1)
+		p.add_separator("Італія: велика карта")
+		p.add_item("За Францію", 10)
+		p.add_item("За Імперію", 11))
 	war.get_popup().id_pressed.connect(func(id): Snd.play("click"); campaign.emit(-1 if id == 9 else id))
 	%Tabs.add_child(war)
 	open_tab(_tab)

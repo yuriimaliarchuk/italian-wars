@@ -4548,6 +4548,7 @@ func _campaign() -> void:
 	_campaign_bad_war()
 	_campaign_states()
 	_campaign_court()
+	_campaign_italy()
 	await _campaign_deeds()
 
 
@@ -4759,6 +4760,59 @@ func _campaign_states() -> void:
 
 
 ## Двір: каса раз на пів року, довіра за справи, обіцянки з ціною.
+## Уся Італія: вільний рух полем, завдання двору, держави у війні.
+func _campaign_italy() -> void:
+	var c := Campaign.new()
+	c.start("italy", 0, dice)
+	c.s["ask"].clear()
+	ok(c.free and c.towns.size() > 90 and c.nodes.size() > 2000, "Італія: земля ціла (%d міст, %d вузлів)" % [c.towns.size(), c.nodes.size()])
+	var go: Dictionary = c.reach({"side": 1, "at": "milan", "moves": 9999, "shut": false, "squads": []}, 260)
+	var cut: Array = ["rym", "neapol", "bari", "lechche", "redzho", "palermo", "syrakuza", "trento", "nitstsa"].filter(func(k): return not go.has(k))
+	ok(cut.is_empty(), "Італія: від Мілана суходолом доходять усюди %s" % [cut])
+	# поле
+	var a: Dictionary = c.armies(0)[0]
+	c.s["armies"] = [a]
+	c.look()
+	var way: Dictionary = c.reach(a)
+	var field: Array = way.keys().filter(func(k): return not c.towns.has(k))
+	ok(field.size() > 15, "вільний рух: у поле можна (%d місць)" % field.size())
+	field.sort_custom(func(x, y): return way[x]["cost"] > way[y]["cost"])
+	var was: int = a["moves"]
+	c.go(a, field[0])
+	ok(a["at"] == field[0] and a["moves"] == was - int(way[field[0]]["cost"]), "вільний рух: став посеред поля, кроки списано")
+	ok(c.place(a["at"])["map"] != "" and c.place(a["at"])["name"] != "", "вільний рух: є де битись — %s" % c.place(a["at"])["name"])
+	# ворог поруч спиняє
+	a["moves"] = 12
+	var near: String = c.ways[a["at"]].filter(func(w): return not c.towns.has(w[0]))[0][0]
+	var free_way: int = c.reach(a).size()
+	var b: Dictionary = c.raise(1, near, "Сторож")
+	b["squads"].append(c.squad("lands", "Ландскнехти", 1))
+	c.look()
+	ok(c.reach(a).has(near) and c.reach(a).size() < free_way, "вільний рух: повз ворожий табір не пройдеш (%d замість %d)" % [c.reach(a).size(), free_way])
+	# завдання
+	c.start("italy", 0, dice)
+	const Tale := preload("res://scripts/campaign/campaign_tale.gd")
+	ok(c.s["ask"].any(func(q): return q["kind"] == "story") and Tale.now(c, 0)["id"] == "f1", "двір: перше завдання з розповіддю")
+	c.s["ask"].clear()
+	var g: int = c.s["gold"][0]
+	c.s["turn"] = 7
+	Tale.begin(c, 0)
+	ok(c.s["gold"][0] == g + 30 and Tale.now(c, 0)["id"] == "f2", "двір: утримав Мілан — нагорода й друге завдання")
+	c.s["turn"] = 17
+	Tale.begin(c, 0)
+	ok(c.s["gold"][0] == g + 30 and Tale.now(c, 0)["id"] == "f3" and Tale.marks(c, 0) == ["mantuia"], "двір: прогавив — без грошей, далі Мантуя")
+	# держава береться за зброю
+	const S := preload("res://scripts/campaign/campaign_states.gd")
+	var n := c.armies(0).size()
+	S.state(c, "venice")["with"] = 0
+	S.state(c, "venice")["mood"][0] = 90
+	S.arrive(c, 0)
+	var host: Array = c.armies(0).filter(func(x): return x["squads"].any(func(q): return q.get("host", "") == "venice"))
+	ok(c.armies(0).size() == n + 1 and host.size() == 1 and c.pay_of(0) == c.armies(0).filter(func(x): return x != host[0]).reduce(func(x, q): return x + q["squads"].reduce(func(y, w): return y + c.wage(w), 0), 0), "держави: Венеція виводить своє військо, платні не просить")
+	S.arrive(c, 0)
+	ok(c.armies(0).size() == n + 1, "держави: друге військо щоходу не з'являється")
+
+
 func _campaign_court() -> void:
 	const Court := preload("res://scripts/campaign/campaign_court.gd")
 	var c := Campaign.new()

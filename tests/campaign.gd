@@ -20,7 +20,7 @@ func _ready() -> void:
 	var sums := {"p": 0.0, "won": 0, "draw": 0, "keep_w": 0.0, "keep_l": 0.0, "t": 0.0}
 	for r in n:
 		var c := Campaign.new()
-		c.start("milan", -1, r + 1 + int(arg.get("from", "0")))
+		c.start(arg.get("map", "milan"), -1, r + 1 + int(arg.get("from", "0")))
 		var seen := 0
 		var steps := 0
 		while c.s["over"] == -2:

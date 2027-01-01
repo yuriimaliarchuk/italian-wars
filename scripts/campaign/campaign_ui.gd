@@ -175,8 +175,8 @@ class Card extends Button:
 ## Радар: та сама карта малою, з туманом і володіннями; клац — і ми там.
 class Radar extends Control:
 	var map: CampaignMap
-	const FROM := Vector2(-40, -10)            # лівий верхній ріг того, що видно
-	const WIDE := 1290.0
+	var FROM := CampaignMap.VIEW.position - Vector2(50, 34)            # лівий верхній ріг того, що видно
+	var WIDE := maxf(CampaignMap.VIEW.size.x + 100.0, CampaignMap.VIEW.size.y * 1.42)
 	var _over: Control
 
 	func _init(m: CampaignMap) -> void:

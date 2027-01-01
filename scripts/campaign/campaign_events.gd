@@ -68,9 +68,9 @@ static func fit(c, side: int, e: Dictionary) -> Dictionary:
 	for a in c.armies(side):
 		if a["shut"] or w.has("lead") and a["lead"] == "" or w.has("still") and int(a["still"]) < int(w["still"]) or w.has("room") and a["squads"].size() >= int(c.d["most_squads"]):
 			continue
-		if w.has("home") and (c.owner(a["at"]) == side) != bool(w["home"]) or w.has("marsh") and not c.towns[a["at"]].get("marsh", false):
+		if w.has("home") and (c.owner(a["at"]) == side) != bool(w["home"]) or w.has("marsh") and not c.place(a["at"]).get("marsh", false):
 			continue
-		if w.has("near_foe") and not c.armies(1 - side).any(func(b): return c.sees(side, b) and c.hops(a["at"], b["at"]) <= 1):
+		if w.has("near_foe") and not c.armies(1 - side).any(func(b): return c.sees(side, b) and c.hops(a["at"], b["at"]) <= (2 if c.free else 1)):
 			continue
 		if not w.get("both", []).all(func(t): return a["squads"].any(func(q): return q["troop"] == t)):
 			continue
@@ -214,7 +214,7 @@ static func act(c, side: int, fx: Dictionary, who: Dictionary) -> String:
 			"foe_spirit":
 				for b in c.armies(1 - side): b["zeal"] = [int(v[0]), int(c.s["turn"]) + int(v[1]) - 1]
 			"moves":
-				if not a.is_empty(): a["moves"] = maxi(0, int(a["moves"]) + int(v))
+				if not a.is_empty(): a["moves"] = maxi(0, int(a["moves"]) + int(v) * (int(c.d["points"]) / 3))
 			"spy":
 				c.s["spy"][side] = int(c.s["turn"]) + int(v) - 1
 			"state":
@@ -259,7 +259,7 @@ static func told(c, side: int, fx: Dictionary, luck := true) -> String:
 			"loot": l.append("%d %s без доходу з міста" % [int(v), "хід" if int(v) == 1 else ("ходи" if int(v) < 5 else "ходів")])
 			"spirit": l.append("дух армії %+d, ходів: %d" % [int(v[0]), int(v[1])])
 			"foe_spirit": l.append("дух ворога %+d, ходів: %d" % [int(v[0]), int(v[1])])
-			"moves": l.append("кроків %+d цього ходу" % int(v) if int(v) > -9 else "цього ходу армія стоїть")
+			"moves": l.append("кроків %+d цього ходу" % (int(v) * (int(c.d["points"]) / 3)) if int(v) > -9 else "цього ходу армія стоїть")
 			"spy": l.append("видно всі ворожі армії, ходів: %d" % int(v))
 			"state":
 				for id in v:

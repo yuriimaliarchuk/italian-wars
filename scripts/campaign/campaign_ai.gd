@@ -60,7 +60,7 @@ static func act(c, a: Dictionary) -> void:
 	# дивимось на три ходи вперед, а йдемо, скільки вийде сьогодні
 	var far: Dictionary = c.reach(a, int(c.d["points"]) * 3)
 	for k in far:
-		if far[k].has("full"):
+		if far[k].has("full") or c.free and not c.towns.has(k) and c.known_foe(k, side).is_empty():      # у чисте поле нема чого йти
 			continue
 		var turns: float = ceilf(float(far[k]["cost"]) / float(c.d["points"]))
 		var w := _worth(c, a, k, turns, mine, urge, c.way(far[k]["from"], k) == "river") + (0.5 if k in goal["towns"] else 0.0)
@@ -68,6 +68,9 @@ static func act(c, a: Dictionary) -> void:
 			top = w
 			best = k
 	var threat: Array = c.armies(1 - side).filter(func(b): return not b["shut"] and c.sees(side, b) and c.hops(b["at"], a["at"]) <= 3)
+	if best == "" and c.free and threat.is_empty() and int(a["still"]) >= 2 and not a["shut"]:
+		best = _call(c, a, far)
+		if best != "": far = c.reach(a, int(c.d["points"]) * 14)
 	if best == "":
 		_raid(c, a)
 		if threat.any(func(b): return c.power(b) > mine * 0.8):
@@ -86,13 +89,26 @@ static func act(c, a: Dictionary) -> void:
 		_raid(c, a)
 
 
+## Довкола тихо, а війна десь далеко: іти туди, де мета, завдання двору або свої в облозі. Інакше військо з Неаполя сиділо б там до кінця.
+static func _call(c, a: Dictionary, near: Dictionary) -> String:
+	var side: int = a["side"]
+	var want: Array = c.d["goal"]["towns"].filter(func(k): return c.owner(k) != side) + c.Tale.marks(c, side) + c.towns.keys().filter(func(k): return c.owner(k) == side and int(c.s["towns"][k]["siege"]) > 0)
+	if want.is_empty() or want.any(func(k): return near.has(k)):
+		return ""
+	var all: Dictionary = c.reach(a, int(c.d["points"]) * 14)
+	var best := ""
+	for k in want:
+		if all.has(k) and not all[k].has("full") and (best == "" or all[k]["cost"] < all[best]["cost"]): best = k
+	return best
+
+
 ## Спустошити сусіднє вороже місто, якщо лишились кроки, а скарбниця не повна.
 static func _raid(c, a: Dictionary) -> void:
 	# роз'їзди — коли справді притисло, і не щоходу
 	if Court.spare(c, a["side"]) > c.pay_of(a["side"]) * 0.8 or c.s["turn"] - c.s["raided"][a["side"]] < 3:
 		return
 	var best := ""
-	for w in c.ways[a["at"]]:
+	for w in c.around(a["at"]):
 		if Deeds.why_not_raid(c, a, w[0]) == "" and (best == "" or c.towns[w[0]]["gold"] > c.towns[best]["gold"]):
 			best = w[0]
 	if best != "" and int(c.towns[best]["gold"]) >= 3:
@@ -105,6 +121,8 @@ static func _bold(a: Dictionary) -> float:
 
 ## Стати на переправі: за річкою видно ворога, не набагато дужчого, і він мусить іти через нас.
 static func _gate(c, a: Dictionary, k: String, mine: float) -> float:
+	if c.free:
+		return 0.0
 	for w in c.ways[k]:
 		if w[1] != "river":
 			continue
@@ -130,6 +148,7 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 			w -= 8.0
 		else:
 			w += 3.0 + minf(2.0, r - 1.0)
+			if c.free: w += Deeds.num(c, "hunt")       # у полі ворог не чекатиме: дістав — бий, а не йди по село
 			if c.owner(k) == side:
 				w += 2.0                            # зняти облогу зі свого міста
 	if c.small(k):
@@ -148,6 +167,8 @@ static func _worth(c, a: Dictionary, k: String, turns: float, mine: float, urge:
 		if c.owner(x) == 1 - side and not c.small(x):
 			front = mini(front, c.hops(k, x))
 	w -= 0.4 * front
+	if k in c.Tale.marks(c, side):              # туди шле двір
+		w += 1.5
 	if States.friend(c, k) == 1 - side:         # там нас ріжуть потроху
 		w -= 1.0
 	# тримати шлях до своїх; перетяти чужий

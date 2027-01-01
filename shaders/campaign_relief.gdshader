@@ -7,7 +7,8 @@ uniform sampler2D slope : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D ground : source_color, filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D cover : filter_linear_mipmap_anisotropic, repeat_disable;
 uniform sampler2D zones : filter_nearest, repeat_disable;
-uniform vec4 owner[64] : source_color;
+uniform float pitch = 4.0;                       // на що помножено номер міста в zones.png
+uniform vec4 owner[128] : source_color;
 uniform float tall = 9.5;
 uniform float near = 1.0;                    // наближення: тонші межі зблизька
 varying vec2 at;
@@ -26,7 +27,7 @@ void vertex() {
 	VERTEX.y = high * tall;
 }
 
-vec4 who(vec2 uv) { return owner[int(texture(zones, uv).r * 255.0 / 4.0 + 0.5)]; }
+vec4 who(vec2 uv) { return owner[int(texture(zones, uv).r * 255.0 / pitch + 0.5)]; }
 
 void fragment() {
 	vec2 uv = (at - FROM) / WIDE;
@@ -66,7 +67,7 @@ void fragment() {
 			vec2 d = vec2(cos(a), sin(a)) / WIDE;
 			for (int k = 1; k <= 3; k++) {
 				vec3 q = texture(zones, uv + d * (float(k) * 6.0 + n * 2.0)).rgb;
-				if (q.b > 0.5 && distance(owner[int(q.r * 255.0 / 4.0 + 0.5)], me) > 0.02) { edge += (4.0 - float(k)) / 5.3; break; }
+				if (q.b > 0.5 && distance(owner[int(q.r * 255.0 / pitch + 0.5)], me) > 0.02) { edge += (4.0 - float(k)) / 5.3; break; }
 			}
 			if (distance(who(uv + d * 1.5 / near), me) > 0.02) seam = 1.0;
 		}
@@ -147,6 +148,8 @@ void fragment() {
 	rough = mix(rough, 0.55, rainy * (1.0 - water) * 0.7);
 	// невідоме: пергамент, на якому гори лише рельєфом
 	float shown = rim(at);
+	vec2 past = max(max(FROM - at, at - FROM - WIDE), vec2(0.0));      // далеко за краєм — просто аркуш, без моря
+	sea *= 1.0 - smoothstep(20.0, 240.0, length(past) + (noise(at / 70.0) - 0.5) * 120.0);
 	float see = seen(at) * shown;
 	if (see < 1.0) {
 		vec3 paper = PAPER * PAPER * (0.92 + 0.10 * noise(at / 60.0) + 0.05 * n2);

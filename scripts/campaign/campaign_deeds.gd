@@ -72,7 +72,7 @@ static func spirit(c, a: Dictionary) -> float:
 
 static func may_mode(c, a: Dictionary, m: String) -> bool:
 	return a["mode"] == "" and not a["shut"] and a["moves"] == int(c.d["points"]) and c.s["fight"].is_empty() \
-		and (m != "ambush" or c.owner(a["at"]) != 1 - a["side"] and int(c.towns[a["at"]]["walls"]) < HIDE)
+		and (m != "ambush" or c.owner(a["at"]) != 1 - a["side"] and int(c.place(a["at"])["walls"]) < HIDE)
 
 
 static func set_mode(c, a: Dictionary, m: String) -> bool:
@@ -90,6 +90,8 @@ static func set_mode(c, a: Dictionary, m: String) -> bool:
 
 ## Міста, де видно ворожі армії: свої й сусідні з ними та все за дві дороги від своїх армій.
 static func eyes(c, side: int) -> Dictionary:
+	if c.free:
+		return c.Field.eyes(c, side)
 	var out := {}
 	if int(c.s["spy"][side]) >= int(c.s["turn"]):      # вивідали, де хто стоїть
 		for b in c.armies(1 - side):
@@ -124,9 +126,9 @@ static func aid(c, side: int, k: String, but: int) -> Dictionary:
 	for a in c.armies(side):
 		if a["id"] == but or a["squads"].is_empty():
 			continue
-		var near: bool = a["shut"] and a["at"] == k
+		var near: bool = a["at"] == k          # за мурами чи друга армія тут-таки
 		if not near and not a["shut"] and a["mode"] != "ambush" and c.may_enter(k, side):
-			near = c.ways[a["at"]].any(func(w): return w[0] == k and not c.road_shut(w[1]))
+			near = c.Field.far(c, a["at"], k) <= c.Field.HELP if c.free else c.ways[a["at"]].any(func(w): return w[0] == k and not c.road_shut(w[1]))
 		if near and (best.is_empty() or c.power(a) > c.power(best)):
 			best = a
 	if best.is_empty():
@@ -242,10 +244,10 @@ static func why_not_raid(c, a: Dictionary, k: String) -> String:
 		return "Армія нікуди не йде"
 	if c.owner(k) != 1 - a["side"] or int(c.towns[k]["gold"]) <= 0:
 		return "Нема чого брати"
-	var w: Array = c.ways[a["at"]].filter(func(x): return x[0] == k and not c.road_shut(x[1]))
+	var w: Array = c.around(a["at"]).filter(func(x): return x[0] == k and (c.free or not c.road_shut(x[1])))
 	if w.is_empty() or not c.may_enter(k, a["side"]):
 		return "Туди не дістати"
-	if a["moves"] < c.States.toll(c, a["side"], a["at"], k, w[0][1]):
+	if a["moves"] < (4 if c.free else c.States.toll(c, a["side"], a["at"], k, w[0][1])):
 		return "Бракує кроків"
 	if c.s["towns"][k]["looted"] > 0:
 		return "Там уже все винесли"

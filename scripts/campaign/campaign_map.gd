@@ -9,11 +9,17 @@ signal hovered(town: String)
 const S := preload("res://scripts/ui/style.gd")
 const Look := preload("res://scripts/ui/skin.gd")
 const Gfx := preload("res://scripts/view/gfx.gd")
-const LAND := preload("res://assets/campaign/land.webp")
-const ZONES := preload("res://assets/campaign/zones.png")
+static var ART := "res://assets/campaign/"      # тека землі: у кожного сценарію своя
+static var LAND: Texture2D
+static var ZONES: Texture2D
+const BIG := ["rym", "neapol", "florentsiia", "venetsiia", "palermo", "messina"]      # великі міста, хай і без грошей у грі
+static var PITCH := 4.0                               # на що помножено номер міста в zones.png
+static var SCALE := 1.6                               # точок малюнка на точку світу
 const PIECES := preload("res://assets/campaign/pieces.png")
-const WORLD := Rect2(-330, -80, 2040, 1000)       # скільки намальовано; те саме — у tools/campaign_map.py
-const VIEW := Rect2(10, 24, 1190, 726)           # що видно, коли не наближено
+static var WORLD := Rect2(-330, -80, 2040, 1000)       # скільки намальовано; інший сценарій каже своє в "land"
+static var VIEW := Rect2(10, 24, 1190, 726)           # що видно, коли не наближено
+const FIRST := {"art": "", "world": [-330, -80, 2040, 1000], "view": [10, 24, 1190, 726], "tile": [17, 10]}
+static var TILE := Vector2i(17, 10)                   # на скільки шматків порізано об'ємну землю
 const TENT := 4
 const SHIP := 5
 const ROSE := 6
@@ -56,6 +62,15 @@ var _bold := FontVariation.new()
 
 func _init(w: Campaign) -> void:
 	war = w
+	var l: Dictionary = w.d.get("land", FIRST)
+	ART = "res://assets/campaign/" + l["art"]
+	LAND = load(ART + "land.webp")
+	ZONES = load(ART + "zones.png")
+	WORLD = Rect2(l["world"][0], l["world"][1], l["world"][2], l["world"][3])
+	VIEW = Rect2(l["view"][0], l["view"][1], l["view"][2], l["view"][3])
+	TILE = Vector2i(l["tile"][0], l["tile"][1])
+	PITCH = float(l.get("pitch", 4))
+	SCALE = float(l.get("scale", 1.6))
 
 
 func _ready() -> void:
@@ -72,6 +87,9 @@ func _ready() -> void:
 	var m := ShaderMaterial.new()
 	m.shader = preload("res://shaders/campaign_land.gdshader")
 	m.set_shader_parameter("zones", ZONES)
+	m.set_shader_parameter("pitch", PITCH)
+	m.set_shader_parameter("WIDE", WORLD.size)
+	m.set_shader_parameter("FROM", WORLD.position)
 	_land.material = m
 	add_child(_land)
 	var c := ConfigFile.new()
@@ -96,6 +114,10 @@ func _ready() -> void:
 	_shape()
 	_mid = _rest()
 	refresh()
+	if war.free and not war.armies(war.s["human"]).is_empty():      # велика карта відкривається на своїй армії
+		_mid = town_at(war.armies(war.s["human"])[0]["at"])
+		_zoom = 1.6 * _by()
+		_place()
 
 
 ## Перемкнути об'ємну карту на пласку й назад.
@@ -138,7 +160,7 @@ func _cold() -> float:
 ## Стан війни змінився: перефарбувати володіння, послати фігурки на нові місця.
 func refresh() -> void:
 	var dye := PackedColorArray()
-	dye.resize(64)
+	dye.resize(128)
 	dye.fill(Color(0, 0, 0, 0))
 	var i := 0
 	for k in war.towns:
@@ -155,7 +177,7 @@ func refresh() -> void:
 		if not _show.has(id):
 			_show[id] = {"at": a["at"], "line": PackedVector2Array(), "k": 0.0, "pos": town_at(a["at"])}
 		elif _show[id]["at"] != a["at"]:
-			_show[id]["line"] = route(_show[id]["at"], a["at"], _show[id]["pos"])
+			_show[id]["line"] = _trail(a, _show[id]) if war.free else route(_show[id]["at"], a["at"], _show[id]["pos"])
 			_show[id]["k"] = 0.0
 			_show[id]["at"] = a["at"]
 	for id in live:                          # виринув із туману — одразу на місці, а не через пів карти
@@ -234,6 +256,9 @@ func _alive() -> bool:
 
 ## Обрій: видно коло за кожним містом, яке бачать наші. Розходиться й тане поволі.
 func _see(dt: float) -> void:
+	if war.free:
+		_see_free(dt)
+		return
 	var moved := false
 	for k in war.towns:
 		var want := 104.0 if war.sees_town(war.s["human"], k) else 0.0
@@ -246,10 +271,86 @@ func _see(dt: float) -> void:
 		var l := PackedVector3Array()
 		for k in war.towns:
 			l.append(Vector3(war.towns[k]["x"], war.towns[k]["y"], _eye[k] if _eye[k] > 2.0 else 0.0))
-		while l.size() < 64:
+		while l.size() < 96:
 			l.append(Vector3.ZERO)
 		_land.material.set_shader_parameter("eyes", l)
 		if relief != null: relief.eyes(l)
+
+
+## Вільний рух: коло видно за кожною армією, а не лише за містом.
+func _see_free(dt: float) -> void:
+	var want := {}
+	for q in war.Field.watch(war, war.s["human"]): want[q[2]] = q
+	var moved := false
+	for k in want:
+		var e: Array = _eye.get(k, [want[k][0], want[k][1] if _eye.is_empty() else 0.0])
+		var to: Vector2 = want[k][0]
+		if k.begins_with("a") and _show.has(int(k.substr(1))) and not war.towns.has(k): to = _show[int(k.substr(1))]["pos"]
+		var r := move_toward(e[1], want[k][1], dt * 220.0)
+		moved = moved or not _eye.has(k) or r != e[1] or to != e[0]
+		_eye[k] = [to, r]
+	for k in _eye.keys():
+		if not want.has(k):
+			moved = true
+			_eye[k][1] = move_toward(_eye[k][1], 0.0, dt * 220.0)
+			if _eye[k][1] <= 0.0: _eye.erase(k)
+	if moved:
+		var l := PackedVector3Array()
+		for k in _eye: l.append(Vector3(_eye[k][0].x, _eye[k][0].y, _eye[k][1]))
+		l.resize(96)
+		_land.material.set_shader_parameter("eyes", l)
+		if relief != null: relief.eyes(l)
+
+
+var aim := ""                    # вузол поля під курсором, куди армія може піти
+
+func _nearest_node(p: Vector2) -> String:
+	var at := from_screen(p)
+	var best := ""
+	var top := 30.0
+	for k in war.nodes:
+		var d := at.distance_to(Vector2(war.nodes[k].x, war.nodes[k].y))
+		if d < top and (way.is_empty() or way.has(k)):
+			top = d
+			best = k
+	return best
+
+
+## Пляма, куди сьогодні дійде вибрана армія: трикутники сітки, а по краю — золота риска.
+func _reach_area() -> void:
+	if way.is_empty() or picked < 0 or war.army(picked).is_empty():
+		return
+	var here: String = war.army(picked)["at"]
+	var sides := {}
+	var at := {}
+	for t in war.tris:
+		if not t.all(func(k): return k == here or way.has(k)):
+			continue
+		for k in t:
+			if not at.has(k): at[k] = to_screen(town_at(k))
+		_ink.draw_colored_polygon(PackedVector2Array([at[t[0]], at[t[1]], at[t[2]]]), Color(S.GOLD.lightened(0.35), 0.30))
+		for i in 3:
+			var a: String = t[i]
+			var b: String = t[(i + 1) % 3]
+			var key := a + "|" + b if a < b else b + "|" + a
+			sides[key] = int(sides.get(key, 0)) + 1
+	for key in sides:
+		if sides[key] == 1:
+			var a := key.get_slice("|", 0) as String
+			var b := key.get_slice("|", 1) as String
+			_ink.draw_line(at[a], at[b], Color(S.INK, 0.55), 4.0, true)
+			_ink.draw_line(at[a], at[b], S.GOLD.lightened(0.3), 2.2, true)
+
+
+## Дорога, якою армія щойно пройшла.
+func _trail(a: Dictionary, q: Dictionary) -> PackedVector2Array:
+	var out := PackedVector2Array([q["pos"]])
+	var l: Array = a.get("trail", [])
+	if l.size() > 1 and l[-1] == a["at"] and l[0] == q["at"]:
+		for k in l.slice(1): out.append(town_at(k))
+	else:
+		out.append(town_at(a["at"]))
+	return out
 
 
 const Air := preload("res://scripts/campaign/campaign_sky.gd")
@@ -297,16 +398,36 @@ func _follow(dt: float) -> void:
 const SIGNS := [Vector2(425, 300), Vector2(800, 178), Vector2(945, 185), Vector2(1010, 590), Vector2(575, 655), Vector2(62, 440)]
 
 func _draw_signs() -> void:
+	if war.free and scale_now() < 0.75:
+		return                               # здалеку хмари й туман видно і так
 	for i in war.d["sky"]["lands"].size():
-		var c := to_screen(SIGNS[i])
+		var here: Vector2 = SIGNS[i] if not war.free else _empty(i)
+		var c := to_screen(here)
 		var now := Air.over(war, i, war.s["turn"])
 		var next := Air.omen_over(war, i)
 		if now == "clear" and next == "clear":
 			continue
-		var k := clampf(size_at(SIGNS[i]), 0.8, 1.3)
+		var k := clampf(size_at(here), 0.8, 1.3)
 		_sign(c, now, 15.0 * k)
 		_ink.draw_polyline(PackedVector2Array([c + Vector2(18, -4) * k, c + Vector2(22, 0) * k, c + Vector2(18, 4) * k]), S.PAPER, 2.0 * k, true)
 		_sign(c + Vector2(35, 2) * k, next, 10.5 * k)
+
+
+var _spare := {}
+
+## Де поставити значок погоди краю, щоб не заступав міста: найпорожніше місце поблизу.
+func _empty(i: int) -> Vector2:
+	if not _spare.has(i):
+		var mid := Vector2(war.d["sky"]["lands"][i][0], war.d["sky"]["lands"][i][1])
+		var best := -1.0
+		for q in 49:
+			var p := mid + Vector2(q % 7 - 3, q / 7 - 3) * 24.0
+			var gap := 1e9
+			for t in war.towns: gap = minf(gap, p.distance_to(town_at(t) + Vector2(0, -14)))
+			if gap > best:
+				best = gap
+				_spare[i] = p
+	return _spare[i]
 
 
 func _sign(c: Vector2, what: String, r: float) -> void:
@@ -391,7 +512,7 @@ var _sites_key := -1
 # ---------- Дороги ----------
 
 func town_at(k: String) -> Vector2:
-	return Vector2(war.towns[k]["x"], war.towns[k]["y"])
+	return Vector2(war.towns[k]["x"], war.towns[k]["y"]) if war.towns.has(k) else Vector2(war.nodes[k].x, war.nodes[k].y)
 
 
 ## Дорога не пряма, а дугою. Та сама формула — road() у tools/campaign_map.py: там під дорогу вирізано долину.
@@ -409,6 +530,8 @@ func bend(i: int) -> PackedVector2Array:
 
 
 func leg(a: String, b: String) -> PackedVector2Array:
+	if war.free:
+		return PackedVector2Array([town_at(a), town_at(b)])
 	for i in war.d["roads"].size():
 		var r: Dictionary = war.d["roads"][i]
 		if r["a"] == a and r["b"] == b:
@@ -449,6 +572,16 @@ func plan(to: String) -> PackedVector2Array:
 
 
 # ---------- Око ----------
+
+## У скільки разів ця карта вища за міланську: «зблизька» має виглядати однаково на обох.
+func _by() -> float:
+	return maxf(1.0, VIEW.size.y / 726.0) if war.free else 1.0
+
+
+## Чи видно місто у вікні: на великій карті за його краєм лишається більша частина міст.
+func _on(t: String) -> bool:
+	return not war.free or Rect2(-170, -120, size.x + 340, size.y + 320).has_point(spot(t))
+
 
 func scale_now() -> float:
 	var room := size - Vector2(pad.x + pad.z, pad.y + pad.w)
@@ -492,7 +625,7 @@ func trace(l: PackedVector2Array) -> PackedVector2Array:
 
 
 func _nearest() -> float:
-	return 2.6 if relief == null else 4.6
+	return (2.6 if relief == null else 4.6) * maxf(1.0, VIEW.size.y / 726.0)
 
 
 func _place() -> void:
@@ -504,7 +637,7 @@ func _place() -> void:
 	for q in 2:
 		var lo: float = WORLD.position[q] + c[q] / k
 		var hi: float = WORLD.end[q] - (size[q] - c[q]) / k
-		if relief != null: hi += 90.0         # край світу там сходить у чистий папір
+		if relief != null: hi += 90.0 * _by()         # край світу там сходить у чистий папір
 		_mid[q] = clampf(_mid[q], lo, hi) if lo < hi else (lo + hi) / 2.0
 	var m := lens()
 	_land.position = m * WORLD.position
@@ -531,7 +664,7 @@ func zoom_at(p: Vector2, by: float) -> void:
 func fly(k: String, zoom := 1.7) -> void:
 	if _home.is_empty():
 		_home = [_mid, _zoom]
-	_slide(town_at(k) + Vector2(0, -20), maxf(zoom, _zoom))
+	_slide(town_at(k) + Vector2(0, -20), maxf(zoom * _by(), _zoom))
 
 
 var _home := []
@@ -568,11 +701,11 @@ func center(to: Vector2, now := false) -> void:
 	_home = []
 	if now:
 		if _go != null: _go.kill()
-		_zoom = maxf(_zoom, 1.5)
+		_zoom = maxf(_zoom, 1.5 * _by())
 		_mid = to
 		_place()
 	else:
-		_slide(to, maxf(1.5, _zoom))
+		_slide(to, maxf(1.5 * _by(), _zoom))
 
 
 ## W A S D і стрілки — рухати карту.
@@ -593,12 +726,12 @@ func _keys(dt: float) -> void:
 ## Показати місце з наказу гравця: сюди й лишаємось.
 func show_town(k: String) -> void:
 	_home = []
-	_slide(town_at(k), maxf(1.6, _zoom))
+	_slide(town_at(k), maxf(1.6 * _by(), _zoom))
 
 
 ## Середина всієї карти. Об'ємну зсунуто трохи нижче: інакше Тоскана ховається за дошкою.
 func _rest() -> Vector2:
-	return VIEW.get_center() + (Vector2.ZERO if relief == null else Vector2(0, 74))
+	return VIEW.get_center() + (Vector2.ZERO if relief == null else Vector2(0, 74) * _by())
 
 
 func whole() -> void:
@@ -651,6 +784,10 @@ func _gui_input(ev: InputEvent) -> void:
 				_mid += from_screen(ev.position - ev.relative) - from_screen(ev.position)      # земля йде за рукою
 				_place()
 		var k := _hit(ev.position)
+		var spot_k := _nearest_node(ev.position) if war.free and k == "" and not way.is_empty() else ""
+		if spot_k != aim:
+			aim = spot_k
+			_ink.queue_redraw()
 		if k != over:
 			over = k
 			hovered.emit(k)
@@ -669,14 +806,16 @@ func _gui_input(ev: InputEvent) -> void:
 				if ev.pressed:
 					_far = 0.0
 				elif _far <= 6.0 and ev.button_index != MOUSE_BUTTON_MIDDLE:
-					pressed.emit(_hit(ev.position), not Look.left_up(ev))
+					var send := not Look.left_up(ev)
+					var k := _hit(ev.position)
+					pressed.emit(k if k != "" or not war.free or not send else _nearest_node(ev.position), send)
 
 
 # ---------- Малюнок ----------
 
 func _draw_all() -> void:
 	var k := scale_now()
-	for r in REGIONS:
+	for r in war.d.get("land", {}).get("regions", REGIONS):
 		var here := Vector2(r[1], r[2])
 		var q := scale_at(here)
 		if relief == null:
@@ -688,15 +827,18 @@ func _draw_all() -> void:
 		_ink.draw_string(_bold, Vector2(-w / 2.0, 0), r[0], HORIZONTAL_ALIGNMENT_LEFT, -1, r[3], Color(0.98, 0.93, 0.80, 0.80))
 	_ink.draw_set_transform(Vector2.ZERO)
 	_sites()
-	_sea_name(to_screen(Vector2(610, 700)), "Лігурійське море", 21 * k)
-	_sea_name(to_screen(Vector2(1330, 420)), "Адріатика", 18 * k)
-	_piece(SHIP, to_screen(Vector2(742, 640)), 50 * size_at(Vector2(742, 640)))
+	var own: Dictionary = war.d.get("land", {})
+	for q in own.get("seas", [["Лігурійське море", 610, 700, 21], ["Адріатика", 1330, 420, 18]]):
+		_sea_name(to_screen(Vector2(q[1], q[2])), q[0], q[3] * k)
+	var boat := Vector2(own.get("ship", [742, 640])[0], own.get("ship", [742, 640])[1])
+	_piece(SHIP, to_screen(boat), 50 * size_at(boat))
 	if relief == null:
-		_piece(ROSE, to_screen(Vector2(790, 712)), 66 * k, Color(1, 1, 1, 0.85))
+		_piece(ROSE, to_screen(Vector2(own.get("rose", [790, 712])[0], own.get("rose", [790, 712])[1])), 66 * k, Color(1, 1, 1, 0.85))
 	for i in war.d["roads"].size():
 		_road(i)
+	if war.free: _reach_area()
 	_plan(k)
-	var order: Array = war.towns.keys()
+	var order: Array = war.towns.keys().filter(_on)
 	order.sort_custom(func(a, b): return war.towns[a]["y"] < war.towns[b]["y"])
 	for t in order:
 		_town(t, size_at(town_at(t)))
@@ -709,8 +851,16 @@ func _draw_all() -> void:
 			_army(id, size_at(_show[id]["pos"]))
 	_draw_signs()
 	order = order.filter(func(t): return war.small(t)) + order.filter(func(t): return not war.small(t))
+	if war.free:                             # великих міст назви першими; яким забракло місця — чекають, доки наблизять
+		order.sort_custom(func(a, b): return _weight(a) > _weight(b))
+	_named.clear()
 	for t in order:                          # назви понад усім: місто має читатись, хто б біля нього не стояв
 		_name(t, size_at(town_at(t)))
+	for t in war.Tale.marks(war, war.s["human"]):      # куди веде завдання: стяг над містом
+		var p := spot(t) + Vector2(0, -(wide(t) * 0.62 + 10.0 + 3.0 * sin(_t * 2.4)) * size_at(town_at(t)))
+		var u := clampf(size_at(town_at(t)), 0.8, 1.4)
+		_ink.draw_colored_polygon(PackedVector2Array([p + Vector2(-9, -16) * u, p + Vector2(9, -16) * u, p + Vector2(9, -5) * u, p, p + Vector2(-9, -5) * u]), S.INK)
+		_ink.draw_colored_polygon(PackedVector2Array([p + Vector2(-7, -14) * u, p + Vector2(7, -14) * u, p + Vector2(7, -6) * u, p + Vector2(0, -2.5) * u, p + Vector2(-7, -6) * u]), S.GOLD.lightened(0.25))
 	for t in flash:
 		var q: float = flash[t][1]
 		var c := spot(t)
@@ -728,7 +878,7 @@ func _draw_life() -> void:
 	var human: int = war.s["human"]
 	for i in war.d["roads"].size():
 		var r: Dictionary = war.d["roads"][i]
-		if war.road_shut(r.get("kind", "")) or war.s["towns"][r["a"]]["siege"] > 0 or war.s["towns"][r["b"]]["siege"] > 0 or not war.sees_town(human, r["a"]) or not war.sees_town(human, r["b"]):
+		if war.road_shut(r.get("kind", "")) or war.s["towns"][r["a"]]["siege"] > 0 or war.s["towns"][r["b"]]["siege"] > 0 or not war.sees_town(human, r["a"]) or not war.sees_town(human, r["b"]) or not _on(r["a"]) and not _on(r["b"]):
 			continue
 		var l := bend(i)
 		for n in 1 + i % 2:
@@ -740,7 +890,7 @@ func _draw_life() -> void:
 				_wagon(to_screen(w), signf((l[j + 1].x - l[j].x) * (1.0 if fposmod(_t * 0.011 + i * 0.37 + n * 0.5, 2.0) < 1.0 else -1.0)), scale_at(w))
 	for t in war.towns:
 		var town: Dictionary = war.s["towns"][t]
-		if town["looted"] > 0 or town["siege"] > 0 or not war.sees_town(human, t):
+		if town["looted"] > 0 or town["siege"] > 0 or not war.sees_town(human, t) or not _on(t):
 			continue
 		var k := size_at(town_at(t)) * (0.6 if war.small(t) else 1.0)
 		var c := spot(t)
@@ -872,6 +1022,8 @@ static func piece(on: CanvasItem, i: int, r: Rect2, tint := Color.WHITE) -> void
 
 func _road(i: int) -> void:
 	var kind: String = war.d["roads"][i].get("kind", "")
+	if war.free and not _on(war.d["roads"][i]["a"]) and not _on(war.d["roads"][i]["b"]):
+		return
 	var way_i := bend(i)
 	var k := size_at(way_i[8])
 	var l := trace(way_i)
@@ -917,12 +1069,17 @@ func _dots(l: PackedVector2Array, gap: float, r: float, col: Color, from := 0.0)
 
 ## Кудою піде армія, якщо клацнути.
 func _plan(k: float) -> void:
-	if over == "" or not way.has(over) or way[over].has("full"):
+	var to := over if over != "" and way.has(over) else aim
+	if to == "" or not way.has(to) or way[to].has("full"):
 		return
-	var l := trace(plan(over))
+	var l := trace(plan(to))
 	if l.size() < 2:
 		return
-	var red: bool = war.owner(over) == 1 - war.s["human"] or not war.known_foe(over, war.s["human"]).is_empty()
+	var red: bool = war.owner(to) == 1 - war.s["human"] or not war.known_foe(to, war.s["human"]).is_empty()
+	if war.free: k = clampf(k, 0.8, 1.6)
+	if to == aim and to != over:
+		_ink.draw_arc(l[-1], 9.0 * k, 0, TAU, 28, S.INK, 4.4 * k, true)
+		_ink.draw_arc(l[-1], 9.0 * k, 0, TAU, 28, S.GOLD.lightened(0.25), 2.6 * k, true)
 	_dots(l, 11.0 * k, 4.2 * k, S.INK, 26.0 * k)
 	_dots(l, 11.0 * k, 3.0 * k, S.RED.lightened(0.15) if red else S.GOLD.lightened(0.25), 26.0 * k)
 
@@ -935,7 +1092,7 @@ func wide(t: String) -> float:
 func look_of(t: String) -> int:
 	if war.small(t):
 		return 0 if war.open_place(t) else 1
-	return 3 if t == "milan" else (2 if t in war.d["goal"]["towns"] or int(war.towns[t]["walls"]) >= 8 else (1 if int(war.towns[t]["walls"]) >= 4 or war.owner(t) < 0 else 0))
+	return 3 if t == "milan" else (2 if t in BIG or t in war.d["goal"]["towns"] or int(war.towns[t]["walls"]) >= 8 else (1 if int(war.towns[t]["walls"]) >= 4 or war.owner(t) < 0 else 0))
 
 
 func _town(t: String, k: float) -> void:
@@ -964,6 +1121,14 @@ func _town(t: String, k: float) -> void:
 			_piece(TENT, c + p * w, 40 * k)
 
 
+var _named: Array[Rect2] = []      # де вже стоять назви
+
+func _weight(t: String) -> float:
+	var q: Dictionary = war.towns[t]
+	return (1000.0 if t == over else 0.0) + (500.0 if war.s["towns"][t]["siege"] > 0 else 0.0) + (100.0 if t in war.d["goal"]["towns"] or t in BIG else 0.0) \
+		+ float(q["gold"]) * 4.0 + float(q["walls"]) - (50.0 if war.small(t) else 0.0) + (int(q["x"]) % 97) * 0.001
+
+
 func _name(t: String, k: float) -> void:
 	var c := spot(t)
 	var key: bool = t in war.d["goal"]["towns"]
@@ -978,6 +1143,11 @@ func _name(t: String, k: float) -> void:
 	var text: String = war.towns[t].get("gate", war.title(t))
 	var tw := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, h).x
 	var y := c.y + w * 0.24
+	if war.free:
+		var room := Rect2(c.x - tw / 2.0 - 12 * k, y, tw + 24 * k, h * 1.28)
+		if t != over and _named.any(func(q): return q.intersects(room)):
+			return
+		_named.append(room)
 	var o := war.owner(t)
 	# стрічка з назвою, край — барва господаря
 	var r := Rect2(c.x - tw / 2.0 - 8 * k, y, tw + 16 * k, h * 1.28)

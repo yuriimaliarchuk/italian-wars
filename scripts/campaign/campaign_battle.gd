@@ -22,7 +22,7 @@ static func spec(c) -> Dictionary:
 	var b: Dictionary = c.army(f["def"])
 	var a: Dictionary = c.army(f["att"])
 	var m: int = c.month()
-	var out := {"name": "%s, %d" % [c.title(f["at"]), c.year()], "year": c.year(), "tab": "campaign", "map": c.towns[f["at"]]["map"],
+	var out := {"name": "%s, %d" % [c.title(f["at"]), c.year()], "year": c.year(), "tab": "campaign", "map": c.place(f["at"])["map"],
 		"desc": "Засідка! Хто йшов — розгублений, його дух нижчий." if f["ambush"] else "", "hints": ["", ""], "spirit": [0, 0], "mood": "morning" if f["ambush"] else "overcast" if m >= 11 or m <= 2 else ["clear", "morning", "overcast"][(c.s["turn"] + m) % 3],
 		"sides": [c.d["sides"][b["side"]]["name"], c.d["sides"][a["side"]]["name"]],
 		"army0": _line(c, b, "hold") + _late(c, b["side"], 1), "army1": _line(c, a, "advance") + _late(c, a["side"], 0),

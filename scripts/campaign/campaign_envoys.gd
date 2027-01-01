@@ -147,7 +147,7 @@ static func why_wait(c, side: int, k: String) -> String:
 		return "там ворог"
 	var mine: Array = c.at(k, side)
 	if mine.is_empty():
-		return "армій уже досить" if c.armies(side).size() >= int(c.d["most_armies"]) else ""
+		return "армій уже досить" if c.crowd(side) >= int(c.d["most_armies"]) else ""
 	return "в армії нема місця" if mine[0]["squads"].size() >= int(c.d["most_squads"]) else ""
 
 
@@ -210,7 +210,7 @@ static func think(c, side: int, spare: int) -> int:
 			continue
 		var k: String = l["sides"][side]["at"]
 		var alone: bool = c.at(k, side).is_empty()
-		if why_wait(c, side, k) != "" or alone and not new_at.has(k) and c.armies(side).size() + new_at.size() >= int(c.d["most_armies"]):
+		if why_wait(c, side, k) != "" or alone and not new_at.has(k) and c.crowd(side) + new_at.size() >= int(c.d["most_armies"]):
 			continue
 		var pick := -9
 		for i in tiers(c).size():

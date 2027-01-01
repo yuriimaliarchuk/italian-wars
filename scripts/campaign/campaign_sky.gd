@@ -44,7 +44,7 @@ static func over(c, land: int, turn: int) -> String:
 static func at(c, k: String, turn := -1) -> String:
 	if turn < 0:
 		turn = c.s["turn"]
-	var land := region(c, Vector2(c.towns[k]["x"], c.towns[k]["y"]))
+	var land := region(c, Vector2(c.place(k)["x"], c.place(k)["y"]))
 	var o := over(c, land, turn)
 	if o == "clear" and marshy(c, k) and season(c, turn) in ["autumn", "winter"] and _roll(c, land, turn, 1) < float(c.d["sky"]["marsh_fog"]):
 		return "fog"
@@ -55,7 +55,7 @@ static func at(c, k: String, turn := -1) -> String:
 static func omen(c, k: String) -> String:
 	var turn: int = int(c.s["turn"]) + 1
 	var true_one := at(c, k, turn)
-	var land := region(c, Vector2(c.towns[k]["x"], c.towns[k]["y"]))
+	var land := region(c, Vector2(c.place(k)["x"], c.place(k)["y"]))
 	if _roll(c, land, turn, 2) >= float(c.d["sky"]["wrong"]):
 		return true_one
 	return "clear" if true_one != "clear" else "rain"
@@ -71,7 +71,7 @@ static func omen_over(c, land: int) -> String:
 
 
 static func marshy(c, k: String) -> bool:
-	return c.towns[k].get("marsh", false)
+	return c.place(k).get("marsh", false)
 
 
 ## Рядок для гравця.

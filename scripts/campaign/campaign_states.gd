@@ -37,6 +37,9 @@ static func fresh(c) -> Dictionary:
 
 ## Чия це земля; порожньо — нічия або воюючих.
 static func of(c, k: String) -> String:
+	if not c.towns.has(k):                     # поле — чиє найближче місто, якщо воно справді поруч
+		var p: Dictionary = c.place(k)
+		return of(c, p["near"]) if float(p["way"]) < 80.0 else ""
 	if c.owner(k) < 0:
 		for q in list(c):
 			if k in q["towns"]: return q["id"]
@@ -64,11 +67,11 @@ static func gold(c, side: int) -> Array:
 
 
 ## Скільки кроків коштує дорога цій стороні; 99 — не пустять.
-static func toll(c, side: int, a: String, b: String, kind: String) -> int:
-	var cost := int(c.d["road"][kind]["cost"])
+static func toll(c, side: int, a: String, b: String, kind: String, cost := 0) -> int:
+	if cost == 0: cost = int(c.d["road"][kind]["cost"])
 	if kind == "pass":
 		for q in list(c):
-			if q.get("gate", false) and (a in q["towns"] or b in q["towns"]):
+			if q.get("gate", false) and (a in q["towns"] or b in q["towns"] or c.free and (c.place(a).get("near", "") in q["towns"] or c.place(b).get("near", "") in q["towns"])):
 				if ally(c, q["id"], side): return cost - 1
 				if ally(c, q["id"], 1 - side): return 99
 	return cost
@@ -219,12 +222,39 @@ static func shame(c, side: int) -> void:
 		if q.has("shame"): feel(c, q["id"], side, int(q["shame"]))
 
 
+## Держава береться за зброю: її землю топче ворог, або ворог забрав забагато, або довіра висока. Своє військо під нашим наказом, без нашої платні.
+static func _march(c, side: int, q: Dictionary) -> void:
+	var t := state(c, q["id"])
+	if t["with"] != side or int(c.s["turn"]) < int(t.get("rest", 2)) or c.armies(side).any(func(a): return a["squads"].any(func(x): return x.get("host", "") == q["id"])):
+		return
+	var trod: bool = c.armies(1 - side).any(func(b): return of(c, b["at"]) == q["id"])
+	var greedy: bool = c.d["goal"]["towns"].filter(func(k): return c.owner(k) == 1 - side).size() >= 2
+	if not trod and not greedy and int(t["mood"][side]) < int(num(c, "host")):
+		return
+	for k in q["towns"]:
+		if not c.at(k).is_empty() or c.small(k):
+			continue
+		var a: Dictionary = c.raise(side, k, q["host"]["lead"])
+		a["moves"] = int(c.d["points"])
+		for x in q["host"]["squads"]:
+			var one: Dictionary = c.squad(x["troop"], x["name"], 1)
+			one["ally"] = q["id"]
+			one["host"] = q["id"]
+			a["squads"].append(one)
+		t["rest"] = int(c.s["turn"]) + 20
+		c.tell("%s береться за зброю (%s)! %s виводить військо: %s." % [q["name"], "її землю топчуть" if trod else ("ворог узяв забагато" if greedy else "союз міцний"), q["host"]["lead"], c.title(k)], -1, k, "envoy")
+		c.look()
+		return
+
+
 ## Союзник, що дає людей: загін без платні, доки союз тримається.
 static func arrive(c, side: int) -> void:
 	for q in list(c):
+		if q.has("host"): _march(c, side, q)
+	for q in list(c):
 		if not q.has("aid") or not ally(c, q["id"], side) or int(c.s["turn"]) % int(q["aid"]["every"]) != 1:
 			continue
-		if c.armies(side).any(func(a): return a["squads"].any(func(x): return x.get("ally", "") == q["id"])):
+		if c.armies(side).any(func(a): return a["squads"].any(func(x): return x.get("ally", "") == q["id"] and not x.has("host"))):
 			continue
 		var l: Array = c.armies(side).filter(func(a): return not a["shut"] and a["squads"].size() < int(c.d["most_squads"]) and q["towns"].any(func(k): return c.hops(a["at"], k) <= int(q["aid"]["near"])))
 		if l.is_empty():

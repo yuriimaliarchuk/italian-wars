@@ -1,13 +1,16 @@
 shader_type canvas_item;
 // Стратегічна карта: намальована земля + барви володінь уздовж меж, зимовий сніг, тіні хмар, бліки на морі, темніші краї листа.
 uniform sampler2D zones : filter_nearest, repeat_disable;      // r — номер міста × 8, g — висота, b — суходіл
-uniform vec4 owner[64] : source_color;                          // барва господаря; a = 0 — нічия земля
-uniform vec3 eyes[64];                                       // де видно: x, y у точках світу, z — радіус
+uniform float pitch = 4.0;                       // на що помножено номер міста в zones.png
+uniform vec4 owner[128] : source_color;                          // барва господаря; a = 0 — нічия земля
+uniform vec3 eyes[96];                                       // де видно: x, y у точках світу, z — радіус
 uniform float winter = 0.0;
 uniform float autumn = 0.0;
 uniform float zoom = 1.0;
+uniform vec2 WIDE = vec2(2040.0, 1000.0);
+uniform vec2 FROM = vec2(-330.0, -80.0);
 
-vec4 who(vec2 uv) { return owner[int(texture(zones, uv).r * 255.0 / 4.0 + 0.5)]; }
+vec4 who(vec2 uv) { return owner[int(texture(zones, uv).r * 255.0 / pitch + 0.5)]; }
 float hash(vec2 p) { return fract(sin(dot(p, vec2(12.9898, 78.233))) * 43758.5453); }
 float noise(vec2 p) {
 	vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
@@ -18,7 +21,7 @@ void fragment() {
 	vec3 c = texture(TEXTURE, UV).rgb;
 	vec3 z = texture(zones, UV).rgb;
 	float land = step(0.5, z.b);
-	vec2 w = UV * vec2(2040.0, 1000.0);                          // у точках світу
+	vec2 w = UV * WIDE;                          // у точках світу
 	float n = noise(w / 9.0);
 	// сніг спускається з гір на передгір'я, рівнину лише припорошує
 	float h = z.g + (n - 0.5) * 0.10 + (noise(w / 34.0) - 0.5) * 0.10;
@@ -34,10 +37,10 @@ void fragment() {
 		float near = 0.0, line = 0.0;
 		for (int i = 0; i < 8; i++) {
 			float a = float(i) * 0.7854 + 0.3;
-			vec2 d = vec2(cos(a), sin(a)) / vec2(2040.0, 1000.0);
+			vec2 d = vec2(cos(a), sin(a)) / WIDE;
 			for (int k = 1; k <= 3; k++) {
 				vec3 q = texture(zones, UV + d * (float(k) * 6.0 + n * 2.0)).rgb;
-				if (q.b > 0.5 && distance(owner[int(q.r * 255.0 / 4.0 + 0.5)], me) > 0.02) { near += (4.0 - float(k)) / 5.3; break; }
+				if (q.b > 0.5 && distance(owner[int(q.r * 255.0 / pitch + 0.5)], me) > 0.02) { near += (4.0 - float(k)) / 5.3; break; }
 			}
 			if (distance(who(UV + d / zoom), me) > 0.02) line = 1.0;
 		}
@@ -53,10 +56,10 @@ void fragment() {
 	// куди не сягає око — ненамальований папір: лишився тільки пером накреслений обрис
 	float see = 0.0;
 	float wob = (noise(w / 38.0) - 0.5) * 46.0 + (n - 0.5) * 14.0;
-	vec2 at = w + vec2(-330.0, -80.0);
-	for (int i = 0; i < 64; i++) if (eyes[i].z > 0.0) see = max(see, smoothstep(eyes[i].z + 26.0, eyes[i].z - 26.0, distance(at, eyes[i].xy) + wob));
+	vec2 at = w + FROM;
+	for (int i = 0; i < 96; i++) if (eyes[i].z > 0.0) see = max(see, smoothstep(eyes[i].z + 26.0, eyes[i].z - 26.0, distance(at, eyes[i].xy) + wob));
 	if (see < 1.0) {
-		vec2 e = vec2(1.6) / vec2(2040.0, 1000.0);
+		vec2 e = vec2(1.6) / WIDE;
 		float a = dot(texture(TEXTURE, UV + vec2(e.x, 0.0)).rgb, vec3(0.333)), b = dot(texture(TEXTURE, UV + vec2(0.0, e.y)).rgb, vec3(0.333));
 		float o = dot(raw, vec3(0.333));
 		float ink = clamp((abs(a - o) + abs(b - o)) * 2.6 - 0.08, 0.0, 0.75);
