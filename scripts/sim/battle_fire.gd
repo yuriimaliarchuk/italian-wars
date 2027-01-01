@@ -17,10 +17,10 @@ func _stand_range(b) -> float:
 
 ## З чого стріляє частина: за цим словом шукаємо числа в balance.json.
 func arm(b) -> String:
-	if b.carbine:
-		return "CARBINE"
 	if b.xbow:
 		return "BOW"
+	if b.carbine:
+		return "CARBINE"
 	return "PISTOL" if b.pistol else ("MUSKET" if b.role == "musket" else "SHOT")
 
 

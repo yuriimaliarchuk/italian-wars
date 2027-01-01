@@ -7,7 +7,7 @@ extends RefCounted
 
 const Lib := preload("res://scripts/sim/library.gd")
 const EDGE := 295.0
-const LISTS := {"hill": "hills", "ravine": "ravines", "village": "villages", "forest": "forests", "marsh": "marshes", "work": "works", "prop": "props", "aim": "goals"}
+const LISTS := {"hill": "hills", "ravine": "ravines", "village": "villages", "forest": "forests", "marsh": "marshes", "river": "rivers", "work": "works", "prop": "props", "aim": "goals"}
 const ONE := ["ditch", "sea", "goal"]
 const WORKS := {"wall": "Мур", "hedge": "Живопліт", "gabions": "Тури", "stakes": "Кілки"}
 const NATIONS := {
@@ -150,7 +150,7 @@ func all() -> Array:
 	for i in spec.get("villages", []).size():
 		for j in spec["villages"][i]["houses"].size():
 			out.append(["house", i, j])
-	for k in ["aim", "prop", "work", "ravine", "forest", "marsh", "village", "hill"]:
+	for k in ["aim", "prop", "work", "ravine", "river", "forest", "marsh", "village", "hill"]:
 		for i in spec.get(LISTS[k], []).size():
 			out.append([k, i])
 	for k in ONE:
@@ -198,7 +198,7 @@ func at(r: Array) -> Vector2:
 			return Vector2(o[0], 0)
 		"hill":
 			return (Vector2(o["x"], o["y"]) + Vector2(o["x2"], o["y2"])) / 2.0 if o.has("x2") else Vector2(o["x"], o["y"])
-		"ravine":
+		"ravine", "river":
 			var c := Vector2.ZERO
 			for p in o["pts"]:
 				c += _v(p) / o["pts"].size()
@@ -225,8 +225,8 @@ func shift(r: Array, d: Vector2) -> void:
 		"sea":
 			o[1] = roundf(float(o[1]) + d.x)
 			o[0] = roundf(c.x + d.x)
-		"ravine":
-			for p in o["pts"]:
+		"ravine", "river":
+			for p in o["pts"] + o.get("fords", []):
 				p[0] = _r1(float(p[0]) + d.x)
 				p[1] = _r1(float(p[1]) + d.y)
 		_:
@@ -258,7 +258,9 @@ func handles(r: Array) -> Array:
 			out = [["turn", at(r) + Vector2.from_angle(deg_to_rad(float(o[2]))) * 13.0]]
 		"prop":
 			out = [["turn", at(r) + Vector2.from_angle(deg_to_rad(float(o[3]) if o.size() > 3 else 0.0)) * 7.0]]
-		"ravine":
+		"ravine", "river":
+			for i in o.get("fords", []).size():
+				out.append(["f%d" % i, _v(o["fords"][i])])
 			for i in o["pts"].size():
 				out.append(["p%d" % i, _v(o["pts"][i])])
 			for i in o["pts"].size() - 1:
@@ -295,6 +297,10 @@ func pull(r: Array, h: String, p: Vector2) -> void:
 				o[2] = a
 		_:
 			var i := int(h.substr(1))
+			if h[0] == "f":          # брід
+				o["fords"][i][0] = _r1(p.x)
+				o["fords"][i][1] = _r1(p.y)
+				return
 			if h[0] == "m":
 				o["pts"].insert(i + 1, [0, 0])
 				i += 1
@@ -304,7 +310,7 @@ func pull(r: Array, h: String, p: Vector2) -> void:
 ## Прибрати точку яру; з двох останніх не прибираємо.
 func drop_point(r: Array, i: int) -> bool:
 	var o = of(r)
-	if r[0] != "ravine" or o["pts"].size() < 3 or i >= o["pts"].size():
+	if not r[0] in ["ravine", "river"] or o["pts"].size() < 3 or i >= o["pts"].size():
 		return false
 	o["pts"].remove_at(i)
 	return true
@@ -382,6 +388,8 @@ func add(what: String, p: Vector2) -> Array:
 			return _push("ravine", {"pts": [[p.x - 60, p.y - 12], [p.x, p.y + 8], [p.x + 60, p.y - 6]], "w": 9, "d": 3.5})
 		"forest":
 			return _push("forest", {"x": p.x, "y": p.y, "r": 30})
+		"river":
+			return _push("river", {"pts": [[p.x - 285 - p.x, p.y - 8], [p.x, p.y + 8], [285, p.y - 6]], "w": 13, "fords": [[p.x, p.y + 8, 26]]})
 		"marsh":
 			return _push("marsh", {"x": p.x, "y": p.y, "r": 32})
 		"village":
@@ -481,4 +489,4 @@ func title(r: Array, forms: Dictionary) -> String:
 		"work": return WORKS.get(o["kind"], o["kind"])
 		"prop": return str(o[0])
 		"goal", "aim": return str(o["name"])
-	return {"ravine": "Яр", "village": "Село", "forest": "Гай", "marsh": "Болото", "ditch": "Рів", "sea": "Море"}[r[0]]
+	return {"ravine": "Яр", "river": "Річка", "village": "Село", "forest": "Гай", "marsh": "Болото", "ditch": "Рів", "sea": "Море"}[r[0]]

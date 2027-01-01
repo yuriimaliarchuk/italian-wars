@@ -1,0 +1,36 @@
+{
+	"year": 1495,
+	"mood": "overcast",
+	"spirit": [0, 0],
+	"tab": "italy",
+	"name": "Форново, 1495",
+	"map": "fornovo",
+	"desc": "Карл VIII веде військо додому з Неаполя, а за річкою Таро стоїть уся Італія. Уночі лило, вода піднялась, бродів лишилось три. Перша велика битва Італійських війн триватиме близько години.",
+	"sides": ["Франція", "Ліга Венеції"],
+	"hints": ["Їх удвічі більше, та річку вони перейдуть не разом. Бий тих, хто вже вибрався на твій берег, доки решта у воді.", "Не лізь у глибоку воду: веди бродами й не чекай, доки всі зберуться, але й не кидай роти поодинці. Їхні жандарми сильніші за твоїх: візьми їх із двох боків."],
+	"weather": [[0, 0.35, 0.12], [70, 0.25, 0.1], [130, 0, 0.05]],
+	"army0": [
+		{"type": "battaglia", "x": -95, "y": 100, "name": "Швейцарці Енгельберта Клевського", "stance": "hold", "xp": 2},
+		{"type": "gendarmes", "x": -165, "y": 108, "name": "Жандарми Ж'є й Тривульціо", "stance": "hold", "xp": 2},
+		{"type": "battery", "x": -40, "y": 74, "stance": "hold", "xp": 2},
+		{"type": "gendarmes", "x": 30, "y": 104, "name": "Рота короля", "stance": "hold", "xp": 3},
+		{"type": "crossbows", "x": 85, "y": 92, "name": "Гасконські арбалетники", "stance": "hold", "xp": 1},
+		{"type": "gendarmes", "x": 150, "y": 110, "name": "Жандарми де Фуа", "stance": "hold", "xp": 2},
+		{"type": "crossbows", "x": 195, "y": 92, "name": "Арбалетники ар'єргарду", "stance": "hold", "xp": 1},
+		{"type": "general", "x": 30, "y": 150, "name": "Король Карл VIII", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
+	],
+	"army1": [
+		{"type": "stradiots", "x": -212, "y": 72, "name": "Страдіоти П'єтро Дуодо", "stance": "advance", "xp": 2},
+		{"type": "mounted_crossbows", "x": -160, "y": 78, "name": "Кінні арбалетники Беккакуто", "stance": "advance", "xp": 1},
+		{"type": "condottieri", "x": -110, "y": 92, "name": "Міланські латники Каяццо", "stance": "advance", "xp": 1},
+		{"type": "provisionati", "x": -115, "y": 130, "name": "Міланська піхота", "stance": "advance", "xp": 1},
+		{"type": "battery", "x": -50, "y": 72, "stance": "hold", "xp": 1},
+		{"type": "condottieri", "x": 25, "y": 88, "name": "Латники Гонзаги", "stance": "advance", "xp": 2},
+		{"type": "provisionati", "x": 30, "y": 128, "name": "Мантуанська піхота", "stance": "advance", "xp": 1},
+		{"type": "condottieri", "x": 135, "y": 94, "name": "Венеційські латники Фортебраччо", "stance": "advance", "xp": 1},
+		{"type": "provisionati", "x": 120, "y": 165, "name": "Венеційська піхота", "stance": "hold", "xp": 1},
+		{"type": "condottieri", "x": 70, "y": 190, "name": "Резерв Родольфо Гонзаги", "stance": "hold", "xp": 1},
+		{"type": "general", "x": 20, "y": 165, "name": "Франческо Гонзага", "color": "#8a3a2c", "flag": ["#a8262c", "#e3b93c", "cross"], "stance": "hold", "xp": 2}
+	],
+	"goal": {"x": 30, "y": 100, "r": 26, "name": "Дорога на Парму", "owner": 0, "limit": 480}
+}

@@ -4,7 +4,7 @@ extends Node
 ## Рядок таблиці — наказ, стовпець — рід. «+4» — виконав, почав за 4 с; «!» — почав пізно; «НІ» — не виконав; «·» — не для нього.
 
 const Battle = preload("res://scripts/sim/battle.gd")
-const UNITS := ["tercio", "colunela", "dutch", "brigade", "battaglia", "landsknecht", "arquebus", "gendarmes", "reiters", "mounted_arquebus", "stradiots", "crossbows", "ginetes", "light_horse", "croats", "italians", "general", "battery"]
+const UNITS := ["tercio", "colunela", "dutch", "brigade", "battaglia", "landsknecht", "arquebus", "gendarmes", "reiters", "mounted_arquebus", "stradiots", "crossbows", "ginetes", "light_horse", "croats", "italians", "condottieri", "mounted_crossbows", "provisionati", "general", "battery"]
 const LATE := 6.0            # с: довше за це гравець уже натискає вдруге
 
 var units: Array = UNITS
