@@ -18,10 +18,10 @@ var bytes := 0
 
 func _init(s) -> void:
 	sim = s
-	ok = s.forms.reduce(func(a, f): return a + f.men(), 0) <= LIMIT
-	for f in s.forms:
+	ok = s.late.everyone().reduce(func(a, f): return a + f.men(), 0) <= LIMIT
+	for f in s.late.everyone():
 		blocks.append_array(f.blocks)
-	blocks.append_array(s.crew.staff)
+	blocks.append_array(s.late.everyone_staff())
 
 
 func seconds() -> float:

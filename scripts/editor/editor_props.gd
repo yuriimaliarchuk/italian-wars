@@ -277,6 +277,9 @@ func _unit(o: Dictionary) -> void:
 	_num("Куди стоїть: від ворога праворуч", float(o.get("turn", 0)), -180, 180, 15, MapField.ARMY, func(x):
 		o["turn"] = x
 		if x == 0.0: o.erase("turn"), "°")
+	_num("Підкріплення: надходить на секунді (0 — стоїть від початку)", float(o.get("later", 0)), 0, 400, 5, MapField.ARMY, func(x):
+		o["later"] = x
+		if x == 0.0: o.erase("later"), " с")
 	_pick("Досвід", XP, [0, 1, 2, 3], int(o.get("xp", 1)), MapField.ARMY, func(x): o["xp"] = x)
 	_num("Бойовий дух", o.get("morale", fo["morale"]), 20, 180, 1, MapField.ARMY, func(x): o["morale"] = x)
 	# люди: однакові частини (чотири рукави) міняємо разом
@@ -306,7 +309,7 @@ func _far(s: Dictionary) -> void:
 	_pick("Обрій", FAR.values(), FAR.keys(), near, MapField.LAND, func(x): s["peaks"] = x)
 
 
-const WORDS := {"lanes": "дороги", "peaks": "обрій", "hills": "пагорби", "ravines": "яри", "rivers": "річки", "ditch": "рів", "sea": "море", "villages": "села", "forests": "гаї", "marshes": "болота", "works": "укриття", "props": "речі"}
+const WORDS := {"walls": "мури", "mine": "порохова міна", "lanes": "дороги", "peaks": "обрій", "hills": "пагорби", "ravines": "яри", "rivers": "річки", "ditch": "рів", "sea": "море", "villages": "села", "forests": "гаї", "marshes": "болота", "works": "укриття", "props": "речі"}
 
 ## Лише поле: без військ і сторін.
 func _field_only() -> void:

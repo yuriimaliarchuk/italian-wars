@@ -6,6 +6,7 @@ const Gfx := preload("res://scripts/view/gfx.gd")
 const MATS := {          # фактура, рельєф, шорсткість, бруд
 	"plaster": ["plaster", 0.02, 0.95, 1.0],
 	"stone": ["stone", 0.05, 0.95, 0.7],
+	"brick": ["brick", 0.03, 0.95, 0.5],
 	"wood": ["planks", 0.03, 0.9, 0.5],
 	"tiles": ["tiles", 0.05, 0.85, 0.0],
 	"tiles_it": ["tiles_it", 0.09, 0.85, 0.0],

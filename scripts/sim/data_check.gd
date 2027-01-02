@@ -10,7 +10,7 @@ const U := preload("res://scripts/data_util.gd")
 # ключі, які гра розуміє: решта — майже завжди одрук. Ключі з «_» попереду — нотатки для людей
 static var KNOW_BATTLE: Array = ["base", "map", "tab", "year", "mood", "weather", "spirit", "name", "desc", "sides", "hints", "army0", "army1", "goal", "goals", "works0", "works1", "deploy0", "deploy1", "powder_blast", "bad_war", "surprise", "still", "balance"] + Lib.FIELD
 static var KNOW_MAP: Array = ["base", "name", "desc", "goal", "goals"] + Lib.FIELD
-const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "tongue", "set", "turn"]
+const KNOW_SQUAD := ["type", "id", "x", "y", "mode", "stance", "xp", "color", "flag", "name", "pikes", "morale", "disc", "pic", "tongue", "set", "turn", "later"]
 const KNOW_UNIT := ["base", "kin", "staff", "tongue", "pikes", "name", "short", "nation", "color", "flag", "disc", "morale", "desc", "blocks", "modes", "mode", "eras", "card", "counter", "file", "cost", "mount"]
 
 static var bad: Array[String] = []
@@ -176,6 +176,24 @@ static func _field(w: String, d: Dictionary) -> void:
 						break
 			if q[0] == "works" and not l[i].get("kind", "") in ["wall", "hedge", "gabions", "stakes"]:
 				say(wi, "невідоме укриття «%s».%s" % [l[i].get("kind", ""), near(str(l[i].get("kind", "")), ["wall", "hedge", "gabions", "stakes"])])
+	for q in d.get("walls", []):
+		if not q is Dictionary or not q.get("pts") is Array or q["pts"].size() < 2:
+			say(w, "«walls»: мур — це { \"pts\": [[x, y], [x, y], …], \"side\": 0 чи 1 }")
+			continue
+		for g in q.get("gaps", []):
+			if not g is Dictionary or not g.get("at") is Array or g["at"].size() != 2:
+				say(w, "«walls», «gaps»: слабке місце — це { \"at\": [x, y], \"w\": ширина, \"hp\": скільки ядер витримає }")
+				continue
+			num(w + ", walls, gaps", g, "w", 6, 60)
+			var at := Vector2(g["at"][0], g["at"][1])
+			var near := INF
+			for i in q["pts"].size() - 1:
+				near = minf(near, WarState.seg_dist(at, Vector2(q["pts"][i][0], q["pts"][i][1]), Vector2(q["pts"][i + 1][0], q["pts"][i + 1][1])))
+			if near > 3.5:
+				say(w, "«walls», «gaps»: [%s, %s] стоїть не на мурі, а за %d м від нього" % [g["at"][0], g["at"][1], int(near)])
+	if d.has("mine"):
+		for k in ["x", "y"]:
+			num(w + ", mine", d["mine"], k, -450, 450)
 	if d.has("ditch"):
 		for k in ["ax", "ay", "bx", "by", "w"]:
 			num(w + ", ditch", d["ditch"], k, -450, 450)

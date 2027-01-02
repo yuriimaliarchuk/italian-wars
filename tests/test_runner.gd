@@ -146,7 +146,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _caught, _more_wars, _riders_fire, _bolts, _dragoons, _new_kinds, _clean_break, _keeps_choice, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _caught, _more_wars, _riders_fire, _bolts, _dragoons, _new_kinds, _clean_break, _keeps_choice, _walls, _reserves, _design, _speech, _on_fire, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -160,7 +160,7 @@ func _ready() -> void:
 		return
 	var all: Array[Callable] = [
 		_data, _data_forms, _field_look, _bodies, _hooves, _panel, _smart_line, _recalls, _steps, _omens,
-		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _caught, _more_wars, _riders_fire, _bolts, _dragoons, _new_kinds, _pump_parts, _blast_feel,
+		_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _caught, _more_wars, _riders_fire, _bolts, _dragoons, _new_kinds, _clean_break, _keeps_choice, _walls, _reserves, _design, _speech, _on_fire, _pump_parts, _blast_feel,
 		_leave_field, _arrays, _many_goals, _told, _side_colors, _watched, _orders, _budget, _shape, _rules, _battles,
 		_horses, _routes, _cavalry, _weight, _near_attack, _obey, _evolve, _overhead, _behind, _ranks, _facing, _calm,
 		_ride_off, _serry, _halts, _swords, _gunners, _wave, _picture, _mark_part, _mouse, _own_fire, _jitter,
@@ -5672,6 +5672,203 @@ func _keeps_choice() -> void:
 	f.idle_n = 50.0
 	f.stance = "hold"
 	ok(not s.ai._bored(f, foe), "хто тримає місце, той тримає")
+	s.close()
+
+
+## Облога: крізь мур не ходять, не бачать і не б'ють; ядра роблять пролом; під бастіоном вибухає порох.
+func _walls() -> void:
+	seed(dice)
+	var s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("padua")
+	var fort = s.fort
+	ok(fort.on and fort.open_gaps().size() == 1, "мур є, і в ньому один пролом")
+	ok(fort.between(Vector2(-20, 30), Vector2(-20, 60)) and not fort.between(Vector2(34, 30), Vector2(34, 60)), "мур ділить поле, пролом — ні")
+	ok(s.height(Vector2(-20, 45)) > 5.0 and s.height(Vector2(34, 45)) < 2.0 and s.height(Vector2(-20, 36)) < -1.5, "насип високий, пролом низький, перед муром рів")
+	ok(s.fire._clear_line(s.forms[2].blocks[0], Vector2(-10, 43), Vector2(-10, -30)), "з муру видно поле")
+	ok(not s.fire._clear_line(s.forms[2].blocks[0], Vector2(-10, -30), Vector2(-10, 75)), "ізнадвору крізь мур не стріляють")
+	# загін іде в місто: лише проломом
+	var f = s.forms.filter(func(q): return q.side == 1 and q.type == "landsknecht")[0]
+	for o in s.forms:
+		if o != f:
+			o.gone = true
+	s.forms = [f] + s.forms.filter(func(q): return q.name.contains("Резерв"))
+	s.forms[1].gone = false
+	s.forms[1].c = Vector2(-250, 250)
+	s.order_move(f, Vector2(-20, 110))
+	var through := 0
+	for i in 20 * 110:
+		var was: PackedVector2Array = f.blocks[0].pos.duplicate()
+		s.tick()
+		for k in mini(f.blocks[0].n, was.size()):
+			if was[k].distance_to(f.blocks[0].pos[k]) < 1.5 and fort.between(was[k], f.blocks[0].pos[k]):
+				through += 1
+	ok(f.c.distance_to(Vector2(-20, 110)) < 15.0, "загін дійшов у місто (%s)" % f.c)
+	ok(through < 15, "і ніхто не пройшов крізь цеглу (%d)" % through)
+	ok(Array(f.blocks[0].pos.slice(0, f.blocks[0].n)).all(func(p): return fort.inside(p)), "за муром не лишився ніхто")
+	# ядра
+	var g: Dictionary = fort.walls[0]["gaps"][2]
+	for i in int(g["hp0"]) + 1:
+		fort.hit(g["p"] + Vector2(2, 1), null, false)
+	ok(g["hp"] <= 0.0 and not fort.between(Vector2(106, 30), Vector2(106, 60)), "мур обвалився — крізь нього вже йдуть")
+	ok(s.height(Vector2(106, 45)) < 2.0, "і насип у тому місці просів")
+	# міна
+	f.c = Vector2(-70, 26)
+	for b in f.blocks:
+		b.c = f.c
+		for i in b.n:
+			b.pos[i] = f.c + Vector2.from_angle(i) * (i % 11)
+	var n0: int = f.men()
+	fort._mine()
+	ok(fort.blown and f.men() < n0 * 0.8, "порох під бастіоном (%d → %d)" % [n0, f.men()])
+	s.close()
+	# гармати самі знаходять слабке місце
+	s = Battle.new()
+	s.ai_sides = [true, true]
+	s.setup("padua", dice)
+	for i in 20 * 45:
+		s.tick()
+		s.events.clear()
+	var hurt: float = s.fort.walls[0]["gaps"].reduce(func(a, q): return a + (q["hp0"] - q["hp"] if q["hp0"] > 1.0 else 0.0), 0.0)
+	ok(hurt > 4.0, "облогові гармати самі б'ють мур (влучань %.0f)" % hurt)
+	ok(s.fort.note() != "" or s.fort.open_gaps().size() > 1, "і видно, скільки він іще витримає")
+	s.close()
+
+
+## Підкріплення: доти їх нема, тоді приходять, свої веселішають, а війна без них не кінчається.
+func _reserves() -> void:
+	seed(dice)
+	var s = Battle.new()
+	s.ai_sides = [true, true]
+	s.setup("lutzen", dice)
+	var pap = s.late.awaited(0)
+	ok(pap.size() == 1 and pap[0].name.contains("Паппенгайм") and not pap[0] in s.forms, "Паппенгайма на початку нема")
+	pap = pap[0]
+	var w: float = pap.late
+	while s.t < w - 0.2:
+		s.tick()
+		s.events.clear()
+	ok(not pap in s.forms, "і за мить до строку нема")
+	for i in 10:
+		s.tick()
+	ok(pap in s.forms and pap.men() == pap.n0 and absf(pap.c.y) > 200.0, "прийшов вчасно, свіжий, від краю поля")
+	ok(s.crew.staff.any(func(q): return q.f == pap), "із сурмачами й прапором")
+	ok(s.log.any(func(l): return str(l["text"]).contains("свіжі сили")), "і журнал про це каже")
+	var at: Vector2 = pap.c
+	for i in 20 * 20:
+		s.tick()
+		s.events.clear()
+	ok(pap.c.distance_to(at) > 30.0, "і йде в бій, а не стоїть")
+	s.close()
+	s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("lutzen", dice)
+	for f in s.forms:
+		if f.side == 0:
+			f.routed = true
+	s.tick()
+	ok(not s.done and s.late.awaited(0)[0].late < 10.0, "наші втекли, а свіжі надходять: бій іще не програно")
+	var row: Array = s.summary()["sides"][0]["forms"].filter(func(r): return r["name"].contains("Паппенгайм"))
+	ok(row.size() == 1 and row[0]["down"] == 0, "у підсумку він теж є")
+	s.close()
+
+
+## Задум комп'ютера: слабке крило, гармати спершу, дірка в лінії, відхід цілих загонів.
+func _design() -> void:
+	seed(dice)
+	var s = Battle.new()
+	s.ai_sides = [true, true]
+	s.setup("breitenfeld", dice)
+	var g = s.grand
+	for f in s.forms:
+		f.seen_t = s.t
+	g._choose(0, {-1: 300.0, 0: 800.0, 1: 300.0}, {-1: 300.0, 0: 800.0, 1: 90.0})
+	ok(g.aim[0] == 1, "б'є туди, де ворог слабший")
+	g._choose(0, {-1: 900.0, 0: 800.0, 1: 100.0}, {-1: 100.0, 0: 800.0, 1: 300.0})
+	ok(g.aim[0] == 1, "і не передумує за мить")
+	g.aim_t[0] = -99.0
+	g._choose(0, {-1: 300.0, 0: 800.0, 1: 300.0}, {-1: 290.0, 0: 800.0, 1: 300.0})
+	ok(g.aim[0] == 0, "сили рівні — нема чого вигадувати")
+	# зламаний загін у лінії — дірка
+	var foot: Array = s.plan._foot(0)
+	var gone = foot[0]
+	var near = foot[1]
+	near.c = gone.c + Vector2(60, 20)
+	var foe = s.plan._foot(1)[0]
+	foe.c = gone.c + Vector2(0, -25)
+	gone.routed = true
+	g._t[0] = 0.0
+	g.step(0)
+	var hole: Array = g.gap(near)
+	ok(hole.size() == 2 and hole[0].side == 1, "дірку в лінії видно")
+	g.wits = [[], []]
+	ok(g.gap(near).is_empty(), "без задуму — не бачить (для замірів)")
+	near.order = "idle"
+	near.pick = null
+	s.ai.nearest_foe(near, true, true)
+	ok(near.pick == null, "картинка лише питає, хто ворог, і бою не міняє")
+	s.close()
+	# відхід
+	s = Battle.new()
+	s.ai_sides = [true, true]
+	s.setup("ceresole", dice)
+	s.t = 60.0
+	var free: Array = s.plan._foot(0)
+	s.grand.share[0] = 0.3
+	s.grand._fall_back(0)
+	ok(free.filter(func(f): return f.duty == "rally").size() > 1 and s.grand.fell_t[0] >= 0.0, "бій програється — цілі загони відходять разом")
+	ok(free.all(func(f): return f.duty != "rally" or f.rally_to.y > f.c.y), "назад, до свого краю")
+	s.grand.fell_t[1] = -1.0
+	s.grand.share[1] = 0.6
+	s.grand._fall_back(1)
+	ok(s.grand.fell_t[1] < 0.0, "хто виграє, той не відходить")
+	s.close()
+
+
+## Слово полководця: у кожній битві є що сказати, і воно про це поле.
+func _speech() -> void:
+	var S = load("res://scripts/view/speech.gd")
+	var short: Array = []
+	for k in Battle.BATTLES:
+		if not Battle.BATTLES[k] is Dictionary or not Battle.BATTLES[k].get("tab", "") in ["italy", "thirty"]:
+			continue
+		var s = Battle.new()
+		s.setup(k, dice)
+		for side in 2:
+			var l: Array = S.lines(s, side)
+			if l.size() < 3 or l.any(func(q): return str(q).length() > 110 or str(q) == ""):
+				short.append("%s/%d" % [k, side])
+		if k == "padua":
+			ok(str(S.lines(s, 0)).contains("пролом") and str(S.lines(s, 1)).contains("пролом"), "в облозі мова про пролом")
+			ok(S.lines(s, 0) == S.lines(s, 0), "та сама битва — ті самі слова")
+		s.close()
+	ok(short.is_empty(), "у кожного полководця є слово (%s)" % ", ".join(short))
+
+
+## Хата займається від ядра, а не в дощ; дим пожежі заважає цілитись.
+func _on_fire() -> void:
+	seed(dice)
+	var s = Battle.new()
+	s.setup("lutzen", dice)
+	ok(s.houses.all(func(h): return h.has("fire")), "Лютцен горить від початку")
+	s.close()
+	s = Battle.new()
+	s.ai_sides = [false, false]
+	s.setup("padua", dice)
+	var h: Dictionary = s.houses[3]
+	s.rain = 1.0
+	for i in 200:
+		s.land.ignite(h["p"])
+	ok(not h.has("fire"), "у зливу не займається")
+	s.rain = 0.0
+	for i in 200:
+		s.land.ignite(h["p"])
+	ok(h.has("fire"), "насухо — займається")
+	s.t = 30.0
+	h["fire"] = 0.0
+	for i in 40:
+		s.land._burning(0.5)
+	ok(s.smoke_between(h["p"], h["p"] + Vector2(12, 4)) > 0.3, "і дим стоїть над хатою")
 	s.close()
 
 

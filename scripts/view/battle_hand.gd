@@ -27,6 +27,11 @@ func my_forms() -> Array:
 	return sim.forms.filter(func(f): return f.side == player_side and f.parent == null)
 
 
+## Картки: і ті, що ще надходять.
+func my_cards() -> Array:
+	return my_forms() + sim.late.awaited(player_side)
+
+
 ## Вибрати частину. Якщо вона вже окремий загін — вибирається загін.
 func select_part(b, add := false) -> void:
 	if b.n == 0 or not b.f.active():
@@ -360,7 +365,7 @@ func squad_of(f) -> int:
 
 ## Формація разом із відокремленими від неї загонами. Хто пішов у групу, той уже не з ними.
 func whole(f) -> Array:
-	return ([f] + sim.parts.children(f)).filter(func(g): return g.active() and not g.blocks.is_empty() and squad_of(g) == 0)
+	return ([f] + sim.parts.children(f)).filter(func(g): return sim.t >= g.late and g.active() and not g.blocks.is_empty() and squad_of(g) == 0)
 
 
 ## Клік по загону з групи вибирає всю групу; ще раз по ньому ж — лише його.

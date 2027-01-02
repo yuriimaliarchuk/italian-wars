@@ -3,7 +3,7 @@ extends WarState
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
-const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot", "evolve", "serry", "soil"]
+const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "crew", "land", "plan", "grand", "merge", "route", "mood", "steady", "afoot", "evolve", "serry", "soil", "late", "fort"]
 
 func _init() -> void:
 	combat = WarCombat.new(self)
@@ -21,6 +21,7 @@ func _init() -> void:
 	crew = WarCrew.new(self)
 	land = WarLand.new(self)
 	plan = WarPlan.new(self)
+	grand = WarGrand.new(self)
 	merge = WarMerge.new(self)
 	route = WarRoute.new(self)
 	mood = WarMood.new(self)
@@ -29,6 +30,8 @@ func _init() -> void:
 	evolve = WarEvolve.new(self)
 	serry = WarSerry.new(self)
 	soil = WarSoil.new(self)
+	late = WarLate.new(self)
+	fort = WarFort.new(self)
 
 
 func tick() -> void:
@@ -48,6 +51,7 @@ func head() -> void:
 		return
 	t += TICK
 	ticks += 1
+	late.step()
 	combat._find_contacts()
 	for f in forms:
 		if f.active():
@@ -107,6 +111,7 @@ func head() -> void:
 	merge._merging()
 	crew._staff_step(TICK)
 	riders.step(TICK)
+	fort.step()
 	crowd.men_head()
 
 
@@ -319,7 +324,7 @@ func _move(f, dt: float) -> void:
 	var l := d.length()
 	if not f.route.is_empty() and (f.engaged or not f.order in ["move", "attack"]):
 		f.route = []
-	if l > maxf(stop, 40.0) and f.order in ["move", "attack"] and not charge and not f.engaged and not f.evading:
+	if (l > maxf(stop, 40.0) or fort.on and l > stop and fort.between(f.c, goal)) and f.order in ["move", "attack"] and not charge and not f.engaged and not f.evading:
 		# обхід перешкод: ідемо до найближчого повороту, а спиняємось і гальмуємо лише біля цілі
 		d = route.route_step(f, goal) - f.c
 	if f.pull:
@@ -664,7 +669,7 @@ func _fire_stop(f, d: float) -> float:
 	var gap := fire._edge(b, tg)
 	var see: bool = fire._clear(b, tg)
 	var rng := fire._stand_range(b)
-	f.in_place = gap < rng * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0
+	f.in_place = gap < rng * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0 and not (fort.on and not see)
 	return INF if f.in_place else d - 1.0
 
 
@@ -1262,6 +1267,9 @@ func _check_end() -> void:
 	for f in forms:
 		if f.active() and not f.is_guns() and not f.is_gen:
 			alive[f.side] += 1
+	for s in 2:
+		if alive[s] == 0 and late.hurry(s):      # хтось іще надходить: бій не скінчено
+			alive[s] = 1
 	if alive[0] > 0 and alive[1] > 0 and t < 900.0:
 		if ticks % 20 == 0:
 			_hopeless()
@@ -1284,7 +1292,7 @@ func _hopeless() -> void:
 	var n0 := [0, 0]
 	var had := [0, 0]
 	var busy := [false, false]
-	for f in forms:
+	for f in late.everyone():
 		if f.is_guns() or f.is_gen or f.merged:
 			continue
 		n0[f.side] += f.n0
@@ -1313,7 +1321,7 @@ func summary() -> Dictionary:
 		var n := 0
 		var start := 0
 		var rows: Array = []
-		for f in side_forms(s, false):
+		for f in side_forms(s, false) + late.awaited(s):
 			var down := 0
 			for k in f.losses:
 				tot[k] = int(tot.get(k, 0)) + int(f.losses[k])

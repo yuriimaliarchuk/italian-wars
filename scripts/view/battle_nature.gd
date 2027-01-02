@@ -373,7 +373,7 @@ func _bog(p: Vector2) -> float:
 	return k
 
 
-func _ground_mat(strip := false) -> ShaderMaterial:
+func ground_mat(strip := false) -> ShaderMaterial:
 	var m := ShaderMaterial.new()
 	m.shader = load("res://shaders/ground.gdshader")
 	m.set_shader_parameter("macro", macro)
@@ -390,12 +390,12 @@ func _ground_mat(strip := false) -> ShaderMaterial:
 
 func _land(ready: Array = []) -> void:
 	var t := relief.terrain() if ready.is_empty() else relief.terrain_node(ready)
-	t.material_override = _ground_mat()
+	t.material_override = ground_mat()
 	t.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(t)
 	if not sim.ditch.is_empty():
 		var d := relief.ditch_strip()
-		var dm := _ground_mat(true)
+		var dm := ground_mat(true)
 		d.material_override = dm
 		d.sorting_offset = 0
 		add_child(d)

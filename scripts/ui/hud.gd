@@ -207,7 +207,7 @@ func bind(v) -> void:
 	_seen_log = 0
 	_from = null
 	_drop_cards()
-	var mine: Array = view.hand.my_forms()
+	var mine: Array = view.hand.my_cards()
 	for i in mine.size():
 		var c := Card.instantiate()
 		cards.add_child(c)
@@ -463,6 +463,9 @@ func _field_note(s) -> String:
 		out += "   ·   ніч"
 	if s.fog > 0.35:
 		out += "   ·   туман" + (", рідшає" if turn == "lift" else "")
+	var wall: String = s.fort.note() if s.fort.on else ""
+	if wall != "":
+		out += "   ·   б'ють мур: " + wall
 	# тримають чужу чи нічию мету: скільки ще до перемоги. Кілька мет разом — швидше
 	for side in 2:
 		var held: Array = s.goals.filter(func(g): return int(g["now"]) == side and int(g["owner"]) != side)
@@ -591,7 +594,7 @@ func _explain(f) -> String:
 	return s + ("" if f.rigid() else "\nРядів: %d." % f.ranks())
 
 
-const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "hunt": "у погоні", "own": "від своїх куль", "fled": "розбіглось", "taken": "у полоні", "stakes": "на кілках"}
+const CAUSES := {"shot": "від вогню", "cannon": "від ядер", "pike": "від пік", "blade": "від мечів і алебард", "cav": "від кінноти", "powder": "від пороху", "hunt": "у погоні", "own": "від своїх куль", "fled": "розбіглось", "taken": "у полоні", "stakes": "на кілках"}
 
 
 func _show_result() -> void:

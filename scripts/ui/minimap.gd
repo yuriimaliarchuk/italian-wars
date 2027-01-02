@@ -212,6 +212,21 @@ func _draw() -> void:
 	for w in s.works:
 		if not (s.phase.deploying and int(w["side"]) == 1 - view.player_side):
 			draw_line(_at(w["a"]), _at(w["b"]), Style.INK if w["kind"] == "wall" else (WOOD_INK if w["kind"] == "hedge" else LINE.darkened(0.3)), 1.8 if w["kind"] == "wall" else 1.4, true)
+	for w in s.fort.walls:            # мур: товста лінія із зубцями; пролом — розрив, слабке місце — пунктир
+		for i in w["pts"].size() - 1:
+			var wa: Vector2 = w["pts"][i]
+			var wz: Vector2 = w["pts"][i + 1]
+			var n := maxi(1, int(wa.distance_to(wz) / 4.0))
+			for j in n:
+				var mid := wa.lerp(wz, (j + 0.5) / n)
+				var state := 1.0
+				for g in w["gaps"]:
+					if mid.distance_to(g["p"]) < float(g["w"]) * 0.5:
+						state = 0.0 if g["hp"] <= 0.0 else 0.5
+				if state > 0.0 and absf(mid.x) < s.HALF:
+					draw_line(_at(wa.lerp(wz, float(j) / n)), _at(wa.lerp(wz, float(j + 1) / n)), Style.INK if state == 1.0 or j % 2 == 0 else Color(Style.RED, 0.9), 2.6 if state == 1.0 else 1.8)
+					if state == 1.0 and j % 3 == 0:
+						draw_line(_at(mid), _at(mid) + (_at(mid - w["in"][i] * 5.0) - _at(mid)).normalized() * 2.6, Style.INK, 1.2)
 	var flags := []
 	for q in s.goals:
 		var gc := Style.INK if int(q["now"]) < 0 else (OURS if int(q["now"]) == view.player_side else FOES)

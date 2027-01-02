@@ -175,6 +175,11 @@ func refresh() -> void:
 	%Picture.modulate.a = 0.3 if dead else 1.0
 	%Men.text = str(main.n)
 	%State.text = ("у групі %d" % view.hand.squad_of(g) if view.hand.squad_of(g) > 0 else "нема") if gone else g.state_label()
+	var eta: float = form.late - view.sim.t
+	if eta > 0.0:                    # ще надходять: картка бліда, на ній — за скільки будуть
+		var s := int(eta / float(view.sim.B["PACE"]))
+		%Picture.modulate.a = 0.45
+		%State.text = "за %d:%02d" % [s / 60, s % 60]
 	if g.saved > 0:                  # вийшли строєм: люди цілі
 		%Men.text = str(g.saved)
 		%State.text = "вийшли"
