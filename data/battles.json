@@ -7,5 +7,5 @@
 		["own", "Мої битви", "Карти, зроблені в редакторі. Нову роби з нуля або з копії готової битви."],
 		["test", "Випробування", "Один на один і скільки витримає твій комп'ютер."]
 	],
-	"_order": ["doctrines", "doc_colunela", "doc_swiss", "doc_dutch", "doc_swedish", "fornovo", "cerignola", "agnadello", "ravenna", "marignano", "bicocca", "pavia", "landriano", "ceresole", "marciano", "nieuwpoort", "whitemountain", "breitenfeld", "lutzen", "rocroi", "push", "pikes", "stress", "grand", "poligon_piky", "poligon_mechi", "poligon_kin_piky", "poligon_kin_kin"]
+	"_order": ["doctrines", "doc_colunela", "doc_swiss", "doc_dutch", "doc_swedish", "fornovo", "cerignola", "agnadello", "padua", "ravenna", "marignano", "bicocca", "pavia", "landriano", "ceresole", "marciano", "nieuwpoort", "whitemountain", "breitenfeld", "lutzen", "rocroi", "push", "pikes", "stress", "grand", "poligon_piky", "poligon_mechi", "poligon_kin_piky", "poligon_kin_kin"]
 }

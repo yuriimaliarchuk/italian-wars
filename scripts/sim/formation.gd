@@ -174,7 +174,10 @@ var ai_wait := 0.0             # скільки вже перестрілюєм�
 var salvos := 0
 var quality := 1.0              # вишкіл цього дня: трохи краще чи гірше
 var duty := ""                # завдання від задуму битви (battle_plan.gd)
+var late := 0.0                # підкріплення: на якій секунді приходить (battle_late.gd)
 var duty_foe
+var duty_id := -1              # чиє місце заступає (plug)
+var rally_to := Vector2.ZERO    # куди відходить, коли бій програється (battle_grand.gd)
 var merge_to                    # до кого йдемо, щоб злитись (battle_merge.gd)
 var merged := false
 var eng_last := -99.0           # коли востаннє торкались ворога: мить без дотику — ще не вихід із бою
@@ -247,6 +250,7 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 	if spec.has("name"):
 		def["short"] = name.left(3).to_upper()
 	stance = spec.get("stance", "advance")
+	late = float(spec.get("later", 0.0))
 	c = Vector2(float(spec["x"]), float(spec["y"]) * (1.0 if s == 0 else -1.0))
 	face = Vector2(0, -1.0 if s == 0 else 1.0).rotated(deg_to_rad(float(spec.get("turn", 0.0))))      # хто на марші, той стоїть боком до ворога
 	dest = c
@@ -717,7 +721,7 @@ const WOES := {
 	"charge": "удар кінноти", "rear": "удар у тил", "flank": "б'ють у бік", "loose": "стрій розладнано", "tired": "втома", "leaving": "відходять під ударами",
 	"captain": "упав капітан", "flag": "упав прапор", "taken": "ворог узяв прапор", "general": "нема полководця", "rout": "поруч утекли свої",
 	"powder": "вибухнув порох", "scatter": "стрільці розбіглись", "caught": "застали за перешикуванням", "breach": "стрій прорвано",
-	"ambush": "засідка", "horn": "ріг швейцарців",
+	"ambush": "засідка", "horn": "ріг швейцарців", "breached": "мур упав", "fresh": "до ворога надійшли свіжі сили",
 }
 
 ## Одна-дві найважчі причини за останні чверть хвилини; дух не падав — порожньо.

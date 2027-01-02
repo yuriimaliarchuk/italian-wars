@@ -41,7 +41,7 @@ var _reds: Array = []
 ## Барва війська: шарф, перо, попона. Береться з прапора полководця, тож Франція синя, а Іспанія й Імперія червоні, хоч би за кого грали.
 func side_color(side: int) -> Color:
 	if _reds.is_empty():
-		_reds = reds(sim.forms)
+		_reds = reds(sim.late.everyone())
 	return SIDE_RED if _reds[side] else SIDE_BLUE
 
 
@@ -138,15 +138,15 @@ func build_units() -> void:
 	# усі моделі наперед: інакше перше наближення камери смикає
 	if Gfx.full:
 		RenderingServer.global_shader_parameter_set("war_cloth", Gfx.soft(preload("res://assets/battle/cloth.png")))
-		for f in sim.forms:
-			for b in f.blocks + ([f.spare] if f.spare != null else []) + sim.crew.staff.filter(func(q): return q.f == f):
+		for f in sim.late.everyone():
+			for b in f.blocks + ([f.spare] if f.spare != null else []) + sim.late.everyone_staff().filter(func(q): return q.f == f):
 				for l in 4:
 					Sculpt.make(_kind(b)[1], l, f.type)
 					if b.role in ["shot", "musket"]:
 						Sculpt.make("sword", l, f.type)
-	for f in sim.forms:
+	for f in sim.late.everyone():
 		var col := form_color(f)
-		for b in f.blocks + ([f.spare] if f.spare != null else []) + sim.crew.staff.filter(func(q): return q.f == f):
+		for b in f.blocks + ([f.spare] if f.spare != null else []) + sim.late.everyone_staff().filter(func(q): return q.f == f):
 			if Gfx.full:
 				_build_block3d(b, col)
 				_add_guns(b)
@@ -420,6 +420,9 @@ func _frame_graves(eye: Vector3) -> void:
 		g["node"].cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if d < (75.0 if g["k"] in RIDDEN else 30.0) else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 
 
+const SITS := 0.07          # частка тих, хто падає на коліна й ще довго так стоїть
+const CRAWLS := 0.06        # і тих, хто відповзає до своїх
+
 func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := false) -> void:
 	var k: int = {"pike": 0, "shot": 1, "musket": 1, "sword": 2, "halberd": 3, "cav": 5, "afoot": 7}.get(role, 4)
 	if role == "cav" and not _mail(f):
@@ -444,7 +447,16 @@ func _corpse3d(p: Vector2, role: String, f, v: Vector3, who: Array, alive := fal
 	var way_n: int = who[3] if who.size() > 3 else 0
 	var push := v.x * cos(yaw) + v.z * sin(yaw)
 	var way := (1.0 if push > 0.0 else -1.0) if absf(push) > 0.3 and randf() < 0.8 else (1.0 if randf() < 0.45 else -1.0)
-	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, way * (1.0 + float(who[2]))), Vector3(way_n, float(who[1]), 1.0 if alive else 0.0)), to3(p + Vector2(v.x, v.z) * fall + (Vector2(fposmod(float(who[1]) * 7.3, 1.0), fposmod(float(who[1]) * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.20)))
+	# не кожен гине на місці: один стоїть на колінах, тримаючись за живіт, інший повзе до своїх. Для бою обидва вже вибули
+	var hurt := 0.0
+	if not alive and role != "cav" and v.y < 1.0 and way_n != 4:
+		var luck := randf()
+		if luck < SITS:
+			hurt = 2.0
+		elif luck < SITS + CRAWLS:
+			hurt = 3.0
+			yaw = (PI / 2.0 if f.side == 0 else -PI / 2.0) + randf_range(-0.7, 0.7)
+	mm.set_instance_transform(i, Transform3D(Basis(Vector3(clock, v.x, v.z), Vector3(v.y, yaw, way * (1.0 + float(who[2]))), Vector3(way_n, float(who[1]), 1.0 if alive else hurt)), to3(p + Vector2(v.x, v.z) * fall + (Vector2(fposmod(float(who[1]) * 7.3, 1.0), fposmod(float(who[1]) * 13.7, 1.0)) - Vector2(0.5, 0.5)) * 0.20)))
 	var fc := form_color(f).srgb_to_linear()
 	fc.a = float(f.side)          # чий він: за цим шейдер бере барву війська
 	mm.set_instance_custom_data(i, fc)
@@ -610,7 +622,7 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		# далекі — картинки: дрібниці в них можна освіжати через три кадри на четвертий
 		# ближчі, коли кадрів удосталь, — через один: плавність тримає положення бійців, а не ці числа
 		v["dt"] = float(v.get("dt", 0.0)) + dt
-		if b.n == 0 or not jump and (turn % 4 != 0 if v["lod"] == 4 else dt < 0.021 and turn % 2 != 0):
+		if b.n == 0 or sim.t < b.f.late or not jump and (turn % 4 != 0 if v["lod"] == 4 else dt < 0.021 and turn % 2 != 0):
 			continue
 		_vdt = minf(v["dt"], 0.2)         # скільки часу минуло саме для цього загону
 		v["dt"] = 0.0
@@ -627,7 +639,7 @@ func _frame_units3d(alpha: float, eye: Vector3) -> void:
 		if clock > float(v.get("look_t", 0.0)):
 			v["look_t"] = clock + 1.5 + randf()
 			_stain(v, um, b)
-			var foe = sim.ai.nearest_foe(b.f)
+			var foe = sim.ai.nearest_foe(b.f, true, true)
 			if foe != null:
 				v["gaze"] = Vector2((foe.c - b.c).angle(), Vector2(v.get("gaze", Vector2.ZERO)).y)
 			v["foe_near"] = foe != null and foe.c.distance_to(b.c) < 170.0 and not sim.phase.deploying
@@ -863,6 +875,8 @@ func frame_units(alpha: float) -> void:
 					g.rotation = Vector3(-0.05 * back, atan2(-fw.x, -fw.y), 0.0)
 	for s in standards:
 		_standard(s, standards[s], alpha)
+	for f in sim.late.coming:
+		flags[f.id].visible = false
 	for f in sim.forms:
 		if not flags.has(f.id) or f.blocks.is_empty() or not f.colors.is_empty():
 			continue

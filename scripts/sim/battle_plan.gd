@@ -3,11 +3,13 @@ extends WarSystem
 ## Задум битви для комп'ютера: хто в лінії, хто в резерві, хто на крилі, коли бити й кого відвести.
 ## Кожен загін і далі має власну голову (battle_ai); задум дає йому завдання (f.duty):
 ##   reserve — іде за лінією, доки не покличуть;  relief — підмінити втомлених;  flank — зайти загрузлому ворогу в бік;
+##   plug — заступити на місце зламаного;          rally — відійти з цілими загонами й стати разом (battle_grand.gd);
 ##   rest — відійти за спини й віддихатись;        wait — підрівнятись зі своїми;  wing — кіннота чекає на крилі слушної миті.
 
 const PLAN_STEP := 0.8
 var _plan_t := 0.0
 var _planned := [false, false]
+var _shot := [0.0, 0.0]         # скільки вже перестрілюється
 var _met := [0.0, 0.0]          # скільки вже б'ється піхота цієї сторони
 
 
@@ -39,7 +41,7 @@ func _set_duty(f, d: String, foe = null) -> void:
 ## Ворожа піхота, що ось-ось дійде сама.
 func _foe_near(f, r: float) -> bool:
 	for o in war.forms:
-		if o.side != f.side and o.active() and not o.is_gen and not o.is_guns() and war.known(o) and o.c.distance_to(f.c) - o.body - f.body < r:
+		if o.side != f.side and o.active() and not o.is_gen and not o.is_guns() and war.known(o) and o.c.distance_to(f.c) - o.body - f.body < r and not (war.fort.on and war.fort.between(f.c, o.c)):
 			return true
 	return false
 
@@ -50,10 +52,15 @@ func _plan(side: int) -> void:
 	if not _planned[side]:
 		_planned[side] = true
 		_pick_reserve(foot, back)
-	var line: Array = foot.filter(func(f): return not f.duty in ["reserve", "rest"])
+	war.grand.step(side)
+	var line: Array = foot.filter(func(f): return not f.duty in ["reserve", "rest", "rally"])
 	var busy: Array = line.filter(func(f): return f.engaged)
 	_met[side] = _met[side] + PLAN_STEP if not busy.is_empty() else 0.0
+	_shot[side] = _shot[side] + PLAN_STEP if line.any(func(f): return f.blocks.any(func(b): return b.is_shooter() and war.t - b.last_fire < 10.0)) else maxf(0.0, _shot[side] - PLAN_STEP)
 	_rest(foot, back)
+	_plug(line)
+	if war.fort.on:
+		_inside(side, foot)
 	_retake(side, foot)
 	_reserve(side, foot, line, busy)
 	_flankers(line)
@@ -64,9 +71,17 @@ func _plan(side: int) -> void:
 ## У резерв іде задній загін із трьох (кожен третій у великій армії) — якщо сторона наступає.
 func _pick_reserve(foot: Array, back: Vector2) -> void:
 	var go: Array = foot.filter(func(f): return f.stance == "advance")
-	if go.size() < 3:
-		return
 	var deep := func(f) -> float: return f.c.dot(back) - absf(f.c.x) * 0.12
+	if go.size() < 3:
+		# і оборонець має резерв: хто від початку стоїть другою лінією
+		if foot.size() > 2 and war.grand.can(foot[0].side, "press"):
+			var first := INF
+			for f in foot:
+				first = minf(first, f.c.dot(back))
+			for f in foot:
+				if f.c.dot(back) - first > 40.0 and f.stance == "advance":
+					_set_duty(f, "reserve")
+		return
 	go.sort_custom(func(a, b): return deep.call(a) > deep.call(b))
 	for i in go.size() / 3:
 		_set_duty(go[i], "reserve")
@@ -79,6 +94,12 @@ func _reserve(side: int, foot: Array, line: Array, busy: Array) -> void:
 		if f.engaged or _foe_near(f, 26.0) or line.is_empty():
 			_set_duty(f, "")
 			continue
+		var hole: Array = war.grand.gap(f)
+		if not hole.is_empty():
+			_set_duty(f, "plug", hole[0])
+			f.duty_id = hole[1]
+			war.tell(f, "%s: резерв заступає на місце розбитих" % f.name)
+			return
 		# хто з наших ледь тримається
 		var weak = null
 		for o in busy:
@@ -97,7 +118,10 @@ func _reserve(side: int, foot: Array, line: Array, busy: Array) -> void:
 				_set_duty(f, "flank", e)
 				war.tell(f, "%s: резерв заходить у бік" % f.name)
 				return
-		if _met[side] > 14.0:
+		# рукопашної нема, самі перестрілюються: резерв теж не стоїть пів бою за спинами
+		var shooting: bool = _shot[side] > 45.0 and war.grand.can(side, "press")
+		if _met[side] > 14.0 or shooting:
+			_shot[side] = 15.0      # наступний — за пів хвилини
 			_set_duty(f, "")
 			war.tell(f, "%s: резерв вступає в бій" % f.name)
 			return
@@ -157,6 +181,42 @@ func _flankers(line: Array) -> void:
 			_set_duty(f, "flank", e)
 
 
+## Сусіда зламали, а я вільний: стаю на його місце, доки в дірку не зайшли.
+func _plug(line: Array) -> void:
+	for f in line:
+		if f.duty != "" or f.engaged or f.stance == "hold" or _foe_near(f, 40.0) or f.morale < f.morale0 * 0.5:
+			continue
+		var hole: Array = war.grand.gap(f, 120.0)
+		if not hole.is_empty():
+			_set_duty(f, "plug", hole[0])
+			f.duty_id = hole[1]
+			war.tell(f, "%s: заступають на місце розбитих" % f.name)
+
+
+var _in_t := [0.0, 0.0]
+
+## Ворог уже за муром, а хтось із наших досі стереже пролом, у який ніхто не лізе: хай іде й викидає.
+func _inside(side: int, foot: Array) -> void:
+	if war.t < _in_t[side]:
+		return
+	var best = null
+	var foe = null
+	var bd := 170.0
+	for f in foot:
+		if f.engaged or f.duty != "" or not war.fort.inside(f.c) or not war.fort.ours(side) or _foe_near(f, 45.0) or f.morale < f.morale0 * 0.45:
+			continue
+		for o in war.forms:
+			if o.side != side and o.active() and not o.is_gen and not o.is_cav() and war.fort.inside(o.c) and o.c.distance_to(f.c) < bd:
+				bd = o.c.distance_to(f.c)
+				best = f
+				foe = o
+	if best == null:
+		return
+	_in_t[side] = war.t + 12.0
+	_set_duty(best, "plug", foe)
+	war.tell(best, "%s: ідуть викидати ворога з міста" % best.name)
+
+
 ## Перед цим загоном уже нікого.
 func _won(f) -> bool:
 	var foe = war.ai.nearest_foe(f)
@@ -201,6 +261,10 @@ func _dress(line: Array, back: Vector2) -> void:
 		var ahead: float = rear - f.c.dot(back)
 		var foe = war.ai.nearest_foe(f)
 		var far: bool = foe != null and war.known(foe) and foe.c.distance_to(f.c) - foe.body - f.body > 95.0
+		if war.grand.waits(f) and far:      # гармати ще працюють
+			if f.duty != "wait":
+				_set_duty(f, "wait")
+			continue
 		if f.duty == "wait":
 			if ahead < 7.0 or not far or war.t - f.duty_t > 14.0:
 				_set_duty(f, "")
@@ -306,7 +370,7 @@ func _ai(f, dt: float) -> void:
 			mid /= n
 			war.ai._ai_mode(f, "battle")
 			# резервів кілька — кожен за своєю ділянкою
-			var to := Vector2(lerpf(mid.x, f.c.x, 0.75), mid.y) + back * 62.0
+			var to := Vector2(lerpf(mid.x, f.c.x, 0.75) + war.grand.aim[f.side] * 35.0, mid.y) + back * 62.0
 			if f.c.distance_to(to) > 3.0 if f.order == "move" else ((f.c - to).dot(back) > 14.0 or absf(f.c.x - to.x) > 30.0):
 				war.ai._go(f, to, -back)
 			elif f.order != "idle":
@@ -334,7 +398,17 @@ func _ai(f, dt: float) -> void:
 				war.ai._go(f, to, -back)
 			elif f.order != "idle":
 				war.ai._halt(f, -back)
-		"relief":
+		"rally":
+			var near := _foe_near(f, 26.0)
+			if near or war.t - f.duty_t > war.grand.RALLY_FOR:
+				_set_duty(f, "")
+				return
+			war.ai._ai_mode(f, "battle")
+			if f.c.distance_to(f.rally_to) > (3.0 if f.order == "move" else 12.0):
+				war.ai._go(f, f.rally_to, -back, _foe_near(f, 90.0) and f.fatigue < 70.0)
+			elif f.order != "idle":
+				war.ai._halt(f, -back)
+		"relief", "plug":
 			var foe = f.duty_foe
 			if foe == null or not foe.active() or war.t - f.duty_t > 45.0:
 				_set_duty(f, "")

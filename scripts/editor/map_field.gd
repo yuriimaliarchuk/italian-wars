@@ -49,6 +49,8 @@ func _muster():
 	s.setup("_draft", 1)
 	s.crowd._men_step()
 	Battle.sketchy = false
+	for f in s.forms:
+		f.late = 0.0            # у редакторі підкріплення видно, як усіх
 	return s
 
 

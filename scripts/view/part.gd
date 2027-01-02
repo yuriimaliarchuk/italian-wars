@@ -11,6 +11,9 @@ var units: ViewUnits
 var lens: ViewLens
 var field: ViewField
 var village: ViewVillage
+var fort: ViewFort
+var blaze: ViewBlaze
+var intro: ViewIntro
 var scene: ViewScene
 var night: ViewNight
 var scars: ViewScars

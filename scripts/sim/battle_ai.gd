@@ -128,7 +128,8 @@ func _ai_shots(f, foe) -> void:
 		_hit(f, foe, false, false)
 
 
-func nearest_foe(f, skip_guns := true):
+## peek — лише глянути, нічого не запам'ятовуючи: так питає картинка. Інакше бій залежав би від того, куди дивиться камера, і запис розходився.
+func nearest_foe(f, skip_guns := true, peek := false):
 	var steady: bool = war.ai_sides[f.side] and not f.is_cav() and not f.is_guns() and f.type != "part"
 	var best = null
 	var bd := INF
@@ -150,6 +151,8 @@ func nearest_foe(f, skip_guns := true):
 				if a != f and a.side == f.side and a.active() and a.type != "part" and not a.is_cav() and a.target == o:
 					d += 70.0
 		d += 90.0 * war.soil.marsh(o.c)      # хай сам вилізе
+		if war.fort.on and war.fort.between(f.c, o.c):
+			d += 130.0           # за муром: іти до нього далі, ніж здається
 		if steady and o.active() and f.engaged and war._touches(f, o):
 			d -= 60.0            # хто вже рубається з нами, той і ворог, а не сусід, до якого на крок ближче
 		if d < bd:
@@ -162,7 +165,7 @@ func nearest_foe(f, skip_guns := true):
 	if was != null and was != best and was.active() and war.known(was) and not was.is_gen and war.t - f.pick_t < PICK \
 			and not (f.engaged and war._touches(f, best)) and f.c.distance_to(best.c) - f.body - best.body > 6.0:
 		return was
-	if best != f.pick:
+	if best != f.pick and not peek:
 		f.pick = best
 		f.pick_t = war.t
 	return best
@@ -240,6 +243,8 @@ func _cav_threat(f):
 			continue
 		if o.side != f.side and o.active() and o.is_cav() and not (o.caracoles() and not o.close_in):      # наскок не топче: їжаком від нього не сховаєшся, лише прогавиш бій
 			var d: Vector2 = f.c - o.c
+			if war.fort.on and war.fort.between(f.c, o.c):
+				continue
 			if d.length() < 115.0 + f.body and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.body) and o.order != "idle" and o.order != "hold" and not o.engaged:
 				return o
 	return null
@@ -247,6 +252,8 @@ func _cav_threat(f):
 
 func _ai_foot(f, foe) -> void:
 	var d: float = f.c.distance_to(foe.c) - f.blocks[0].hd - foe.blocks[0].hd
+	if war.fort.on and war.fort.between(f.c, foe.c):
+		d += 100.0             # він за муром: підпускати чи кидатись нема на кого
 	var look: Vector2 = (foe.c - f.c).normalized()
 	var cav = _cav_threat(f)
 	if cav != null:
@@ -379,6 +386,8 @@ func _cav_score(f, o) -> float:
 	var s: float = 40.0 - f.c.distance_to(o.c) * 0.25
 	if not war.known(o):
 		return -200.0
+	if war.fort.on and war.fort.between(f.c, o.c):
+		s -= 90.0            # крізь мур не поскачеш
 	s -= 110.0 * war.soil.marsh(o.c)      # у трясовину кінноту не ведуть, хоч яка ласа ціль
 	if o.is_gen:
 		return s + 8.0
@@ -588,6 +597,7 @@ func _ai_cav(f) -> void:
 			var hold := 0.0
 			if f.target == o or f.prey == o:      # і доки їде в обхід, коли цілі в наказі ще нема
 				hold = 18.0 if war.t - f.prey_t > 8.0 else 42.0      # щойно вибрав — не перескакує на сусіда
+			hold += war.grand.lure(f, o)          # куди б'є все військо: зважає на вибір цілі, та не на те, чи варто взагалі бити
 			if s + hold > bs:
 				bs = s + hold
 				own = hold

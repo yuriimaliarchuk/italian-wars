@@ -251,6 +251,8 @@ func _clear_line(b, a: Vector2, z: Vector2, e = null) -> bool:
 	var wide := 1.06 if b.role in ["shot", "musket"] else 0.85
 	if not war.houses.is_empty() and war.house_between(a, z):
 		return false
+	if war.fort.on and war.fort.shuts(a, z, b.role in ["gun", "lightgun"]):
+		return false
 	var l := a.distance_to(z)
 	for x in _own_near(b):
 		if x.n > 0 and a.distance_to(x.c) < l + x.hw + x.hd and war.blocks_line(x, a, z, wide):
@@ -631,10 +633,10 @@ func _aim(s: PackedFloat32Array, b, from: Vector2, up0: float, at: Vector2, up1:
 
 
 ## Гармата: ядро оре все на своїй лінії. У глибокому строю воно проходить крізь десятки людей.
-func _ball(b, from: Vector2, aim: Vector2, dir: Vector2, d: float, light: bool, tight := 1.0) -> void:
+func _ball(b, from: Vector2, aim: Vector2, dir: Vector2, d: float, light: bool, tight := 1.0, up := 0.5) -> void:
 	var reach := d + (12.0 if light else 40.0)
 	var s := PackedFloat32Array()
-	_aim(s, b, from, 1.1, aim, 0.5, 150.0 if light else 170.0, 0.006 + 0.02 * war.smoke_between(from, aim), 0.25 if light else 0.33, float(war.B["PLOUGH_NATIVE"]) * tight * (0.8 if light else 1.0), 1)
+	_aim(s, b, from, 1.1, aim, up, 150.0 if light else 170.0, 0.006 + 0.02 * war.smoke_between(from, aim), 0.25 if light else 0.33, float(war.B["PLOUGH_NATIVE"]) * tight * (0.8 if light else 1.0), 1)
 	war.nat.fire(s)
 	war.events.append({"k": "cannon", "p": from + dir * 2.5, "to": from + dir * reach, "light": light, "real": true})
 	b.last_fire = war.t

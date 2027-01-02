@@ -17,7 +17,8 @@ void vertex() {
 	float s = MODEL_MATRIX[2].y; int way = int(MODEL_MATRIX[2].x + 0.5);
 	// b.z: 1 + ряд, зі знаком — вперед чи назад упаде; так тіло лишається тією самою людиною, що стояла
 	float fw = b.z < 0.0 ? -1.0 : 1.0, row = abs(b.z) - 1.0;
-	bool cav = kind >= 5, up = MODEL_MATRIX[2].z > 0.5;      // up — здався: на колінах, без зброї
+	bool cav = kind >= 5, up = MODEL_MATRIX[2].z > 0.5 && MODEL_MATRIX[2].z < 1.5;      // up — здався: на колінах, без зброї
+	int hurt = int(MODEL_MATRIX[2].z + 0.5);      // 2 — поранений на колінах, 3 — повзе до своїх
 	int id = int(UV.x + 0.5), va = int(UV.y + 0.5);
 	bool horse = id >= 20; v_job = vec4(0.0); v_free = 0.0;
 	v_age = clamp((now - a.x) / 30.0, 0.0, 1.0);
@@ -76,6 +77,20 @@ void vertex() {
 	} else if (fly > 0.5) {
 		k = smoothstep(0.12, 0.86, u); k *= k;
 		lay = rx(fw * 1.5 * k + (1.0 - u) * 6.2832 * floor(1.0 + b.x * 0.2)) * rz(side * k); mv.y = 0.14 * k;
+	} else if (hurt == 2) {
+		// осів на коліна, тримається за живіт і хитається; за хвилину-другу хилиться набік
+		float end = 35.0 + s * 70.0, fin = smoothstep(end, end + 2.2, since); fin *= fin;
+		kn = smoothstep(0.0, 0.5, u) * (1.0 - fin); clutch = smoothstep(0.1, 0.6, u) * (1.0 - 0.6 * fin); limp = 0.25 * (1.0 - fin) + fin; k = fin;
+		float sway = (1.0 - fin) * smoothstep(0.6, 1.0, u);
+		lay = rx(0.34 * kn + 0.10 * sway * sin(now * 0.9 + s * 50.0)) * rz(0.07 * sway * sin(now * 0.63 + s * 90.0) + sg * 1.45 * fin); mv = vec3(0.0, 0.14 * fin, 0.0);
+	} else if (hurt == 3) {
+		// упав долілиць, полежав і поповз: ривок, перепочинок, знову ривок
+		float from = T + 1.5 + s * 4.0, go = clamp((since - from) / (22.0 + 30.0 * fract(s * 29.0)), 0.0, 1.0), live = step(0.001, go) * (1.0 - smoothstep(0.92, 1.0, go));
+		float tug = now * 2.1 + s * 60.0, way_m = max(0.0, since - from) * step(go, 0.999) + step(0.999, go) * (22.0 + 30.0 * fract(s * 29.0));
+		k = smoothstep(0.15, 0.9, u); k *= k; limp = mix(smoothstep(0.1, 0.8, u), 0.15, live);
+		lay = rx(1.42 * k + 0.05 * live * sin(tug)) * rz(0.10 * live * sin(tug * 0.5)); mv = vec3(0.0, 0.15 * k, 0.0);
+		gt.x = way_m * 2.2; speed = 0.7 * live;
+		p += vec3(cos(yaw), 0.0, sin(yaw)) * (way_m * 0.26 + 0.05 * live * sin(tug)); p.y = textureLod(hmap, (p.xz + 450.0) / 900.0, 0.0).r + 0.08;
 	} else if (way == 1) {
 		// на коліна, похитався — і долілиць
 		kn = smoothstep(0.0, 0.30, u) * (1.0 - smoothstep(0.62, 0.92, u)); k = smoothstep(0.50, 0.92, u); k *= k; limp = smoothstep(0.35, 0.8, u);
@@ -101,14 +116,14 @@ void vertex() {
 		lay = rx(fw * 1.5 * k) * rz(side * k) * ry(side * 0.8 * k); mv.y = 0.14 * k - 0.30 * buckle * (1.0 - k);
 	}
 	// не кожен помирає вмить: поранені ще ворушаться
-	if (!up && !horse && fract(s * 83.0) < 0.35 && since > T) {
+	if (!up && hurt == 0 && !horse && fract(s * 83.0) < 0.35 && since > T) {
 		float w = exp(-(since - T) / 11.0) * smoothstep(0.0, 1.5, since - T);
 		limp -= 0.35 * w * (0.5 + 0.5 * sin(now * 1.9 + s * 60.0)); lay = lay * rz(0.10 * w * sin(now * 1.3 + s * 40.0));
 	}
 	v_dust = cav && (way == 6 || way == 8) && horse ? 0.0 : 0.10 * smoothstep(0.6, 1.0, u) + 0.30 * v_age;
 	Pose q = bone_pose(id, kind, cd, gt, up || horse ? now : 0.0, speed, 0.0, 0.0, limp, 0.0, 0.0, kn, clutch, 0.0);
 	// записані смерті: чотири різні, після останнього кадру так і лишається
-	if (mocap && kind < 5 && !up && fly < 0.5) {
+	if (mocap && kind < 5 && !up && hurt == 0 && fly < 0.5) {
 		float pk = fract(s * 37.0); vec4 c = pk < 0.27 ? D1 : (pk < 0.52 ? D2 : (pk < 0.68 ? D3 : (pk < 0.78 ? D4 : (pk < 0.90 ? D5 : D6))));
 		float v = since * (pk >= 0.27 && pk < 0.52 ? 0.42 : (pk >= 0.90 ? 0.26 : (pk >= 0.78 ? 0.38 : 0.52))); if (way == 4) { c = D4; v = 0.33 + since * 0.45; }
 		if (id < 12) q = key_pose(mixk(clip_at(kind == 3 ? H_IDLE : S_REST, id, s), clip_at(c, id, v), smoothstep(0.0, 0.16, since)), id);
@@ -129,7 +144,10 @@ void vertex() {
 	if (!wears(va, s, row) || (cav && way == 8 && !horse) || ((cav || up) && !horse && (id == 10 || (up && id == 11)))) w = vec3(0.0, -8.0, 0.0);
 	vec3 f = vec3(cos(yaw), 0.0, sin(yaw)), r = vec3(-f.z, 0.0, f.x);
 	v_obj = VERTEX; v_col = COLOR; v_pat = floor(UV2.x * 0.5 + 0.01); v_metal = UV2.x - v_pat * 2.0; v_rough = UV2.y; v_seed = s; v_tint = INSTANCE_CUSTOM.rgb; v_side = INSTANCE_CUSTOM.a > 0.5 ? side_b : side_a; v_part = float(id); v_on = NORMAL;
-	VERTEX = (VIEW_MATRIX * vec4(p - vec3(0.0, 0.08, 0.0) + r * w.x + vec3(0.0, w.y, 0.0) + f * w.z, 1.0)).xyz;
+	vec3 wp = p - vec3(0.0, 0.08, 0.0) + r * w.x + vec3(0.0, w.y, 0.0) + f * w.z;
+	// на схилі тіло лежить по землі, а не висить рівно над нею
+	if (u > 0.5 && !(cav && (way == 6 || way == 8) && horse)) wp.y += (textureLod(hmap, (wp.xz + 450.0) / 900.0, 0.0).r - textureLod(hmap, (p.xz + 450.0) / 900.0, 0.0).r) * smoothstep(0.5, 1.0, u);
+	VERTEX = (VIEW_MATRIX * vec4(wp, 1.0)).xyz;
 	NORMAL = normalize((VIEW_MATRIX * vec4(r * n.x + vec3(0.0, n.y, 0.0) + f * n.z, 0.0)).xyz);
 }
 void fragment() {

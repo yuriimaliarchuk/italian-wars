@@ -18,6 +18,8 @@ func _field(dt: float) -> void:
 			place_works()
 		war.events.append({"k": "works"})
 	_weather(dt)
+	if not war.houses.is_empty():
+		_burning(dt)
 	_cross_works()
 	_goal(dt)
 	_look_t -= dt
@@ -412,6 +414,32 @@ func _hold_goal(goal: Dictionary, dt: float) -> void:
 		goal["score"] = float(goal["score"]) + (dt if not goal["hot"] else 0.0)
 	else:
 		goal["score"] = maxf(0.0, float(goal["score"]) - dt)
+
+
+const SPARK := 0.10        # з якою ймовірністю хата займається від одного ядра; у дощ ні
+
+## Ядро влучило в хату: розвернуло піч чи сволок, і дах міг зайнятись.
+func ignite(p: Vector2) -> void:
+	for h in war.houses:
+		if h["p"].distance_to(p) < float(h["l"]) * 0.6 + 1.0:
+			if not h.has("fire") and Dice.r.randf() < SPARK * (1.0 - war.rain):
+				h["fire"] = war.t
+				war.say(-1, "Від ядра зайнялась хата")
+			return
+
+
+var _burn_t := 0.0
+
+## Дим пожежі затуляє постріл так само, як пороховий; сусідні хати займаються рідко.
+func _burning(dt: float) -> void:
+	_burn_t -= dt
+	if _burn_t > 0.0:
+		return
+	_burn_t = 2.0
+	for h in war.houses:
+		if h.has("fire") and war.t > float(h["fire"]) + 8.0:
+			for k in 3:
+				war.add_smoke(h["p"] + Vector2(1.1, 0.35) * k * 9.0, 0.16)
 
 
 func _finish(who: int, why: String) -> void:
