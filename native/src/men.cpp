@@ -126,7 +126,7 @@ struct B {
 	Object *o; int n, role, side, gid, gbase = 0, lane, aim_gid;
 	PackedVector2Array pos, prev, vel, slots; PackedFloat32Array cd, seeds, sang, sdep, buf, apt; PackedByteArray apk, amo, arx; PackedFloat32Array alu; uint8_t *mo, *rx; float *lu; bool rocks; float killp, low, brace, tip, hold; PackedVector4Array ast; PackedVector2Array app; S4 *st; V *pp; float gait; PackedInt32Array uid, duel; PackedByteArray hot;
 	V *p, *pv, *v; const V *sl; float *c_, *bf, *pt; uint8_t *pk; float reach_k, march, press, fear, rout_e; const float *sd, *sa, *sz; const int *u; int *du; uint8_t *ho;
-	V c, drift, fw, aim, da, dab; float dw, speed, rag, hw, order, room = 0.25f, seed = 0; bool routed, near_, charge, flee, back, ditch, in_ditch, single;
+	V c, drift, fw, aim, da, dab; float dw, speed, rag, hw, order, room = 0.25f, seed = 0; bool routed, near_, charge, flee, quit, back, ditch, in_ditch, single;
 	std::vector<int32_t> strikes, ask_me, ask_he, hit_who, shove_who; std::vector<Vector3> hit_v; std::vector<Vector2> shove_v;
 	float dev = 0; V mean{0, 0};
 	V away{0, 1}, panic{0, 0}, chase{0, 0}; float dent = 0, dent_x = 0, mass = 1; float bow = 0, heave_t = 9, heave_a = 0, wave = 0, wph = 0, str = 0;      // куди тікають, звідки пішла паніка, за ким погнались; вигин строю, поштовх рядів, хвиля на марші
@@ -170,7 +170,7 @@ void BattleNative::think(const Array &blocks, const Array &near_blocks, int tick
 		B &b = bs[i]; Object *o = blocks[i]; b.o = o;
 		b.n = o->get(SN("n")); b.role = o->get(SN("j_role")); b.side = o->get(SN("j_side")); b.near_ = o->get(SN("near")); b.gid = o->get(SN("gid"));
 		b.speed = o->get(SN("j_speed")); b.routed = o->get(SN("j_routed")); b.charge = o->get(SN("j_charge")); b.aim_gid = o->get(SN("j_aim_gid")); b.lane = o->get(SN("j_lane"));
-		b.flee = o->get(SN("j_flee")); b.back = o->get(SN("j_back")); b.crowd = o->get(SN("j_crowd"));
+		b.flee = o->get(SN("j_flee")); b.quit = o->get(SN("j_quit")); b.back = o->get(SN("j_back")); b.crowd = o->get(SN("j_crowd"));
 		b.abul = o->get(SN("bulge")); if (b.abul.size() != BINS) { b.abul.resize(BINS); b.abul.fill(0); } b.bul = b.abul.ptrw(); b.bw = std::max(0.6f, (2.f * float(o->get(SN("hw"))) + 1.f) / BINS);
 		b.away = v2(o->get(SN("j_away"))); b.panic = v2(o->get(SN("j_panic"))); b.chase = v2(o->get(SN("j_chase"))); b.bow = o->get(SN("bow")); b.dent = o->get(SN("dent")); b.dent_x = o->get(SN("dent_x")); b.mass = o->get(SN("j_mass")); b.heave_t = o->get(SN("heave_t")); b.heave_a = o->get(SN("heave_a")); b.wave = o->get(SN("wave")); b.wph = o->get(SN("wave_ph")); b.str = o->get(SN("stretch"));
 		b.spin = o->get(SN("spin"));
@@ -389,6 +389,8 @@ void BattleNative::think(const Array &blocks, const Array &near_blocks, int tick
 				}
 				b.ho[i] = e >= 0;
 			}
+			// наказано вийти з бою: завертають геть і не шукають нового двобою — рубають лише його
+			if (b.quit && !charging) { if (b.du[i] >= 0) b.du[i] = -1; b.ho[i] = 0; e = -1; paired = false; }
 			if (evo) { sum += std::min((b.c + rt * b.sl[i].x + fw * b.sl[i].y - p).len(), 8.f) - std::min(l, 8.f); if (e >= 0) { d = {0, 0}; l = 0; } }      // застали на ходу: б'ється там, де стоїть
 			// людина гальмує заздалегідь: рахує не від місця, де стоїть, а від того, де опиниться за чверть секунди
 			if (!cav && !b.loose && !charging) d = d - (u - dr) * AHEAD;

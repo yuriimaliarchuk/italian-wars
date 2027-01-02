@@ -169,7 +169,7 @@ vec3 look(out float rough, out float metal, out float bump) {
 		// сталь відбиває небо; третина лат ворононі, решта потьмяніла в поході, хто як чистив. У складках і знизу — іржа
 		float k = fract(v_seed * 47.0), dull = fract(v_seed * 89.0); bool black = k < 0.30;
 		c *= black ? 0.34 : mix(0.95, 1.35, dull);
-		c *= 0.80 + 0.34 * tx.g; float rust = smoothstep(0.52, 0.80, wide.a * 0.6 + tx.a * 0.4 + 0.22 * low) * (0.25 + 0.55 * (1.0 - dull));
+		c *= 0.80 + 0.34 * tx.g; float rust = smoothstep(0.52, 0.80, wide.a * 0.6 + tx.a * 0.4 + 0.22 * low) * (0.10 + 0.42 * (1.0 - dull));
 		c = mix(c, vec3(0.120, 0.060, 0.028) * (0.6 + 0.8 * tx.a), rust);
 		metal = mix(black ? 0.70 : 0.88, 0.15, rust); rough = clamp((black ? 0.36 : mix(0.44, 0.27, dull)) + 0.30 * (tx.a - 0.4) + 0.35 * rust, 0.20, 0.85);
 		// шарф пов'язано й поверх лат
@@ -185,4 +185,12 @@ vec3 look(out float rough, out float metal, out float bump) {
 		c = mix(c, vec3(0.088, 0.007, 0.005), bl * 0.88); metal *= 1.0 - 0.7 * bl; rough = mix(rough, 0.45, bl);
 	}
 	return c;
+}
+
+// Сталь видно за тим, що в ній відбивається: унизу темна земля, на обрії ясна смуга, вгорі небо. Без цього лати були мов гіпс.
+// r — відбитий промінь у світі.
+vec3 mirror(vec3 c, float metal, vec3 r) {
+	float sky = smoothstep(-0.16, 0.06, r.y);
+	vec3 see = mix(vec3(0.20, 0.19, 0.13), mix(vec3(1.45, 1.42, 1.34), vec3(0.62, 0.70, 0.82), smoothstep(0.02, 0.75, r.y)), sky);
+	return c * mix(vec3(1.0), see, smoothstep(0.30, 0.70, metal));
 }

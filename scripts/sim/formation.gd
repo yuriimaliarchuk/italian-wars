@@ -84,6 +84,7 @@ var rd_slow := false
 var spare                    # драгуни: друга подоба загону — пішки, коли їдуть верхи, і навпаки
 var ponies                   # їхні коні, що стоять позаду
 var swap_to := ""
+var swap_then: Array = []    # наказ, що прийшов, поки злазять чи сідають: виконають по тому
 var swap_t := 0.0
 var work := ""               # укриття, поставлене перед боєм
 var pike_school := ""
@@ -97,6 +98,11 @@ var blow_n := 0
 var scare = null            # полководець: від кого тікає (battle_field._ai_general)
 var eyed = null             # з ким збирався битись, поки стоїть (battle_ai.nearest_foe)
 var eyed_t := -99.0
+var pick = null             # кого піхота комп'ютера вибрала бити й коли
+var pick_t := -99.0
+var idle_n := 0.0            # скільки стоїть без діла й куди через це пішов (battle_ai._bored)
+var errand = null
+var errand_t := -99.0
 var sidle := false          # обходить своїх: іде вбік приставним кроком (battle._beside)
 var lane_part = null        # на яку частину ворога заходить кіннота і чи збоку від неї (battle._lane)
 var lane_ax := false
@@ -591,6 +597,11 @@ func role() -> String:
 
 func is_cav() -> bool:
 	return blocks[0].role == "cav"
+
+
+## Хто виходить із бою, просто повернувшись і побігши: коні та самі стрільці. Стрій із піками задкує лицем до ворога.
+func nimble() -> bool:
+	return is_cav() or not is_guns() and blocks.all(func(b): return b.n == 0 or b.is_shooter())
 
 
 func is_guns() -> bool:

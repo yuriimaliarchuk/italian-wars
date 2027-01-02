@@ -23,8 +23,11 @@ vec2 bump(float s, float amp) {
 }
 void fragment() {
 	vec2 at = wp.xz;
-	vec4 m = texture(macro, (at + 450.0) / 900.0);
 	vec3 ln = texture(lane, (at + 450.0) / 900.0).rgb;
+	// межі плям рвані на двох масштабах, а не розмиті: карта поля дрібна, і здалеку сухі латки пливли, мов акварель. Дорога лишається де була
+	vec2 jag = vec2(texture(stuff, at / 23.0 + 0.13).a, texture(stuff, at.yx / 23.0 + 0.61).a) * 11.0 + texture(detail, at / 9.1 + 0.77).rb * 6.0 - vec2(8.5);
+	float keep = (1.0 - ln.g * smoothstep(7.5, 4.0, abs(ln.r - 0.5) * 16.0)) * smoothstep(0.35, 0.80, texture(macro, (at + 450.0) / 900.0).a);      // витоптане й сільські вулиці не рвати
+	vec4 m = texture(macro, (at + jag * keep + 450.0) / 900.0);
 	float grass = m.a, dist = length(VERTEX);
 	vec3 wn = normalize(INV_VIEW_MATRIX * vec4(NORMAL, 0.0)).xyz;
 	float steep = smoothstep(0.985, 0.93, wn.y);

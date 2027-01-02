@@ -206,7 +206,7 @@ func frame_weather() -> void:
 		var mm := MultiMesh.new()
 		mm.transform_format = MultiMesh.TRANSFORM_3D
 		mm.mesh = q
-		mm.instance_count = 3600
+		mm.instance_count = 12000
 		_rain = MultiMeshInstance3D.new()
 		_rain.multimesh = mm
 		_rain.custom_aabb = AABB(Vector3(-600, -50, -600), Vector3(1200, 400, 1200))
