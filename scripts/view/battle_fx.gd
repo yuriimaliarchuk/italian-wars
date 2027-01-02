@@ -56,6 +56,10 @@ func consume() -> void:
 			"rally":
 				Snd.play("cheer", _gain(e["p"]))
 				view.alert.emit(e["p"], e["side"], "rally")
+			"fresh":
+				Snd.play("horn", _gain(e["p"]) + 3.0)
+				Snd.play("cheer", _gain(e["p"]) + 1.0)
+				view.alert.emit(e["p"], e["side"], "rally")
 			"works":
 				scene.draw_works()
 			"prisoner":
@@ -74,6 +78,17 @@ func consume() -> void:
 				view.alert.emit(e["p"], e["side"], e["why"])
 			"canister":
 				_fx_canister(e)
+			"breach":
+				fort.fell(e["p"], e["w"])
+				_fx_blast(e["p"])
+				for i in 10:
+					units.puff(to3(e["p"] + Vector2(randf_range(-9, 9), randf_range(-6, 6)), 1.0), randf_range(7.0, 12.0), randf_range(6.0, 10.0), 2, randf() * 0.5)
+				view.alert.emit(e["p"], e["side"], "clash")
+			"crater":
+				fort.fell(e["p"], e["w"])
+			"chip":
+				for i in 3:
+					units.puff(to3(e["p"], randf_range(1.0, 4.0)), randf_range(2.0, 4.0), randf_range(1.5, 3.0), 2, randf() * 0.1)
 			"blast":
 				_fx_blast(e["p"])
 			"plow":

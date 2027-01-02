@@ -65,6 +65,13 @@ func _init() -> void:
 			n.text = _say(x)
 			Snd.set_levels())
 		s.drag_ended.connect(func(_c): if r[0] != "music": Snd.play("shot"))      # одразу чути, як воно
+	var say := CheckBox.new()
+	say.text = "Слово полководця перед боєм"
+	say.button_pressed = Gfx.intro
+	say.focus_mode = Control.FOCUS_NONE
+	say.add_theme_color_override("font_color", PAPER)
+	say.toggled.connect(func(x: bool): Gfx.intro = x)
+	v.add_child(say)
 	var ok := Button.new()
 	ok.text = "Готово"
 	ok.size_flags_horizontal = Control.SIZE_SHRINK_CENTER

@@ -17,6 +17,7 @@
 		{"type": "battery", "x": 70, "y": 85, "stance": "hold", "xp": 1},
 		{"type": "cuirassiers", "x": 135, "y": 110, "name": "Кірасири Пікколоміні", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "advance", "xp": 2},
 		{"type": "croats", "x": 200, "y": 95, "name": "Хорвати Ізолані", "stance": "advance", "xp": 1},
+		{"type": "cuirassiers", "x": 180, "y": 272, "later": 80, "name": "Кірасири Паппенгайма", "stance": "advance", "xp": 2},
 		{"type": "general", "x": 0, "y": 150, "name": "Альбрехт Валленштейн", "color": "#c08a2e", "flag": ["#efe2c0", "#a8262c", "saltire"], "stance": "hold", "xp": 2}
 	],
 	"army1": [

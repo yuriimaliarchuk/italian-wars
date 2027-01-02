@@ -19,6 +19,7 @@ var _goal_t := 0.0
 
 func build_scene() -> void:
 	village.build_village()
+	fort.build_fort()
 	take_light()
 	if Gfx.full and not Gfx.ink:
 		_birds()
@@ -364,6 +365,11 @@ func _ring(im: ImmediateMesh, c: Vector2, r: float, w: float, col: Color, part :
 	for i in int(n * part):
 		for s: float in [-1.0, 1.0]:
 			_strip(im, c + Vector2.from_angle(i * TAU / n - PI / 2.0) * r, c + Vector2.from_angle((i + 1) * TAU / n - PI / 2.0) * r, w * s * 0.8, col, pale)
+
+
+## На час вступного слова позначок на землі не видно.
+func show_goal(on: bool) -> void:
+	_goal.visible = on
 
 
 ## Коло мети (колір — чия зараз, дуга — скільки вже захопили) й коло, де чути полководця.

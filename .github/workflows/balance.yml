@@ -1,0 +1,20 @@
+name: Баланс
+on: [push]
+jobs:
+  b:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        run:
+          - "--battle=ravenna --s0=1"
+          - "--battle=ravenna --s0=41"
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v5
+      - run: |
+          curl -fsSL -o /tmp/g.zip https://github.com/godotengine/godot/releases/download/4.8-stable/Godot_v4.8-stable_linux.x86_64.zip
+          unzip -q /tmp/g.zip -d /tmp/godot
+          G=/tmp/godot/Godot_v4.8-stable_linux.x86_64
+          timeout 600 $G --headless --path . --import > /dev/null 2>&1 || true
+          $G --headless --path . res://tests/balance.tscn -- --n=40 ${{ matrix.run }} 2>&1 | grep -a "нічиїх\|задумом" | sed "s/^/РАХ ${{ matrix.run }} /"

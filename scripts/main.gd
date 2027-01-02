@@ -9,6 +9,7 @@ var view: BattleView
 var _key := ""
 var _side := 0
 var editor: MapEditor
+var _again := false             # «Спочатку»: слово полководця вже чули
 var _trial := false             # пробний бій із редактора: звідси вертаємось туди ж
 
 
@@ -22,7 +23,9 @@ func _ready() -> void:
 	%Menu.play.connect(start)
 	%Menu.edit.connect(edit)
 	%Hud.menu.connect(func(): edit() if _trial else to_menu())
-	%Hud.again.connect(func(): start(_key, _side))
+	%Hud.again.connect(func():
+		_again = true
+		start(_key, _side))
 	%Hud.hide()
 	Snd.music("menu")
 	var args := {}
@@ -94,6 +97,9 @@ func start(key: String, side: int) -> void:
 		view.paused = true
 	if key == Lesson.KEY:
 		Lesson.open(%Hud, view)
+	elif Gfx.intro and Gfx.full and view.sim.phase.deploying and not _trial and not _again and DisplayServer.get_name() != "headless" and not "--nointro" in OS.get_cmdline_user_args() and get_tree().current_scene == self:
+		view.intro.play(%Hud)
+	_again = false
 
 
 ## Редактор карт. key: битва, яку відкрити; порожньо — що було відкрито.

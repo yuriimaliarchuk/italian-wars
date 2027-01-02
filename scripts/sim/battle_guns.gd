@@ -53,15 +53,27 @@ func _battery(b, dt: float) -> void:
 					g["ranged"] = 0
 				g["tg"] = pick[0]
 				g["why"] = pick[1]
-			if str(g.get("why", "")) != "":
+			g["wall"] = war.fort.mark(b, p, war.fire._range(b)) if war.fort.on and not (f.order == "attack" and f.target != null) else {}
+			if not g["wall"].is_empty() and war.fire._clear_line(b, p, p.move_toward(g["wall"]["p"], p.distance_to(g["wall"]["p"]) - 12.0)):
+				want = (g["wall"]["p"] - p).angle()      # спершу мур: без пролому піхоті нема куди йти
+				idle = false
+				note = "б'ють мур"
+			else:
+				g["wall"] = {}
+			if str(g.get("why", "")) != "" and g["wall"].is_empty():
 				note = g["why"]
-			if g["tg"] != null:
+			if g["tg"] != null and g["wall"].is_empty():
 				want = (g["tg"].c - p).angle()
 				idle = false
 		var off := wrapf(want - float(g["yaw"]), -PI, PI)
 		var rate := lay * maxf(0.35, work) * (2.5 if going else 1.0) * dt
 		g["yaw"] = float(g["yaw"]) + clampf(off, -rate, rate)
-		if ready and g["tg"] != null:
+		if ready and not g.get("wall", {}).is_empty():
+			if absf(off) > LAID:
+				busy = true
+			elif float(g["load"]) <= 0.0:
+				_batter(b, i, g, p, light)
+		elif ready and g["tg"] != null:
 			if absf(off) > LAID:
 				busy = true
 			elif float(g["load"]) <= 0.0:
@@ -144,6 +156,17 @@ func _one_gun(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:
 		war.fire._canister(b, tg, from, dir, d, light)
 	else:
 		war.fire._ball(b, from, aim, dir, d, light, war.serry.ball(tg))
+
+
+## Постріл у мур: ціль велика й стоїть, тож пристрілюватись довго не треба.
+func _batter(b, i: int, g: Dictionary, from: Vector2, light: bool) -> void:
+	war.skirmish._spend(b)
+	g["load"] = float(war.B["RELOAD_LIGHT"] if light else war.B["RELOAD_GUN"]) * Dice.r.randf_range(0.9, 1.15) * (1.0 + float(war.B["RELOAD_GUN_RAIN"]) * war.rain)
+	g["fired"] = war.t
+	var w: Dictionary = g["wall"]
+	var aim: Vector2 = w["p"] + Vector2(Dice.r.randf_range(-0.45, 0.45) * float(w["w"]), 0.0)
+	war.events.append({"k": "recoil", "b": b, "i": i})
+	war.fire._ball(b, from, aim, (aim - from).normalized(), from.distance_to(aim), light, 1.0, 2.6)
 
 
 ## Чи батарею справді везуть: заради кількох кроків гармат не чіпляють.

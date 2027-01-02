@@ -59,7 +59,7 @@ func _find_contacts() -> void:
 				if x.n == 0:
 					continue
 				for y in b.blocks:
-					if y.n == 0:
+					if y.n == 0 or war.fort.on and war.fort.between(x.c, y.c):
 						continue
 					var o := war.overlap(x, y, 9.0)
 					if o.is_empty():
