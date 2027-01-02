@@ -22,12 +22,20 @@ void fragment() {
 	float d = min(abs(p.x - p.y), abs(p.x + p.y));
 	float knots = 0.02 * step(0.6, fract((p.x) * 7.0));
 	vec2 q = vec2(p.x * 1.25, p.y);
-	float k = step(d, 0.055 + knots);
-	if (kind < 0.5) k = step(min(abs(q.x), abs(q.y)), 0.085);
-	else if (kind > 1.5) k = step(min(abs(q.x), abs(q.y)), 0.09) * step(max(abs(q.x), abs(q.y)), 0.3);
+	// краї малюнка згладжено на ширину пікселя: різкий поріг давав драбинку
+	float w = max(fwidth(UV.x), fwidth(UV.y)) * 0.8 + 0.0015;
+	float k = 1.0 - smoothstep(-w, w, d - 0.055 - knots);
+	float bar = min(abs(q.x), abs(q.y));
+	if (kind < 0.5) k = 1.0 - smoothstep(-w, w, bar - 0.085);
+	else if (kind > 1.5) k = (1.0 - smoothstep(-w, w, bar - 0.09)) * (1.0 - smoothstep(-w, w, max(abs(q.x), abs(q.y)) - 0.3));
 	vec3 col = mix(tint, field, k);
-	if (kind > 2.5) col = UV.y < 0.333 ? tint : (UV.y < 0.667 ? field : vec3(0.045, 0.10, 0.27));
+	if (kind > 2.5) col = mix(mix(tint, field, smoothstep(-w, w, UV.y - 0.333)), vec3(0.045, 0.10, 0.27), smoothstep(-w, w, UV.y - 0.667));
+	// підшитий край темніший, полотно з ниток, складки йдуть від древка
+	float hem = min(min(UV.y, 1.0 - UV.y), 1.0 - UV.x);
+	col *= 1.0 - 0.22 * (1.0 - smoothstep(0.012, 0.03, hem));
+	col *= 0.95 + 0.05 * sin(UV.x * 230.0) * sin(UV.y * 230.0) * (1.0 - smoothstep(0.004, 0.012, w));
 	float lum = dot(col, vec3(0.3, 0.55, 0.15)); col = mix(vec3(lum), col, 0.80) * 0.82;          // полотно вигоріле
-	ALBEDO = col * (0.85 + wv * 0.22);
+	float fold = sin(UV.x * 15.0 - TIME * 5.1 + phase + UV.y * 3.0) * 0.5 + sin(UV.x * 27.0 - TIME * 7.3 + phase * 1.7 - UV.y * 5.0) * 0.28;
+	ALBEDO = col * (0.85 + wv * 0.22 + fold * 0.13 * smoothstep(0.0, 0.4, UV.x));
 	ROUGHNESS = 0.95; SPECULAR = 0.1; BACKLIGHT = ALBEDO * 0.4;
 }

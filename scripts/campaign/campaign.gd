@@ -653,6 +653,29 @@ func sortie(a: Dictionary) -> bool:
 	return true
 
 
+## Чому штурмувати ще не можна; порожньо — можна.
+func why_not_storm(a: Dictionary) -> String:
+	var k: String = a["at"]
+	if a["shut"] or not prey(k, a["side"]): return "Штурмують місто, яке тримають в облозі."
+	if at(k, 1 - a["side"]).is_empty(): return "Війська всередині нема: місто здасться й так, щойно облога дійде кінця."
+	if Bridge.breaches(self, k) == 0: return "Мур іще цілий. Перший пролом — коли облога пройде третину: зараз %d із %d." % [s["towns"][k]["siege"], walls(k)]
+	if not a["squads"].any(func(q): return Bridge.arm(troop(q)["type"]) == "foot"): return "На мур лізе піхота, а її в армії нема."
+	if int(a["moves"]) <= 0: return "Цього ходу армія вже натомилась."
+	return ""
+
+
+## Штурм: бій під муром, у якому проломів стільки, скільки наробила облога.
+func storm(a: Dictionary) -> bool:
+	if why_not_storm(a) != "" or not idle():
+		return false
+	var k: String = a["at"]
+	var was := [a["moves"], a["still"]]
+	a["moves"] = 0
+	s["fight"] = {"att": a["id"], "def": at(k, 1 - a["side"])[0]["id"], "at": k, "from": k, "sortie": false, "ambush": false, "ford": false, "storm": true, "was": was, "aid": [{}, {}]}
+	news.append({"at": k, "kind": "fight"})
+	return true
+
+
 func _meet(a: Dictionary, foe: Dictionary, k: String, from: String, out: bool, trap := false) -> void:
 	s["fight"] = {"att": a["id"], "def": foe["id"], "at": k, "from": from, "sortie": out, "ambush": trap, "ford": not out and way(from, k) == "river",
 		"aid": [Deeds.aid(self, a["side"], k, a["id"]), Deeds.aid(self, foe["side"], k, foe["id"])]}
@@ -687,7 +710,7 @@ func call_off() -> void:
 func can_decline() -> bool:
 	var f: Dictionary = s["fight"]
 	var a := army(f["def"])
-	return not f["sortie"] and not f.has("dare") and not f["ambush"] and not f.has("left") and (fits(a, f["at"]) or not a["fled"] and _way_out(a) != "")
+	return not f["sortie"] and not f.has("storm") and not f.has("dare") and not f["ambush"] and not f.has("left") and (fits(a, f["at"]) or not a["fled"] and _way_out(a) != "")
 
 
 ## Чи сховається армія за мурами цього міста: велику воно не прогодує.
@@ -817,9 +840,10 @@ func finish_fight(win: int, parts: Dictionary, lost: Array = [], bonus := 0.0) -
 			a["shut"] = false
 		elif not a["squads"].is_empty():
 			_enter(a, f["at"])
+			if f.has("storm"): _take_town(f["at"], a["side"], a, true)
 	elif not f["sortie"] and not a["squads"].is_empty() and a["at"] != f["from"]:
 		_retreat(a, f["from"])
-	elif win == 0 and not f["sortie"] and not a["squads"].is_empty() and owner(a["at"]) == 1 - a["side"]:
+	elif win == 0 and not f["sortie"] and not f.has("storm") and not a["squads"].is_empty() and owner(a["at"]) == 1 - a["side"]:
 		_retreat(a)
 	_sweep()
 	look()
@@ -979,25 +1003,31 @@ func finish(side: int) -> void:
 		for b in inside:
 			_lose(b, 0.05)
 		if t["siege"] >= walls(k):
-			t["owner"] = States.heir(self, k, side)
-			t["siege"] = 0
-			t["loyal"] = 0
-			Home.taken(self, k)
-			news.append({"at": k, "kind": "fall"})
-			if not small(k):
-				Deeds.mark(self, a, "besieger")
-				_count("took", side)
-			tell(("Замок %s здався. Тепер там %s." if small(k) else "Місто %s здалося. Тепер це %s.") % [title(k), d["sides"][side]["name"]], -1, k, "fall")
-			for b in inside:            # вийшли без зброї й обозу
-				_lose(b, 0.4)
-				b["shut"] = false
-				_retreat(b)
-			look()
-			if not small(k):
-				Deeds.captured(self, a, k)
+			_take_town(k, side, a)
 	_sweep()
 	States.trample(self, side)
 	_sweep()
+
+
+## Місто впало: здалось з голоду чи взяте на списи.
+func _take_town(k: String, side: int, a: Dictionary, by_storm := false) -> void:
+	var t: Dictionary = s["towns"][k]
+	t["owner"] = States.heir(self, k, side)
+	t["siege"] = 0
+	t["loyal"] = 0
+	Home.taken(self, k)
+	news.append({"at": k, "kind": "fall"})
+	if not small(k):
+		Deeds.mark(self, a, "besieger")
+		_count("took", side)
+	tell(("%s взято штурмом. Тепер там %s." if by_storm else ("Замок %s здався. Тепер там %s." if small(k) else "Місто %s здалося. Тепер це %s.")) % [title(k), d["sides"][side]["name"]], -1, k, "fall")
+	for b in at(k, 1 - side):            # вийшли без зброї й обозу
+		_lose(b, 0.4)
+		b["shut"] = false
+		_retreat(b)
+	look()
+	if not small(k):
+		Deeds.captured(self, a, k)
 
 
 func walls(k: String) -> int:

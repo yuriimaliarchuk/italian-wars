@@ -7,6 +7,7 @@ const Bands := preload("res://scripts/campaign/campaign_bands.gd")
 const States := preload("res://scripts/campaign/campaign_states.gd")
 const Court := preload("res://scripts/campaign/campaign_court.gd")
 const Air := preload("res://scripts/campaign/campaign_sky.gd")
+const STORM := 0.7               # за яких шансів комп'ютер лізе в пролом
 const BOLD := 1.0                # на стільки треба бути сильнішим, щоб шукати бою
 const ITCH := 0.07               # за кожен хід без діла поріг нижчий: війна коштує грошей, а літо минає
 const RASH := 0.65               # але не нижче цього
@@ -55,6 +56,8 @@ static func act(c, a: Dictionary) -> void:
 		if urge or mine > _holds(c, c.field_foe(a["at"], side)) * BOLD or c.s["towns"][a["at"]]["siege"] + 2 >= c.walls(a["at"]) and mine > c.power(c.field_foe(a["at"], side)) * 0.8:
 			c.sortie(a)
 		return
+	if _storms(c, a):
+		return
 	var goal: Dictionary = c.d["goal"]
 	var best := ""
 	var top := _worth(c, a, a["at"], 0.0, mine, urge) + 0.4 - minf(4.0, 0.15 * int(a["still"]))        # щоб не смикатись, та й не сидіти вічно
@@ -95,6 +98,17 @@ static func act(c, a: Dictionary) -> void:
 		c.go(a, best)
 	if c.idle() and a in c.s["armies"]:
 		_raid(c, a)
+
+
+## Лізти в пролом, коли шанси добрі: облога й так візьме місто, лише пізніше.
+static func _storms(c, a: Dictionary) -> bool:
+	if c.why_not_storm(a) != "" or not c.storm(a):
+		return false
+	if c.Bridge.odds(c) >= STORM:
+		return true
+	c.call_off()
+	c.news.pop_back()
+	return false
 
 
 ## Довкола тихо, а війна десь далеко: іти туди, де мета, завдання двору або свої в облозі. Інакше військо з Неаполя сиділо б там до кінця.

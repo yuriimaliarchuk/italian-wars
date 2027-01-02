@@ -3,7 +3,7 @@ extends WarState
 ## Бій: крок симуляції (20 разів на секунду), рух формацій, накази гравця, кінець і підсумок.
 
 
-const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "crew", "land", "plan", "merge", "route", "mood", "steady", "afoot", "evolve", "serry", "soil"]
+const SYSTEMS := ["combat", "fire", "battery", "ai", "react", "skirmish", "crowd", "parts", "command", "phase", "auto", "crew", "land", "plan", "grand", "merge", "route", "mood", "steady", "afoot", "evolve", "serry", "soil", "late", "fort"]
 
 func _init() -> void:
 	combat = WarCombat.new(self)
@@ -21,6 +21,7 @@ func _init() -> void:
 	crew = WarCrew.new(self)
 	land = WarLand.new(self)
 	plan = WarPlan.new(self)
+	grand = WarGrand.new(self)
 	merge = WarMerge.new(self)
 	route = WarRoute.new(self)
 	mood = WarMood.new(self)
@@ -29,6 +30,8 @@ func _init() -> void:
 	evolve = WarEvolve.new(self)
 	serry = WarSerry.new(self)
 	soil = WarSoil.new(self)
+	late = WarLate.new(self)
+	fort = WarFort.new(self)
 
 
 func tick() -> void:
@@ -48,6 +51,7 @@ func head() -> void:
 		return
 	t += TICK
 	ticks += 1
+	late.step()
 	combat._find_contacts()
 	for f in forms:
 		if f.active():
@@ -65,6 +69,8 @@ func head() -> void:
 				f.target = null
 				if f.order == "attack":
 					f.order = "idle"
+					f.dest = f.c
+					f.dest_face = f.face
 					if not f.resume.is_empty() and not ai_sides[f.side]:
 						var to: Array = f.resume
 						var next = _in_way(f, to[0])
@@ -105,6 +111,7 @@ func head() -> void:
 	merge._merging()
 	crew._staff_step(TICK)
 	riders.step(TICK)
+	fort.step()
 	crowd.men_head()
 
 
@@ -317,7 +324,7 @@ func _move(f, dt: float) -> void:
 	var l := d.length()
 	if not f.route.is_empty() and (f.engaged or not f.order in ["move", "attack"]):
 		f.route = []
-	if l > maxf(stop, 40.0) and f.order in ["move", "attack"] and not charge and not f.engaged and not f.evading:
+	if (l > maxf(stop, 40.0) or fort.on and l > stop and fort.between(f.c, goal)) and f.order in ["move", "attack"] and not charge and not f.engaged and not f.evading:
 		# обхід перешкод: ідемо до найближчого повороту, а спиняємось і гальмуємо лише біля цілі
 		d = route.route_step(f, goal) - f.c
 	if f.pull:
@@ -334,15 +341,15 @@ func _move(f, dt: float) -> void:
 		# зчеплені боєм не розвертаються й не біжать: задкують, тримаючи ворога на вістрі
 		f.breaking = (f.order == "move" or f.pull) and f.break_t > 0.0 and not charge and not f.evading
 		# центри майже збіглися: напрям «на ворога» стрибає щотика — коні тримають, куди скакали
-		var on_top: bool = f.is_cav() and f.order == "attack" and l < f.half * 0.45
-		var ang := 0.0 if f.evading or f.breaking or on_top else _turn(f, front if front != Vector2.ZERO else dir, dt)
+		var on_top: bool = f.is_cav() and f.order == "attack" and l < maxf(f.half * 0.45, 7.0)
+		var ang := 0.0 if f.evading or f.breaking and not f.is_cav() or on_top else _turn(f, front if front != Vector2.ZERO else dir, dt)
 		f.wheel = 0.0
 		f.swing = Vector2.ZERO
 		if front == Vector2.ZERO and ang > 0.1 and ang < (1.9 if _thin(f) else 0.85) and not f.is_cav() and not f.is_guns() and not f.engaged and not f.evading and not f.breaking and l > f.half * 3.0:
 			f.wheel = _turn_rate(f)
 		spd = crowd.base_speed(f) * float(f.md()["speed"]) * (lerpf(0.85, 1.0, clampf(f.face.dot(dir), 0.0, 1.0)) if front != Vector2.ZERO else clampf(cos(ang), 0.12, 1.0))
-		if f.breaking:
-			spd *= float(B["BREAK_SPEED"]) * (1.7 if f.is_cav() else 1.0)
+		if f.breaking and (f.engaged or not f.nimble()):      # кінь чи стрілець, що вже вирвався, летить щодуху
+			spd *= float(B["BREAK_SPEED"]) * (1.7 if f.nimble() else 1.0)
 			f.unnerve(float(B["BREAK_FEAR"]) * dt, "leaving")
 			for b in f.blocks:
 				if b.contact:
@@ -354,7 +361,7 @@ func _move(f, dt: float) -> void:
 		spd *= serry.pace(f)
 		if f.rd_slow and f.order == "attack" and not f.close_in:
 			spd *= 0.3
-		if (f.run or _riding_off(f) and _foe_close(f)) and f.fatigue < 85.0 and not f.breaking and serry.share(f) < 0.6:
+		if (f.run or _riding_off(f) and _foe_close(f)) and f.fatigue < 85.0 and not (f.breaking and (f.engaged or not f.nimble())) and serry.share(f) < 0.6:
 			spd *= (FLY if f.flies() else float(B["GALLOP_RUN"] if f.gallop else B["RUN"]))
 			f.fatigue = minf(100.0, f.fatigue + dt * (1.0 if f.flies() else 1.6))      # без лат кінь довше не втомлюється
 			# бігом щільного ряду не втримаєш
@@ -662,7 +669,7 @@ func _fire_stop(f, d: float) -> float:
 	var gap := fire._edge(b, tg)
 	var see: bool = fire._clear(b, tg)
 	var rng := fire._stand_range(b)
-	f.in_place = gap < rng * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0
+	f.in_place = gap < rng * (0.97 if f.in_place else k) and (see or f.in_place and t - b.last_fire < 12.0) or gap < 30.0 and not (fort.on and not see)
 	return INF if f.in_place else d - 1.0
 
 
@@ -1040,16 +1047,16 @@ func _decide(f) -> void:
 	if go == (was[0] in ["move", "attack"]):
 		# іти чи атакувати — теж не передумують щопівсекунди, коли дві цілі однаково ласі
 		if go and f.order != was[0]:
-			if t - f.turn_t < 3.0 and not f.engaged and not f.routed and not (f.order == "attack" and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
+			if t - f.turn_t < (5.0 if f.is_cav() else 3.0) and not f.engaged and not f.routed and not (f.order == "attack" and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
 				_as_was(f, was)
 			else:
 				f.turn_t = t
 		return
 	# квадрат піхоти й полководець передумують повільніше за кінноту: інакше стають від кожного вершника вдалині й тут-таки йдуть далі
 	var heavy: bool = f.is_gen or not f.is_cav()
-	var calm_for := 3.5
+	var calm_for := 5.0
 	if plan._foe_near(f, 80.0 if f.is_gen else 45.0):
-		calm_for = 1.8 if not heavy or f.is_gen else NEAR
+		calm_for = 3.0 if not heavy else (1.8 if f.is_gen else NEAR)
 	elif heavy:
 		calm_for = STAND if go else 5.0
 	if not go and heavy and ai._cav_threat(f) != null:
@@ -1260,6 +1267,9 @@ func _check_end() -> void:
 	for f in forms:
 		if f.active() and not f.is_guns() and not f.is_gen:
 			alive[f.side] += 1
+	for s in 2:
+		if alive[s] == 0 and late.hurry(s):      # хтось іще надходить: бій не скінчено
+			alive[s] = 1
 	if alive[0] > 0 and alive[1] > 0 and t < 900.0:
 		if ticks % 20 == 0:
 			_hopeless()
@@ -1282,7 +1292,7 @@ func _hopeless() -> void:
 	var n0 := [0, 0]
 	var had := [0, 0]
 	var busy := [false, false]
-	for f in forms:
+	for f in late.everyone():
 		if f.is_guns() or f.is_gen or f.merged:
 			continue
 		n0[f.side] += f.n0
@@ -1311,7 +1321,7 @@ func summary() -> Dictionary:
 		var n := 0
 		var start := 0
 		var rows: Array = []
-		for f in side_forms(s, false):
+		for f in side_forms(s, false) + late.awaited(s):
 			var down := 0
 			for k in f.losses:
 				tot[k] = int(tot.get(k, 0)) + int(f.losses[k])

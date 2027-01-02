@@ -35,6 +35,7 @@ var auto: WarAuto
 var crew: WarCrew
 var land: WarLand
 var plan: WarPlan
+var grand: WarGrand
 var merge: WarMerge
 var route: WarRoute
 var mood: WarMood
@@ -43,6 +44,8 @@ var afoot: WarAfoot
 var evolve: WarEvolve
 var serry: WarSerry
 var soil: WarSoil
+var late: WarLate
+var fort: WarFort
 
 var key := ""
 var dice_seed := 0               # з нього починаються всі кості бою
@@ -158,6 +161,8 @@ func setup(k: String, dice := -1) -> void:
 	steady.muster_coh()
 	serry.muster()
 	afoot.muster_afoot()
+	if not sketchy:
+		late.hold_back()
 	nat = ClassDB.instantiate("BattleNative")
 	nat.seed(Dice.r.randi())
 	_give_field()
@@ -262,6 +267,7 @@ func sketch(from: Dictionary) -> void:
 	goal = goals[0] if not goals.is_empty() else {}
 	_plant()
 	_build_houses()
+	fort.build()
 
 
 ## Формація такою, якою була того року: ключ "eras" у formations.json — список змін, кожна від свого "from".
@@ -327,7 +333,7 @@ func _ground_cache() -> void:
 		_hg.resize(HGRID * HGRID)
 		soil.build()
 		return
-	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch"), spec.get("sea"), spec.get("rivers")])
+	var id := hash([spec.get("hills"), spec.get("ravines"), spec.get("ditch"), spec.get("sea"), spec.get("rivers"), spec.get("walls")])
 	if not _hcache.has(id):
 		var h := PackedFloat32Array()
 		h.resize(HGRID * HGRID)
@@ -349,6 +355,8 @@ func _build_houses() -> void:
 			var kind: String = q[3] if q.size() > 3 else "house"
 			houses.append({"p": Vector2(v["x"] + q[0], v["y"] + q[1]), "a": deg_to_rad(float(q[2])), "kind": kind,
 				"l": (15.0 if kind == "church" else rng.randf_range(8.5, 11.0)), "w": (7.5 if kind == "church" else rng.randf_range(6.0, 7.0)), "h": (7.0 if kind == "church" else rng.randf_range(3.4, 4.4)), "s": rng.randf()})
+			if v.has("fire"):          # палає від самого початку
+				houses[-1]["fire"] = -float(v["fire"]) * fposmod(houses[-1]["s"] * 7.3, 1.0)
 
 
 ## Кола, що їх обтікають люди: по два-три на хату.
@@ -409,6 +417,7 @@ func _give_field() -> void:
 		tr.append_array([q.x, q.y, q.z - 0.7, 5.0])
 	nat.set_trees(tr)
 	nat.set_rocks(_rocks())
+	fort.give()
 
 
 ## Чи бачить ворог цей загін (кожен загін має лише одного ворога).
@@ -420,6 +429,10 @@ const COVER := {"wall": 0.65, "gabions": 0.6, "hedge": 0.3, "stakes": 0.12}
 
 ## Яку частку куль спиняє укриття перед людьми в точці p, коли стріляють з боку from.
 func cover_at(p: Vector2, from: Vector2) -> float:
+	if fort.on:
+		var k: float = fort.parapet(p, from)
+		if k > 0.0:
+			return k
 	for w in works:
 		if seg_dist(p, w["a"], w["b"]) < 6.5 and Geometry2D.segment_intersects_segment(p, p + (from - p).limit_length(8.0), w["a"], w["b"]) != null:
 			return COVER[w["kind"]]
@@ -493,6 +506,8 @@ func height_exact(p: Vector2) -> float:
 			for f in r.get("fords", []):
 				deep = minf(deep, lerpf(0.75, 1.5, smoothstep(float(f[2]) * 0.6, float(f[2]) * 1.2, p.distance_to(Vector2(f[0], f[1])))))
 			z -= deep * (1.0 - smoothstep(0.55, 1.7, rd))
+	if fort.on:
+		z += fort.height(p)
 	if not ditch.is_empty():
 		var d := seg_dist(p, ditch[0], ditch[1]) / float(ditch[2])
 		if d < 3.0:

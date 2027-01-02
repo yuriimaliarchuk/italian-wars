@@ -72,7 +72,7 @@
 		"dread_spirit": 8,
 		"ambush_spirit": 14,
 		"ford_spirit": 6,
-		"ford": 0.93,
+		"ford": 0.93, "storm": [2.1, 1.7, 1.5],
 		"aid": 4,
 		"aid_worth": 1.0,
 		"home_worth": 0.92,

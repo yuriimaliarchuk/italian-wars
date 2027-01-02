@@ -166,15 +166,16 @@ func _prepare(b) -> void:
 	b.j_charge = f.is_cav() and f.charge_t > 0.0
 	b.j_aim_gid = f.tpart.gid if f.tpart != null and f.tpart.near else -1
 	b.j_lane = 0
-	b.j_flee = f.evading or b.react == "shelter"
+	b.j_quit = f.nimble() and (f.pull and f.order == "move" or f.breaking)
+	b.j_flee = f.evading or b.react == "shelter" or b.j_quit
 	# задкують навмисне: відриваються, поступаються чи вже наставили піки
-	b.j_back = (f.breaking or f.order == "give" or b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move") and not _swings(b)
+	b.j_back = (f.breaking and not f.nimble() or f.order == "give" or b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move") and not _swings(b)
 	if b.aim != Vector2.ZERO and war.t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
 		b.j_lane = 2 if f.is_cav() else (1 if f.counter else 0)
 	if b.staff == "afoot":
 		b.j_speed = 4.6
 		b.j_has_foe = false
-		b.j_rocks = not sh.rocks.is_empty()
+		b.j_rocks = war.fort.on or not sh.rocks.is_empty()
 		b.j_ditch = false
 		b.j_fury = false
 		return
@@ -184,6 +185,8 @@ func _prepare(b) -> void:
 	for h: Vector3 in sh.rocks:
 		if b.c.distance_to(Vector2(h.x, h.y)) < b.hw + b.hd + h.z + (60.0 if f.routed or f.engaged else 8.0):
 			b.j_rocks = true
+	if war.fort.on and not b.j_rocks:
+		b.j_rocks = war.fort.walls.any(func(w): return absf(war.fort.face_at(w, b.c)[0]) < b.hw + b.hd + (60.0 if f.routed or f.engaged else 25.0))
 	b.j_ditch = not war.ditch.is_empty() and not f.routed and war.seg_dist(b.c, war.ditch[0], war.ditch[1]) < b.hw + b.hd + 12.0
 	if b.j_ditch:
 		b.j_da = war.ditch[0]
@@ -364,7 +367,7 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 	var plowed := {}        # у кого ядро врізалось цього тика: лише для картинки й звуку
 	for i in range(0, h.size(), 9):
 		var kind := int(h[i + 3])
-		if h[i] >= 0.0 and not war.works.is_empty():
+		if h[i] >= 0.0 and (war.fort.on or not war.works.is_empty()):
 			# куля вгрузла в мур, тури чи живопліт
 			var hb = jobs[int(h[i])]
 			var hp: Vector2 = hb.pos[int(h[i + 1])]
@@ -373,6 +376,10 @@ func _land(h: PackedFloat32Array, jobs: Array) -> void:
 				war.events.append({"k": "ground", "p": Vector3(hp.x - h[i + 4] * 0.02, 0.8, hp.y - h[i + 6] * 0.02), "kind": 0, "low": true})
 				continue
 		if h[i] < 0.0:
+			if kind == 1 and war.fort.on and h[i] > -1.5:
+				war.fort.hit(Vector2(h[i + 4], h[i + 6]), war.by_id.get(int(h[i + 2])), h[i + 7] < 100.0)
+			if kind == 1 and h[i] < -1.5 and not war.houses.is_empty():
+				war.land.ignite(Vector2(h[i + 4], h[i + 6]))
 			war.events.append({"k": "ground" if h[i] > -1.5 else "tree", "p": Vector3(h[i + 4], h[i + 5], h[i + 6]), "kind": kind})
 			continue
 		var b = jobs[int(h[i])]
@@ -422,7 +429,7 @@ func _own_hit(f, by) -> void:
 		f.own_t = war.t
 	f.own_n += 1
 	if f.own_n == 4:
-		war.tell(f, "%s: по нас стріляють свої (%s)!" % [f.name, by.name])
+		war.tell(f, "%s: у тисняві влучають у своїх!" % f.name if by == f else "%s: по нас стріляють свої (%s)!" % [f.name, by.name])
 		war.events.append({"k": "ping", "p": f.c, "side": f.side, "why": "waver"})
 
 

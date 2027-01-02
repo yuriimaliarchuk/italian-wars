@@ -1156,6 +1156,10 @@ func _orders(a: Dictionary) -> void:
 			func(): Hunt.dare(war, a); _done(), 46, nay != "" or not my_turn()))
 	if a["shut"]:
 		g.add_child(Ui.Round.new("sortie", "Вийти з міста й дати бій", func(): war.sortie(a); refresh(), 46, not my_turn() or a["moves"] <= 0))
+	elif war.prey(a["at"], me()) and int(war.place(a["at"])["walls"]) > 0:
+		var nay := war.why_not_storm(a)
+		g.add_child(Ui.Round.new("fall", "Штурм\n%s" % _wrap(nay if nay != "" else "Не чекати голоду, а лізти в пролом: %d. Візьмеш — місто твоє сьогодні. Відіб'ють — облога триває, але людей лишиться менше." % Bridge.breaches(war, a["at"])),
+			func(): war.storm(a); refresh(), 46, nay != "" or not my_turn()))
 	var mate: Array = war.at(a["at"], me()).filter(func(b): return b["id"] != a["id"] and not b["shut"] and not a["shut"] and b["squads"].size() + a["squads"].size() <= int(war.d["most_squads"]))
 	if not mate.is_empty():
 		g.add_child(Ui.Round.new("plus", "З'єднати з армією поруч: %s" % war.called(mate[0]), func(): war.join(a, mate[0]); picked = mate[0]["id"]; _done(), 46, not my_turn()))
@@ -1520,11 +1524,12 @@ func _offer() -> void:
 		_dialog("Поле покинуто: %s" % war.title(f["at"]), "Військо лишилось без наказів. Кінець бою вирішать капітани.", [["Дізнатись, чим скінчилось", func(): Bridge.auto(war, 0 if mine else 1); _done()]], [a, b], "fight")
 		return
 	var more := "\nЗасідка! Хто йшов — розгублений." if f["ambush"] else ("\nНаступ через річку: дух у того, хто йшов, нижчий." if f.get("ford", false) else "") + ("\nТой, хто обороняється, окопався." if b["still"] > 0 and not f["sortie"] else "")
+	if f.has("storm"): more = "\nШтурм: проломів %d, крізь цілий мур ніхто не пройде. Кіннота й гармати тут майже не поможуть." % Bridge.breaches(war, f["at"])
 	if mine and not Deeds.has_foot(war, a["squads"] + Deeds.aid_squads(war, 0)):
 		more += "\nПіхоти в нас нема: іти на їхні лави буде нікому."
 	var sky := Air.at(war, f["at"])
 	if sky != "clear": more += "\n" + {"rain": "Дощ: порох мокне, стрільці й гармати стріляють гірше.", "showers": "Поки сухо, та посеред бою обіцяють дощ.", "fog": "Туман: ворога видно лише зблизька, потім розвидниться."}[sky]
-	if Air.marshy(war, f["at"]): more += "\nНа полі болото: кінноті й гарматам туди не можна."
+	if Air.marshy(war, f["at"]) and not f.has("storm"): more += "\nНа полі болото: кінноті й гарматам туди не можна."
 	var cruel := Deeds.bad_war(war)
 	if cruel: more += "\nПогана війна: швейцарці й ландскнехти полону не беруть. Розбитий полк загине майже весь, і викупу за нього не буде."
 	elif f.has("truce"): more += "\nКапітани домовились: полонених братимуть."
@@ -1535,7 +1540,7 @@ func _offer() -> void:
 		l.append(["Зачинитись у місті" if war.fits(b, f["at"]) else "Відійти (загубимо обоз і відсталих)", func(): war.decline(); _done(), "", false, "fall" if war.fits(b, f["at"]) else "march"])
 	if mine and f.has("was"):
 		l.append(["Передумати", func(): war.call_off(); refresh(), "", false, "minus"])
-	_dialog("Бій: %s" % war.title(f["at"]), "На око: %s.%s" % [said, more], l, [a, b], "fight")
+	_dialog(("Штурм: %s" if f.has("storm") else "Бій: %s") % war.title(f["at"]), "На око: %s.%s" % [said, more], l, [a, b], "fight")
 
 
 ## Що лишилось із минулого розділу: на початку нового.

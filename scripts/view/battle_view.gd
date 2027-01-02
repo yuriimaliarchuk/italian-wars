@@ -1,7 +1,7 @@
 class_name BattleView
 extends Node3D
 ## Показ бою: крутить симуляцію і щокадру по черзі будить свої частини. Кожна — окремий вузол і окремий файл (основа — part.gd):
-## relief рельєф, nature природа й світло, units бійці, lens камера, field позначки на землі, village хутори, scene погода й мета,
+## relief рельєф, nature природа й світло, units бійці, lens камера, field позначки на землі, village хутори, fort мури, blaze пожежі, intro слово полководця, scene погода й мета,
 ## night ніч і гравюра, scars сліди бою, signs великі прапори, fx події й звук, film повтор, hand рука гравця: вибір і накази.
 
 signal changed          # змінився вибір
@@ -18,6 +18,9 @@ var units := ViewUnits.new()
 var lens := ViewLens.new()
 var field := ViewField.new()
 var village := ViewVillage.new()
+var fort := ViewFort.new()
+var blaze := ViewBlaze.new()
+var intro := ViewIntro.new()
 var scene := ViewScene.new()
 var night := ViewNight.new()
 var scars := ViewScars.new()
@@ -36,6 +39,8 @@ var player_side := 0
 
 ## Чи бачить гравець цей загін.
 func shown(f) -> bool:
+	if sim.t < f.late:            # підкріплення ще не дійшло
+		return false
 	return f.side == player_side or f.routed or not f.active() or sim.known(f) or sim.done or film.replaying
 
 
@@ -46,7 +51,7 @@ var _said := false
 
 
 func _init() -> void:
-	var all := {"relief": relief, "nature": nature, "units": units, "lens": lens, "field": field, "village": village, "scene": scene, "night": night, "scars": scars, "signs": signs, "fx": fx, "film": film, "hand": hand}
+	var all := {"relief": relief, "nature": nature, "units": units, "lens": lens, "field": field, "village": village, "fort": fort, "blaze": blaze, "intro": intro, "scene": scene, "night": night, "scars": scars, "signs": signs, "fx": fx, "film": film, "hand": hand}
 	for k: String in all:
 		var p: ViewPart = all[k]
 		p.name = k.capitalize()
@@ -217,7 +222,9 @@ func _process(delta: float) -> void:
 		if k > 0:
 			units.upload()
 	hurt.step(sim)
-	lens.frame_lens(delta)       # спершу камера: від неї залежить, хто картинка, а хто модель
+	intro.frame_intro(delta)
+	if not intro.on:
+		lens.frame_lens(delta)       # спершу камера: від неї залежить, хто картинка, а хто модель
 	# готовий наперед тик могли взяти на мить раніше: тоді частка трохи від'ємна, і крива просто йде далі без зупинки
 	units.frame_units(clampf(_acc / sim.TICK, -0.4, 1.0))
 	if Gfx.full:
@@ -228,6 +235,7 @@ func _process(delta: float) -> void:
 	night.frame_night(clampf(_acc / sim.TICK, 0.0, 1.0))
 	night.frame_flash(delta)
 	scene.frame_goal(delta)
+	blaze.frame_blaze()
 	fx.frame_shots()
 	scars.frame_scars(delta, not paused and not sim.phase.deploying)
 	hand.frame_marks(delta)

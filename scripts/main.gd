@@ -9,6 +9,7 @@ var view: BattleView
 var _key := ""
 var _side := 0
 var editor: MapEditor
+var _again := false             # «Спочатку»: слово полководця вже чули
 var _trial := false             # пробний бій із редактора: звідси вертаємось туди ж
 var map: CampaignView           # стратегічна карта; під час бою схована
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
@@ -28,7 +29,9 @@ func _ready() -> void:
 		if map != null: from_battle()
 		elif _trial: edit()
 		else: to_menu())
-	%Hud.again.connect(func(): start(_key, _side))
+	%Hud.again.connect(func():
+		_again = true
+		start(_key, _side))
 	%Hud.hide()
 	Snd.music("menu")
 	var args := {}
@@ -106,6 +109,12 @@ func start(key: String, side: int) -> void:
 		view.paused = true
 	if key == Lesson.KEY:
 		Lesson.open(%Hud, view)
+	elif map != null and map.war.s["fight"].has("told"):
+		pass                                 # вийшов на карту й вернувся: слово полководця вже чули
+	elif Gfx.intro and Gfx.full and view.sim.phase.deploying and not _trial and not _again and DisplayServer.get_name() != "headless" and not "--nointro" in OS.get_cmdline_user_args() and get_tree().current_scene == self:
+		view.intro.play(%Hud)
+		if map != null: map.war.s["fight"]["told"] = true
+	_again = false
 
 
 ## Редактор карт. key: битва, яку відкрити; порожньо — що було відкрито.

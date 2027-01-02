@@ -21,6 +21,8 @@ func _ai(f, dt: float) -> void:
 	f.eyed_t = war.t
 	if f.is_gen:
 		war.land._ai_general(f)
+	elif _bored(f, foe):
+		pass
 	elif f.type == "part":
 		war.command._ai_part(f)
 	elif not war.known(foe) and not f.engaged and not f.is_guns():
@@ -36,6 +38,46 @@ func _ai(f, dt: float) -> void:
 	else:
 		_ai_foot(f, foe)
 		war.command._ai_split(f, foe)
+
+
+const BORED := 20.0        # с: стільки стоять без пострілу й сутички, а тоді шукають собі діла
+const ERRAND := 30.0       # с: стільки не кидають знайденого
+
+## Бій у розпалі, а загін стоїть: не стріляє, не б'ється, нікого не чекає (своїх перед ним нема чи заступили, або скінчились набої).
+## Іде на того, хто вже зчеплений із нашими, — у бік чи спину, — а без такого на найближчого. Стрільці з набоями лише підходять на постріл.
+func _bored(f, foe) -> bool:
+	if f.is_cav() or f.is_guns() or f.spare != null or f.stance == "hold" or f.type == "part" or f.engaged or f.reform_t > war.t or _cav_threat(f) != null:
+		f.idle_n = 0.0
+		f.errand = null
+		return false
+	if f.errand != null:
+		if f.errand.active() and war.t - f.errand_t < ERRAND and war.known(f.errand):
+			_hit(f, f.errand, false, not (f.has_shot() and f.core_role() == ""))
+			return true
+		f.errand = null
+		f.idle_n = 0.0
+	if not f.order in ["idle", "hold"] or war.t < 40.0 or f.blocks.any(func(b): return war.t - b.last_fire < 12.0):
+		f.idle_n = 0.0
+		return false
+	f.idle_n += AI_STEP
+	if f.idle_n < BORED or f.morale < f.morale0 * 0.5:
+		return false
+	var best = null
+	var bd := 170.0
+	for o in war.forms:
+		if o.side == f.side or not o.active() or o.is_gen or o.is_cav() or not war.known(o):
+			continue
+		var d: float = f.c.distance_to(o.c) - o.body - (60.0 if o.engaged else 0.0)
+		if o.engaged or f.core_role() != "" or f.has_shot():      # самі стрільці без куль на свіжий стрій не йдуть
+			if d < bd:
+				bd = d
+				best = o
+	if best == null:
+		return false
+	f.errand = best
+	f.errand_t = war.t
+	_ai_mode(f, "battle")
+	return true
 
 
 ## Щойно зібрались після втечі: спершу стрій і віддих, а вже потім у бій. Ворог близько — відходять од нього й збираються далі.
@@ -86,7 +128,9 @@ func _ai_shots(f, foe) -> void:
 		_hit(f, foe, false, false)
 
 
-func nearest_foe(f, skip_guns := true):
+## peek — лише глянути, нічого не запам'ятовуючи: так питає картинка. Інакше бій залежав би від того, куди дивиться камера, і запис розходився.
+func nearest_foe(f, skip_guns := true, peek := false):
+	var steady: bool = war.ai_sides[f.side] and not f.is_cav() and not f.is_guns() and f.type != "part"
 	var best = null
 	var bd := INF
 	for o in war.forms:
@@ -107,12 +151,27 @@ func nearest_foe(f, skip_guns := true):
 				if a != f and a.side == f.side and a.active() and a.type != "part" and not a.is_cav() and a.target == o:
 					d += 70.0
 		d += 90.0 * war.soil.marsh(o.c)      # хай сам вилізе
+		if war.fort.on and war.fort.between(f.c, o.c):
+			d += 130.0           # за муром: іти до нього далі, ніж здається
+		if steady and o.active() and f.engaged and war._touches(f, o):
+			d -= 60.0            # хто вже рубається з нами, той і ворог, а не сусід, до якого на крок ближче
 		if d < bd:
 			bd = d
 			best = o
+	if not steady or best == null or not skip_guns:
+		return best
+	# двоє сусідів не міняються цілями щосекунди: вибрали — тримаються, хіба новий ворог уже впритул
+	var was = f.target if f.order == "attack" else null
+	if was != null and was != best and was.active() and war.known(was) and not was.is_gen and war.t - f.pick_t < PICK \
+			and not (f.engaged and war._touches(f, best)) and f.c.distance_to(best.c) - f.body - best.body > 6.0:
+		return was
+	if best != f.pick and not peek:
+		f.pick = best
+		f.pick_t = war.t
 	return best
 
 
+const PICK := 7.0          # с: стільки піхота тримається вибраної цілі
 const AGAIN := 15.0        # с: стільки не вертаються до шикування, яке щойно покинули
 const PRICKLY := 9.0       # с: стільки ще стоять їжаком після того, як коней відвернуло
 
@@ -146,6 +205,8 @@ func _go(f, to: Vector2, look: Vector2, run := false) -> void:
 func _hit(f, foe, run := false, close := true) -> void:
 	if f.target != foe or f.close_in != close:
 		f.in_place = false
+	if f.order != "attack" or f.target != foe:
+		f.dest_face = Vector2.ZERO       # інакше після перемоги квадрат вертався лицем туди, куди дивився ще до атаки
 	f.order = "attack"
 	f.target = foe
 	if f.tpart != null and f.tpart.f != foe:
@@ -182,6 +243,8 @@ func _cav_threat(f):
 			continue
 		if o.side != f.side and o.active() and o.is_cav() and not (o.caracoles() and not o.close_in):      # наскок не топче: їжаком від нього не сховаєшся, лише прогавиш бій
 			var d: Vector2 = f.c - o.c
+			if war.fort.on and war.fort.between(f.c, o.c):
+				continue
 			if d.length() < 115.0 + f.body and (d.normalized().dot(o.face) > 0.6 or d.length() < 35.0 + f.body) and o.order != "idle" and o.order != "hold" and not o.engaged:
 				return o
 	return null
@@ -189,6 +252,8 @@ func _cav_threat(f):
 
 func _ai_foot(f, foe) -> void:
 	var d: float = f.c.distance_to(foe.c) - f.blocks[0].hd - foe.blocks[0].hd
+	if war.fort.on and war.fort.between(f.c, foe.c):
+		d += 100.0             # він за муром: підпускати чи кидатись нема на кого
 	var look: Vector2 = (foe.c - f.c).normalized()
 	var cav = _cav_threat(f)
 	if cav != null:
@@ -321,6 +386,8 @@ func _cav_score(f, o) -> float:
 	var s: float = 40.0 - f.c.distance_to(o.c) * 0.25
 	if not war.known(o):
 		return -200.0
+	if war.fort.on and war.fort.between(f.c, o.c):
+		s -= 90.0            # крізь мур не поскачеш
 	s -= 110.0 * war.soil.marsh(o.c)      # у трясовину кінноту не ведуть, хоч яка ласа ціль
 	if o.is_gen:
 		return s + 8.0
@@ -387,13 +454,19 @@ func _run_down(f) -> bool:
 	if f.stance == "hold" or f.blocks[0].carbine and not f.blocks[0].dart or not light(f):
 		return false
 	var prey = null
+	var who = null
+	var bd := INF
 	for o in war.forms:
 		if o.side != f.side and o.routed and not o.gone and o.men() > 0 and o.c.distance_to(f.c) < 130.0:
 			var at: Vector2 = _crowd_of(o)
-			if at.distance_to(f.c) < 130.0 and guns_on(f.side, at) < 40.0 and (prey == null or at.distance_to(f.c) < prey.distance_to(f.c)):
+			var d: float = at.distance_to(f.c) - (40.0 if f.ai_state == "chase" and f.prey == o else 0.0)      # не метається між двома юрбами
+			if at.distance_to(f.c) < 130.0 and guns_on(f.side, at) < 40.0 and d < bd:
+				bd = d
 				prey = at
+				who = o
 	if prey == null:
 		return false
+	f.prey = who
 	f.ai_state = "chase"
 	_go(f, prey, (prey - f.c).normalized(), true)
 	return true
@@ -517,14 +590,19 @@ func _ai_cav(f) -> void:
 		return
 	var best = null
 	var bs := -INF
+	var own := 0.0
 	for o in war.forms:
 		if o.side != f.side and o.active():
 			var s := _cav_score(f, o)
+			var hold := 0.0
 			if f.target == o or f.prey == o:      # і доки їде в обхід, коли цілі в наказі ще нема
-				s += 12.0 if war.t - f.prey_t > 5.0 else 30.0      # щойно вибрав — не перескакує на сусіда
-			if s > bs:
-				bs = s
+				hold = 18.0 if war.t - f.prey_t > 8.0 else 42.0      # щойно вибрав — не перескакує на сусіда
+			hold += war.grand.lure(f, o)          # куди б'є все військо: зважає на вибір цілі, та не на те, чи варто взагалі бити
+			if s + hold > bs:
+				bs = s + hold
+				own = hold
 				best = o
+	bs -= maxf(0.0, own - 12.0)      # звичка тримає вибір, та не робить із поганої цілі добру: інакше лізли в болото
 	if f.prey != best:
 		f.prey = best
 		f.prey_t = war.t

@@ -48,6 +48,8 @@ func _evade(f) -> void:
 	for o in war.forms:
 		if o.side == f.side or not o.active() or o.is_guns() or o.engaged or lone_shooters(o) and not (o.order == "attack" and o.close_in):
 			continue
+		if war.fort.on and war.fort.between(o.c, b.c):
+			continue          # між нами мур: хай собі йдуть
 		if o.is_cav() and war.in_forest(b.c) and not ride:
 			continue          # між деревами коні не страшні: стоять і стріляють
 		var lim: float = float(war.B["EVADE_HORSE"] if o.is_cav() else war.B["EVADE_FOOT"]) * k

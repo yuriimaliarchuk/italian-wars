@@ -7,6 +7,7 @@ const RCELL := 10.0
 const RN := 60
 # скільки «коштує» метр: яр, село, гай, мур, кілки. Піки й кіннота бояться вузького, стрільці — ні
 const COST := {"pike": [5.0, 9.0, 3.5, 2.0, 0.5], "shot": [3.0, 3.0, 1.2, 1.0, 0.5], "cav": [7.0, 14.0, 6.0, 6.0, 16.0], "gun": [10.0, 9.0, 8.0, 6.0, 1.0]}
+const WALL := 250.0           # клітинка муру: навпростець не пройти, хіба в пролом
 const BOG := {"pike": 6.0, "shot": 5.0, "cav": 40.0, "gun": 40.0}      # болото
 
 var _rbase: Array = []          # по клітинках: [яр, село, гай, мур, кілки, море, болото]
@@ -83,6 +84,8 @@ func _route_grid(k: String) -> AStarGrid2D:
 			w += add[q * 7 + z] * float(c[z])
 		if i < 2 or j < 2 or i > RN - 3 or j > RN - 3:
 			w += 2.0              # край поля — теж не місце
+		if war.fort.on and war.fort.cell(Vector2(i + 0.5, j + 0.5) * RCELL - Vector2(war.HALF, war.HALF)):
+			w += WALL
 		if w > 1.0:
 			g.set_point_weight_scale(Vector2i(i, j), w)
 	_rgrid[k] = g
@@ -110,7 +113,7 @@ func warm_routes() -> void:
 
 ## Куди йти просто зараз, щоб дійти до goal. Порожній маршрут — навпростець.
 func route_step(f, goal: Vector2) -> Vector2:
-	if f.c.distance_to(goal) < 40.0:
+	if f.c.distance_to(goal) < 40.0 and not (war.fort.on and war.fort.between(f.c, goal)):
 		f.route = []
 		return goal
 	if war.t > f.route_t or f.route_to.distance_to(goal) > 25.0:

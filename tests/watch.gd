@@ -4,10 +4,13 @@ extends Node
 ## --hands — перша сторона дістає випадкові накази, ніби за неї хтось безладно клацає; інакше обидві веде комп'ютер.
 const Battle := preload("res://scripts/sim/battle.gd")
 const STEP := 5                  # раз на стільки тиків дивимось на загони
+const MORE := 12                 # скільки прикладів на битву друкувати
 const WIN := 10.0                # с: вікно, за яке рахуємо оберти й накази
 var found := {}                  # що → {битва: скільки}
 var where := {}                  # що → перші випадки
 var worst := {}
+var tape := false                # --tape: для кожної дзиґи друкує її останні десять секунд
+var by := {}                     # що → {рід: скільки}
 
 
 func _ready() -> void:
@@ -15,6 +18,7 @@ func _ready() -> void:
 	for q in OS.get_cmdline_user_args():
 		var kv := q.trim_prefix("--").split("=")
 		a[kv[0]] = kv[1] if kv.size() > 1 else "1"
+	tape = a.has("tape")
 	Battle.load_data()
 	for k: String in Battle.BATTLES:
 		if k.begins_with("_") or not Battle.BATTLES[k].has("spirit") or a["battles"] != "" and not k in a["battles"].split(","):
@@ -30,7 +34,7 @@ func _ready() -> void:
 			s.close()
 		print("РАХУНОК %s %d:%d нічиїх %d · у середньому %d с · %s" % [k, w[0], w[1], w[2], tm, ends])
 	for m in found:
-		print("ХИБА %s · %s" % [m, found[m]])
+		print("ХИБА %s · %s · %s" % [m, found[m], by.get(m, {})])
 		for l in where[m]: print("      ", l)
 	print("СТОРОЖ СКІНЧИВ")
 	get_tree().quit()
@@ -40,7 +44,7 @@ func note(m: String, k: String, line: String) -> void:
 	var r: Dictionary = found.get_or_add(m, {})
 	r[k] = int(r.get(k, 0)) + 1
 	var l: Array = where.get_or_add(m, [])
-	if r[k] <= 3:           # по три приклади на битву
+	if r[k] <= MORE:
 		l.append(line)
 
 
@@ -106,6 +110,10 @@ func look(s, f, k: String, sd: int, mem: Dictionary) -> void:
 	var o: Dictionary = mem.get_or_add(f.id, {"tr": [], "o": "", "hurt": s.t, "n": f.men(), "still": s.t, "at": f.c, "said": {}})
 	var ord := "%s/%s" % [f.order, f.target.id if f.target != null else -1]
 	o["tr"].append([s.t, f.face.angle(), f.c, ord])
+	if tape:
+		var log: Array = o.get_or_add("log", [])
+		log.append("%.1f %s місце %s лице %d° %s%s%s%s наказ %s→%s дух %d людей %d зустріч %s" % [s.t, f.mode, Vector2i(f.c), rad_to_deg(f.face.angle()), "зчеп " if f.engaged else "", "відбігає " if f.evading else "", "рейд:" + f.rd + " " if f.rd != "" else "", "галоп " if f.gallop else "", f.order, f.target.name if f.target != null else str(Vector2i(f.dest)), f.morale, f.men(), Vector2i(f.dest_face * 10.0)])
+		if log.size() > 42: log.pop_front()
 	while o["tr"][0][0] < s.t - WIN:
 		o["tr"].pop_front()
 	var tr: Array = o["tr"]
@@ -121,13 +129,19 @@ func look(s, f, k: String, sd: int, mem: Dictionary) -> void:
 	if flips >= 6:
 		once(mem, f, "метається між наказами", WIN, s.t, k, tag + ", змін %d за %d с" % [flips, WIN])
 	# стоїть, хоч наказано йти
-	if ord != o["o"] or f.is_guns() and f.order == "attack" or f.c.distance_to(o["at"]) > 1.5 or f.engaged or not f.order in ["move", "attack"] or f.in_place or f.balk or f.evading or f.order == "move" and f.c.distance_to(f.dest) < 4.0:
+	if ord != o["o"] or f.is_guns() and f.order == "attack" or f.c.distance_to(o["at"]) > 1.5 or f.engaged or not f.order in ["move", "attack"] or f.in_place or f.balk or f.evading or f.rd == "load" or f.order == "move" and f.c.distance_to(f.dest) < 4.0:
 		o["at"] = f.c
 		o["o"] = ord
 		o["still"] = s.t
 	elif s.t - o["still"] > 25.0:
 		var shot: bool = f.blocks.any(func(b): return b.is_shooter() and b.fire_t > 0.0 or b.pistol and f.mode == "caracole")
 		once(mem, f, "застряг: наказано %s, а стоїть" % ("йти" if f.order == "move" else "бити") + (", стріляє" if shot and f.order == "attack" else ""), 60.0, s.t, k, tag + ", до мети %d м" % f.c.distance_to(f.dest if f.order == "move" else (f.target.c if f.target != null else f.c)))
+	# стоїть без діла, коли бій у розпалі: не стріляє, не б'ється, нікуди не йде, і нема причини (не тримає місця, не тікав щойно)
+	var busy: bool = f.engaged or f.evading or f.order in ["move", "attack", "give"] or f.blocks.any(func(b): return s.t - b.last_fire < 15.0) or s.t < 40.0
+	if busy or f.stance == "hold" or f.is_gen or f.is_guns():
+		o["lazy"] = s.t
+	elif s.t - o.get("lazy", s.t) > 45.0:
+		once(mem, f, "байдикує", 60.0, s.t, k, tag + ", завдання «%s», дух %d" % [f.duty, f.morale])
 	# зчепились, а ніхто не гине
 	var foe = null
 	var near := 1e9
@@ -171,5 +185,10 @@ func look(s, f, k: String, sd: int, mem: Dictionary) -> void:
 func once(mem: Dictionary, f, m: String, pause: float, t: float, k: String, line: String) -> void:
 	var said: Dictionary = mem.get_or_add(f.id, {"said": {}}).get_or_add("said", {})
 	if t - said.get(m, -999.0) > pause:
+		if tape and (m.begins_with("крутиться") or m.begins_with("байдикує")):
+			print("СКРИНЬКА ", m, " · ", line)
+			for l in range(0, mem[f.id]["log"].size(), 2): print("    ", mem[f.id]["log"][l])
 		said[m] = t
 		note(m, k, line)
+		var who: Dictionary = by.get_or_add(m, {})
+		who[f.unit] = int(who.get(f.unit, 0)) + 1

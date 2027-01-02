@@ -65,7 +65,7 @@ func _ready() -> void:
 	var war := Button.new()                  # хроніка: вибір розділу на карті Європи
 	war.text = "Кампанія"
 	war.focus_mode = Control.FOCUS_NONE
-	war.custom_minimum_size = Vector2(200, 44)
+	war.custom_minimum_size = Vector2(140, 44)
 	war.set_meta("tab", "")
 	war.pressed.connect(func():
 		Snd.play("click")

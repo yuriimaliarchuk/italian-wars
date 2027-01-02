@@ -70,8 +70,6 @@ var again: Array = []          # кіннота відійшла на розгі
 var fled := 0              # скільки вже втекло поодинці
 var is_gen := false          # загін полководця
 var gen_lost := false
-var late := false               # підмога: починає з краю поля, розстановка її не чіпає
-var late_at := Vector2.ZERO
 var led := false             # полководець поруч
 var xp := 1                  # 0 рекрути, 1 звичайні, 2 досвідчені, 3 ветерани
 var xp_up := 0
@@ -86,6 +84,7 @@ var rd_slow := false
 var spare                    # драгуни: друга подоба загону — пішки, коли їдуть верхи, і навпаки
 var ponies                   # їхні коні, що стоять позаду
 var swap_to := ""
+var swap_then: Array = []    # наказ, що прийшов, поки злазять чи сідають: виконають по тому
 var swap_t := 0.0
 var work := ""               # укриття, поставлене перед боєм
 var pike_school := ""
@@ -99,6 +98,11 @@ var blow_n := 0
 var scare = null            # полководець: від кого тікає (battle_field._ai_general)
 var eyed = null             # з ким збирався битись, поки стоїть (battle_ai.nearest_foe)
 var eyed_t := -99.0
+var pick = null             # кого піхота комп'ютера вибрала бити й коли
+var pick_t := -99.0
+var idle_n := 0.0            # скільки стоїть без діла й куди через це пішов (battle_ai._bored)
+var errand = null
+var errand_t := -99.0
 var sidle := false          # обходить своїх: іде вбік приставним кроком (battle._beside)
 var lane_part = null        # на яку частину ворога заходить кіннота і чи збоку від неї (battle._lane)
 var lane_ax := false
@@ -170,7 +174,10 @@ var ai_wait := 0.0             # скільки вже перестрілюєм�
 var salvos := 0
 var quality := 1.0              # вишкіл цього дня: трохи краще чи гірше
 var duty := ""                # завдання від задуму битви (battle_plan.gd)
+var late := 0.0                # підкріплення: на якій секунді приходить (battle_late.gd)
 var duty_foe
+var duty_id := -1              # чиє місце заступає (plug)
+var rally_to := Vector2.ZERO    # куди відходить, коли бій програється (battle_grand.gd)
 var merge_to                    # до кого йдемо, щоб злитись (battle_merge.gd)
 var merged := false
 var eng_last := -99.0           # коли востаннє торкались ворога: мить без дотику — ще не вихід із бою
@@ -230,10 +237,9 @@ func setup(i: int, s: int, spec: Dictionary, d: Dictionary) -> void:
 	if spec.has("name"):
 		def["short"] = name.left(3).to_upper()
 	stance = spec.get("stance", "advance")
+	late = float(spec.get("later", 0.0))
 	c = Vector2(float(spec["x"]), float(spec["y"]) * (1.0 if s == 0 else -1.0))
 	face = Vector2(0, -1.0 if s == 0 else 1.0).rotated(deg_to_rad(float(spec.get("turn", 0.0))))      # хто на марші, той стоїть боком до ворога
-	late = spec.get("late", false)
-	late_at = c
 	dest = c
 	morale0 = float(spec.get("morale", d["morale"]))
 	xp = int(spec.get("xp", 1))
@@ -597,6 +603,11 @@ func is_cav() -> bool:
 	return blocks[0].role == "cav"
 
 
+## Хто виходить із бою, просто повернувшись і побігши: коні та самі стрільці. Стрій із піками задкує лицем до ворога.
+func nimble() -> bool:
+	return is_cav() or not is_guns() and blocks.all(func(b): return b.n == 0 or b.is_shooter())
+
+
 func is_guns() -> bool:
 	return blocks.size() == 1 and blocks[0].role in ["gun", "lightgun"]
 
@@ -697,7 +708,7 @@ const WOES := {
 	"charge": "удар кінноти", "rear": "удар у тил", "flank": "б'ють у бік", "loose": "стрій розладнано", "tired": "втома", "leaving": "відходять під ударами",
 	"captain": "упав капітан", "flag": "упав прапор", "taken": "ворог узяв прапор", "general": "нема полководця", "rout": "поруч утекли свої",
 	"powder": "вибухнув порох", "scatter": "стрільці розбіглись", "caught": "застали за перешикуванням", "breach": "стрій прорвано",
-	"ambush": "засідка", "horn": "ріг швейцарців",
+	"ambush": "засідка", "horn": "ріг швейцарців", "breached": "мур упав", "fresh": "до ворога надійшли свіжі сили",
 }
 
 ## Одна-дві найважчі причини за останні чверть хвилини; дух не падав — порожньо.

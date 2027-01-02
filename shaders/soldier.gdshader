@@ -93,6 +93,7 @@ void fragment() {
 	float ro, me, h; ALBEDO = look(ro, me, h); ROUGHNESS = ro; METALLIC = me; SPECULAR = 0.4;
 	float close = 1.0 - smoothstep(14.0, 40.0, length(VERTEX)); vec3 flat_n = NORMAL;
 	if (close > 0.0) NORMAL = dent(NORMAL, VERTEX, h, close);          // здалеку рельєф лише мерехтів би
+	if (me > 0.3) ALBEDO = mirror(ALBEDO, me, (INV_VIEW_MATRIX * vec4(reflect(-normalize(VIEW), NORMAL), 0.0)).xyz);
 	// світло по краю: темні постаті не зливаються з травою
 	EMISSION = vec3(1.0, 0.94, 0.82) * (0.006 + min(ALBEDO, vec3(0.2)) * 0.22) * pow(1.0 - abs(dot(normalize(flat_n), normalize(VIEW))), 2.5);
 }

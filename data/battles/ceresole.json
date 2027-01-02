@@ -2,7 +2,7 @@
 	"year": 1544,
 	"bad_war": true,
 	"mood": "morning",
-	"spirit": [0, 11],
+	"spirit": [-2, 13],
 	"tab": "italy",
 	"name": "Черезоле, 1544",
 	"map": "ceresole",
@@ -17,6 +17,7 @@
 		{"type": "gendarmes", "x": -38, "y": 135, "name": "Жандарми Енгієна", "stance": "advance", "xp": 2},
 		{"type": "light_horse", "x": -150, "y": 115, "name": "Лучники Дамп'єра", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "tongue": "fr", "stance": "advance", "xp": 1},
 		{"type": "light_horse", "x": 150, "y": 120, "name": "Легкі коні де Терма", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "tongue": "fr", "stance": "advance", "xp": 2},
+		{"type": "mounted_arquebus", "x": 190, "y": 272, "later": 70, "name": "Кінні аркебузири з Раконіджі", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "tongue": "fr", "stance": "advance", "xp": 1},
 		{"type": "general", "x": 0, "y": 150, "name": "Граф Енгієн", "color": "#4058a8", "flag": ["#33489a", "#f4ecd8", "cross"], "stance": "hold", "xp": 2}
 	],
 	"army1": [

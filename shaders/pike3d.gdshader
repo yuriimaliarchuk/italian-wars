@@ -42,7 +42,10 @@ void vertex() {
 	VERTEX = (VIEW_MATRIX * vec4(w, 1.0)).xyz;
 }
 void fragment() {
-	bool tip = along > 0.957;
-	ALBEDO = tip ? vec3(0.5, 0.52, 0.56) : mix(vec3(0.085, 0.052, 0.028), vec3(0.17, 0.110, 0.058), along);
-	METALLIC = tip ? 0.8 : 0.0; ROUGHNESS = tip ? 0.3 : 0.75;
+	// наконечник звужується листком, під ним залізні смуги вздовж жердини; сталь матова, а не біла
+	float t = (along - 0.953) / 0.047, half_w = t < 0.0 ? 1.0 : (t < 0.25 ? mix(0.75, 1.0, t / 0.25) : (1.0 - t) / 0.75);
+	if (abs(UV.x - 0.5) * 2.0 > max(half_w, 0.12)) discard;
+	bool tip = t > 0.0 || along > 0.905 && abs(UV.x - 0.5) < 0.22;
+	ALBEDO = tip ? vec3(0.30, 0.31, 0.33) * (0.85 + 0.3 * UV.x) : mix(vec3(0.085, 0.052, 0.028), vec3(0.17, 0.110, 0.058), along);
+	METALLIC = tip ? 0.55 : 0.0; ROUGHNESS = tip ? 0.42 : 0.75;
 }

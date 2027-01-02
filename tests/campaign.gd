@@ -1,7 +1,7 @@
 extends Node
 ## Кампанія комп'ютера проти комп'ютера: godot --headless --path . res://tests/campaign.tscn -- --n=40
 ## --chain=italian (чи thirty) — усі розділи війни поспіль: світ переходить далі, спадок несе то одна сторона, то друга.
-## --pair=ambush (ford, plain) — ті самі дві армії, по черзі боронять: скільки коштує засідка чи брід на полі.
+## --pair=ambush (ford, plain, storm1, storm2, storm3) — ті самі дві армії, по черзі боронять: скільки коштує засідка чи брід на полі.
 ## --log — розповісти одну війну хід за ходом; --real=20 --from=300 — справжні бої з кампанії проти шансів автобою.
 const Battle := preload("res://scripts/sim/battle.gd")
 const Bridge := preload("res://scripts/campaign/campaign_battle.gd")
@@ -103,7 +103,7 @@ func _real(c, sums: Dictionary, i: int) -> void:
 	Bridge.take(c, sim)
 	var m1 := was.map(func(l): return l.reduce(func(x, q): return x + float(q["part"]) * c.troop(q)["power"], 0.0))
 	var keep := [m1[0] / m0[0], m1[1] / m0[1]]
-	print("%2d %-12s сили %4.1f:%4.1f підмога %4.1f:%4.1f кінних %4.1f:%4.1f %s шанс %.2f → %s, %d с, лишилось %.2f / %.2f" % [i, c.title(f["at"]), pw[0], pw[1], aid[0], aid[1], cav[0], cav[1], dug + (" засідка" if f["ambush"] else "") + (" брід" if f.get("ford", false) else ""), p, {1: "взяв", 0: "відбили", -1: "нічия"}[sim.winner], sim.t, keep[0], keep[1]])
+	print("%2d %-12s сили %4.1f:%4.1f підмога %4.1f:%4.1f кінних %4.1f:%4.1f %s шанс %.2f → %s, %d с, лишилось %.2f / %.2f" % [i, c.title(f["at"]), pw[0], pw[1], aid[0], aid[1], cav[0], cav[1], dug + (" засідка" if f["ambush"] else "") + (" брід" if f.get("ford", false) else "") + (" штурм" if f.has("storm") else ""), p, {1: "взяв", 0: "відбили", -1: "нічия"}[sim.winner], sim.t, keep[0], keep[1]])
 	sums["p"] += p
 	sums["t"] += sim.t
 	if sim.winner == 1: sums["won"] += 1
@@ -156,6 +156,10 @@ func _pair(kind: String, n: int, from: int) -> void:
 			c.s["fight"]["at"] = k
 			if kind != "plain" and kind != "ambush" and Bridge.spec(c).get("desc", "").contains("броди"): break
 			if kind in ["plain", "ambush"] and c.place(k)["map"] == "push": break
+		if kind.begins_with("storm"):        # storm1, storm2, storm3 — скільки проломів
+			c.s["fight"].merge({"at": "milan", "storm": true, "att": c.at("bolonia", 1)[0]["id"], "def": c.at("milan", 0)[0]["id"]}, true)
+			c.s["towns"]["milan"]["siege"] = ceili(c.walls("milan") * [0.34, 0.61, 0.86][int(kind[-1]) - 1])
+			for q in c.army(c.s["fight"]["def"])["squads"].slice(4): c.army(c.s["fight"]["def"])["squads"].erase(q)      # гарнізон: більше місто не прогодує
 		chance += Bridge.odds(c)
 		Battle.BATTLES[Bridge.KEY] = Bridge.spec(c)
 		var sim := Battle.new()
@@ -165,5 +169,6 @@ func _pair(kind: String, n: int, from: int) -> void:
 			sim.tick()
 			sim.events.clear()
 		won += {1: 1.0, 0: 0.0, -1: 0.5}[sim.winner]
+		print("  %d: %s (%s) за %d с, сили %.1f:%.1f, шанс %.2f, людей %s" % [i, {1: "взяв", 0: "відбили", -1: "нічия"}[sim.winner], sim.why_end, sim.t, c.power(c.army(c.s["fight"]["def"])), c.power(c.army(c.s["fight"]["att"])), Bridge.odds(c), [0, 1].map(func(w): return sim.side_forms(w).reduce(func(m, f): return m + (f.men() if f.active() else 0), 0))])
 		sim.close()
 	print("%s: хто йшов, узяв %.1f із %d, автобій чекав %.1f" % [kind, won, n, chance])

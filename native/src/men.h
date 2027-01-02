@@ -22,6 +22,8 @@ class BattleNative : public godot::RefCounted {
 	std::vector<Shot> shots;
 	std::vector<float> hts; int hn = 0; float hsize = 0; float hrel = 0;
 	struct Rock { float x, y, r; }; std::vector<Rock> rocks;
+	struct Seg { float ax, ay, bx, by; }; std::vector<Seg> segs;      // мури
+	struct Gate { float x, y, tx, ty, w; }; std::vector<Gate> gates;      // проломи й брами: середина, напрям уздовж муру, пів ширини
 	struct Tree { float x, y, r, h; }; std::vector<Tree> trees; std::vector<int> thead, tnext;
 	std::vector<Man> men; std::vector<int> mhead, mnext;
 	float ground(float x, float y) const;
@@ -38,6 +40,7 @@ public:
 	void set_heights(const godot::PackedFloat32Array &h, int n, float size);
 	void set_trees(const godot::PackedFloat32Array &t);       // x, y, радіус, висота
 	void set_rocks(const godot::PackedFloat32Array &t);       // x, y, радіус: хати
+	void set_walls(const godot::PackedFloat32Array &w, const godot::PackedFloat32Array &g);      // відрізки по 4 числа; проходи по 5
 	void step(const godot::Array &blocks, const godot::Array &near_blocks, int tick, int uids, const godot::PackedByteArray &bodies);
 	void think(const godot::Array &blocks, const godot::Array &near_blocks, int tick, int uids, const godot::PackedByteArray &bodies);      // лише читає частини
 	void settle();                                            // кладе пораховане назад

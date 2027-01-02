@@ -93,7 +93,7 @@ func terrain_arrays() -> Array:
 			st.set_color(col)
 			st.set_uv(p / 26.0)
 			# під ровом і валом рельєф притоплено аж до підошви валу: там своя, детальніша смуга, і крізь неї не має стирчати трава
-			st.add_vertex(Vector3(p.x, ground(p) - (1.6 if sim.over_ditch(p, 7.5) else 0.0), p.y))
+			st.add_vertex(Vector3(p.x, ground(p) - (1.6 if sim.over_ditch(p, 7.5) else 0.0) - (sim.fort.drown(p) if sim.fort.on else 0.0), p.y))
 	for j in n:
 		for i in n:
 			var a := j * hn + i
