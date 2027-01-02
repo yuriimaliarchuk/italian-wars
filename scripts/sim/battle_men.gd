@@ -166,9 +166,10 @@ func _prepare(b) -> void:
 	b.j_charge = f.is_cav() and f.charge_t > 0.0
 	b.j_aim_gid = f.tpart.gid if f.tpart != null and f.tpart.near else -1
 	b.j_lane = 0
-	b.j_flee = f.evading or b.react == "shelter"
+	b.j_quit = f.nimble() and (f.pull and f.order == "move" or f.breaking)
+	b.j_flee = f.evading or b.react == "shelter" or b.j_quit
 	# задкують навмисне: відриваються, поступаються чи вже наставили піки
-	b.j_back = (f.breaking or f.order == "give" or b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move") and not _swings(b)
+	b.j_back = (f.breaking and not f.nimble() or f.order == "give" or b.near and b.lowered > 0.35 and b.role == "pike" and f.order != "move") and not _swings(b)
 	if b.aim != Vector2.ZERO and war.t - b.last_fire < 9.0 and f.md()["fire"] in ["roll", "caracole"]:
 		b.j_lane = 2 if f.is_cav() else (1 if f.counter else 0)
 	if b.staff == "afoot":
@@ -422,7 +423,7 @@ func _own_hit(f, by) -> void:
 		f.own_t = war.t
 	f.own_n += 1
 	if f.own_n == 4:
-		war.tell(f, "%s: по нас стріляють свої (%s)!" % [f.name, by.name])
+		war.tell(f, "%s: у тисняві влучають у своїх!" % f.name if by == f else "%s: по нас стріляють свої (%s)!" % [f.name, by.name])
 		war.events.append({"k": "ping", "p": f.c, "side": f.side, "why": "waver"})
 
 

@@ -137,6 +137,7 @@ void fragment() {
 	float ro, me; // порох темний: світлий вибілював червону попону до рожевої
 	float h; vec3 c = look(ro, me, h); float close = 1.0 - smoothstep(14.0, 40.0, length(VERTEX));
 	if (close > 0.0) NORMAL = dent(NORMAL, VERTEX, h, close);
+	if (me > 0.3) c = mirror(c, me, (INV_VIEW_MATRIX * vec4(reflect(-normalize(VIEW), NORMAL), 0.0)).xyz);
 	{ float lie = min(1.0, v_dust * 10.0); c = mix(c, mix(vec3(dot(c, vec3(0.33))), c, 0.62) * 0.72, lie); }          // полеглий тьмяніє, щойно ліг: живих видно одразу
 	ALBEDO = mix(c * mix(1.0, 0.80, min(1.0, v_dust * 5.0)), vec3(0.075, 0.060, 0.040), v_dust); ROUGHNESS = ro; METALLIC = me * 0.5; SPECULAR = 0.3; EMISSION = ALBEDO * 0.10 * war_sky_c;
 }

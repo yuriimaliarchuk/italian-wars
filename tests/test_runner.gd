@@ -146,7 +146,7 @@ func _ready() -> void:
 		await _group(_recalls)
 		await _group(_steps)
 		await _group(_omens)
-		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _caught, _more_wars, _riders_fire, _bolts, _dragoons, _new_kinds, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
+		for fn in [_rain_numbers, _low_mud, _omens_told, _marsh, _true_ranks, _wings_fair, _fine_men, _fine_land, _no_tops, _light_horse, _bad_war, _more_units, _riders_last, _own_field, _school, _one_flag, _sound_box, _river, _fornovo, _caught, _more_wars, _riders_fire, _bolts, _dragoons, _new_kinds, _clean_break, _keeps_choice, _pump_parts, _blast_feel, _leave_field, _arrays, _many_goals]: await _group(fn)
 		print("ПОМИЛОК: %d" % bad)
 		get_tree().quit()
 		return
@@ -5748,6 +5748,67 @@ func _dragoons() -> void:
 	s.cmd("order_mode", [f, "ride"])
 	while s.t < 79.0: s.tick()
 	ok(f.is_cav() and f.men() == n and f.ponies.n == 0, "знову в сідлі, ніхто не загубився (%d)" % f.men())
+	s.close()
+
+
+## Ніч на 02.01.2027: вийти з бою бігом, наказ під час пересадки, вибір цілі, неробство.
+func _clean_break() -> void:
+	for u in ["croats", "arquebus"]:
+		var s = duel({"type": u, "x": 0, "y": 60}, {"type": "battaglia" if u == "arquebus" else "arquebus", "x": 0, "y": 20}, 0.1, func(q): q.order_attack(q.forms[0], q.forms[2], true))
+		var f = s.forms[0]
+		while s.t < 60.0 and not f.engaged: s.tick()
+		var t0: float = s.t + 3.0
+		while s.t < t0: s.tick()
+		var mid := func() -> Vector2: return Array(f.blocks[0].pos).slice(0, f.blocks[0].n).reduce(func(x, y): return x + y, Vector2.ZERO) / f.blocks[0].n
+		var from: Vector2 = mid.call()
+		ok(f.engaged, "%s: зчепились" % u)
+		s.cmd("order_move", [f, from + Vector2(0, 90), Vector2(0, -1), true])
+		t0 = s.t
+		while s.t < t0 + 30.0 and f.active() and mid.call().y - from.y < 30.0: s.tick()
+		ok(f.active() and s.t - t0 < (11.0 if u == "croats" else 15.0), "%s: вийшли з бою за %.1f с" % [u, s.t - t0])
+		s.close()
+	var s2 = duel({"type": "dragoons", "x": 0, "y": 200}, {"type": bare(), "x": 0, "y": 200}, 2.0)
+	var d = s2.forms[0]
+	s2.cmd("order_mode", [d, "foot"])
+	while s2.t < 3.0: s2.tick()
+	s2.cmd("order_move", [d, Vector2(0, 150), Vector2(0, -1), false])
+	while s2.t < 12.0: s2.tick()
+	ok(not d.is_cav() and d.order == "move" and d.dest.distance_to(Vector2(0, 150)) < 1.0, "драгуни: злізли, а тоді пішли, куди сказано (%s, %s, %s)" % [d.mode, d.order, d.swap_to])
+	s2.close()
+
+
+func _keeps_choice() -> void:
+	var s = duel({"type": "battaglia", "x": 0, "y": 60}, {"type": "tercio", "x": 0, "y": 40}, 1.0)
+	var f = s.forms[0]
+	var foe = s.forms[2]
+	s.ai_sides[0] = true
+	f.stance = "advance"
+	f.order = "idle"
+	f.dest_face = Vector2(0, 1)          # лице, з яким стояли до атаки
+	s.ai._hit(f, foe)
+	ok(f.dest_face == Vector2.ZERO, "атака забуває, куди дивились до неї")
+	foe.routed = true
+	var look: Vector2 = f.face
+	f.ai_t = 9.0
+	s.tick()
+	ok(f.order == "idle" and f.dest_face.dot(look) > 0.95, "ворог утік — лице лишається, куди йшли")
+	s.close()
+	s = duel({"type": "battaglia", "x": 0, "y": 60}, {"type": "tercio", "x": 0, "y": 40}, 6.0)
+	f = s.forms[0]
+	foe = s.forms[2]
+	s.ai_sides[0] = true
+	# без діла посеред бою
+	s.t = 100.0
+	foe.seen_t = 100.0
+	f.stance = "advance"
+	f.order = "idle"
+	f.idle_n = 50.0
+	s.ai._bored(f, foe)
+	ok(f.errand == foe, "хто нудиться, знаходить собі ворога")
+	f.errand = null
+	f.idle_n = 50.0
+	f.stance = "hold"
+	ok(not s.ai._bored(f, foe), "хто тримає місце, той тримає")
 	s.close()
 
 

@@ -66,6 +66,8 @@ func head() -> void:
 				f.target = null
 				if f.order == "attack":
 					f.order = "idle"
+					f.dest = f.c
+					f.dest_face = f.face
 					if not f.resume.is_empty() and not ai_sides[f.side]:
 						var to: Array = f.resume
 						var next = _in_way(f, to[0])
@@ -335,15 +337,15 @@ func _move(f, dt: float) -> void:
 		# зчеплені боєм не розвертаються й не біжать: задкують, тримаючи ворога на вістрі
 		f.breaking = (f.order == "move" or f.pull) and f.break_t > 0.0 and not charge and not f.evading
 		# центри майже збіглися: напрям «на ворога» стрибає щотика — коні тримають, куди скакали
-		var on_top: bool = f.is_cav() and f.order == "attack" and l < f.half * 0.45
-		var ang := 0.0 if f.evading or f.breaking or on_top else _turn(f, front if front != Vector2.ZERO else dir, dt)
+		var on_top: bool = f.is_cav() and f.order == "attack" and l < maxf(f.half * 0.45, 7.0)
+		var ang := 0.0 if f.evading or f.breaking and not f.is_cav() or on_top else _turn(f, front if front != Vector2.ZERO else dir, dt)
 		f.wheel = 0.0
 		f.swing = Vector2.ZERO
 		if front == Vector2.ZERO and ang > 0.1 and ang < (1.9 if _thin(f) else 0.85) and not f.is_cav() and not f.is_guns() and not f.engaged and not f.evading and not f.breaking and l > f.half * 3.0:
 			f.wheel = _turn_rate(f)
 		spd = crowd.base_speed(f) * float(f.md()["speed"]) * (lerpf(0.85, 1.0, clampf(f.face.dot(dir), 0.0, 1.0)) if front != Vector2.ZERO else clampf(cos(ang), 0.12, 1.0))
-		if f.breaking:
-			spd *= float(B["BREAK_SPEED"]) * (1.7 if f.is_cav() else 1.0)
+		if f.breaking and (f.engaged or not f.nimble()):      # кінь чи стрілець, що вже вирвався, летить щодуху
+			spd *= float(B["BREAK_SPEED"]) * (1.7 if f.nimble() else 1.0)
 			f.unnerve(float(B["BREAK_FEAR"]) * dt, "leaving")
 			for b in f.blocks:
 				if b.contact:
@@ -355,7 +357,7 @@ func _move(f, dt: float) -> void:
 		spd *= serry.pace(f)
 		if f.rd_slow and f.order == "attack" and not f.close_in:
 			spd *= 0.3
-		if (f.run or _riding_off(f) and _foe_close(f)) and f.fatigue < 85.0 and not f.breaking and serry.share(f) < 0.6:
+		if (f.run or _riding_off(f) and _foe_close(f)) and f.fatigue < 85.0 and not (f.breaking and (f.engaged or not f.nimble())) and serry.share(f) < 0.6:
 			spd *= (FLY if f.flies() else float(B["GALLOP_RUN"] if f.gallop else B["RUN"]))
 			f.fatigue = minf(100.0, f.fatigue + dt * (1.0 if f.flies() else 1.6) * f.tire_k)      # без лат кінь довше не втомлюється
 			# бігом щільного ряду не втримаєш
@@ -1045,16 +1047,16 @@ func _decide(f) -> void:
 	if go == (was[0] in ["move", "attack"]):
 		# іти чи атакувати — теж не передумують щопівсекунди, коли дві цілі однаково ласі
 		if go and f.order != was[0]:
-			if t - f.turn_t < 3.0 and not f.engaged and not f.routed and not (f.order == "attack" and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
+			if t - f.turn_t < (5.0 if f.is_cav() else 3.0) and not f.engaged and not f.routed and not (f.order == "attack" and plan._foe_near(f, 14.0)) and (was[4] == null or was[4].active()):
 				_as_was(f, was)
 			else:
 				f.turn_t = t
 		return
 	# квадрат піхоти й полководець передумують повільніше за кінноту: інакше стають від кожного вершника вдалині й тут-таки йдуть далі
 	var heavy: bool = f.is_gen or not f.is_cav()
-	var calm_for := 3.5
+	var calm_for := 5.0
 	if plan._foe_near(f, 80.0 if f.is_gen else 45.0):
-		calm_for = 1.8 if not heavy or f.is_gen else NEAR
+		calm_for = 3.0 if not heavy else (1.8 if f.is_gen else NEAR)
 	elif heavy:
 		calm_for = STAND if go else 5.0
 	if not go and heavy and ai._cav_threat(f) != null:

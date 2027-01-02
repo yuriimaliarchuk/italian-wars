@@ -7,6 +7,8 @@ const VIEWS := {          # відстань, нахил, поворот від 
 	"near": [22.0, 0.18, -0.5, "own"],
 	"sun": [95.0, 0.16, INF, "own"],          # проти сонця: промені, довгі тіні, дим
 	"side": [48.0, 0.22, 1.35, "foe"],
+	"clash": [15.0, 0.20, 0.9, "clash"],          # найгарячіша сутичка, зблизька
+	"ride": [17.0, 0.16, 0.8, "cav"],             # кіннота в русі
 	"high": [260.0, 0.95, 0.0, "field"],
 }
 
@@ -37,6 +39,14 @@ func _ready() -> void:
 		var list: Array = v.sim.forms.filter(func(f): return f.side == side and f.active() and f.blocks.size() > 1)
 		list.sort_custom(func(x, y): return absf(x.c.x) < absf(y.c.x))
 		v.lens.target = Vector2.ZERO if q[3] == "field" or list.is_empty() else list[0].c
+		if q[3] == "clash" and not v.sim.contacts.is_empty():
+			var cts: Array = v.sim.contacts.duplicate()
+			cts.sort_custom(func(x, y): return mini(x[0].n, x[1].n) > mini(y[0].n, y[1].n))
+			v.lens.target = (cts[0][0].c + cts[0][1].c) / 2.0
+		if q[3] == "cav":
+			var rs: Array = v.sim.forms.filter(func(f): return f.active() and f.is_cav() and not f.is_gen)
+			rs.sort_custom(func(x, y): return x.pace > y.pace)
+			if not rs.is_empty(): v.lens.target = rs[0].c
 		if a.has("unit"):          # --unit=dragoons: камера на цьому загоні, чий би він не був
 			for f in v.sim.forms:
 				if f.unit == a["unit"]:

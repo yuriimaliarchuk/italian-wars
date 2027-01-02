@@ -215,7 +215,7 @@ func _gather(f, dt: float) -> void:
 		f.fought = false
 		f.gather_t = 12.0
 		f.regroup_t = 0.0
-		if f.blocks.size() == 1 and not f.evading:
+		if f.blocks.size() == 1 and not f.evading and not f.pull:
 			_home_here(f)
 	if f.gather_t <= 0.0:
 		return

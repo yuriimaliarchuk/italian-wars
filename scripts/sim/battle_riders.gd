@@ -149,7 +149,7 @@ func lead(f, goal: Vector2, stop: float) -> Array:
 			if f.rd_to != Vector2.INF and (f.c.distance_to(f.rd_to) < 6.0 or war.t - f.rd_t > 14.0):
 				f.rd = "load"
 		"load":
-			if got >= mini(full(b), 2 * b.rank_count()):
+			if got >= mini(full(b), (1 if b.carbine else 2) * b.rank_count()):      # легкі вертаються, щойно набили по одному: наліт за нальотом
 				f.rd = "in"
 			elif f.target.order == "attack" and f.target.target == f and war.fire._edge(b, q) < far * 0.8 and got >= b.rank_count():
 				f.rd = "in"          # самі прийшли: стріляємо, що набито
@@ -224,12 +224,33 @@ func order_swap(f, m: String) -> void:
 		return
 	f.swap_to = m
 	f.swap_t = war.t + MOUNT
+	_stash(f)
 	f.order = "idle"
 	f.target = null
 	f.run = false
 	f.dest = f.c
 	f.path = []
 	war.tell(f, "%s: %s" % [f.name, "злазять із коней" if m == "foot" else "підводять коней"])
+
+
+## Запам'ятати наказ, з яким їх застала пересадка.
+func _stash(f) -> void:
+	if f.order == "move":
+		f.swap_then = ["move", f.dest, f.dest_face, f.run, f.path.duplicate()]
+	elif f.order == "attack" and f.target != null:
+		f.swap_then = ["attack", f.target, f.close_in]
+
+
+func _resume(f) -> void:
+	var q: Array = f.swap_then
+	f.swap_then = []
+	if q.is_empty() or not f.active():
+		return
+	if q[0] == "move":
+		war.order_move(f, q[1], q[2], q[3])
+		f.path = q[4]
+	elif q[1].active():
+		war.order_attack(f, q[1], q[2])
 
 
 func _swap(f) -> void:
@@ -288,10 +309,19 @@ func step(_dt: float) -> void:
 			_lead_ponies(f, f.swap_to == "ride")
 		if f.swap_to == "":
 			continue
-		if f.engaged or f.order in ["move", "attack"]:
-			f.swap_to = ""          # інший наказ або ворог уже тут
-		elif war.t >= f.swap_t:
+		if f.engaged:
+			f.swap_to = ""          # ворог уже тут: не до коней
+			_resume(f)
+			continue
+		if f.order in ["move", "attack"]:
+			_stash(f)               # спершу злізти чи сісти, а тоді виконати
+			f.order = "idle"
+			f.target = null
+			f.path = []
+			f.dest = f.c
+		if war.t >= f.swap_t:
 			_swap(f)
+			_resume(f)
 
 
 ## Комп'ютер: верхи під'їжджає, пішки б'ється, а коли ворог далеко — знов у сідло. Повертає, чи вже вирішив сам.
